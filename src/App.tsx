@@ -95,7 +95,7 @@ const AppShellLayout: React.FC<{ children?: React.ReactNode; showBackNavigation?
   const { user } = useAuth();
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-[calc(100vh-4rem)] w-full bg-[#FBFBFC] dark:bg-zinc-950 relative">
+    <div key={`${user?.id || 'guest'}_${user?.role || 'norole'}`} className="flex flex-col lg:flex-row min-h-[calc(100vh-4rem)] w-full bg-[#FBFBFC] dark:bg-zinc-950 relative">
       <Sidebar />
       <main className={`app-workspace flex-1 min-w-0 w-full ${edgeToEdge ? 'p-0' : 'p-3 sm:p-5 lg:p-6'}`}>
         {showBackNavigation && ['CUSTOMER', 'STORE_OWNER', 'SYSTEM_STAFF', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '') && (
@@ -233,6 +233,7 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           >
+            <Route path="/customer" element={<Navigate to="/customer/home" replace />} />
             <Route path="/customer/home" element={<CustomerHomePage />} />
             <Route path="/customer/pair-device" element={<DevicePairingPage />} />
             <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
@@ -252,6 +253,7 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           >
+            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/payouts" element={<Navigate to="/admin/refunds" replace />} />
             <Route path="/admin/refunds" element={<AdminRefundsPage />} />
@@ -265,9 +267,17 @@ export const App: React.FC = () => {
             path="/profile"
             element={
               <ProtectedRoute>
-                {user?.role === 'CUSTOMER'
-                  ? <AppShellLayout><ProfilePage /></AppShellLayout>
-                  : <><StandaloneProfileBackNavigation /><ProfilePage /></>}
+                {user?.role === 'CUSTOMER' ? (
+                  <Navigate to="/customer/profile" replace />
+                ) : user?.role === 'STORE_OWNER' ? (
+                  <Navigate to="/store/profile" replace />
+                ) : user?.role === 'SYSTEM_STAFF' ? (
+                  <Navigate to="/system-staff/profile" replace />
+                ) : ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '') ? (
+                  <Navigate to="/admin/profile" replace />
+                ) : (
+                  <AppShellLayout><ProfilePage /></AppShellLayout>
+                )}
               </ProtectedRoute>
             }
           />

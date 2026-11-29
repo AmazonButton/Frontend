@@ -4,12 +4,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useSound } from '../context/OrderSoundContext';
-import { LogOut, Shield, Store, Sun, Moon, Volume2, VolumeX, Menu, X, ShoppingCart } from 'lucide-react';
+import { LogOut, Shield, Store, Sun, Moon, Volume2, VolumeX, Menu, X, ShoppingCart, Wrench } from 'lucide-react';
 import { HeaderNavigation } from '../components/common/HeaderNavigation';
 import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
 import { NotificationBellPopover } from '../components/common/NotificationBellPopover';
 
-import { ROLE_BADGE_META } from '../utils/authority';
+import { ROLE_BADGE_META, isAdminRole, isSystemStaffRole } from '../utils/authority';
 
 const MotionLink = (motion.create || motion)(Link);
 
@@ -147,7 +147,7 @@ export const Navbar: React.FC = () => {
         {/* ================================================================= */}
         
 
-        {user && user.role === 'SUPER_ADMIN' && (
+        {user && isAdminRole(user.role) && (
           <nav aria-label="Điều hướng admin" className="hidden lg:flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50/70 p-1 dark:border-zinc-800 dark:bg-zinc-900/70">
             {[
               { to: '/admin/dashboard', label: 'Quản trị', icon: Shield },
@@ -200,6 +200,28 @@ export const Navbar: React.FC = () => {
                   <Store aria-hidden="true" className="h-4 w-4" />
                   <span className="sm:hidden">Quản lý</span>
                   <span className="hidden sm:inline">Quản lý cửa hàng</span>
+                </Link>
+              )}
+              {isSystemStaffRole(user.role) && location.pathname !== '/system-staff/devices' && (
+                <Link
+                  to="/system-staff/devices"
+                  aria-label="Kỹ thuật hệ thống"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#287DA8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+                >
+                  <Wrench aria-hidden="true" className="h-4 w-4" />
+                  <span className="sm:hidden">Kỹ thuật</span>
+                  <span className="hidden sm:inline">Kỹ thuật hệ thống</span>
+                </Link>
+              )}
+              {isAdminRole(user.role) && location.pathname !== '/admin/dashboard' && (
+                <Link
+                  to="/admin/dashboard"
+                  aria-label="Quản trị hệ thống"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#287DA8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+                >
+                  <Shield aria-hidden="true" className="h-4 w-4" />
+                  <span className="sm:hidden">Quản trị</span>
+                  <span className="hidden sm:inline">Quản trị hệ thống</span>
                 </Link>
               )}
               <div role="group" aria-label="Thông báo và giao diện" className="flex shrink-0 items-center gap-0.5 sm:gap-1">

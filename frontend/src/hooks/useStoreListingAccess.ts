@@ -50,7 +50,15 @@ export function useStoreListingAccess(user: any) {
     const timer = window.setInterval(update, 30000);
     window.addEventListener('focus', update);
     document.addEventListener('visibilitychange', update);
-    return () => { sequence.current++; inFlight.current = null; window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
+    window.addEventListener('catalog:changed', update);
+    return () => {
+      sequence.current++;
+      inFlight.current = null;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('catalog:changed', update);
+    };
   }, [refresh]);
   const validScope = state.scope === scope;
   const entitlement = storeListingEntitlement(validScope ? state.subscription : null, validScope ? state.totalProducts : null, true, Date.now(), user);

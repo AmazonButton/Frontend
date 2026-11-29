@@ -108,15 +108,19 @@ export const Sidebar: React.FC = () => {
       ? 'Quản trị hệ thống'
       : isSystemStaff
         ? 'Kỹ thuật hệ thống'
-        : user?.store?.name || 'Cửa hàng';
+        : isStoreOwner
+          ? user?.store?.name || 'Cửa hàng'
+          : 'Hệ thống';
   const subtitle = isCustomer
     ? 'Không gian mua sắm'
     : isAdmin
       ? 'Trung tâm điều hành'
       : isSystemStaff
         ? 'Kho nút & bảo hành'
-        : 'Edge Broker Connected';
-  const icon = isCustomer ? UserRound : isSystemStaff ? Wrench : isAdmin ? ShieldCheck : Store;
+        : isStoreOwner
+          ? 'Edge Broker Connected'
+          : 'Không gian làm việc';
+  const icon = isCustomer ? UserRound : isSystemStaff ? Wrench : isAdmin ? ShieldCheck : isStoreOwner ? Store : LayoutDashboard;
   const HeaderIcon = icon;
 
   const isAccountPath = (path: string) =>

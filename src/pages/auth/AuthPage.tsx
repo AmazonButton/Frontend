@@ -1026,13 +1026,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             setIsEnteringDashboard(false);
                             if (token && user) {
                               login(token, user, refreshToken);
-                              if (user?.role === 'STORE_OWNER') {
-                                navigate('/store/dashboard', { replace: true });
-                              } else if (user?.role === 'SYSTEM_STAFF') {
-                                navigate('/system-staff/devices', { replace: true });
-                              } else {
-                                navigate(user?.role === 'CUSTOMER' ? '/shop' : '/', { replace: true });
-                              }
+                              navigate(resolvePostLoginRedirect(user?.role), { replace: true });
                             } else {
                               setIdentifier(username.trim() || registerEmail.trim());
                               setLoginPassword(registerPassword);

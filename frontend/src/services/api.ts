@@ -177,9 +177,13 @@ const readResponseCache = new Map<string, { expiresAt: number; response: any }>(
 const inFlightReadCache = new Map<string, Promise<any>>();
 let readCacheSession = '';
 
-function invalidateApiReadCache() {
+export function invalidateApiReadCache() {
   readResponseCache.clear();
   inFlightReadCache.clear();
+  cachedSessionUserRaw = null;
+  cachedSessionPushRaw = null;
+  cachedSessionMarker = '';
+  readCacheSession = '';
 }
 
 function isCacheableReadUrl(url: string): boolean {

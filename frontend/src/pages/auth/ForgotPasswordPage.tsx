@@ -25,7 +25,8 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
   const navigate = useNavigate();
   const [step, setStep] = useState<'EMAIL' | 'VERIFY_OTP' | 'NEW_PASSWORD' | 'SUCCESS'>('EMAIL');
   const [email, setEmail] = useState(initialEmail);
-  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [otpCode, setOtpCode] = useState('');
+  const [isOtpFocused, setIsOtpFocused] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -34,17 +35,57 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Helper: Detect Vietnamese diacritics / accents
+  const hasAccents = (str: string) => {
+    return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ\u0300-\u036f]/i.test(str);
+  };
+
+  // Helper: Strip Vietnamese diacritics / accents, whitespace and non-ASCII chars
+  const sanitizePassword = (val: string) => {
+    return val
+      .replace(/[àáạảãâầấậẩẫăằắặẳẵ]/gi, 'a')
+      .replace(/[èéẹẻẽêềếệểễ]/gi, 'e')
+      .replace(/[ìíịỉĩ]/gi, 'i')
+      .replace(/[òóọỏõôồốộổỗơờớợởỡ]/gi, 'o')
+      .replace(/[ùúụủũưừứựửữ]/gi, 'u')
+      .replace(/[ỳýỵỷỹ]/gi, 'y')
+      .replace(/[đ]/gi, 'd')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s/g, '')
+      .replace(/[^\x21-\x7E]/g, '');
+  };
+
+  const handleNewPasswordChange = (val: string) => {
+    const sanitized = sanitizePassword(val);
+    setNewPassword(sanitized);
+    if (hasAccents(val)) {
+      setError('Mật khẩu không được chứa dấu tiếng Việt (hệ thống đã tự động chuyển thành không dấu).');
+    } else if (error && error.includes('dấu tiếng Việt')) {
+      setError(null);
+    }
+  };
+
+  const handleConfirmPasswordChange = (val: string) => {
+    const sanitized = sanitizePassword(val);
+    setConfirmPassword(sanitized);
+    if (hasAccents(val)) {
+      setError('Mật khẩu không được chứa dấu tiếng Việt (hệ thống đã tự động chuyển thành không dấu).');
+    } else if (error && error.includes('dấu tiếng Việt')) {
+      setError(null);
+    }
+  };
 
   const hasMinLen = newPassword.length >= 8;
   const hasUpper = /[A-Z]/.test(newPassword);
   const hasLower = /[a-z]/.test(newPassword);
   const hasNumber = /\d/.test(newPassword);
   const hasSpecial = /[@$!%*?&#^()_+\-=\[\]{}|;:,.<>~`]/.test(newPassword);
-  const isPasswordValid = hasMinLen && hasUpper && hasLower && hasNumber && hasSpecial;
+  const hasNoAccent = newPassword.length > 0 && !hasAccents(newPassword) && /^[\x21-\x7E]+$/.test(newPassword);
+  const isPasswordValid = hasMinLen && hasUpper && hasLower && hasNumber && hasSpecial && hasNoAccent;
   const isMatching = newPassword.length > 0 && newPassword === confirmPassword;
 
   // Countdown timer for resend OTP
@@ -54,70 +95,21 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
     return () => clearInterval(timer);
   }, [cooldown]);
 
-  // Focus first OTP box when entering VERIFY_OTP step
+  // Focus OTP input when entering VERIFY_OTP step
   useEffect(() => {
     if (step === 'VERIFY_OTP') {
       const timer = setTimeout(() => {
-        inputRefs.current[0]?.focus();
+        otpInputRef.current?.focus();
       }, 80);
       return () => clearTimeout(timer);
     }
   }, [step]);
 
-  // Handle digit input in 6 individual boxes
-  const handleDigitChange = (index: number, val: string) => {
-    const numeric = val.replace(/\D/g, '');
-    if (!numeric) {
-      const next = [...otpDigits];
-      next[index] = '';
-      setOtpDigits(next);
-      return;
-    }
-
-    if (numeric.length > 1) {
-      // Multi-digit paste or fast typing
-      const next = [...otpDigits];
-      for (let i = 0; i < numeric.length && index + i < 6; i++) {
-        next[index + i] = numeric[i];
-      }
-      setOtpDigits(next);
-      const targetIndex = Math.min(index + numeric.length, 5);
-      inputRefs.current[targetIndex]?.focus();
-      return;
-    }
-
-    const next = [...otpDigits];
-    next[index] = numeric[0];
-    setOtpDigits(next);
-
-    if (index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
-      if (!otpDigits[index] && index > 0) {
-        inputRefs.current[index - 1]?.focus();
-      }
-    } else if (e.key === 'ArrowLeft' && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    } else if (e.key === 'ArrowRight' && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pasteData = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (!pasteData) return;
-    const next = [...otpDigits];
-    for (let i = 0; i < pasteData.length; i++) {
-      next[i] = pasteData[i];
-    }
-    setOtpDigits(next);
-    const targetIndex = Math.min(pasteData.length, 5);
-    inputRefs.current[targetIndex]?.focus();
+  // Handle single-string 6-digit OTP change without skipping
+  const handleOtpChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const numeric = e.target.value.replace(/\D/g, '').slice(0, 6);
+    setOtpCode(numeric);
+    if (error) setError(null);
   };
 
   // Step 1: Send OTP to email
@@ -138,14 +130,11 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
 
     setLoading(true);
     try {
-      const res = await api.post('/auth/forgot-password', { email: trimmed });
-      setInfoMessage(
-        res.data?.message ||
-          'Nếu email tồn tại trong hệ thống, mã OTP 6 chữ số đã được gửi tới hòm thư của bạn (hiệu lực 15 phút).'
-      );
+      await api.post('/auth/forgot-password', { email: trimmed });
       setStep('VERIFY_OTP');
       setCooldown(60);
-      setOtpDigits(['', '', '', '', '', '']);
+      setOtpCode('');
+      setError(null);
     } catch (err: any) {
       const msg = err?.response?.data?.message;
       setError(Array.isArray(msg) ? msg.join('. ') : msg || 'Không thể gửi yêu cầu khôi phục. Vui lòng thử lại sau.');
@@ -160,7 +149,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
     if (loading) return;
     setError(null);
 
-    const fullOtp = otpDigits.join('').trim();
+    const fullOtp = otpCode.trim();
     if (fullOtp.length !== 6) {
       setError('Vui lòng nhập đủ 6 chữ số mã OTP.');
       return;
@@ -176,7 +165,6 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
       if (res.data?.success !== false) {
         setStep('NEW_PASSWORD');
         setError(null);
-        setInfoMessage('Mã OTP chính xác. Vui lòng thiết lập mật khẩu mới.');
       } else {
         setError(res.data?.message || 'Mã OTP không đúng. Vui lòng kiểm tra lại.');
       }
@@ -201,14 +189,14 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
     if (loading) return;
     setError(null);
 
-    const fullOtp = otpDigits.join('').trim();
+    const fullOtp = otpCode.trim();
     if (fullOtp.length !== 6) {
       setError('Thiếu mã OTP xác thực. Vui lòng quay lại bước nhập OTP.');
       setStep('VERIFY_OTP');
       return;
     }
     if (!isPasswordValid) {
-      setError('Mật khẩu mới phải có tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.');
+      setError('Mật khẩu mới phải có tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số, ký tự đặc biệt và không dấu tiếng Việt.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -225,7 +213,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
       });
       if (res.data?.success) {
         setStep('SUCCESS');
-        setOtpDigits(['', '', '', '', '', '']);
+        setOtpCode('');
         setNewPassword('');
         setConfirmPassword('');
         setError(null);
@@ -329,56 +317,72 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
           </button>
         </div>
       ) : step === 'VERIFY_OTP' ? (
-        /* STEP 2: VERIFY OTP WITH 6 INDIVIDUAL BOXES */
+        /* STEP 2: VERIFY OTP WITH 6 SYNCHRONIZED VISUAL BOXES (NO SKIPPING / NO JUMPING) */
         <form onSubmit={handleVerifyOtp} className="space-y-4" noValidate>
-          {infoMessage && (
-            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[11px] flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
-              <span className="leading-relaxed">{infoMessage}</span>
-            </div>
-          )}
-
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 Mã OTP 6 chữ số <span className="text-rose-500">*</span>
               </label>
-              <span className="text-[11px] text-slate-400">Từng ô 1 số</span>
+              <span className="text-[11px] text-slate-400">Mỗi ô 1 số</span>
             </div>
 
-            {/* 6 Individual OTP Digit Inputs */}
-            <div className="flex items-center justify-between gap-1.5 sm:gap-2 my-2">
-              {otpDigits.map((digit, index) => (
-                <input
-                  key={index}
-                  ref={(el) => {
-                    inputRefs.current[index] = el;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleDigitChange(index, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(index, e)}
-                  onPaste={handlePaste}
-                  onFocus={(e) => e.target.select()}
-                  aria-label={`Số OTP thứ ${index + 1}`}
-                  className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-black font-mono rounded-xl sm:rounded-2xl border transition-all shadow-xs ${
-                    error
-                      ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 focus:ring-2 focus:ring-rose-400/30'
-                      : digit
-                      ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 focus:ring-2 focus:ring-blue-500/30'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20'
-                  } focus:outline-none`}
-                />
-              ))}
+            {/* OTP Input Container with unified transparent input over 6 display boxes */}
+            <div
+              className="relative my-3 cursor-text select-none"
+              onClick={() => otpInputRef.current?.focus()}
+            >
+              {/* Native invisible input handling all typing, paste & IME without race conditions */}
+              <input
+                ref={otpInputRef}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={otpCode}
+                onChange={handleOtpChange}
+                onFocus={() => setIsOtpFocused(true)}
+                onBlur={() => setIsOtpFocused(false)}
+                autoFocus
+                aria-label="Nhập mã OTP 6 chữ số"
+                className="absolute inset-0 w-full h-full opacity-0 z-20 cursor-text caret-transparent"
+              />
+
+              {/* 6 Visual digit boxes */}
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
+                {[0, 1, 2, 3, 4, 5].map((index) => {
+                  const char = otpCode[index] || '';
+                  const isCurrentActive =
+                    isOtpFocused && (otpCode.length === index || (otpCode.length === 6 && index === 5));
+
+                  return (
+                    <div
+                      key={index}
+                      className={`w-11 h-13 sm:w-12 sm:h-14 flex items-center justify-center text-xl sm:text-2xl font-black font-mono rounded-xl sm:rounded-2xl border transition-all shadow-xs relative ${
+                        error
+                          ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400'
+                          : char
+                          ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400'
+                          : isCurrentActive
+                          ? 'border-blue-600 ring-2 ring-blue-500/25 bg-white dark:bg-slate-900 text-slate-900 dark:text-white'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white'
+                      }`}
+                    >
+                      {char}
+                      {isCurrentActive && !char && (
+                        <span className="w-0.5 h-6 bg-blue-600 dark:bg-blue-400 animate-pulse pointer-events-none rounded-full" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
           <button
             type="submit"
-            disabled={loading || otpDigits.join('').length < 6}
+            disabled={loading || otpCode.trim().length < 6}
             className="w-full py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all cursor-pointer"
           >
             {loading ? (
@@ -401,6 +405,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
               onClick={() => {
                 setStep('EMAIL');
                 setError(null);
+                setOtpCode('');
               }}
               className="font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
             >
@@ -418,15 +423,8 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
           </div>
         </form>
       ) : step === 'NEW_PASSWORD' ? (
-        /* STEP 3: NEW PASSWORD & CONFIRM PASSWORD */
+        /* STEP 3: NEW PASSWORD & CONFIRM PASSWORD (NO VIETNAMESE ACCENTS) */
         <form onSubmit={handleResetPassword} className="space-y-4" noValidate>
-          {infoMessage && (
-            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[11px] flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
-              <span className="leading-relaxed">{infoMessage}</span>
-            </div>
-          )}
-
           <div>
             <label htmlFor="reset-new-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Mật khẩu mới <span className="text-rose-500">*</span>
@@ -440,9 +438,9 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
                 autoFocus
                 autoComplete="new-password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => handleNewPasswordChange(e.target.value)}
                 placeholder="Tối thiểu 8 ký tự, chữ hoa, số & ký tự đặc biệt"
-                className="w-full pl-10 pr-10 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+                className="w-full pl-10 pr-10 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all font-mono"
               />
               <button
                 type="button"
@@ -476,6 +474,10 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
                     {hasSpecial ? <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 mx-1" />}
                     <span>Ký tự đặc biệt</span>
                   </div>
+                  <div className={`flex items-center gap-1.5 col-span-2 ${hasNoAccent ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                    {hasNoAccent ? <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 mx-1" />}
+                    <span>Không dấu tiếng Việt & không khoảng trắng</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -493,9 +495,9 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
                 required
                 autoComplete="new-password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(e) => handleConfirmPasswordChange(e.target.value)}
                 placeholder="Nhập lại mật khẩu mới"
-                className={`w-full pl-10 pr-10 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                className={`w-full pl-10 pr-10 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all font-mono ${
                   confirmPassword.length > 0 && !isMatching
                     ? 'border-rose-400 focus:ring-rose-400/20'
                     : confirmPassword.length > 0 && isMatching
