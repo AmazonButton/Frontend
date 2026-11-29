@@ -954,6 +954,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                           <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                             Tài khoản <strong className="text-slate-800">{role === 'STORE_OWNER' ? 'Chủ Cửa Hàng / Đại Lý' : 'Khách Hàng'}</strong> đã sẵn sàng hoạt động trên hệ sinh thái Smart Order IoT.
                           </p>
+                          <div className="flex items-center justify-center gap-1.5 text-xs text-sky-700 bg-sky-50 border border-sky-200/60 rounded-xl px-3 py-2 mt-2">
+                            <Mail className="w-3.5 h-3.5 shrink-0 text-sky-600" />
+                            <span>Email xác nhận đăng ký tài khoản đã được gửi đến <strong className="font-semibold text-sky-900">{registeredEmail}</strong></span>
+                          </div>
                         </div>
 
                         {/* Identity Card */}
