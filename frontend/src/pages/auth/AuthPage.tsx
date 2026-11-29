@@ -196,9 +196,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
-  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string>(() => {
-    try { return sessionStorage.getItem('sob_pending_verify_email') || ''; } catch { return ''; }
-  });
   const [isEnteringDashboard, setIsEnteringDashboard] = useState(false);
 
   const usernameTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -461,10 +458,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       if (res.data?.success || res.status === 201) {
         const regEmailNorm = registerEmail.trim().toLowerCase();
         setRegisteredEmail(regEmailNorm);
-        try {
-          sessionStorage.setItem('sob_pending_verify_email', regEmailNorm);
-          setPendingVerifyEmail(regEmailNorm);
-        } catch {}
+        try { sessionStorage.removeItem('sob_pending_verify_email'); } catch {}
         setRegisteredData(res.data);
 
         // Pre-fill login credentials
@@ -1101,39 +1095,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             <span>Khách Hàng</span>
                           </button>
                         </div>
-
-                        {/* Pending OTP Verification Recovery Banner (1.2) */}
-                        {pendingVerifyEmail && (
-                          <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs space-y-2">
-                            <div className="flex items-start gap-2">
-                              <Mail className="w-4 h-4 shrink-0 mt-0.5 text-[#0284c7]" />
-                              <div>
-                                <p className="font-semibold">Bạn đang có email chờ xác minh OTP</p>
-                                <p className="text-[11px] text-sky-700 mt-0.5">
-                                  Email <span className="font-mono font-semibold">{pendingVerifyEmail}</span> đã được gửi mã xác thực trước đó.
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap gap-2 pl-6">
-                              <Link
-                                to={`/verify-email?email=${encodeURIComponent(pendingVerifyEmail)}`}
-                                className="px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-semibold text-[11px] transition-colors"
-                              >
-                                Tiếp tục nhập mã OTP
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  try { sessionStorage.removeItem('sob_pending_verify_email'); } catch {}
-                                  setPendingVerifyEmail('');
-                                }}
-                                className="px-3 py-1.5 rounded-lg bg-white border border-sky-200 hover:bg-sky-100 text-sky-800 font-medium text-[11px] transition-colors cursor-pointer"
-                              >
-                                Đăng ký bằng email khác
-                              </button>
-                            </div>
-                          </div>
-                        )}
 
                         {/* Error Alert */}
                         {registerError && (
