@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import {
@@ -15,6 +15,7 @@ import {
   X,
   Lock,
   ShieldCheck,
+  RotateCcw,
 } from 'lucide-react';
 
 export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?: string }> = ({
@@ -22,9 +23,9 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
   initialEmail = '',
 }) => {
   const navigate = useNavigate();
-  const [step, setStep] = useState<'EMAIL' | 'OTP_RESET' | 'SUCCESS'>('EMAIL');
+  const [step, setStep] = useState<'EMAIL' | 'VERIFY_OTP' | 'NEW_PASSWORD' | 'SUCCESS'>('EMAIL');
   const [email, setEmail] = useState(initialEmail);
-  const [otpCode, setOtpCode] = useState('');
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -36,6 +37,8 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
   const hasMinLen = newPassword.length >= 8;
   const hasUpper = /[A-Z]/.test(newPassword);
   const hasLower = /[a-z]/.test(newPassword);
@@ -44,12 +47,80 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
   const isPasswordValid = hasMinLen && hasUpper && hasLower && hasNumber && hasSpecial;
   const isMatching = newPassword.length > 0 && newPassword === confirmPassword;
 
+  // Countdown timer for resend OTP
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setInterval(() => setCooldown((prev) => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  // Focus first OTP box when entering VERIFY_OTP step
+  useEffect(() => {
+    if (step === 'VERIFY_OTP') {
+      const timer = setTimeout(() => {
+        inputRefs.current[0]?.focus();
+      }, 80);
+      return () => clearTimeout(timer);
+    }
+  }, [step]);
+
+  // Handle digit input in 6 individual boxes
+  const handleDigitChange = (index: number, val: string) => {
+    const numeric = val.replace(/\D/g, '');
+    if (!numeric) {
+      const next = [...otpDigits];
+      next[index] = '';
+      setOtpDigits(next);
+      return;
+    }
+
+    if (numeric.length > 1) {
+      // Multi-digit paste or fast typing
+      const next = [...otpDigits];
+      for (let i = 0; i < numeric.length && index + i < 6; i++) {
+        next[index + i] = numeric[i];
+      }
+      setOtpDigits(next);
+      const targetIndex = Math.min(index + numeric.length, 5);
+      inputRefs.current[targetIndex]?.focus();
+      return;
+    }
+
+    const next = [...otpDigits];
+    next[index] = numeric[0];
+    setOtpDigits(next);
+
+    if (index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace') {
+      if (!otpDigits[index] && index > 0) {
+        inputRefs.current[index - 1]?.focus();
+      }
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasteData = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasteData) return;
+    const next = [...otpDigits];
+    for (let i = 0; i < pasteData.length; i++) {
+      next[i] = pasteData[i];
+    }
+    setOtpDigits(next);
+    const targetIndex = Math.min(pasteData.length, 5);
+    inputRefs.current[targetIndex]?.focus();
+  };
+
+  // Step 1: Send OTP to email
   const handleRequestOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (loading) return;
@@ -72,8 +143,9 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
         res.data?.message ||
           'Nếu email tồn tại trong hệ thống, mã OTP 6 chữ số đã được gửi tới hòm thư của bạn (hiệu lực 15 phút).'
       );
-      setStep('OTP_RESET');
+      setStep('VERIFY_OTP');
       setCooldown(60);
+      setOtpDigits(['', '', '', '', '', '']);
     } catch (err: any) {
       const msg = err?.response?.data?.message;
       setError(Array.isArray(msg) ? msg.join('. ') : msg || 'Không thể gửi yêu cầu khôi phục. Vui lòng thử lại sau.');
@@ -82,14 +154,57 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
     }
   };
 
+  // Step 2: Verify OTP
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+    setError(null);
+
+    const fullOtp = otpDigits.join('').trim();
+    if (fullOtp.length !== 6) {
+      setError('Vui lòng nhập đủ 6 chữ số mã OTP.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.post('/auth/verify-reset-otp', {
+        email: email.trim().toLowerCase(),
+        token: fullOtp,
+      });
+
+      if (res.data?.success !== false) {
+        setStep('NEW_PASSWORD');
+        setError(null);
+        setInfoMessage('Mã OTP chính xác. Vui lòng thiết lập mật khẩu mới.');
+      } else {
+        setError(res.data?.message || 'Mã OTP không đúng. Vui lòng kiểm tra lại.');
+      }
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.response?.data?.errors?.[0];
+      if (
+        err?.response?.status === 400 ||
+        (typeof msg === 'string' && (msg.toLowerCase().includes('otp') || msg.toLowerCase().includes('mã')))
+      ) {
+        setError('Mã OTP không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại.');
+      } else {
+        setError(typeof msg === 'string' ? msg : 'Mã OTP không đúng. Vui lòng thử lại.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Step 3: Set new password
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
     setError(null);
 
-    const trimmedToken = otpCode.trim();
-    if (!trimmedToken) {
-      setError('Vui lòng nhập mã OTP 6 chữ số đã gửi về email.');
+    const fullOtp = otpDigits.join('').trim();
+    if (fullOtp.length !== 6) {
+      setError('Thiếu mã OTP xác thực. Vui lòng quay lại bước nhập OTP.');
+      setStep('VERIFY_OTP');
       return;
     }
     if (!isPasswordValid) {
@@ -105,14 +220,15 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
     try {
       const res = await api.post('/auth/reset-password', {
         email: email.trim().toLowerCase(),
-        token: trimmedToken,
+        token: fullOtp,
         newPassword,
       });
       if (res.data?.success) {
         setStep('SUCCESS');
-        setOtpCode('');
+        setOtpDigits(['', '', '', '', '', '']);
         setNewPassword('');
         setConfirmPassword('');
+        setError(null);
       } else {
         throw new Error(res.data?.message || 'Không thể đặt lại mật khẩu.');
       }
@@ -121,7 +237,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
       setError(
         Array.isArray(msg)
           ? msg.join('. ')
-          : msg || 'Mã OTP không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại.'
+          : msg || 'Không thể cập nhật mật khẩu. Vui lòng thử lại sau.'
       );
     } finally {
       setLoading(false);
@@ -129,7 +245,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
   };
 
   return (
-    <div className="w-full max-w-md bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl shadow-slate-200/50 dark:shadow-black/60 relative z-10 transition-all">
+    <div className="w-full max-w-md bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/50 dark:shadow-black/60 relative z-10 transition-all">
       {onClose && (
         <button
           type="button"
@@ -141,37 +257,53 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
         </button>
       )}
 
-      <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4 shadow-sm">
-        {step === 'SUCCESS' ? <ShieldCheck className="w-7 h-7 text-emerald-500" /> : <KeyRound className="w-7 h-7" />}
+      {/* Header Icon */}
+      <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4 shadow-xs">
+        {step === 'SUCCESS' ? (
+          <ShieldCheck className="w-7 h-7 text-emerald-500" />
+        ) : step === 'NEW_PASSWORD' ? (
+          <Lock className="w-7 h-7" />
+        ) : step === 'VERIFY_OTP' ? (
+          <KeyRound className="w-7 h-7" />
+        ) : (
+          <Mail className="w-7 h-7" />
+        )}
       </div>
 
-      <div className="text-center mb-6">
-        <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+      {/* Header Title & Subtitle */}
+      <div className="text-center mb-5">
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
           {step === 'SUCCESS'
             ? 'Đặt Lại Mật Khẩu Thành Công'
-            : step === 'OTP_RESET'
-            ? 'Nhập Mã OTP & Mật Khẩu Mới'
+            : step === 'NEW_PASSWORD'
+            ? 'Thiết Lập Mật Khẩu Mới'
+            : step === 'VERIFY_OTP'
+            ? 'Xác Thực Mã OTP'
             : 'Quên Mật Khẩu'}
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed px-2">
           {step === 'SUCCESS'
-            ? 'Mật khẩu mới đã được cập nhật vào hệ thống. Bạn có thể đăng nhập ngay.'
-            : step === 'OTP_RESET'
-            ? `Nhập mã OTP 6 chữ số gửi tới ${email.trim().toLowerCase()} và thiết lập mật khẩu mới`
-            : 'Nhập email đã đăng ký để nhận mã OTP 6 chữ số khôi phục mật khẩu'}
+            ? 'Mật khẩu mới đã được cập nhật an toàn vào hệ thống. Bạn có thể đăng nhập ngay.'
+            : step === 'NEW_PASSWORD'
+            ? `Mã OTP hợp lệ! Vui lòng tạo mật khẩu mới an toàn cho tài khoản ${email.trim().toLowerCase()}`
+            : step === 'VERIFY_OTP'
+            ? `Nhập mã OTP 6 chữ số gửi tới ${email.trim().toLowerCase()} để tiếp tục`
+            : 'Nhập địa chỉ email đã đăng ký để nhận mã OTP 6 chữ số khôi phục an toàn'}
         </p>
       </div>
 
+      {/* Error Alert */}
       {error && (
         <div
           role="alert"
-          className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5 animate-in fade-in"
+          className="mb-4 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5 animate-in fade-in"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-          <span className="font-medium">{error}</span>
+          <span className="font-medium leading-relaxed">{error}</span>
         </div>
       )}
 
+      {/* SUCCESS STEP */}
       {step === 'SUCCESS' ? (
         <div className="space-y-5 animate-in fade-in zoom-in-95 duration-200">
           <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-start gap-3">
@@ -179,7 +311,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
             <div className="space-y-1">
               <span className="font-bold block">Cập nhật mật khẩu thành công!</span>
               <p className="text-[11px] leading-relaxed opacity-90">
-                Vui lòng đăng nhập lại bằng mật khẩu mới (mật khẩu cũ đã hết hiệu lực).
+                Toàn bộ phiên đăng nhập cũ đã được vô hiệu hóa. Vui lòng đăng nhập lại bằng mật khẩu mới.
               </p>
             </div>
           </div>
@@ -190,38 +322,110 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
               if (onClose) onClose();
               else navigate('/login', { replace: true });
             }}
-            className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs text-center shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs text-center shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Đăng nhập bằng mật khẩu mới</span>
           </button>
         </div>
-      ) : step === 'OTP_RESET' ? (
-        <form onSubmit={handleResetPassword} className="space-y-4" noValidate>
+      ) : step === 'VERIFY_OTP' ? (
+        /* STEP 2: VERIFY OTP WITH 6 INDIVIDUAL BOXES */
+        <form onSubmit={handleVerifyOtp} className="space-y-4" noValidate>
           {infoMessage && (
-            <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[11px] flex items-start gap-2.5">
+            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[11px] flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
-              <span>{infoMessage}</span>
+              <span className="leading-relaxed">{infoMessage}</span>
             </div>
           )}
 
           <div>
-            <label htmlFor="reset-otp" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Mã OTP 6 chữ số <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="reset-otp"
-              type="text"
-              inputMode="numeric"
-              required
-              autoFocus
-              maxLength={6}
-              value={otpCode}
-              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="Nhập 6 số OTP từ email"
-              className="w-full px-4 py-2.5 text-sm font-mono tracking-[0.25em] text-center rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
-            />
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Mã OTP 6 chữ số <span className="text-rose-500">*</span>
+              </label>
+              <span className="text-[11px] text-slate-400">Từng ô 1 số</span>
+            </div>
+
+            {/* 6 Individual OTP Digit Inputs */}
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2 my-2">
+              {otpDigits.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={(el) => {
+                    inputRefs.current[index] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleDigitChange(index, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(index, e)}
+                  onPaste={handlePaste}
+                  onFocus={(e) => e.target.select()}
+                  aria-label={`Số OTP thứ ${index + 1}`}
+                  className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-black font-mono rounded-xl sm:rounded-2xl border transition-all shadow-xs ${
+                    error
+                      ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 focus:ring-2 focus:ring-rose-400/30'
+                      : digit
+                      ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 focus:ring-2 focus:ring-blue-500/30'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20'
+                  } focus:outline-none`}
+                />
+              ))}
+            </div>
           </div>
+
+          <button
+            type="submit"
+            disabled={loading || otpDigits.join('').length < 6}
+            className="w-full py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>ĐANG XÁC THỰC MÃ OTP...</span>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="w-4 h-4" />
+                <span>XÁC NHẬN MÃ OTP</span>
+              </>
+            )}
+          </button>
+
+          <div className="pt-2 flex items-center justify-between text-xs">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setStep('EMAIL');
+                setError(null);
+              }}
+              className="font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+            >
+              ← Đổi email khác
+            </button>
+            <button
+              type="button"
+              disabled={cooldown > 0 || loading}
+              onClick={() => void handleRequestOtp()}
+              className="font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50 cursor-pointer flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>{cooldown > 0 ? `Gửi lại OTP (${cooldown}s)` : 'Gửi lại mã OTP'}</span>
+            </button>
+          </div>
+        </form>
+      ) : step === 'NEW_PASSWORD' ? (
+        /* STEP 3: NEW PASSWORD & CONFIRM PASSWORD */
+        <form onSubmit={handleResetPassword} className="space-y-4" noValidate>
+          {infoMessage && (
+            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[11px] flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
+              <span className="leading-relaxed">{infoMessage}</span>
+            </div>
+          )}
 
           <div>
             <label htmlFor="reset-new-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -233,6 +437,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
                 id="reset-new-password"
                 type={showNewPass ? 'text' : 'password'}
                 required
+                autoFocus
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -317,45 +522,38 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
 
           <button
             type="submit"
-            disabled={loading || otpCode.trim().length < 6 || !isPasswordValid || !isMatching}
-            className="w-full py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all cursor-pointer"
+            disabled={loading || !isPasswordValid || !isMatching}
+            className="w-full py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all cursor-pointer"
           >
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>ĐANG ĐẶT LẠI MẬT KHẨU...</span>
+                <span>ĐANG CẬP NHẬT MẬT KHẨU...</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>XÁC NHẬN ĐẶT LẠI MẬT KHẨU</span>
+                <span>XÁC NHẬN ĐỔI MẬT KHẨU</span>
               </>
             )}
           </button>
 
-          <div className="pt-1 flex items-center justify-between text-xs">
+          <div className="pt-1 text-center">
             <button
               type="button"
               disabled={loading}
               onClick={() => {
-                setStep('EMAIL');
+                setStep('VERIFY_OTP');
                 setError(null);
               }}
-              className="font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
             >
-              ← Đổi email khác
-            </button>
-            <button
-              type="button"
-              disabled={cooldown > 0 || loading}
-              onClick={() => void handleRequestOtp()}
-              className="font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50 cursor-pointer"
-            >
-              {cooldown > 0 ? `Gửi lại OTP (${cooldown}s)` : 'Gửi lại mã OTP'}
+              ← Quay lại nhập mã OTP
             </button>
           </div>
         </form>
       ) : (
+        /* STEP 1: ENTER EMAIL */
         <form onSubmit={handleRequestOtp} className="space-y-4" noValidate>
           <div>
             <label htmlFor="email" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
