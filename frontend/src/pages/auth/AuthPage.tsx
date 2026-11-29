@@ -455,7 +455,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         phone: phone.trim(),
         role,
         storeName: role === 'STORE_OWNER' ? storeName.trim() : undefined,
-        address: address.trim(),
+        address: role === 'STORE_OWNER' ? address.trim() || undefined : undefined,
       });
 
       if (res.data?.success || res.status === 201) {
@@ -1305,25 +1305,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             </div>
                           </div>
 
-                          {/* Address */}
-                          <div>
-                            <label htmlFor="regAddress" className="block text-xs font-semibold text-slate-700 mb-1">
-                              {role === 'STORE_OWNER' ? 'Địa Chỉ Cửa Hàng / Kho Bãi' : 'Địa Chỉ Giao Hàng'}
-                            </label>
-                            <div className="relative">
-                              <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              <input
-                                type="text"
-                                id="regAddress"
-                                name="address"
-                                required
-                                value={address}
-                                onChange={(e) => setAddress(e.target.value)}
-                                placeholder="VD: 142 Nguyễn Thị Minh Khai, Quận 1, TP.HCM"
-                                className={`${cardInputClasses} pl-10 pr-3.5`}
-                              />
+                          {/* Address (Chỉ hiển thị cho Chủ Cửa Hàng; Khách Hàng chọn địa chỉ trong Hồ Sơ / Đặt Hàng) */}
+                          {role === 'STORE_OWNER' && (
+                            <div>
+                              <label htmlFor="regAddress" className="block text-xs font-semibold text-slate-700 mb-1">
+                                Địa Chỉ Cửa Hàng / Kho Bãi
+                              </label>
+                              <div className="relative">
+                                <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  id="regAddress"
+                                  name="address"
+                                  required
+                                  value={address}
+                                  onChange={(e) => setAddress(e.target.value)}
+                                  placeholder="VD: 142 Nguyễn Thị Minh Khai, Quận 1, TP.HCM"
+                                  className={`${cardInputClasses} pl-10 pr-3.5`}
+                                />
+                              </div>
                             </div>
-                          </div>
+                          )}
 
                           {/* Password & Confirm Password */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
