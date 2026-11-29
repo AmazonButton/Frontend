@@ -44,6 +44,7 @@ const StoreServicePlansPage = React.lazy(() => import('./pages/store/StoreServic
 const AdminPayoutsPage = React.lazy(() => import('./pages/admin/AdminPayoutsPage').then((module) => ({ default: module.AdminPayoutsPage })));
 const AdminRefundsPage = React.lazy(() => import('./pages/admin/AdminRefundsPage').then((module) => ({ default: module.AdminRefundsPage })));
 const AdminIdentityPage = React.lazy(() => import('./pages/admin/AdminIdentityPage').then((module) => ({ default: module.AdminIdentityPage })));
+const AdminOtaPage = React.lazy(() => import('./pages/admin/AdminOtaPage').then((module) => ({ default: module.AdminOtaPage })));
 const AdminRentalActivationPage = React.lazy(() => import('./pages/admin/AdminRentalActivationPanel').then(module => ({ default: module.AdminRentalActivationPage })));
 const SystemStaffWorkspace = React.lazy(() => import('./pages/system-staff/SystemStaffWorkspace').then(module => ({ default: module.SystemStaffWorkspace })));
 const DriverDeliveryPage = React.lazy(() => import('./pages/operations/DriverDeliveryPage').then(module => ({ default: module.DriverDeliveryPage })));
@@ -259,6 +260,7 @@ export const App: React.FC = () => {
             <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
             <Route path="/admin/refunds" element={<AdminRefundsPage />} />
             <Route path="/admin/identity" element={<AdminIdentityPage />} />
+            <Route path="/admin/ota" element={<AdminOtaPage />} />
             <Route path="/admin/rental-activation" element={<AdminRentalActivationPage />} />
             <Route path="/admin/profile" element={<ProfilePage />} />
           </Route>

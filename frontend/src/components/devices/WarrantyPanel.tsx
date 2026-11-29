@@ -272,19 +272,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
   const handleWarnFromAlert = async (alert: DeviceFaultAlert) => {
     setBusyId(alert.id);
     try {
-      const res = await api.post('/notifications/device-warning', {
-        deviceId: alert.deviceId,
-        faultGroup: alert.faultGroup,
-        faultCode: alert.faultCode,
-        title: `Cảnh báo thiết bị ${alert.deviceId}`,
-        message: alert.message,
-      });
-      if (res?.data?.success === false) {
-        throw new Error(res.data?.message || 'Không thể gửi cảnh báo tới thiết bị.');
-      }
-      toast.success(res?.data?.message || `Đã gửi cảnh báo tới tài khoản đang dùng nút ${alert.deviceId}.`);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể gửi cảnh báo tới thiết bị.');
+      toast.info(`Backend chưa hỗ trợ gửi cảnh báo trực tiếp cho nút ${alert.deviceId}. Hãy dùng nút Tạo phiếu bảo hành để ghi nhận.`);
     } finally {
       setBusyId(null);
     }
@@ -374,16 +362,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
     try {
       const encodedId = encodeURIComponent(ticket.deviceId);
       if (action === 'SEND_WARNING') {
-        const res = await api.post('/notifications/device-warning', {
-          deviceId: ticket.deviceId,
-          faultGroup: ticket.faultGroup,
-          faultCode: ticket.faultCode,
-          title: `Cảnh báo bảo hành nút ${ticket.deviceId}`,
-          message: `${ticket.faultLabel}: ${ticket.inspectionNote}`,
-        });
-        toast.success(
-          res?.data?.message || `Đã gửi cảnh báo tới tài khoản đang dùng nút ${ticket.deviceId}.`
-        );
+        toast.info(`Backend chưa hỗ trợ gửi cảnh báo trực tiếp tới thiết bị ${ticket.deviceId}.`);
       } else if (action === 'APPROVE_SWAP') {
         const updated = await approveSwapTicketAsync(targetId, {
           adminNote: 'Đã duyệt đổi mới 1-1 & thu hồi nút lỗi về kho.',

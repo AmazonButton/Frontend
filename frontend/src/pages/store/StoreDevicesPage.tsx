@@ -639,7 +639,15 @@ const StoreDevicesWorkspace: React.FC = () => {
 
     if (deviceResult.status === 'fulfilled' && deviceResult.value.data?.success) {
       const rawRows = Array.isArray(deviceResult.value.data.data) ? deviceResult.value.data.data : [];
-      const rows = deviceTelemetry.current.merge<Device>(rawRows.map((raw: any) => assertDeviceScope(raw, user)));
+      const rows = deviceTelemetry.current.merge<Device>(
+        rawRows.flatMap((raw: any) => {
+          try {
+            return [assertDeviceScope(raw, user)];
+          } catch {
+            return [];
+          }
+        })
+      );
       setDevices(rows);
       setDevicesReady(true);
       try { saveDeviceCache(sessionStorage, user, rows); } catch {}

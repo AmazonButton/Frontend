@@ -587,13 +587,8 @@ export const CustomerOrdersPage: React.FC = () => {
       const storeId = order.storeId || (order as any).store?.id;
       let liveProducts: any[] = [];
       if (storeId) {
-        try {
-          const res = await api.get(`/storefront/stores/${storeId}/products`);
-          liveProducts = res.data?.data ?? res.data ?? [];
-        } catch {
-          const catRes = await api.get('/products/storefront/catalog', { params: { storeId } });
-          liveProducts = catRes.data?.data ?? catRes.data ?? [];
-        }
+        const catRes = await api.get('/products/storefront/catalog', { params: { storeId } });
+        liveProducts = catRes.data?.data ?? catRes.data ?? [];
       }
       if (Array.isArray(liveProducts) && liveProducts.length > 0) {
         const byId = new Map(liveProducts.map((p: any) => [String(p.id || p.productId), p]));
