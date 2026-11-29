@@ -12,6 +12,7 @@ const AdminLiveAnalytics = React.lazy(() => import('./AdminLiveData').then(modul
 const AdminLiveDevices = React.lazy(() => import('./AdminLiveData').then(module => ({ default: module.AdminLiveDevices })));
 import { WarrantyPanel } from '../../components/devices/WarrantyPanel';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
+import { AdminOtaPage } from './AdminOtaPage';
 
 const modalBackdropVariants: Variants = {
   hidden: { opacity: 0 },
@@ -332,6 +333,7 @@ export const AdminDashboard: React.FC = () => {
       ? section as any
       : 'OVERVIEW';
   });
+  const [warrantySubTab, setWarrantySubTab] = useState<'WARRANTY' | 'OTA'>('WARRANTY');
 
   useEffect(() => {
     const section = searchParams.get('section');
@@ -1626,13 +1628,41 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {activeTab === 'WARRANTY' && (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs">
-          <WarrantyPanel
-            mode="admin"
-            devices={allDevices}
-            stores={allStores}
-            onRefreshDevices={fetchAdminData}
-          />
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
+          <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+            <button
+              type="button"
+              onClick={() => setWarrantySubTab('WARRANTY')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                warrantySubTab === 'WARRANTY'
+                  ? 'bg-[#0E6BA8] text-white'
+                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+              }`}
+            >
+              Bảo hành thiết bị
+            </button>
+            <button
+              type="button"
+              onClick={() => setWarrantySubTab('OTA')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                warrantySubTab === 'OTA'
+                  ? 'bg-[#0E6BA8] text-white'
+                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+              }`}
+            >
+              Cập nhật Firmware OTA
+            </button>
+          </div>
+          {warrantySubTab === 'WARRANTY' ? (
+            <WarrantyPanel
+              mode="admin"
+              devices={allDevices}
+              stores={allStores}
+              onRefreshDevices={fetchAdminData}
+            />
+          ) : (
+            <AdminOtaPage />
+          )}
         </div>
       )}
 

@@ -160,7 +160,7 @@ export const rentalsService = {
    * Khách hàng thanh toán và ghi nhận hợp đồng thuê
    */
   async payRental(id: string | number, paymentMethod: string = 'PAYOS'): Promise<any> {
-    const response = await api.post(`/rentals/${id}/pay`, { paymentMethod });
+    const response = await api.post(`/rentals/${id}/payment-requests`, { paymentMethod });
     if (response.data?.success !== true) throw new Error(response.data?.message || 'Hệ thống chưa xác nhận thanh toán hợp đồng.');
     const latest = await api.get('/rentals/my-rentals');
     const contract = Array.isArray(latest.data?.data) ? latest.data.data.find((item: any) => String(item.rentalId || item.id) === String(id)) : null;
