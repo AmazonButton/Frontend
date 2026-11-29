@@ -19,11 +19,16 @@ export function asItems(value) {
 }
 export const withdrawalId = item => String(item?.withdrawalId ?? item?.id ?? '');
 export function payoutDestination(item) {
-  return { toBin: String(item?.wallet?.bankBin || item?.bankCode || ''), toAccountNumber: String(item?.wallet?.bankAccount || item?.bankAccountNumber || '') };
+  return {
+    toBin: String(item?.bankBinSnapshot || item?.wallet?.bankBin || item?.bankCode || ''),
+    toAccountNumber: String(item?.bankAccountMasked || item?.bankAccountNumber || item?.wallet?.bankAccount || '')
+  };
 }
 export function canPayout(item) {
   const destination = payoutDestination(item);
-  return item?.status === 'PENDING' && /^\d+$/.test(withdrawalId(item)) && Number.isSafeInteger(Number(item?.amount)) && Number(item.amount) >= 1000 && /^\d{6}$/.test(destination.toBin) && /^\d{4,30}$/.test(destination.toAccountNumber) && !!(item.providerReferenceId || item.withdrawalCode);
+  const hasBin = /^\d{6}$/.test(destination.toBin) || !!destination.toBin;
+  const hasAccount = !!(item?.bankAccountEncrypted || destination.toAccountNumber);
+  return item?.status === 'PENDING' && /^\d+$/.test(withdrawalId(item)) && Number.isSafeInteger(Number(item?.amount)) && Number(item.amount) >= 1000 && hasBin && hasAccount && !!(item.providerReferenceId || item.withdrawalCode);
 }
 export function prepareWithdrawalBatch(items) {
   if (!items.length) throw new Error('Chọn ít nhất một yêu cầu rút tiền.');

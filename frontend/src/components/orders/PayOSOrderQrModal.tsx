@@ -71,6 +71,19 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
 
   const displayOrderCode = orderNumber || (orderId ? `DH${orderId}` : '---');
 
+  // Lưu cache mã QR theo paymentLinkId để luồng Thanh toán lại hiển thị lại đúng mã QR
+  useEffect(() => {
+    if (!isOpen || !qrCode || !paymentLinkId || !Number.isFinite(amount) || amount <= 0) return;
+    try {
+      localStorage.setItem(
+        `sob_payos_qr:${paymentLinkId}`,
+        JSON.stringify({ qrCode, amount, savedAt: Date.now() })
+      );
+    } catch {
+      // Ignored when storage is unavailable
+    }
+  }, [isOpen, qrCode, paymentLinkId, amount]);
+
   // Đếm ngược 15 phút
   useEffect(() => {
     if (!isOpen || isPaid) return;
@@ -305,6 +318,23 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
                         level="M"
                         includeMargin={false}
                       />
+                    ) : checkoutUrl ? (
+                      <div className="w-[210px] h-[210px] flex flex-col items-center justify-center text-center px-3 space-y-3">
+                        <QrCode className="w-10 h-10 text-[#0E6BA8]" />
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          Mã QR hiển thị trực tiếp trên cổng PayOS cho số tiền{' '}
+                          <strong className="text-[#0E6BA8]">{formatMoney(amount)}</strong>.
+                        </p>
+                        <a
+                          href={checkoutUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#0B5586] transition"
+                        >
+                          <span>Mở mã QR PayOS</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
                     ) : (
                       <div className="w-[210px] h-[210px] flex flex-col items-center justify-center text-slate-400 text-xs">
                         <Loader2 className="w-8 h-8 animate-spin text-[#0E6BA8] mb-2" />

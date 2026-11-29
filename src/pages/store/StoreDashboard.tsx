@@ -209,19 +209,44 @@ export const StoreDashboard: React.FC = () => {
     [orders, inspectedOrderId]
   );
 
+  const handleCloseDetail = () => {
+    setInspectedOrderId(null);
+    setOpenedStatusSnapshot(null);
+    if (searchParams.has('id')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('id');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
   useEffect(() => {
     const deepId = searchParams.get('id');
-    if (!deepId || !ordersReady) return;
-    if (inspectedOrder) {
+    if (!deepId) {
+      handledDeepOrderRef.current = null;
+      return;
+    }
+    if (!ordersReady) return;
+    if (handledDeepOrderRef.current === deepId) return;
+
+    const matched = orders.find(
+      (o) => String(o.id) === String(deepId) || String(o.orderNumber) === String(deepId)
+    );
+
+    handledDeepOrderRef.current = deepId;
+
+    if (matched) {
+      setInspectedOrderId(String(matched.id));
       if (openedStatusSnapshot === null) {
-        setOpenedStatusSnapshot(String(inspectedOrder.orderStatus || inspectedOrder.status || ''));
+        setOpenedStatusSnapshot(String(matched.orderStatus || matched.status || ''));
       }
-    } else if (handledDeepOrderRef.current !== deepId) {
-      handledDeepOrderRef.current = deepId;
+    } else {
       toast.warning(`Không tìm thấy đơn hàng #${deepId} hoặc đơn thuộc cửa hàng khác.`);
       setInspectedOrderId(null);
+      const next = new URLSearchParams(searchParams);
+      next.delete('id');
+      setSearchParams(next, { replace: true });
     }
-  }, [searchParams, ordersReady, inspectedOrder, openedStatusSnapshot]);
+  }, [searchParams, ordersReady, orders, openedStatusSnapshot, setSearchParams]);
   const tableTopRef = useRef<HTMLDivElement>(null);
 
   // Inventory state with exact number input & image upload
@@ -1527,7 +1552,9 @@ export const StoreDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              setInspectedOrderId(String(order.id));
+                              const targetId = String(order.id);
+                              handledDeepOrderRef.current = targetId;
+                              setInspectedOrderId(targetId);
                               setOpenedStatusSnapshot(String(order.orderStatus || order.status || ''));
                             }}
                             className="mt-1.5 ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:text-[#206588] hover:underline cursor-pointer"
@@ -2140,10 +2167,7 @@ export const StoreDashboard: React.FC = () => {
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
-              onClick={() => {
-                setInspectedOrderId(null);
-                setOpenedStatusSnapshot(null);
-              }}
+              onClick={handleCloseDetail}
               className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             />
             <div className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4">
@@ -2158,10 +2182,7 @@ export const StoreDashboard: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setInspectedOrderId(null);
-                    setOpenedStatusSnapshot(null);
-                  }}
+                  onClick={handleCloseDetail}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
                 >
                   <X className="w-4 h-4" />
@@ -2217,10 +2238,7 @@ export const StoreDashboard: React.FC = () => {
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
                 <button
                   type="button"
-                  onClick={() => {
-                    setInspectedOrderId(null);
-                    setOpenedStatusSnapshot(null);
-                  }}
+                  onClick={handleCloseDetail}
                   className="rounded-lg border border-slate-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-300"
                 >
                   Đóng
@@ -2233,8 +2251,7 @@ export const StoreDashboard: React.FC = () => {
                       const targetNext = nextAction.next;
                       await handleUpdateStatus(inspectedOrder.id, targetNext);
                       if (targetNext === 'DELIVERED') {
-                        setInspectedOrderId(null);
-                        setOpenedStatusSnapshot(null);
+                        handleCloseDetail();
                       } else {
                         setOpenedStatusSnapshot(targetNext);
                       }

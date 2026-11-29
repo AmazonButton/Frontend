@@ -5,7 +5,7 @@ import { subscribeCatalogChanges } from '../../services/catalog-sync';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Banknote, CheckCircle2, Lock, MapPin, Minus, PackageCheck, Plus, QrCode, RefreshCw, Search, ShoppingBag, ShoppingCart, Store, Trash2, Truck, X } from 'lucide-react';
+import { ArrowRight, Banknote, CheckCircle2, Lock, MapPin, Minus, PackageCheck, Plus, RefreshCw, Search, ShoppingBag, ShoppingCart, Store, Trash2, Truck, X } from 'lucide-react';
 import { api, apiSessionMarker, isTokenExpired } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { toast } from '../../context/ToastContext';
@@ -105,7 +105,6 @@ export const ShopPage: React.FC = () => {
     deliveryAddress: '',
     paymentMethod: isCustomerLoggedIn ? 'PAYOS' : 'CASH_ON_DELIVERY',
   });
-  const [codPayAheadWithQr, setCodPayAheadWithQr] = useState(false);
   const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocation | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<string>('');
@@ -681,7 +680,7 @@ export const ShopPage: React.FC = () => {
       setCheckoutOpen(false);
       setCartOpen(false);
       publishOrderEvent('ORDER_CREATED', { order });
-      if (form.paymentMethod === 'PAYOS' || (form.paymentMethod === 'CASH_ON_DELIVERY' && codPayAheadWithQr && isCustomerLoggedIn)) {
+      if (form.paymentMethod === 'PAYOS') {
         // The deployed API validates this DTO strictly. Customer information is
         // already stored on the order, so only send fields required to create
         // the PayOS payment link; otherwise it rejects buyerName/buyerPhone
@@ -764,7 +763,7 @@ export const ShopPage: React.FC = () => {
         ? STORE_ORDER_BLOCKED_CODES
         : new Set(['STORE_SUBSCRIPTION_EXPIRED', 'STORE_INACTIVE', 'STORE_CUSTOMER_BLOCKED']);
 
-      if (placedOrder && (form.paymentMethod === 'PAYOS' || codPayAheadWithQr)) {
+      if (placedOrder && form.paymentMethod === 'PAYOS') {
         setReceipt(placedOrder);
         setNotice(
           form.paymentMethod === 'PAYOS'
@@ -1629,7 +1628,7 @@ export const ShopPage: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <b className="block text-sm text-slate-900">Tiền mặt khi nhận hàng (COD)</b>
                     </div>
-                    <small className="text-slate-500">Thanh toán khi nhận hàng hoặc quét VietQR trả trước</small>
+                    <small className="text-slate-500">Thanh toán tiền mặt khi nhận hàng</small>
                   </span>
                 </motion.label>
 
@@ -1642,94 +1641,10 @@ export const ShopPage: React.FC = () => {
                       transition={{ duration: 0.24, ease: 'easeOut' }}
                       className="overflow-hidden border-t border-slate-200/60 bg-slate-50/70 p-3 pt-2.5 rounded-b-xl space-y-2.5"
                     >
-                      <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-                        <span>Hình thức thanh toán:</span>
-                      </div>
-
-                      <div className="relative grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setCodPayAheadWithQr(false)}
-                          className={`relative flex items-center justify-center py-2 font-medium transition-colors duration-200 cursor-pointer ${
-                            !codPayAheadWithQr
-                              ? 'text-[#287DA8] font-bold'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {!codPayAheadWithQr && (
-                            <motion.div
-                              layoutId="codTabIndicator"
-                              className="absolute inset-0 rounded-lg bg-white shadow-xs"
-                              transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                            />
-                          )}
-                          <span className="relative z-10 flex items-center justify-center gap-1.5">
-                            <Banknote size={15} />
-                            <span>Tiền mặt lúc nhận</span>
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!isCustomerLoggedIn) {
-                              toast.info('Vui lòng đăng nhập để tạo mã QR thanh toán trước.');
-                            }
-                            setCodPayAheadWithQr(true);
-                          }}
-                          className={`relative flex items-center justify-center py-2 font-medium transition-colors duration-200 cursor-pointer ${
-                            codPayAheadWithQr
-                              ? 'text-[#287DA8] font-bold'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {codPayAheadWithQr && (
-                            <motion.div
-                              layoutId="codTabIndicator"
-                              className="absolute inset-0 rounded-lg bg-white shadow-xs"
-                              transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                            />
-                          )}
-                          <span className="relative z-10 flex items-center justify-center gap-1.5">
-                            <QrCode size={15} />
-                            <span>Quét mã VietQR</span>
-                          </span>
-                        </button>
-                      </div>
-
-                      <AnimatePresence mode="wait">
-                        {codPayAheadWithQr ? (
-                          <motion.div
-                            key="qr-guide"
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.2 }}
-                            className="flex items-start gap-2.5 rounded-xl bg-sky-50/90 p-2.5 text-[11.5px] text-sky-950 border border-sky-200/80"
-                          >
-                            <QrCode size={16} className="text-[#287DA8] shrink-0 mt-0.5" />
-                            <div className="space-y-0.5">
-                              <p className="font-semibold text-slate-900">Mã VietQR sẽ hiển thị ngay khi xác nhận đơn</p>
-                              <p className="text-slate-600 leading-relaxed text-[11px]">
-                                Quét chuyển khoản trước để shipper giao không cần thu tiền. Nếu chưa kịp chuyển, đơn hàng vẫn được lưu dạng COD để bạn trả tiền mặt khi nhận.
-                              </p>
-                            </div>
-                          </motion.div>
-                        ) : (
-                          <motion.div
-                            key="cash-guide"
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.2 }}
-                            className="flex items-center gap-2 rounded-xl bg-white p-2.5 text-[11.5px] text-slate-600 border border-slate-200/70"
-                          >
-                            <Banknote size={15} className="text-slate-400 shrink-0" />
-                            <span>Vui lòng chuẩn bị tiền mặt thanh toán cho shipper khi nhận hàng.</span>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
+                      <div className="flex items-center gap-2 rounded-xl bg-white p-2.5 text-[11.5px] text-slate-600 border border-slate-200/70">
+                        <Banknote size={15} className="text-slate-400 shrink-0" />
+                        <span>Vui lòng chuẩn bị tiền mặt thanh toán cho shipper khi nhận hàng.</span>
+                      </div>                    </motion.div>
                   )}
                 </AnimatePresence>
               </div>
@@ -1762,16 +1677,10 @@ export const ShopPage: React.FC = () => {
               ) : busy ? (
                 form.paymentMethod === 'PAYOS'
                   ? 'Đang chuyển đến PayOS...'
-                  : codPayAheadWithQr
-                    ? 'Đang đặt hàng & tạo mã QR...'
-                    : 'Đang đặt hàng...'
+                  : 'Đang đặt hàng...'
               ) : form.paymentMethod === 'PAYOS' ? (
                 'Thanh toán PayOS'
-              ) : codPayAheadWithQr ? (
-                <>
-                  <QrCode size={16} />
-                  Xác nhận đặt hàng & Quét mã QR
-                </>
+
               ) : (
                 'Xác nhận đặt hàng'
               )}
@@ -2003,19 +1912,43 @@ export const ShopPage: React.FC = () => {
             toast.info('Đang tạo mã QR PayOS...');
             const res = await api.post('/payments/payos/create-link', { orderId: oId });
             const data = res.data?.data || res.data;
-            if (data?.checkoutUrl || data?.qrCode) {
-              setPayosModalData({
-                orderId: oId,
-                orderNumber: String(data.orderCode || oCode),
-                amount: Number(data.amount || oAmount),
-                qrCode: data.qrCode,
-                checkoutUrl: data.checkoutUrl,
-                paymentLinkId: data.paymentLinkId,
-                order: orderToPay,
-              });
+            let payosAmount = Number(data?.amount);
+            const checkoutUrl = typeof data?.checkoutUrl === 'string' ? data.checkoutUrl.trim() : '';
+            let qrCode = typeof data?.qrCode === 'string' ? data.qrCode.trim() : '';
+            const paymentLinkId = data?.paymentLinkId;
+            if (!Number.isSafeInteger(oAmount) || oAmount <= 0) {
+              throw new Error('Đơn hàng chưa có tổng tiền hợp lệ.');
             }
+            // Reused pending links can omit qrCode in create-link. Fetch the
+            // PayOS request details by link ID so the modal receives the QR
+            // payload belonging to this exact payment request.
+            if (!qrCode && paymentLinkId) {
+              const detailsResponse = await api.get(`/payments/payos/payment-requests/${encodeURIComponent(paymentLinkId)}`);
+              const details = detailsResponse.data?.data?.data || detailsResponse.data?.data || detailsResponse.data;
+              const detailsAmount = Number(details?.amount);
+              const detailsQrCode = typeof details?.qrCode === 'string' ? details.qrCode.trim() : '';
+              if (Number.isFinite(detailsAmount)) payosAmount = detailsAmount;
+              if (detailsQrCode) qrCode = detailsQrCode;
+            }
+            if (payosAmount !== oAmount) {
+              throw new Error(`Số tiền PayOS (${Number.isFinite(payosAmount) ? payosAmount.toLocaleString('vi-VN') : 'không xác định'} ₫) không khớp tổng tiền đơn hàng (${oAmount.toLocaleString('vi-VN')} ₫).`);
+            }
+            if (!qrCode) {
+              throw new Error(checkoutUrl
+                ? 'PayOS chưa trả về dữ liệu QR cho liên kết này. Hãy mở liên kết PayOS để hoàn tất thanh toán.'
+                : 'PayOS chưa trả về mã QR hoặc liên kết thanh toán.');
+            }
+            setPayosModalData({
+              orderId: oId,
+              orderNumber: String(data?.orderCode || oCode),
+              amount: payosAmount,
+              qrCode,
+              checkoutUrl: checkoutUrl || undefined,
+              paymentLinkId,
+              order: orderToPay,
+            });
           } catch (err: any) {
-            toast.error(err.response?.data?.message || 'Không thể mở mã QR PayOS lúc này.');
+            toast.error(err.response?.data?.message || err.message || 'Không thể mở mã QR PayOS lúc này.');
           }
         }}
       />

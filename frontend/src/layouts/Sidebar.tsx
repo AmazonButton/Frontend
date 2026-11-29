@@ -19,6 +19,7 @@ import {
   Store,
   UserRound,
   Users,
+  Wallet,
   Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -54,6 +55,8 @@ const customerLinks: NavigationItem[] = [
 
 const adminLinks: NavigationItem[] = [
   { to: '/admin/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
+  { to: '/admin/payouts', label: 'Chi trả ví cửa hàng', icon: Wallet },
+  { to: '/admin/refunds', label: 'Đối soát & Hoàn tiền', icon: RotateCcw },
   { to: '/admin/dashboard?section=STORES', label: 'Cửa hàng', icon: Store },
   { to: '/admin/dashboard?section=RENTALS', label: 'Gói thuê nút bấm', icon: Cpu },
   { to: '/admin/dashboard?section=DEVICES', label: 'Kho nút bấm', icon: Cpu },

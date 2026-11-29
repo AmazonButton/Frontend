@@ -1025,24 +1025,77 @@ export const CustomerOrdersPage: React.FC = () => {
                                             const res = await api.post('/payments/payos/create-link', {
                                               orderId: oId,
                                             });
-                                            const data = res.data?.data || res.data;
-                                            const checkoutUrl = data?.checkoutUrl;
-                                            const qrCode = data?.qrCode;
-                                            const paymentLinkId = data?.paymentLinkId;
-                                            if (checkoutUrl || qrCode) {
-                                              setPayosModalData({
-                                                orderId: oId,
-                                                orderNumber: String(data.orderCode || oCode),
-                                                amount: Number(data.amount || oAmount),
-                                                qrCode,
-                                                checkoutUrl,
-                                                paymentLinkId,
-                                              });
-                                            } else {
-                                              toast.error('Không tìm thấy liên kết thanh toán.');
+                                            let data = res.data?.data || res.data;
+                                            let payosAmount = Number(data?.amount);
+                                            let qrCode = typeof data?.qrCode === 'string' ? data.qrCode.trim() : '';
+                                            let checkoutUrl = typeof data?.checkoutUrl === 'string' ? data.checkoutUrl.trim() : '';
+                                            let paymentLinkId = data?.paymentLinkId;
+
+                                            // 1. Thử lấy từ chi tiết payment-request nếu thiếu qrCode
+                                            if (!qrCode && paymentLinkId) {
+                                              try {
+                                                const detailsResponse = await api.get(`/payments/payos/payment-requests/${encodeURIComponent(String(paymentLinkId))}`);
+                                                const details = detailsResponse.data?.data?.data || detailsResponse.data?.data || detailsResponse.data;
+                                                const detailsAmount = Number(details?.amount);
+                                                if (Number.isFinite(detailsAmount)) payosAmount = detailsAmount;
+                                                if (typeof details?.qrCode === 'string') qrCode = details.qrCode.trim();
+                                              } catch {
+                                                // Bỏ qua lỗi lookup để tiếp tục các bước khôi phục QR
+                                              }
                                             }
+
+                                            // 2. Thử khôi phục từ cache localStorage theo paymentLinkId (đảm bảo đúng số tiền đơn hàng)
+                                            if (!qrCode && paymentLinkId) {
+                                              try {
+                                                const rawCached = localStorage.getItem(`sob_payos_qr:${paymentLinkId}`);
+                                                if (rawCached) {
+                                                  const cached = JSON.parse(rawCached);
+                                                  if (typeof cached?.qrCode === 'string' && cached.qrCode.trim() && Number(cached.amount) === oAmount) {
+                                                    qrCode = cached.qrCode.trim();
+                                                  }
+                                                }
+                                              } catch {
+                                                // Bỏ qua lỗi đọc cache
+                                              }
+                                            }
+
+                                            // 3. Nếu vẫn chưa có qrCode và đơn đang ở trạng thái PENDING:
+                                            // Hủy link PENDING cũ chưa có QR qua selectOrderPaymentMethod('PAYOS') và tạo lại link mới có đầy đủ mã QR
+                                            if (!qrCode && currentStatus === 'PENDING') {
+                                              try {
+                                                await paymentsService.selectOrderPaymentMethod(oId, 'PAYOS');
+                                                const freshRes = await api.post('/payments/payos/create-link', {
+                                                  orderId: oId,
+                                                });
+                                                const freshData = freshRes.data?.data || freshRes.data;
+                                                if (freshData) {
+                                                  data = freshData;
+                                                  payosAmount = Number(freshData?.amount);
+                                                  qrCode = typeof freshData?.qrCode === 'string' ? freshData.qrCode.trim() : '';
+                                                  checkoutUrl = typeof freshData?.checkoutUrl === 'string' ? freshData.checkoutUrl.trim() : checkoutUrl;
+                                                  paymentLinkId = freshData?.paymentLinkId || paymentLinkId;
+                                                }
+                                              } catch {
+                                                // Nếu không reset được link, tiếp tục với checkoutUrl nếu có
+                                              }
+                                            }
+
+                                            if (!Number.isSafeInteger(oAmount) || oAmount <= 0 || payosAmount !== oAmount) {
+                                              throw new Error(`Số tiền PayOS (${Number.isFinite(payosAmount) ? payosAmount.toLocaleString('vi-VN') : 'không xác định'} ₫) không khớp tổng tiền đơn hàng (${oAmount.toLocaleString('vi-VN')} ₫).`);
+                                            }
+                                            if (!qrCode && !checkoutUrl) {
+                                              throw new Error('PayOS chưa trả về mã QR hoặc liên kết thanh toán.');
+                                            }
+                                            setPayosModalData({
+                                              orderId: oId,
+                                              orderNumber: String(data?.orderCode || oCode),
+                                              amount: payosAmount,
+                                              qrCode: qrCode || undefined,
+                                              checkoutUrl: checkoutUrl || undefined,
+                                              paymentLinkId,
+                                            });
                                           } catch (err: any) {
-                                            toast.error(err.response?.data?.message || 'Không thể tạo liên kết thanh toán PayOS.');
+                                          toast.error(err.response?.data?.message || err.message || 'Không thể tạo liên kết thanh toán PayOS.');
                                           } finally {
                                             setIsCreatingPayosLink(null);
                                           }

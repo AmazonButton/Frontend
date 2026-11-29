@@ -236,9 +236,19 @@ export const StoreWalletWorkspace: React.FC = () => {
   const handleSyncWithdrawal = async (id: string | number) => {
     setSyncingId(id);
     try {
-      await walletService.syncWithdrawalStatus(id);
+      const res = typeof walletService.syncWithdrawalStatus === 'function'
+        ? await walletService.syncWithdrawalStatus(id, storeId || undefined)
+        : null;
       await refresh();
-      setNotice('Đã cập nhật trạng thái lệnh rút từ hệ thống.');
+      if (selectedWithdrawal === String(id)) {
+        setDetailRefresh((v) => v + 1);
+      }
+      const updatedStatus = res?.data?.status;
+      if (updatedStatus && ['COMPLETED', 'SUCCEEDED', 'SUCCESS'].includes(updatedStatus)) {
+        setNotice('🎉 Đã rút tiền thành công! Tiền đã được chuyển vào tài khoản ngân hàng của bạn.');
+      } else {
+        setNotice('Đã cập nhật trạng thái lệnh rút từ hệ thống.');
+      }
     } catch (err: any) {
       setError(
         err.response?.data?.message || 'Không thể đồng bộ trạng thái lệnh rút.'
@@ -247,6 +257,89 @@ export const StoreWalletWorkspace: React.FC = () => {
       setSyncingId(null);
     }
   };
+
+  // Auto-sync in-flight withdrawals (PROCESSING, PENDING, PENDING_RECONCILIATION)
+  // so the UI automatically detects payout completion and reloads without manual intervention
+  const isAutoSyncingRef = useRef(false);
+  useEffect(() => {
+    const inFlightIds = new Set<string | number>();
+    withdrawals.forEach((w) => {
+      if (['PROCESSING', 'PENDING', 'PENDING_RECONCILIATION'].includes(w.status)) {
+        inFlightIds.add(w.id);
+      }
+    });
+    if (withdrawalDetail && ['PROCESSING', 'PENDING', 'PENDING_RECONCILIATION'].includes(withdrawalDetail.status)) {
+      inFlightIds.add(withdrawalDetail.id);
+    }
+
+    if (inFlightIds.size === 0) return;
+
+    const scheduleTimer = typeof window !== 'undefined' && typeof window.setTimeout === 'function'
+      ? window.setTimeout
+      : typeof setTimeout === 'function'
+      ? setTimeout
+      : null;
+    const cancelTimer = typeof window !== 'undefined' && typeof window.clearTimeout === 'function'
+      ? window.clearTimeout
+      : typeof clearTimeout === 'function'
+      ? clearTimeout
+      : null;
+
+    if (!scheduleTimer) return;
+
+    let active = true;
+    let timer: any = null;
+
+    const poll = async () => {
+      if (!active || (typeof document !== 'undefined' && document.visibilityState === 'hidden') || withdrawingRef.current || isAutoSyncingRef.current) {
+        if (active && scheduleTimer) timer = scheduleTimer(poll, 3000);
+        return;
+      }
+
+      isAutoSyncingRef.current = true;
+      let hasTerminalChange = false;
+
+      try {
+        for (const id of Array.from(inFlightIds)) {
+          if (!active) break;
+          if (typeof walletService.syncWithdrawalStatus === 'function') {
+            try {
+              const res = await walletService.syncWithdrawalStatus(id, storeId || undefined);
+              const updated = res?.data;
+              if (updated?.status && !['PROCESSING', 'PENDING', 'PENDING_RECONCILIATION'].includes(updated.status)) {
+                hasTerminalChange = true;
+                if (['COMPLETED', 'SUCCEEDED', 'SUCCESS'].includes(updated.status)) {
+                  setNotice(`🎉 Đã rút tiền thành công! ${formatVND(updated.amount)} đã được chuyển vào tài khoản ngân hàng.`);
+                } else if (['FAILED', 'REJECTED', 'CANCELLED'].includes(updated.status)) {
+                  setError(`Lệnh rút #${id} không thành công: ${updated.failureReason || updated.rejectionReason || 'Đã bị từ chối và hoàn tiền về ví.'}`);
+                }
+              }
+            } catch {
+              // Ignore background polling errors so UI remains stable
+            }
+          }
+        }
+      } finally {
+        isAutoSyncingRef.current = false;
+      }
+
+      if (!active) return;
+
+      if (hasTerminalChange) {
+        await refresh(false);
+        setDetailRefresh((v) => v + 1);
+      } else if (scheduleTimer) {
+        timer = scheduleTimer(poll, 3000);
+      }
+    };
+
+    timer = scheduleTimer(poll, 1500);
+
+    return () => {
+      active = false;
+      if (timer && cancelTimer) cancelTimer(timer);
+    };
+  }, [withdrawals, withdrawalDetail, storeId, refresh]);
 
   useDashboardRefresh(() => { if (!withdrawingRef.current && !syncingId) return refresh(false); }, 'wallet:' + user?.id + ':' + user?.storeId);
   const availableBalance = wallet?.availableBalance ?? wallet?.balance;
@@ -591,7 +684,7 @@ export const StoreWalletWorkspace: React.FC = () => {
               </div>
             ) : (
               withdrawals.map((item) => {
-                const isPending = ['PENDING', 'PROCESSING'].includes(item.status);
+                const isPending = ['PENDING', 'PROCESSING', 'PENDING_RECONCILIATION'].includes(item.status);
                 const isSuccess = ['COMPLETED', 'SUCCESS', 'SUCCEEDED'].includes(item.status);
                 const isCancelled = item.status === 'CANCELLED';
 
