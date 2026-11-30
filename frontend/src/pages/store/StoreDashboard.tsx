@@ -331,6 +331,113 @@ export const StoreDashboard: React.FC = () => {
   const knownOrderIdsRef = useRef<Set<string>>(new Set());
   const hasLoadedOrdersRef = useRef(false);
 
+  const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('Cửa hàng đã hết món / nguyên liệu');
+  const [customRejectReason, setCustomRejectReason] = useState<string>('');
+  const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
+
+  const handleOpenRejectModal = (order: Order) => {
+    setRejectingOrder(order);
+    setRejectReason('Cửa hàng đã hết món / nguyên liệu');
+    setCustomRejectReason('');
+  };
+
+  const handleCloseRejectModal = () => {
+    if (isSubmittingReject) return;
+    setRejectingOrder(null);
+    setRejectReason('Cửa hàng đã hết món / nguyên liệu');
+    setCustomRejectReason('');
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectingOrder || isSubmittingReject) return;
+    const finalReason = (rejectReason === 'Lý do khác' ? customRejectReason.trim() : (customRejectReason.trim() || rejectReason.trim())) || 'Cửa hàng không thể tiếp nhận đơn hàng này';
+    if (!finalReason) {
+      toast.error('Vui lòng chọn hoặc nhập lý do từ chối đơn hàng');
+      return;
+    }
+
+    setIsSubmittingReject(true);
+    const orderId = rejectingOrder.id;
+    const orderNum = rejectingOrder.orderNumber;
+    try {
+      // Gọi API cập nhật trạng thái đơn sang 'REJECTED'
+      // LƯU Ý: Backend bật ValidationPipe forbidNonWhitelisted: true, body chỉ gửi status!
+      await api.patch(`/orders/${orderId}/status`, { status: 'REJECTED' });
+      const confirmedReason = finalReason;
+
+      try {
+        localStorage.setItem(`sob_order_rejection_reason_${orderId}`, confirmedReason);
+        if (orderNum) {
+          localStorage.setItem(`sob_order_rejection_reason_${orderNum}`, confirmedReason);
+        }
+        if ((rejectingOrder as any).orderCode) {
+          localStorage.setItem(`sob_order_rejection_reason_${(rejectingOrder as any).orderCode}`, confirmedReason);
+        }
+        const currentMap = JSON.parse(localStorage.getItem('sob_order_rejection_reasons_map') || '{}');
+        currentMap[String(orderId)] = confirmedReason;
+        if (orderNum) currentMap[String(orderNum)] = confirmedReason;
+        if ((rejectingOrder as any).orderCode) currentMap[String((rejectingOrder as any).orderCode)] = confirmedReason;
+        localStorage.setItem('sob_order_rejection_reasons_map', JSON.stringify(currentMap));
+      } catch {}
+
+      publishOrderEvent('ORDER_CANCELLED', {
+        order: {
+          ...rejectingOrder,
+          status: 'REJECTED',
+          orderStatus: 'REJECTED',
+          cancellationReason: confirmedReason,
+          cancelReason: confirmedReason,
+          failureNote: confirmedReason,
+        },
+        reason: confirmedReason,
+      });
+
+      setOrders((current) =>
+        current.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: 'REJECTED',
+                orderStatus: 'REJECTED',
+                cancellationReason: confirmedReason,
+                cancelReason: confirmedReason,
+                failureNote: confirmedReason,
+              }
+            : o
+        )
+      );
+
+      setNewOrderAlert((currentAlert: any) => {
+        if (!currentAlert) return null;
+        if (currentAlert.orderId === orderId || (currentAlert.orderNumber && String(orderNum).includes(String(currentAlert.orderNumber)))) {
+          return null;
+        }
+        return currentAlert;
+      });
+
+      if (inspectedOrder && inspectedOrder.id === orderId) {
+        handleCloseDetail();
+      }
+
+      toast.success(`Đã từ chối tiếp nhận đơn hàng #${orderNum}`);
+      setRejectingOrder(null);
+      void fetchOrders();
+    } catch (err: any) {
+      const apiMessage = err?.response?.data?.message;
+      const errorMsg = Array.isArray(apiMessage) ? apiMessage.join('. ') : apiMessage || err?.message;
+      const status = err?.response?.status;
+      if (status === 400 || status === 403 || status === 404) {
+        toast.error(errorMsg || 'Đơn hàng không còn ở trạng thái có thể từ chối. Danh sách đơn sẽ được cập nhật lại.');
+      } else {
+        toast.error(errorMsg || 'Không thể xác nhận từ chối đơn hàng lúc này. Vui lòng thử lại.');
+      }
+      void fetchOrders();
+    } finally {
+      setIsSubmittingReject(false);
+    }
+  };
+
   const triggerNewOrderAlert = (newOrder: any, normalizedEvent?: any) => {
     playOrderChime();
     const code = (newOrder as any)?.orderCode || newOrder?.orderNumber || newOrder?.id;
@@ -1471,14 +1578,24 @@ export const StoreDashboard: React.FC = () => {
                         <td className="store-orders-action-cell text-right">
                           <fieldset disabled={Boolean(pendingStatusUpdates[order.id])} aria-busy={Boolean(pendingStatusUpdates[order.id])} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60">
                           {orderStatus === 'PENDING' && (
-                            <motion.button
-                              type="button"
-                              whileTap={{ scale: 0.96 }}
-                              onClick={() => handleUpdateStatus(order.id, 'CONFIRMED')}
-                              className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
-                            >
-                              Tiếp nhận
-                            </motion.button>
+                            <div className="flex items-center gap-1.5 justify-end">
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.96 }}
+                                onClick={() => handleUpdateStatus(order.id, 'CONFIRMED')}
+                                className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                              >
+                                Tiếp nhận
+                              </motion.button>
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.96 }}
+                                onClick={() => handleOpenRejectModal(order)}
+                                className="store-orders-action border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60 font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                              >
+                                Từ chối
+                              </motion.button>
+                            </div>
                           )}
                           {orderStatus === 'CONFIRMED' && (
                             <motion.button
@@ -2235,14 +2352,28 @@ export const StoreDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <div className="flex justify-end items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={handleCloseDetail}
-                  className="rounded-lg border border-slate-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-300"
+                  className="rounded-lg border border-slate-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer"
                 >
                   Đóng
                 </button>
+                {liveStatus === 'PENDING' && (
+                  <button
+                    type="button"
+                    disabled={isStaleStatus || Boolean(pendingStatusUpdates[inspectedOrder.id])}
+                    onClick={() => {
+                      const target = inspectedOrder;
+                      handleCloseDetail();
+                      handleOpenRejectModal(target);
+                    }}
+                    className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                  >
+                    Từ chối tiếp nhận
+                  </button>
+                )}
                 {nextAction && (
                   <button
                     type="button"
@@ -2256,7 +2387,7 @@ export const StoreDashboard: React.FC = () => {
                         setOpenedStatusSnapshot(targetNext);
                       }
                     }}
-                    className="rounded-lg bg-[#206588] hover:bg-[#194f6b] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="rounded-lg bg-[#206588] hover:bg-[#194f6b] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
                   >
                     {nextAction.label}
                   </button>
@@ -2266,6 +2397,184 @@ export const StoreDashboard: React.FC = () => {
           </div>
         );
       })()}
+
+      {/* Modal Từ Chối Tiếp Nhận Đơn Hàng (Item 9) */}
+      {rejectingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
+          <div
+            onClick={handleCloseRejectModal}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-zinc-900 p-3 sm:max-h-[calc(100dvh-2rem)] sm:p-5 shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-950/60 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                  <XCircle className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Từ chối tiếp nhận đơn hàng #{rejectingOrder.orderNumber}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                    Xác nhận không nhận đơn và thông báo lý do đến khách hàng
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseRejectModal}
+                disabled={isSubmittingReject}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Thông tin khách hàng & đơn hàng đầy đủ */}
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 text-xs">
+              <div className="rounded-xl bg-slate-50 dark:bg-zinc-950/50 border border-slate-100 dark:border-zinc-800 p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                    Người đặt: {rejectingOrder.customerName || (rejectingOrder as any).shippingRecipientName || 'Khách hàng'}
+                  </span>
+                  <span className="text-slate-500 dark:text-zinc-400 text-[11px]">
+                    {new Date(rejectingOrder.createdAt).toLocaleString('vi-VN')}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-600 dark:text-zinc-400">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>{rejectingOrder.customerPhone || (rejectingOrder as any).shippingPhone || '—'}</span>
+                </div>
+                <div className="flex items-start gap-2 text-slate-600 dark:text-zinc-400">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                  <span className="line-clamp-2">{rejectingOrder.deliveryAddress || (rejectingOrder as any).shippingAddress || '—'}</span>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-zinc-800 text-[11px]">
+                  <span className="text-slate-500">Hình thức thanh toán:</span>
+                  <span className="font-medium text-slate-800 dark:text-zinc-200">
+                    {['COD', 'CASH_ON_DELIVERY'].includes(String(rejectingOrder.paymentMethod || '').toUpperCase())
+                      ? 'Tiền mặt khi nhận (COD)'
+                      : 'Chuyển khoản (PayOS)'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Danh sách món hàng đã đặt */}
+              <div className="rounded-xl border border-slate-100 dark:border-zinc-800 p-3 space-y-2">
+                <p className="font-semibold text-slate-700 dark:text-zinc-300">Chi tiết sản phẩm khách đặt</p>
+                <div className="divide-y divide-slate-100 dark:divide-zinc-800/80 max-h-36 overflow-y-auto pr-1">
+                  {(rejectingOrder.items || []).map((item, idx) => (
+                    <div key={idx} className="py-1.5 flex justify-between items-center text-slate-600 dark:text-zinc-300">
+                      <div className="min-w-0 flex-1 pr-2">
+                        <p className="font-medium truncate text-slate-800 dark:text-zinc-200">{item.productName}</p>
+                        <p className="text-[10px] text-slate-400">SL: {item.quantity} × {(item.unitPrice || 0).toLocaleString('vi-VN')} ₫</p>
+                      </div>
+                      <span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-100 shrink-0">
+                        {(item.totalPrice || (item.quantity * (item.unitPrice || 0))).toLocaleString('vi-VN')} ₫
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between border-t border-slate-100 dark:border-zinc-800 pt-2 font-bold text-slate-900 dark:text-white">
+                  <span>Tổng tiền đơn hàng</span>
+                  <span className="text-[#206588] text-sm tabular-nums">
+                    {(rejectingOrder.totalAmount || 0).toLocaleString('vi-VN')} ₫
+                  </span>
+                </div>
+              </div>
+
+              {/* Lý do từ chối */}
+              <div className="rounded-xl border border-rose-100 dark:border-rose-900/40 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 space-y-3">
+                <label className="block font-semibold text-rose-900 dark:text-rose-200">
+                  Lý do không tiếp nhận đơn hàng <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Cửa hàng đã hết món / nguyên liệu',
+                    'Cửa hàng đang quá tải đơn',
+                    'Địa chỉ giao quá xa / ngoài bán kính',
+                    'Cửa hàng sắp đến giờ đóng cửa',
+                    'Không liên lạc được với khách hàng',
+                    'Khách yêu cầu hủy đơn',
+                    'Lý do khác',
+                  ].map((reasonOption) => {
+                    const isSelected = rejectReason === reasonOption;
+                    return (
+                      <button
+                        key={reasonOption}
+                        type="button"
+                        onClick={() => {
+                          setRejectReason(reasonOption);
+                          if (reasonOption !== 'Lý do khác') {
+                            setCustomRejectReason('');
+                          }
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-rose-600 text-white shadow-xs'
+                            : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 hover:bg-rose-50 dark:hover:bg-zinc-700'
+                        }`}
+                      >
+                        {reasonOption}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <textarea
+                    value={customRejectReason}
+                    onChange={(e) => setCustomRejectReason(e.target.value)}
+                    placeholder={
+                      rejectReason === 'Lý do khác'
+                        ? 'Vui lòng nhập chi tiết lý do từ chối...'
+                        : 'Ghi chú thêm lý do chi tiết cho khách hàng (không bắt buộc)...'
+                    }
+                    rows={2}
+                    className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-2.5 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                  />
+                </div>
+
+                <div className="flex items-start gap-1.5 text-[11px] text-rose-700 dark:text-rose-300">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
+                  <span>Khách hàng sẽ nhận được thông báo thời gian thực và thấy lý do từ chối này trên màn hình đơn hàng.</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Buttons */}
+            <div className="flex shrink-0 justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={handleCloseRejectModal}
+                disabled={isSubmittingReject}
+                className="rounded-lg border border-slate-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingReject || (rejectReason === 'Lý do khác' && !customRejectReason.trim())}
+                onClick={handleConfirmReject}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                {isSubmittingReject ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Đang xử lý...
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-3.5 h-3.5" />
+                    Xác nhận từ chối
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

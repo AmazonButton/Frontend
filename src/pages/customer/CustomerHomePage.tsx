@@ -23,6 +23,12 @@ import { CustomerStoreSelectorModal, StoreItem } from '../../components/customer
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useProductDiscounts } from '../../hooks/useProductDiscounts';
 import { discountedPrice } from '../../services/product-discounts';
+import type { DeliveryLocation } from '../../services/delivery-location';
+import {
+  resolveStoreCoordinates,
+  evaluateStoreDistance,
+  type StoreDistanceInfo,
+} from '../../services/store-distance';
 
 
 // ─────────────────────────────────────────────
@@ -280,6 +286,40 @@ const CustomerHomeWorkspace: React.FC = () => {
     } catch {}
     return null;
   });
+  const [customerLocation, setCustomerLocation] = useState<DeliveryLocation | null>(null);
+  const [selectedStoreDistance, setSelectedStoreDistance] = useState<StoreDistanceInfo | null>(null);
+
+  // Load customer default address GPS
+  useEffect(() => {
+    api.get('/customer-addresses')
+      .then((res) => {
+        const list = res.data?.data ?? res.data ?? [];
+        if (Array.isArray(list) && list.length > 0) {
+          const def = list.find((a: any) => a.isDefault || a.is_default) || list[0];
+          const lat = Number(def.latitude ?? def.lat);
+          const lng = Number(def.longitude ?? def.lng);
+          if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+            setCustomerLocation({ lat, lng });
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Compute selectedStore distance
+  useEffect(() => {
+    if (!customerLocation || !selectedStore) {
+      setSelectedStoreDistance(null);
+      return;
+    }
+    let active = true;
+    resolveStoreCoordinates(selectedStore).then((coords) => {
+      if (active) {
+        setSelectedStoreDistance(evaluateStoreDistance(customerLocation, coords));
+      }
+    });
+    return () => { active = false; };
+  }, [customerLocation, selectedStore]);
 
   // Device Onboarding (Code / QR) Modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -991,6 +1031,17 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <span className="text-[10px] bg-[#0E6BA8] text-white px-1.5 py-0.2 rounded-full font-medium tabular-nums">
                   {selectedStore?.code || 'Chọn cửa hàng'}
                 </span>
+                {selectedStoreDistance?.distanceKm != null && (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums ${
+                      selectedStoreDistance.isNearby ? 'text-emerald-700' : 'text-slate-500'
+                    }`}
+                    title={selectedStoreDistance.statusText}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${selectedStoreDistance.isNearby ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                    {selectedStoreDistance.formattedDistance}
+                  </span>
+                )}
                 <span className="text-[11px] text-[#0E6BA8] group-hover:underline flex items-center ml-0.5">
                   Đổi <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                 </span>
@@ -2250,6 +2301,7 @@ const CustomerHomeWorkspace: React.FC = () => {
         isOpen={showStoreModal}
         onClose={() => setShowStoreModal(false)}
         currentStoreCode={selectedStore?.code || 'STORE-NFHT4'}
+        customerLocation={customerLocation}
         onStoreSelected={(store) => {
           setSelectedStore(store);
           try {

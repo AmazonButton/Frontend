@@ -303,6 +303,15 @@ export const CustomerOrdersPage: React.FC = () => {
       const targetId = String(incoming?.orderId || incoming?.id || '');
       const nextStatus = incoming?.orderStatus || incoming?.status;
       const nextPaymentStatus = incoming?.paymentStatus;
+      const reason = payload?.reason || incoming?.cancellationReason || incoming?.cancellation_reason || incoming?.cancelReason || incoming?.cancel_reason || incoming?.rejectionReason || incoming?.rejection_reason || incoming?.failureNote || incoming?.failure_note || incoming?.notes;
+      if (targetId && reason) {
+        try {
+          localStorage.setItem(`sob_order_rejection_reason_${targetId}`, reason);
+          if (incoming?.orderNumber || incoming?.orderCode) {
+            localStorage.setItem(`sob_order_rejection_reason_${incoming?.orderNumber || incoming?.orderCode}`, reason);
+          }
+        } catch {}
+      }
       if (targetId && (nextStatus || nextPaymentStatus)) {
         setOrders((prev) =>
           prev.map((o) =>
@@ -311,10 +320,19 @@ export const CustomerOrdersPage: React.FC = () => {
                   ...o,
                   ...(nextStatus ? { status: nextStatus, orderStatus: nextStatus } : {}),
                   ...(nextPaymentStatus ? { paymentStatus: nextPaymentStatus } : {}),
+                  ...(reason ? { cancellationReason: reason, cancelReason: reason, failureNote: reason } : {}),
                 }
               : o,
           ),
         );
+      }
+      if (['CANCELLED', 'REJECTED'].includes(String(nextStatus))) {
+        const orderNum = incoming?.orderNumber || incoming?.orderCode || targetId;
+        if (reason) {
+          toast.error(`Cửa hàng từ chối tiếp nhận đơn #${orderNum}: ${reason}`, { duration: 7000 });
+        } else {
+          toast.info(`Đơn hàng #${orderNum} đã bị hủy.`);
+        }
       }
       loadOrders();
     };
@@ -339,7 +357,42 @@ export const CustomerOrdersPage: React.FC = () => {
       loadOrders();
     };
 
-    const handleOrderCancelled = () => {
+    const handleOrderCancelled = (payload?: any) => {
+      const incoming = payload?.order || payload;
+      const targetId = String(incoming?.orderId || incoming?.id || '');
+      const reason = payload?.reason || incoming?.cancellationReason || incoming?.cancellation_reason || incoming?.cancelReason || incoming?.cancel_reason || incoming?.rejectionReason || incoming?.rejection_reason || incoming?.failureNote || incoming?.failure_note || incoming?.notes || '';
+      if (targetId && reason) {
+        try {
+          localStorage.setItem(`sob_order_rejection_reason_${targetId}`, reason);
+          if (incoming?.orderNumber || incoming?.orderCode) {
+            localStorage.setItem(`sob_order_rejection_reason_${incoming?.orderNumber || incoming?.orderCode}`, reason);
+          }
+        } catch {}
+      }
+      if (targetId) {
+        setOrders((prev) =>
+          prev.map((o) => {
+            const oId = String(o.id || (o as any).orderId || '');
+            if (oId === targetId) {
+              return {
+                ...o,
+                status: 'CANCELLED',
+                orderStatus: 'CANCELLED',
+                cancellationReason: reason || o.cancellationReason,
+                cancelReason: reason || o.cancelReason,
+                failureNote: reason || o.failureNote,
+              };
+            }
+            return o;
+          }),
+        );
+      }
+      const orderCode = incoming?.orderCode || incoming?.orderNumber || targetId;
+      if (reason) {
+        toast.error(`Cửa hàng đã từ chối tiếp nhận đơn hàng #${orderCode}. Lý do: ${reason}`, { duration: 7000 });
+      } else {
+        toast.info(`Đơn hàng #${orderCode} đã bị hủy.`);
+      }
       loadOrders();
     };
 
@@ -414,6 +467,24 @@ export const CustomerOrdersPage: React.FC = () => {
       }
     };
 
+    const handleCustomOrderEvent = (e: any) => {
+      const type = e?.detail?.type;
+      const payload = e?.detail?.payload;
+      if (type === 'ORDER_CREATED') {
+        handleOrderCreated(payload);
+      } else if (type === 'ORDER_CANCELLED' || type === 'STATUS_CHANGED') {
+        handleOrderCancelled(payload);
+      } else if (type === 'PAYMENT_CONFIRMED') {
+        handlePaymentConfirmed(payload);
+      }
+    };
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key && (e.key.startsWith('sob_order_rejection_reason_') || e.key === 'sob_order_rejection_reasons_map')) {
+        void loadOrders();
+      }
+    };
+
     socket.on('ORDER_STATUS_CHANGED', handleStatusChanged);
     socket.on('ORDER_CREATED', handleOrderCreated);
     socket.on('ORDER_CANCELLED', handleOrderCancelled);
@@ -421,13 +492,17 @@ export const CustomerOrdersPage: React.FC = () => {
     socket.on('ORDER_PAYMENT_METHOD_CHANGED', handlePaymentMethodChanged);
     socket.on('ORDER_REFUNDED', handleOrderRefunded);
     socket.on('ORDER_DELIVERED', handleStatusChanged);
-    window.addEventListener(ORDER_EVENT, handleOrderCreated);
+    window.addEventListener(ORDER_EVENT, handleCustomOrderEvent);
     window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('storage', handleStorageChange);
 
     return () => {
       orderRequests.current.generation += 1;
       orderRequests.current.flight = null;
       orderRequests.current.queued = false;
+      window.removeEventListener(ORDER_EVENT, handleCustomOrderEvent);
+      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('storage', handleStorageChange);
       socket.off('ORDER_STATUS_CHANGED', handleStatusChanged);
       socket.off('ORDER_CREATED', handleOrderCreated);
       socket.off('ORDER_CANCELLED', handleOrderCancelled);
@@ -435,8 +510,6 @@ export const CustomerOrdersPage: React.FC = () => {
       socket.off('ORDER_PAYMENT_METHOD_CHANGED', handlePaymentMethodChanged);
       socket.off('ORDER_REFUNDED', handleOrderRefunded);
       socket.off('ORDER_DELIVERED', handleStatusChanged);
-      window.removeEventListener(ORDER_EVENT, handleOrderCreated);
-      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [loadOrders, user?.id, user?.role, user?.customerProfileId]);
 
@@ -806,6 +879,47 @@ export const CustomerOrdersPage: React.FC = () => {
 
                 const isCancelled = ['CANCELLED', 'REJECTED'].includes(currentStatus);
                 const isDeliveryFailed = currentStatus === 'DELIVERY_FAILED';
+
+                const storedRejectionReason =
+                  typeof window !== 'undefined'
+                    ? (() => {
+                        try {
+                          const map = JSON.parse(localStorage.getItem('sob_order_rejection_reasons_map') || '{}');
+                          return (
+                            localStorage.getItem(`sob_order_rejection_reason_${order.id}`) ||
+                            (order.orderNumber ? localStorage.getItem(`sob_order_rejection_reason_${order.orderNumber}`) : null) ||
+                            ((order as any).orderCode ? localStorage.getItem(`sob_order_rejection_reason_${(order as any).orderCode}`) : null) ||
+                            map[order.id] ||
+                            (order.orderNumber ? map[order.orderNumber] : null) ||
+                            ((order as any).orderCode ? map[(order as any).orderCode] : null) ||
+                            null
+                          );
+                        } catch {
+                          return null;
+                        }
+                      })()
+                    : null;
+                const rejectionReason =
+                  order.cancellationReason ||
+                  (order as any).cancellation_reason ||
+                  order.cancelReason ||
+                  (order as any).cancel_reason ||
+                  (order as any).rejectionReason ||
+                  (order as any).rejection_reason ||
+                  order.failureNote ||
+                  (order as any).failure_note ||
+                  order.notes ||
+                  storedRejectionReason ||
+                  (currentStatus === 'REJECTED' ? 'Cửa hàng từ chối tiếp nhận đơn' : null);
+
+                const isStoreRejected = Boolean(
+                  currentStatus === 'REJECTED' ||
+                  (isCancelled && (
+                    currentStatus === 'REJECTED' ||
+                    (rejectionReason && !rejectionReason.toLowerCase().includes('khách hàng hủy') && !rejectionReason.toLowerCase().includes('khách hủy') && !rejectionReason.toLowerCase().includes('hủy thanh toán'))
+                  ))
+                );
+
                 const payStatusUpper = String(order.paymentStatus || '').toUpperCase();
                 const payMethodUpper = String(order.paymentMethod || '').toUpperCase();
                 const isRefundPending = isCancelled && payStatusUpper === 'REFUND_PENDING';
@@ -832,9 +946,22 @@ export const CustomerOrdersPage: React.FC = () => {
                         <div className="order-identity min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                             <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">#{order.orderNumber}</span>
-                            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}><StatusIcon className="w-3 h-3" />{meta.label}</span>
+                            {isStoreRejected ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                                <CircleAlert className="w-3 h-3 text-rose-600" />
+                                Cửa hàng từ chối tiếp nhận
+                              </span>
+                            ) : (
+                              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}><StatusIcon className="w-3 h-3" />{meta.label}</span>
+                            )}
                           </div>
                           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400 truncate">{itemSummary}{order.items.length > 2 ? ` và ${order.items.length - 2} sản phẩm khác` : ''}</p>
+                          {isCancelled && rejectionReason && (
+                            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium truncate">
+                              {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Lý do hủy: '}
+                              <span className="font-normal text-rose-700 dark:text-rose-300">{rejectionReason}</span>
+                            </p>
+                          )}
                           <p className="mt-1.5 text-[11px] text-slate-400 tabular-nums">{formatDate(order.createdAt)}</p>
                         </div>
                         <div className="order-total shrink-0 flex items-center gap-2 sm:gap-3">
@@ -845,6 +972,8 @@ export const CustomerOrdersPage: React.FC = () => {
                                 ? 'Đơn đã hủy · Chờ hoàn tiền (12–24h)'
                                 : isRefunded
                                 ? 'Đơn đã hủy · Đã hoàn tiền'
+                                : isStoreRejected
+                                ? 'Cửa hàng từ chối tiếp nhận'
                                 : isCancelled
                                 ? 'Đơn đã hủy · Không cần thanh toán'
                                 : String(order.paymentStatus || '').toUpperCase() === 'PAID'
@@ -879,7 +1008,27 @@ export const CustomerOrdersPage: React.FC = () => {
                               </div>
                               <div className="md:w-64 space-y-3 text-xs">
                                 <ShippingContact order={order} />
-                                {isCancelled && order.cancellationReason && <p className="text-rose-600">Lý do hủy: {order.cancellationReason}</p>}
+                                {isCancelled && (
+                                  <div className={`p-3 rounded-xl border text-xs space-y-1 ${
+                                    isStoreRejected
+                                      ? 'border-rose-200 bg-rose-50/90 dark:border-rose-900/60 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                                      : 'border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200'
+                                  }`}>
+                                    <div className="flex items-center gap-1.5 font-bold">
+                                      <CircleAlert className={`w-4 h-4 shrink-0 ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`} />
+                                      <span>{isStoreRejected ? 'Chủ cửa hàng từ chối tiếp nhận đơn' : 'Đơn hàng đã được hủy'}</span>
+                                    </div>
+                                    {rejectionReason ? (
+                                      <p className="text-[11.5px] leading-relaxed">
+                                        <strong className="text-rose-800 dark:text-rose-300">Lý do:</strong> {rejectionReason}
+                                      </p>
+                                    ) : (
+                                      <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
+                                        Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
                                 <div className="flex gap-2 text-slate-500 dark:text-zinc-400">
                                   <CreditCard className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                                   <span>

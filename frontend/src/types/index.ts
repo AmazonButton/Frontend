@@ -247,6 +247,10 @@ export interface Order {
   cancelExpiresAt?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
+  cancelReason?: string | null;
+  failureNote?: string | null;
+  failureReasonCode?: string | null;
+  notes?: string | null;
   items: OrderItem[];
   createdAt: string;
 }

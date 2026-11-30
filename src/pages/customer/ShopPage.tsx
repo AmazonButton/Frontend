@@ -27,6 +27,11 @@ import { getShippingContactErrors, normalizeShippingContact, ShippingContactFiel
 
 import { DeliveryAddressMap } from '../../components/orders/DeliveryAddressMap';
 import type { DeliveryLocation } from '../../services/delivery-location';
+import {
+  resolveStoreCoordinates,
+  evaluateStoreDistance,
+  type StoreDistanceInfo,
+} from '../../services/store-distance';
 import { useAuth } from '../../context/AuthContext';
 import { PageBackButton } from '../../components/common/PageBackButton';
 
@@ -117,6 +122,8 @@ export const ShopPage: React.FC = () => {
     maxDistanceKm?: number;
     message?: string;
   }>({ status: 'idle' });
+  const [storeDistances, setStoreDistances] = useState<Record<string, StoreDistanceInfo>>({});
+  const [onlyNearby, setOnlyNearby] = useState(false);
   const [coordMissingPrompt, setCoordMissingPrompt] = useState(false);
   const [cartBump, setCartBump] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -347,7 +354,7 @@ export const ShopPage: React.FC = () => {
   }, [receipt?.id, receipt?.paymentStatus]);
 
   useEffect(() => {
-    if (!checkoutOpen || !isCustomerLoggedIn || user?.role !== 'CUSTOMER') return;
+    if (!isCustomerLoggedIn || user?.role !== 'CUSTOMER') return;
     let active = true;
     api.get('/customer-addresses')
       .then((res) => {
@@ -375,12 +382,70 @@ export const ShopPage: React.FC = () => {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [checkoutOpen, isCustomerLoggedIn, user?.role]);
+  }, [isCustomerLoggedIn, user?.role]);
+
+  // Compute Store Distances for all products in catalog
+  useEffect(() => {
+    if (!deliveryLocation) {
+      setStoreDistances({});
+      return;
+    }
+
+    let active = true;
+    const computeDistances = async () => {
+      const uniqueStores = new Map<string, any>();
+      products.forEach((p) => {
+        if (p.storeId && !uniqueStores.has(String(p.storeId))) {
+          uniqueStores.set(String(p.storeId), {
+            id: p.storeId,
+            name: p.store?.name,
+            address: (p.store as any)?.address,
+            latitude: (p.store as any)?.latitude,
+            longitude: (p.store as any)?.longitude,
+          });
+        }
+      });
+
+      if (uniqueStores.size === 0) return;
+
+      const results: Record<string, StoreDistanceInfo> = {};
+      const entries = Array.from(uniqueStores.entries());
+
+      await Promise.all(
+        entries.map(async ([storeId, storeData]) => {
+          try {
+            const coords = await resolveStoreCoordinates(storeData);
+            const distInfo = evaluateStoreDistance(deliveryLocation, coords);
+            results[storeId] = distInfo;
+          } catch {
+            results[storeId] = evaluateStoreDistance(deliveryLocation, null);
+          }
+        })
+      );
+
+      if (active) {
+        setStoreDistances(results);
+      }
+    };
+
+    void computeDistances();
+    return () => {
+      active = false;
+    };
+  }, [products, deliveryLocation]);
 
   const categories = useMemo(() => ['Tất cả', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))], [products]);
   const shownProducts = useMemo(
-    () => products.filter((p) => category === 'Tất cả' || p.category === category),
-    [products, category]
+    () => products.filter((p) => {
+      const matchCat = category === 'Tất cả' || p.category === category;
+      if (!matchCat) return false;
+      if (onlyNearby) {
+        const d = storeDistances[String(p.storeId)];
+        return d ? d.isNearby : false;
+      }
+      return true;
+    }),
+    [products, category, onlyNearby, storeDistances]
   );
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const selectedCart = useMemo(() => cart.filter((line) => line.selected !== false), [cart]);
@@ -917,6 +982,52 @@ export const ShopPage: React.FC = () => {
 
     <section data-page-motion id="storefront-catalog" className="shop-catalog mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
 
+      {/* Delivery Destination Status Bar */}
+      {isCustomerLoggedIn && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white p-3.5 sm:px-4 sm:py-3 shadow-2xs backdrop-blur-xs text-xs text-slate-600">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#287DA8]/10 text-[#287DA8]">
+              <MapPin size={15} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Giao đến</span>
+                {deliveryLocation ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.2 text-[10.5px] font-semibold text-emerald-700 border border-emerald-200/60">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Đã định vị GPS
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.2 text-[10.5px] font-medium text-amber-700 border border-amber-200/60">
+                    Chưa có GPS
+                  </span>
+                )}
+              </div>
+              <p className="font-semibold text-slate-800 truncate max-w-xs sm:max-w-md md:max-w-xl text-xs sm:text-sm">
+                {form.deliveryAddress || 'Chưa thiết lập địa chỉ nhận hàng'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            {savedAddresses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAddressModal(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-slate-50 transition cursor-pointer shadow-2xs"
+              >
+                Đổi địa chỉ ({savedAddresses.length})
+              </button>
+            )}
+            <Link
+              to="/customer/profile?tab=ADDRESSES"
+              className="text-xs text-slate-400 hover:text-slate-600 hover:underline transition"
+            >
+              Quản lý sổ địa chỉ →
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="shop-tools mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Sản phẩm dành cho bạn</h2>
@@ -967,7 +1078,22 @@ export const ShopPage: React.FC = () => {
         </div>
       </div>
 
-      <div aria-label="Danh mục sản phẩm" className="shop-categories mb-5 flex gap-2 overflow-auto pb-1">
+      <div aria-label="Danh mục sản phẩm" className="shop-categories mb-5 flex items-center gap-2 overflow-auto pb-1">
+        {deliveryLocation && (
+          <button
+            type="button"
+            onClick={() => setOnlyNearby((prev) => !prev)}
+            aria-pressed={onlyNearby}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
+              onlyNearby
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-emerald-700 hover:ring-emerald-300'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${onlyNearby ? 'bg-white' : 'bg-emerald-500'}`} />
+            Gần tôi (≤ 5km)
+          </button>
+        )}
         {categories.map((item) => (
           <motion.button
             key={item}
@@ -1024,8 +1150,24 @@ export const ShopPage: React.FC = () => {
       {!loading && shownProducts.length > 0 && <div className="shop-products grid grid-cols-1 sm:grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">{shownProducts.map((product) => {
         const line = cartByProductId.get(product.id);
         const stock = Math.max(0, product.stock - product.reservedStock);
+        const dist = storeDistances[String(product.storeId)];
         return <article key={product.id} className="shop-product group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-          <button type="button" onClick={() => setSelectedProduct(product)} className="shop-product-image relative block aspect-square w-full overflow-hidden bg-slate-50 text-left">{product.imageUrl ? <img src={product.imageUrl} alt={product.name} crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}<span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-slate-600"><Store className="mr-1 inline" size={12}/>{product.store.name}</span></button>
+          <button type="button" onClick={() => setSelectedProduct(product)} className="shop-product-image relative block aspect-square w-full overflow-hidden bg-slate-50 text-left">
+            {product.imageUrl ? <img src={product.imageUrl} alt={product.name} crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
+            <span className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-20px)] items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-xs backdrop-blur-xs border border-slate-100/90">
+              <Store className="shrink-0 text-slate-400" size={11}/>
+              <span className="truncate max-w-[110px]">{product.store.name}</span>
+              {dist?.distanceKm != null && (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span className={`inline-flex shrink-0 items-center gap-1 tabular-nums font-semibold ${dist.isNearby ? 'text-emerald-700' : 'text-slate-500'}`} title={dist.statusText}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${dist.isNearby ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                    {dist.formattedDistance}
+                  </span>
+                </>
+              )}
+            </span>
+          </button>
           <div className="shop-product-info p-3 sm:p-4"><p className="truncate text-[11px] font-semibold uppercase tracking-wide text-teal-700">{product.category}</p><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="line-clamp-2 text-left hover:text-[#287DA8] hover:underline">{product.name}</button></h3><p className="mt-1 truncate text-xs text-slate-500">{product.brand || product.unit}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
         </article>;
       })}</div>}
@@ -1047,7 +1189,28 @@ export const ShopPage: React.FC = () => {
                   {selectedProduct.imageUrl ? <img src={selectedProduct.imageUrl} alt={selectedProduct.name} crossOrigin="anonymous" referrerPolicy="no-referrer" className="max-h-[430px] w-full object-contain" /> : <span className="text-7xl">🛍️</span>}
                 </div>
                 <div className="flex flex-col p-6 sm:p-9">
-                  <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#287DA8]"><Store size={15}/>{selectedProduct.store.name}</div>
+                  <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#287DA8]">
+                      <Store size={15}/>{selectedProduct.store.name}
+                    </div>
+                    {(() => {
+                      const pDist = storeDistances[String(selectedProduct.storeId)];
+                      if (!pDist || pDist.distanceKm == null) return null;
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
+                            pDist.isNearby
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200/60'
+                          }`}
+                          title={pDist.statusText}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${pDist.isNearby ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                          Cách {pDist.formattedDistance} · {pDist.statusText}
+                        </span>
+                      );
+                    })()}
+                  </div>
                   <p className="text-sm font-medium text-slate-500">{selectedProduct.category}{selectedProduct.brand ? ` · ${selectedProduct.brand}` : ''}</p>
                   <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{selectedProduct.name}</h2>
                   <p className="mt-4 text-3xl font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(selectedProduct)} discounts={discounts[selectedProduct.id]} now={discountNow}/>}</p>
@@ -1159,7 +1322,22 @@ export const ShopPage: React.FC = () => {
                             className="h-4 w-4 accent-[#287DA8]"
                           />
                           <Store size={15} className="text-[#287DA8] shrink-0" />
-                          <span className="truncate max-w-[170px]" title={group.storeName}>{group.storeName}</span>
+                          <span className="truncate max-w-[150px]" title={group.storeName}>{group.storeName}</span>
+                          {(() => {
+                            const gDist = storeDistances[group.storeId];
+                            if (!gDist || gDist.distanceKm == null) return null;
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums ${
+                                  gDist.isNearby ? 'text-emerald-700' : 'text-slate-500'
+                                }`}
+                                title={gDist.statusText}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${gDist.isNearby ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                {gDist.formattedDistance}
+                              </span>
+                            );
+                          })()}
                         </label>
                         <button
                           type="button"
@@ -1773,114 +1951,115 @@ export const ShopPage: React.FC = () => {
             </div>
           )}
 
-          {/* Modal Shopee Style: Danh sách địa chỉ của tôi */}
-          {showAddressModal && (
-            <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col motion-view-enter"
-              >
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <MapPin className="w-4.5 h-4.5 text-rose-500" />
-                      Địa chỉ nhận hàng của tôi
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Chọn địa chỉ đã lưu hoặc tạo địa chỉ giao hàng mới</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddressModal(false)}
-                    className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="space-y-2.5 overflow-y-auto flex-1 pr-1">
-                  {savedAddresses.map((addr) => {
-                    const idVal = String(addr.id || addr.addressId || addr.customerAddressId);
-                    const isSelected = idVal === selectedSavedAddressId && !isManualAddress;
-                    const text = addr.addressDetail || addr.fullAddress || [addr.streetAddress || addr.addressLine, addr.ward, addr.district, addr.city].filter(Boolean).join(', ') || addr.address_detail || '';
-                    const hasGps = Number.isFinite(Number(addr.latitude ?? addr.lat)) && Number.isFinite(Number(addr.longitude ?? addr.lng));
-                    const lat = Number(addr.latitude ?? addr.lat);
-                    const lng = Number(addr.longitude ?? addr.lng);
-
-                    return (
-                      <div
-                        key={idVal}
-                        onClick={() => handleSelectSavedAddress(addr)}
-                        className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
-                          isSelected
-                            ? 'border-[#0E6BA8] bg-sky-50/70 ring-1 ring-[#0E6BA8]/30 shadow-xs'
-                            : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="mt-1 shrink-0">
-                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              isSelected ? 'border-[#0E6BA8] bg-[#0E6BA8]' : 'border-slate-300 bg-white'
-                            }`}>
-                              {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                            </div>
-                          </div>
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-900 text-xs sm:text-sm">
-                                {addr.recipientName || user?.fullName}
-                              </span>
-                              <span className="text-xs text-slate-500 font-medium">
-                                ({addr.phone || user?.phone})
-                              </span>
-                              {addr.isDefault && (
-                                <span className="rounded border border-rose-500 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
-                                  Mặc định
-                                </span>
-                              )}
-                              {hasGps && (
-                                <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                                  GPS hợp lệ
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                              {text}
-                            </p>
-                            {hasGps && (
-                              <p className="text-[10.5px] font-mono text-slate-400">
-                                Tọa độ: {lat.toFixed(5)}, {lng.toFixed(5)}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
-                  <button
-                    type="button"
-                    onClick={handleUseNewAddress}
-                    className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#0E6BA8] hover:text-[#0E6BA8] hover:bg-sky-50 transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Giao đến địa chỉ mới (Nhập thủ công)
-                  </button>
-                  <Link
-                    to="/customer/profile?tab=ADDRESSES"
-                    onClick={() => setShowAddressModal(false)}
-                    className="shrink-0 text-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
-                  >
-                    Quản lý Sổ địa chỉ
-                  </Link>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </AnimatePresence>
+
+    {/* Modal Shopee Style: Danh sách địa chỉ của tôi */}
+    {showAddressModal && (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col motion-view-enter"
+        >
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <MapPin className="w-4.5 h-4.5 text-rose-500" />
+                Địa chỉ nhận hàng của tôi
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">Chọn địa chỉ đã lưu hoặc tạo địa chỉ giao hàng mới</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddressModal(false)}
+              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="space-y-2.5 overflow-y-auto flex-1 pr-1">
+            {savedAddresses.map((addr) => {
+              const idVal = String(addr.id || addr.addressId || addr.customerAddressId);
+              const isSelected = idVal === selectedSavedAddressId && !isManualAddress;
+              const text = addr.addressDetail || addr.fullAddress || [addr.streetAddress || addr.addressLine, addr.ward, addr.district, addr.city].filter(Boolean).join(', ') || addr.address_detail || '';
+              const hasGps = Number.isFinite(Number(addr.latitude ?? addr.lat)) && Number.isFinite(Number(addr.longitude ?? addr.lng));
+              const lat = Number(addr.latitude ?? addr.lat);
+              const lng = Number(addr.longitude ?? addr.lng);
+
+              return (
+                <div
+                  key={idVal}
+                  onClick={() => handleSelectSavedAddress(addr)}
+                  className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
+                    isSelected
+                      ? 'border-[#0E6BA8] bg-sky-50/70 ring-1 ring-[#0E6BA8]/30 shadow-xs'
+                      : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="mt-1 shrink-0">
+                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                        isSelected ? 'border-[#0E6BA8] bg-[#0E6BA8]' : 'border-slate-300 bg-white'
+                      }`}>
+                        {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                          {addr.recipientName || user?.fullName}
+                        </span>
+                        <span className="text-xs text-slate-500 font-medium">
+                          ({addr.phone || user?.phone})
+                        </span>
+                        {addr.isDefault && (
+                          <span className="rounded border border-rose-500 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                            Mặc định
+                          </span>
+                        )}
+                        {hasGps && (
+                          <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                            GPS hợp lệ
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed font-normal">
+                        {text}
+                      </p>
+                      {hasGps && (
+                        <p className="text-[10.5px] font-mono text-slate-400">
+                          Tọa độ: {lat.toFixed(5)}, {lng.toFixed(5)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={handleUseNewAddress}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#0E6BA8] hover:text-[#0E6BA8] hover:bg-sky-50 transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Giao đến địa chỉ mới (Nhập thủ công)
+            </button>
+            <Link
+              to="/customer/profile?tab=ADDRESSES"
+              onClick={() => setShowAddressModal(false)}
+              className="shrink-0 text-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
+            >
+              Quản lý Sổ địa chỉ
+            </Link>
+          </div>
+        </div>
+      </div>
+    )}
 
     <PayOSCancelRecoveryModal
       isOpen={!!recoveryOrder}

@@ -26,6 +26,22 @@ export function getOrderRecipient(raw: any) {
 export function normalizeOrder(raw: any): Order {
   const id = String(raw?.id ?? raw?.orderId ?? '');
   const point = readDeliveryLocation(raw?.shippingLatitude ?? raw?.shipping_latitude, raw?.shippingLongitude ?? raw?.shipping_longitude);
+  let storedReason: string | null = null;
+  if (typeof window !== 'undefined') {
+    try {
+      const mapRaw = localStorage.getItem('sob_order_rejection_reasons_map');
+      const map = mapRaw ? JSON.parse(mapRaw) : {};
+      storedReason =
+        localStorage.getItem(`sob_order_rejection_reason_${id}`) ||
+        (raw?.orderNumber ? localStorage.getItem(`sob_order_rejection_reason_${raw.orderNumber}`) : null) ||
+        (raw?.orderCode ? localStorage.getItem(`sob_order_rejection_reason_${raw.orderCode}`) : null) ||
+        map[id] ||
+        (raw?.orderNumber ? map[raw.orderNumber] : null) ||
+        (raw?.orderCode ? map[raw.orderCode] : null) ||
+        null;
+    } catch {}
+  }
+  const cancellationReason = raw?.cancellationReason || raw?.cancellation_reason || raw?.cancelReason || raw?.cancel_reason || raw?.rejectionReason || raw?.rejection_reason || raw?.failureNote || raw?.failure_note || raw?.notes || storedReason || null;
   return {
     ...raw,
     id,
@@ -35,6 +51,9 @@ export function normalizeOrder(raw: any): Order {
     shippingLatitude: point?.lat ?? null,
     shippingLongitude: point?.lng ?? null,
     items: Array.isArray(raw?.items) ? raw.items : [],
+    cancellationReason,
+    cancelReason: cancellationReason,
+    failureNote: raw?.failureNote || cancellationReason,
   };
 }
 
@@ -92,6 +111,21 @@ export function orderEventKey(type: string, payload: any): string {
   return `${type}:${order.id}:${status}`;
 }
 
+const syncChannel = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('sob_order_events') : null;
+
+if (syncChannel) {
+  syncChannel.onmessage = (event) => {
+    if (event?.data?.type && event?.data?.payload) {
+      window.dispatchEvent(new CustomEvent(ORDER_EVENT, { detail: event.data }));
+    }
+  };
+}
+
 export function publishOrderEvent(type: OrderEventType, payload: any) {
-  window.dispatchEvent(new CustomEvent(ORDER_EVENT, { detail: { type, payload: normalizeOrderEvent(payload, type) } }));
+  const normalized = normalizeOrderEvent(payload, type);
+  const detail = { type, payload: normalized };
+  window.dispatchEvent(new CustomEvent(ORDER_EVENT, { detail }));
+  try {
+    syncChannel?.postMessage(detail);
+  } catch {}
 }
