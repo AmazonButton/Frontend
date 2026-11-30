@@ -1,9 +1,10 @@
+import { StoreInfoModal } from '../components/customer/StoreInfoModal';
 import React, { useEffect, useState, useRef } from 'react';
 import { useProductDiscounts } from '../hooks/useProductDiscounts';
 import { DiscountPrice } from '../components/products/DiscountPrice';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import { Play, Pause, Volume2, VolumeX, ArrowRight, ShieldCheck, Zap, Battery, CheckCircle2, ShoppingCart, Search, Droplets, Star, Shield, Check, Sparkles, MousePointerClick, SearchX, Cog, Truck, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, ArrowRight, ShieldCheck, Zap, Battery, CheckCircle2, ShoppingCart, Store, Search, Droplets, Star, Shield, Check, Sparkles, MousePointerClick, SearchX, Cog, Truck, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, X } from 'lucide-react';
 import './landing-ui.css';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
@@ -177,7 +178,8 @@ const getInitialStorefrontCatalog = (): any[] => {
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const canShop = Boolean(user && token);
   const prefersReducedMotion = useReducedMotion();
   // Video player controls state
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -193,6 +195,7 @@ export const LandingPage: React.FC = () => {
   const [cartCount, setCartCount] = useState(0);
   const [cartPulse, setCartPulse] = useState(false);
   const [productSearch, setProductSearch] = useState('');
+  const [selectedStoreInfo, setSelectedStoreInfo] = useState<any | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
   const brandScrollRef = useRef<HTMLDivElement>(null);
   const catalogRequest = useRef(0);
@@ -237,6 +240,10 @@ export const LandingPage: React.FC = () => {
   }, []);
 
   const addProductToCart = (product: any) => {
+    if (!canShop) {
+      navigate('/login', { state: { from: { pathname: '/shop', search: '?cart=open' } } });
+      return;
+    }
     try {
       const saved = JSON.parse(localStorage.getItem('sob_storefront_cart_v1') || '[]');
       if (saved[0]?.product?.storeId && saved[0].product.storeId !== product.storeId) {
@@ -303,7 +310,8 @@ export const LandingPage: React.FC = () => {
   const submitProductSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = productSearch.trim();
-    navigate(query ? `/shop?search=${encodeURIComponent(query)}` : '/shop');
+    const destination = { pathname: '/shop', search: query ? `?search=${encodeURIComponent(query)}` : '' };
+    navigate(canShop ? destination : '/login', canShop ? undefined : { state: { from: destination } });
   };
 
   return (
@@ -434,6 +442,8 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
+      {canShop && selectedStoreInfo && <StoreInfoModal store={selectedStoreInfo} onClose={() => setSelectedStoreInfo(null)} />}
+
       <AnimatePresence>
         {selectedProduct && (
           <div className="fixed inset-0 z-[100] overflow-y-auto p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`Chi tiết ${selectedProduct.name}`}>
@@ -453,7 +463,7 @@ export const LandingPage: React.FC = () => {
                   <p className="mt-4 text-sm font-medium text-emerald-700">{Math.max(0, Number(selectedProduct.stock || 0) - Number(selectedProduct.reservedStock || 0)) > 0 ? `Còn hàng · ${Math.max(0, Number(selectedProduct.stock || 0) - Number(selectedProduct.reservedStock || 0))} sản phẩm` : 'Tạm hết hàng'}</p>
                   <div className="mt-auto grid gap-3 pt-8 sm:grid-cols-2">
                     <button type="button" disabled={Math.max(0, Number(selectedProduct.stock || 0) - Number(selectedProduct.reservedStock || 0)) <= 0} onClick={() => addProductToCart(selectedProduct)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#1976D2] py-3 font-semibold text-[#1976D2] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><ShoppingCart className="h-4 w-4"/>Thêm vào giỏ</button>
-                    <Link to="/shop?cart=open" onClick={() => addProductToCart(selectedProduct)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#287DA8] py-3 font-semibold text-white shadow-sm transition hover:bg-[#206588]">Mua ngay <ArrowRight className="h-4 w-4"/></Link>
+                    <Link to={canShop ? '/shop?cart=open' : '/login'} state={canShop ? undefined : { from: { pathname: '/shop', search: '?cart=open' } }} onClick={() => addProductToCart(selectedProduct)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#287DA8] py-3 font-semibold text-white shadow-sm transition hover:bg-[#206588]">Mua ngay <ArrowRight className="h-4 w-4"/></Link>
                   </div>
                 </div>
               </div>
@@ -591,14 +601,14 @@ export const LandingPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-2 md:justify-end">
               <Link
-                to="/shop"
+                to={canShop ? '/shop' : '/login'} state={canShop ? undefined : { from: { pathname: '/shop' } }}
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#1976D2] transition-colors hover:bg-white hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-300"
               >
-                <span>Xem tất cả sản phẩm</span>
+                <span>{canShop ? 'Xem tất cả sản phẩm' : 'Đăng nhập để xem sản phẩm'}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <Link to="/shop?cart=open" className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-[#172234] transition-colors hover:border-[#287DA8] hover:text-[#287DA8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-white ${cartPulse ? 'landing-cart-pulse' : ''}`}>
+              <Link to={canShop ? '/shop?cart=open' : '/login'} state={canShop ? undefined : { from: { pathname: '/shop', search: '?cart=open' } }} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-[#172234] transition-colors hover:border-[#287DA8] hover:text-[#287DA8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-white ${cartPulse ? 'landing-cart-pulse' : ''}`}>
                 <ShoppingCart aria-hidden="true" className="h-4 w-4" />Giỏ hàng ({cartCount})
               </Link>
             </div>
@@ -611,7 +621,7 @@ export const LandingPage: React.FC = () => {
               <input id="landing-product-search" name="search" type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} aria-describedby="landing-search-help" placeholder="Tìm sản phẩm bạn cần..." className="h-full min-h-0 min-w-0 flex-1 rounded-none border-0 bg-transparent py-0 pl-0 pr-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:ring-0 dark:text-white dark:placeholder:text-slate-400" />
               <button type="submit" className="inline-flex min-w-16 shrink-0 items-center justify-center self-stretch rounded-r-[7px] bg-[#287DA8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#206588] active:bg-[#206588] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">Tìm</button>
             </form>
-            <p id="landing-search-help" className="text-[13px] leading-5 text-slate-600 dark:text-slate-400">Xem kết quả và chọn danh mục tại <Link to="/shop" className="font-semibold text-[#287DA8] underline underline-offset-2 hover:text-[#206588] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287DA8] dark:text-sky-400">Mua sắm</Link>.</p>
+            <p id="landing-search-help" className="text-[13px] leading-5 text-slate-600 dark:text-slate-400">Xem kết quả và chọn danh mục tại <Link to={canShop ? '/shop' : '/login'} state={canShop ? undefined : { from: { pathname: '/shop' } }} className="font-semibold text-[#287DA8] underline underline-offset-2 hover:text-[#206588] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287DA8] dark:text-sky-400">Mua sắm</Link>.</p>
           </div>
 
           {/* Sản phẩm thật từ cửa hàng */}
@@ -629,29 +639,24 @@ export const LandingPage: React.FC = () => {
                   key={product.id}
                   className="landing-product-card group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProduct(product)}
-                    className="flex w-full min-w-0 flex-1 flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8]"
-                    aria-label={`Xem chi tiết ${product.name}`}
-                  >
-                    <div className="grid w-full aspect-[4/3] place-items-center overflow-hidden bg-slate-50 p-4 dark:bg-zinc-800/70">
+                  <div className="flex w-full min-w-0 flex-1 flex-col text-left">
+                    <button type="button" onClick={() => canShop ? setSelectedProduct(product) : navigate('/login', { state: { from: { pathname: '/shop' } } })} aria-label={`Xem chi tiết ${product.name}`} className="grid w-full aspect-[4/3] place-items-center overflow-hidden bg-slate-50 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:bg-zinc-800/70">
                       {product.imageUrl ? <StorefrontProductImage src={product.imageUrl} alt={product.name} /> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
-                    </div>
-                    <div className="flex w-full min-w-0 flex-1 flex-col p-4 pb-2">
-                      <h3 className="min-h-12 text-[15px] font-semibold leading-6 text-[#0F172A] dark:text-white">
-                        {product.name}
+                    </button>
+                    <div className="flex w-full min-w-0 flex-1 flex-col gap-2 p-4 pb-2">
+                      <button type="button" onClick={() => canShop ? setSelectedStoreInfo({ ...product.store, storeId: product.storeId || product.store?.storeId || product.store?.id }) : navigate('/login', { state: { from: { pathname: '/' } } })} className="flex items-start gap-1.5 text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] text-sm font-semibold leading-5 text-[#287DA8] dark:text-sky-400"><Store aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{product.store?.name || 'Cửa hàng'}</span></button>
+                      <h3 className="break-words text-[15px] font-semibold leading-6 text-[#0F172A] dark:text-white">
+                        <button type="button" onClick={() => canShop ? setSelectedProduct(product) : navigate('/login', { state: { from: { pathname: '/shop' } } })} className="text-left hover:text-[#287DA8] hover:underline">Sản phẩm: {product.name}</button>
                       </h3>
-                      <span className="mt-1 text-lg font-bold tabular-nums text-[#1976D2] dark:text-sky-400">
+                      <p className="break-words text-[13px] leading-5 text-slate-600 dark:text-slate-400">
+                        Thương hiệu: {product.brand?.trim() || 'Chưa cập nhật'}
+                      </p>
+                      <span className="leading-6 text-lg font-bold tabular-nums text-[#1976D2] dark:text-sky-400">
                         <DiscountPrice price={Number(product.price)} discounts={discounts[product.id]} now={discountNow}/>
                       </span>
-                      <p className="mt-2 break-words text-[13px] leading-5 text-slate-600 dark:text-slate-300">{product.store?.name || 'Đang bán'}</p>
-                      <p className="mt-1 break-words text-[13px] leading-5 text-slate-600 dark:text-slate-400">
-                        {product.brand || product.unit || product.category}
-                      </p>
-                      <span className="mt-2 text-[13px] leading-5 text-slate-600 dark:text-slate-400">Còn {stock}</span>
+                      <span className="text-[13px] leading-5 text-slate-600 dark:text-slate-400">Còn {stock}</span>
                     </div>
-                  </button>
+                  </div>
 
                   <div className="grid gap-2 p-4 pt-2">
                     <motion.button
@@ -673,12 +678,12 @@ export const LandingPage: React.FC = () => {
                       ) : (
                         <>
                           <ShoppingCart className="w-4 h-4" />
-                          <span>{stock > 0 ? 'Thêm vào giỏ' : 'Hết hàng'}</span>
+                          <span>{!canShop ? 'Đăng nhập để thêm giỏ hàng' : stock > 0 ? 'Thêm vào giỏ' : 'Hết hàng'}</span>
                         </>
                       )}
                     </motion.button>
                     <Link
-                      to="/shop?cart=open"
+                      to={canShop ? '/shop?cart=open' : '/login'} state={canShop ? undefined : { from: { pathname: '/shop', search: '?cart=open' } }}
                       onClick={() => {
                         addProductToCart(product);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -686,7 +691,7 @@ export const LandingPage: React.FC = () => {
                       className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#287DA8] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287DA8]"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
-                      Mua ngay
+                      {canShop ? 'Mua ngay' : 'Đăng nhập để mua hàng'}
                     </Link>
                   </div>
                 </div>

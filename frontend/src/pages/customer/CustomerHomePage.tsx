@@ -291,19 +291,41 @@ const CustomerHomeWorkspace: React.FC = () => {
 
   // Load customer default address GPS
   useEffect(() => {
-    api.get('/customer-addresses')
-      .then((res) => {
-        const list = res.data?.data ?? res.data ?? [];
-        if (Array.isArray(list) && list.length > 0) {
-          const def = list.find((a: any) => a.isDefault || a.is_default) || list[0];
-          const lat = Number(def.latitude ?? def.lat);
-          const lng = Number(def.longitude ?? def.lng);
-          if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
-            setCustomerLocation({ lat, lng });
+    let active = true;
+    const fetchDefaultAddress = () => {
+      api.get('/customer-addresses')
+        .then(async (res) => {
+          const list = res.data?.data ?? res.data ?? [];
+          if (active && Array.isArray(list) && list.length > 0) {
+            const def = list.find((a: any) => a.isDefault || a.is_default) || list[0];
+            let lat = Number(def.latitude ?? def.lat);
+            let lng = Number(def.longitude ?? def.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+              const text = def.addressDetail || def.fullAddress || [def.streetAddress, def.ward, def.district, def.city].filter(Boolean).join(', ') || '';
+              const resolved = await resolveStoreCoordinates({ address: text });
+              if (resolved) {
+                lat = resolved.lat;
+                lng = resolved.lng;
+              }
+            }
+            if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+              setCustomerLocation({ lat, lng });
+            }
           }
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    };
+
+    fetchDefaultAddress();
+    window.addEventListener('sob_default_address_changed', fetchDefaultAddress);
+    window.addEventListener('storage', fetchDefaultAddress);
+    window.addEventListener('focus', fetchDefaultAddress);
+    return () => {
+      active = false;
+      window.removeEventListener('sob_default_address_changed', fetchDefaultAddress);
+      window.removeEventListener('storage', fetchDefaultAddress);
+      window.removeEventListener('focus', fetchDefaultAddress);
+    };
   }, []);
 
   // Compute selectedStore distance

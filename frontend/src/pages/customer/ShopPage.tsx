@@ -1,8 +1,9 @@
+import { StoreInfoModal } from '../../components/customer/StoreInfoModal';
 import { useProductDiscounts } from '../../hooks/useProductDiscounts';
 import { discountedPrice } from '../../services/product-discounts';
 import { DiscountPrice } from '../../components/products/DiscountPrice';
 import { subscribeCatalogChanges } from '../../services/catalog-sync';
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Banknote, CheckCircle2, Lock, MapPin, Minus, PackageCheck, Plus, RefreshCw, Search, ShoppingBag, ShoppingCart, Store, Trash2, Truck, X } from 'lucide-react';
@@ -26,7 +27,7 @@ import { Order } from '../../types';
 import { getShippingContactErrors, normalizeShippingContact, ShippingContactField } from '../../services/shipping-contact-validation';
 
 import { DeliveryAddressMap } from '../../components/orders/DeliveryAddressMap';
-import type { DeliveryLocation } from '../../services/delivery-location';
+import { readDeliveryLocation, type DeliveryLocation } from '../../services/delivery-location';
 import {
   resolveStoreCoordinates,
   evaluateStoreDistance,
@@ -110,6 +111,8 @@ export const ShopPage: React.FC = () => {
     deliveryAddress: '',
     paymentMethod: isCustomerLoggedIn ? 'PAYOS' : 'CASH_ON_DELIVERY',
   });
+  const addressSelectionVersion = useRef(0);
+  const [distancesLoading, setDistancesLoading] = useState(false);
   const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocation | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<string>('');
@@ -126,6 +129,7 @@ export const ShopPage: React.FC = () => {
   const [onlyNearby, setOnlyNearby] = useState(false);
   const [coordMissingPrompt, setCoordMissingPrompt] = useState(false);
   const [cartBump, setCartBump] = useState(false);
+  const [selectedStoreInfo, setSelectedStoreInfo] = useState<any | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [recoveryOrder, setRecoveryOrder] = useState<PayOSRecoveryOrder | null>(null);
   const [receipt, setReceipt] = useState<Order | null>(null);
@@ -261,7 +265,7 @@ export const ShopPage: React.FC = () => {
             ? (p.category.categoryName || p.category.name || 'Nhu yếu phẩm')
             : (typeof p.category === 'string' ? p.category : 'Nhu yếu phẩm'),
         }));
-        setProducts(list);
+        setProducts((previous) => JSON.stringify(previous) === JSON.stringify(list) ? previous : list);
         if (!search.trim()) {
           try {
             if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -356,42 +360,71 @@ export const ShopPage: React.FC = () => {
   useEffect(() => {
     if (!isCustomerLoggedIn || user?.role !== 'CUSTOMER') return;
     let active = true;
-    api.get('/customer-addresses')
-      .then((res) => {
-        const list = res.data?.data ?? res.data ?? [];
-        if (active && Array.isArray(list)) {
-          setSavedAddresses(list);
-          const defaultAddr = list.find((a: any) => a.isDefault || a.is_default);
-          if (defaultAddr && !selectedSavedAddressId && !form.deliveryAddress.trim()) {
-            const idVal = String(defaultAddr.id || defaultAddr.addressId || defaultAddr.customerAddressId);
-            setSelectedSavedAddressId(idVal);
-            const text = defaultAddr.addressDetail || defaultAddr.fullAddress || [defaultAddr.streetAddress || defaultAddr.addressLine, defaultAddr.ward, defaultAddr.district, defaultAddr.city].filter(Boolean).join(', ') || defaultAddr.address_detail || '';
-            setForm((prev) => ({
-              ...prev,
-              deliveryAddress: text || prev.deliveryAddress,
-              customerName: defaultAddr.recipientName || defaultAddr.recipient_name || prev.customerName,
-              customerPhone: defaultAddr.phone || defaultAddr.recipientPhone || prev.customerPhone,
-            }));
-            const lat = Number(defaultAddr.latitude ?? defaultAddr.lat);
-            const lng = Number(defaultAddr.longitude ?? defaultAddr.lng);
-            if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
-              setDeliveryLocation({ lat, lng });
+    const fetchAddresses = () => {
+      const selectionVersion = addressSelectionVersion.current;
+      api.get('/customer-addresses')
+        .then(async (res) => {
+          const list = res.data?.data ?? res.data ?? [];
+          if (active && selectionVersion === addressSelectionVersion.current && Array.isArray(list) && list.length > 0) {
+            setSavedAddresses(list);
+            const defaultAddr = selectedSavedAddressId
+              ? list.find((a: any) => String(a.id || a.addressId || a.customerAddressId) === selectedSavedAddressId)
+              : list.find((a: any) => a.isDefault || a.is_default) || list[0];
+            if (defaultAddr && !isManualAddress) {
+              const idVal = String(defaultAddr.id || defaultAddr.addressId || defaultAddr.customerAddressId);
+              setSelectedSavedAddressId(idVal);
+              const text = defaultAddr.addressDetail || defaultAddr.fullAddress || [defaultAddr.streetAddress || defaultAddr.addressLine, defaultAddr.ward, defaultAddr.district, defaultAddr.city].filter(Boolean).join(', ') || defaultAddr.address_detail || '';
+              setForm((prev) => ({
+                ...prev,
+                deliveryAddress: text || prev.deliveryAddress,
+                customerName: defaultAddr.recipientName || defaultAddr.recipient_name || prev.customerName,
+                customerPhone: defaultAddr.phone || defaultAddr.recipientPhone || prev.customerPhone,
+              }));
+              const savedPoint = readDeliveryLocation(defaultAddr.latitude ?? defaultAddr.lat, defaultAddr.longitude ?? defaultAddr.lng);
+              let lat = savedPoint?.lat ?? NaN;
+              let lng = savedPoint?.lng ?? NaN;
+              if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+                const resolved = await resolveStoreCoordinates({ address: text });
+                if (resolved) {
+                  lat = resolved.lat;
+                  lng = resolved.lng;
+                }
+              }
+              if (active && selectionVersion === addressSelectionVersion.current && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+                setDeliveryLocation((previous) => previous?.lat === lat && previous?.lng === lng ? previous : { lat, lng });
+              }
             }
           }
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [isCustomerLoggedIn, user?.role]);
+        })
+        .catch(() => {});
+    };
+
+    fetchAddresses();
+    window.addEventListener('sob_default_address_changed', fetchAddresses);
+    const handleAddressStorage = (event: StorageEvent) => {
+      if (event.key === 'sob_last_address_update' || event.key === null) fetchAddresses();
+    };
+    window.addEventListener('storage', handleAddressStorage);
+    window.addEventListener('focus', fetchAddresses);
+    return () => {
+      active = false;
+      window.removeEventListener('sob_default_address_changed', fetchAddresses);
+      window.removeEventListener('storage', handleAddressStorage);
+      window.removeEventListener('focus', fetchAddresses);
+    };
+  }, [isCustomerLoggedIn, user?.role, selectedSavedAddressId, isManualAddress]);
 
   // Compute Store Distances for all products in catalog
   useEffect(() => {
     if (!deliveryLocation) {
+      setDistancesLoading(false);
       setStoreDistances({});
       return;
     }
 
     let active = true;
+    const selectionVersion = addressSelectionVersion.current;
+    setDistancesLoading(true);
     const computeDistances = async () => {
       const uniqueStores = new Map<string, any>();
       products.forEach((p) => {
@@ -406,7 +439,7 @@ export const ShopPage: React.FC = () => {
         }
       });
 
-      if (uniqueStores.size === 0) return;
+      if (uniqueStores.size === 0) { setDistancesLoading(false); return; }
 
       const results: Record<string, StoreDistanceInfo> = {};
       const entries = Array.from(uniqueStores.entries());
@@ -423,7 +456,8 @@ export const ShopPage: React.FC = () => {
         })
       );
 
-      if (active) {
+      if (active && selectionVersion === addressSelectionVersion.current) {
+        setDistancesLoading(false);
         setStoreDistances(results);
       }
     };
@@ -582,7 +616,11 @@ export const ShopPage: React.FC = () => {
     ) || null;
   }, [isManualAddress, selectedSavedAddressId, savedAddresses]);
 
-  const handleSelectSavedAddress = (addr: any) => {
+  const handleSelectSavedAddress = async (addr: any) => {
+    const selectionVersion = ++addressSelectionVersion.current;
+    setDeliveryLocation(null);
+    setStoreDistances({});
+    setDistancesLoading(true);
     const idVal = String(addr.id || addr.addressId || addr.customerAddressId);
     setSelectedSavedAddressId(idVal);
     setIsManualAddress(false);
@@ -593,18 +631,50 @@ export const ShopPage: React.FC = () => {
       customerName: addr.recipientName || addr.recipient_name || prev.customerName,
       customerPhone: addr.phone || addr.recipientPhone || prev.customerPhone,
     }));
-    const lat = Number(addr.latitude ?? addr.lat);
-    const lng = Number(addr.longitude ?? addr.lng);
+    const savedPoint = readDeliveryLocation(addr.latitude ?? addr.lat, addr.longitude ?? addr.lng);
+    let lat = savedPoint?.lat ?? NaN;
+    let lng = savedPoint?.lng ?? NaN;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      const resolved = await resolveStoreCoordinates({ address: text });
+      if (resolved) {
+        lat = resolved.lat;
+        lng = resolved.lng;
+      }
+    }
+    if (selectionVersion !== addressSelectionVersion.current) return;
     if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
       setDeliveryLocation({ lat, lng });
     } else {
       setDeliveryLocation(null);
+      setDistancesLoading(false);
     }
     setCoordMissingPrompt(false);
     setShowAddressModal(false);
   };
 
+  const handleMakeAddressDefault = async (addr: any) => {
+    const idVal = String(addr.id || addr.addressId || addr.customerAddressId);
+    try {
+      await api.patch(`/customer-addresses/${idVal}`, { isDefault: true });
+      toast.success('Đã đặt làm địa chỉ giao hàng mặc định.');
+      setSavedAddresses((prev) =>
+        prev.map((a) => {
+          const aId = String(a.id || a.addressId || a.customerAddressId);
+          return { ...a, isDefault: aId === idVal };
+        })
+      );
+      await handleSelectSavedAddress({ ...addr, isDefault: true });
+      window.dispatchEvent(new CustomEvent('sob_default_address_changed', { detail: { addressId: idVal } }));
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
+    } catch {
+      toast.error('Không thể đặt địa chỉ mặc định lúc này.');
+    }
+  };
+
   const handleUseNewAddress = () => {
+    ++addressSelectionVersion.current;
+    setStoreDistances({});
+    setDistancesLoading(false);
     setIsManualAddress(true);
     setSelectedSavedAddressId('');
     setDeliveryLocation(null);
@@ -1154,21 +1224,8 @@ export const ShopPage: React.FC = () => {
         return <article key={product.id} className="shop-product group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
           <button type="button" onClick={() => setSelectedProduct(product)} className="shop-product-image relative block aspect-square w-full overflow-hidden bg-slate-50 text-left">
             {product.imageUrl ? <img src={product.imageUrl} alt={product.name} crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
-            <span className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-20px)] items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-xs backdrop-blur-xs border border-slate-100/90">
-              <Store className="shrink-0 text-slate-400" size={11}/>
-              <span className="truncate max-w-[110px]">{product.store.name}</span>
-              {dist?.distanceKm != null && (
-                <>
-                  <span className="text-slate-300">·</span>
-                  <span className={`inline-flex shrink-0 items-center gap-1 tabular-nums font-semibold ${dist.isNearby ? 'text-emerald-700' : 'text-slate-500'}`} title={dist.statusText}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${dist.isNearby ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                    {dist.formattedDistance}
-                  </span>
-                </>
-              )}
-            </span>
           </button>
-          <div className="shop-product-info p-3 sm:p-4"><p className="truncate text-[11px] font-semibold uppercase tracking-wide text-teal-700">{product.category}</p><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="line-clamp-2 text-left hover:text-[#287DA8] hover:underline">{product.name}</button></h3><p className="mt-1 truncate text-xs text-slate-500">{product.brand || product.unit}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
+          <div className="shop-product-info p-3 sm:p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><button type="button" onClick={() => setSelectedStoreInfo({ ...product.store, storeId: product.storeId })} className="flex min-w-0 items-start gap-1.5 break-words text-left text-sm font-semibold text-[#287DA8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8]"><Store size={15} className="mt-0.5 shrink-0" aria-hidden="true"/>{product.store.name}</button>{dist?.distanceKm != null ? <span className={'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ' + (dist.distanceKm <= 5 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700')} title="Khoảng cách ước tính đến vị trí giao hàng"><MapPin size={12} className="shrink-0" aria-hidden="true"/><span>Cách <strong className="text-xs font-semibold tabular-nums">{dist.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km</strong></span></span> : <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600"><MapPin size={14} className="shrink-0" aria-hidden="true"/>{distancesLoading ? 'Đang tính khoảng cách…' : deliveryLocation ? 'Chưa xác định khoảng cách' : 'Chọn vị trí để xem km'}</span>}</div><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="break-words text-left hover:text-[#287DA8] hover:underline">Sản phẩm: {product.name}</button></h3><p className="mt-1 whitespace-normal break-words text-xs text-slate-500">Thương hiệu: {product.brand?.trim() || 'Chưa cập nhật'}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
         </article>;
       })}</div>}
       <p className="mt-8 text-center text-xs text-slate-400">Bạn có thể xem sản phẩm mà không cần tài khoản. Đơn hàng trực tuyến sẽ được gửi trực tiếp đến cửa hàng bán sản phẩm.</p>
@@ -1176,6 +1233,8 @@ export const ShopPage: React.FC = () => {
 
     {/* Product detail — opened from a product image or name */}
     <AnimatePresence>
+      {selectedStoreInfo && <StoreInfoModal store={selectedStoreInfo} onClose={() => setSelectedStoreInfo(null)} />}
+
       {selectedProduct && (() => {
         const stock = Math.max(0, selectedProduct.stock - selectedProduct.reservedStock);
         const quantity = cart.find((item) => item.product.id === selectedProduct.id)?.quantity || 0;
@@ -1190,9 +1249,9 @@ export const ShopPage: React.FC = () => {
                 </div>
                 <div className="flex flex-col p-6 sm:p-9">
                   <div className="mb-4 flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#287DA8]">
+                    <button type="button" onClick={() => setSelectedStoreInfo({ ...selectedProduct.store, storeId: selectedProduct.storeId })} className="flex items-center gap-1.5 text-left text-xs font-semibold uppercase tracking-wide text-[#287DA8] hover:underline">
                       <Store size={15}/>{selectedProduct.store.name}
-                    </div>
+                    </button>
                     {(() => {
                       const pDist = storeDistances[String(selectedProduct.storeId)];
                       if (!pDist || pDist.distanceKm == null) return null;
@@ -1706,7 +1765,7 @@ export const ShopPage: React.FC = () => {
                       required
                       maxLength={255}
                       value={form.deliveryAddress}
-                      onChange={(e) => { setForm({ ...form, deliveryAddress: e.target.value }); setDeliveryLocation(null); setSelectedSavedAddressId(''); }}
+                      onChange={(e) => { ++addressSelectionVersion.current; setStoreDistances({}); setDistancesLoading(false); setForm((previous) => ({ ...previous, deliveryAddress: e.target.value })); setIsManualAddress(true); setDeliveryLocation(null); setSelectedSavedAddressId(''); }}
                       onBlur={() => touchContact('deliveryAddress')}
                       aria-invalid={Boolean(visibleContactError('deliveryAddress'))}
                       aria-describedby="checkout-address-hint checkout-address-error"
@@ -1718,6 +1777,8 @@ export const ShopPage: React.FC = () => {
                       address={form.deliveryAddress}
                       location={deliveryLocation}
                       onSelect={(address, point) => {
+                        ++addressSelectionVersion.current;
+                        setStoreDistances({});
                         setForm((previous) => ({ ...previous, deliveryAddress: address }));
                         setDeliveryLocation(point);
                         setCoordMissingPrompt(false);
@@ -2014,10 +2075,21 @@ export const ShopPage: React.FC = () => {
                         <span className="text-xs text-slate-500 font-medium">
                           ({addr.phone || user?.phone})
                         </span>
-                        {addr.isDefault && (
+                        {addr.isDefault ? (
                           <span className="rounded border border-rose-500 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
                             Mặc định
                           </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleMakeAddressDefault(addr);
+                            }}
+                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-[#0E6BA8] hover:text-[#0E6BA8] hover:bg-sky-50/50 transition cursor-pointer"
+                          >
+                            Đặt làm mặc định
+                          </button>
                         )}
                         {hasGps && (
                           <span className="rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">

@@ -2,7 +2,7 @@ import type { Socket } from 'socket.io-client';
 
 const CATALOG_KEY = 'smart_order_catalog_changed';
 const CATALOG_EVENT = 'catalog:changed';
-const EVENTS = ['PRODUCT_CREATED', 'PRODUCT_UPDATED', 'PRODUCT_DELETED', 'PRODUCT_STOCK_CHANGED', 'CATALOG_UPDATED', 'connect'];
+const EVENTS = ['PRODUCT_CREATED', 'PRODUCT_UPDATED', 'PRODUCT_DELETED', 'PRODUCT_STOCK_CHANGED', 'CATALOG_UPDATED', 'STORE_UPDATED', 'connect'];
 
 export function notifyCatalogChanged() {
   window.dispatchEvent(new Event(CATALOG_EVENT));

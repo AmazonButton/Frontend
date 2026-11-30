@@ -31,55 +31,8 @@ export function calculateDistanceKm(
   return Math.round(R * c * 10) / 10;
 }
 
-// Approximate district centers for instant zero-latency fallback in Ho Chi Minh City & Hanoi
-const DISTRICT_COORDINATE_FALLBACKS: Record<string, DeliveryLocation> = {
-  'quan 1': { lat: 10.7769, lng: 106.7009 },
-  'quận 1': { lat: 10.7769, lng: 106.7009 },
-  'quan 3': { lat: 10.7844, lng: 106.6843 },
-  'quận 3': { lat: 10.7844, lng: 106.6843 },
-  'quan 4': { lat: 10.7601, lng: 106.7042 },
-  'quận 4': { lat: 10.7601, lng: 106.7042 },
-  'quan 5': { lat: 10.7554, lng: 106.6663 },
-  'quận 5': { lat: 10.7554, lng: 106.6663 },
-  'quan 7': { lat: 10.7327, lng: 106.7198 },
-  'quận 7': { lat: 10.7327, lng: 106.7198 },
-  'quan 10': { lat: 10.7745, lng: 106.6678 },
-  'quận 10': { lat: 10.7745, lng: 106.6678 },
-  'thu duc': { lat: 10.8494, lng: 106.7725 },
-  'thủ đức': { lat: 10.8494, lng: 106.7725 },
-  'quan 9': { lat: 10.8428, lng: 106.7944 },
-  'quận 9': { lat: 10.8428, lng: 106.7944 },
-  'binh thanh': { lat: 10.8106, lng: 106.697 },
-  'bình thạnh': { lat: 10.8106, lng: 106.697 },
-  'tan binh': { lat: 10.8015, lng: 106.6534 },
-  'tân bình': { lat: 10.8015, lng: 106.6534 },
-  'phu nhuan': { lat: 10.7992, lng: 106.6803 },
-  'phú nhuận': { lat: 10.7992, lng: 106.6803 },
-  'go vap': { lat: 10.8388, lng: 106.6653 },
-  'gò vấp': { lat: 10.8388, lng: 106.6653 },
-  'tan phu': { lat: 10.7915, lng: 106.628 },
-  'tân phú': { lat: 10.7915, lng: 106.628 },
-  'quan 12': { lat: 10.8672, lng: 106.6411 },
-  'quận 12': { lat: 10.8672, lng: 106.6411 },
-  'dong da': { lat: 21.0181, lng: 105.8299 },
-  'đống đa': { lat: 21.0181, lng: 105.8299 },
-  'cau giay': { lat: 21.0362, lng: 105.7906 },
-  'cầu giấy': { lat: 21.0362, lng: 105.7906 },
-  'hoan kiem': { lat: 21.0313, lng: 105.8524 },
-  'hoàn kiếm': { lat: 21.0313, lng: 105.8524 },
-};
-
-function matchDistrictFallback(address: string): DeliveryLocation | null {
-  const norm = address.toLowerCase();
-  for (const [key, loc] of Object.entries(DISTRICT_COORDINATE_FALLBACKS)) {
-    if (norm.includes(key)) {
-      return loc;
-    }
-  }
-  return null;
-}
-
-const memoryCoordsCache = new Map<string, DeliveryLocation>();
+const memoryCoordsCache = new Map<string, { point: DeliveryLocation; expiresAt: number }>();
+const COORDINATE_CACHE_TTL = 5 * 60 * 1000;
 
 export async function resolveStoreCoordinates(store: {
   id?: string;
@@ -88,68 +41,26 @@ export async function resolveStoreCoordinates(store: {
   latitude?: unknown;
   longitude?: unknown;
 }): Promise<DeliveryLocation | null> {
-  const storeId = String(store.storeId || store.id || '');
-  const addr = (store.address || '').trim();
-
-  // 1. Direct explicit coordinates
   const explicit = readDeliveryLocation(store.latitude, store.longitude);
-  if (explicit) {
-    if (storeId) memoryCoordsCache.set(storeId, explicit);
-    return explicit;
-  }
-
-  // 2. Memory cache
-  if (storeId && memoryCoordsCache.has(storeId)) {
-    return memoryCoordsCache.get(storeId)!;
-  }
-
-  // 3. LocalStorage persistent cache
-  if (typeof window !== 'undefined' && storeId) {
-    try {
-      const raw = localStorage.getItem(`sob_store_coords_${storeId}`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const loc = readDeliveryLocation(parsed.lat, parsed.lng);
-        if (loc) {
-          memoryCoordsCache.set(storeId, loc);
-          return loc;
-        }
-      }
-    } catch {}
-  }
-
-  // 4. Geocode using Goong Maps API
-  const goongKey = (import.meta.env.VITE_GOONG_API_KEY || '').trim();
-  if (goongKey && addr && addr.length >= 6) {
-    try {
-      const res = await geocodeGoong(goongKey, { address: addr });
-      if (res.results && res.results.length > 0) {
-        const pt = res.results[0].geometry.location;
-        const loc = readDeliveryLocation(pt.lat(), pt.lng());
-        if (loc) {
-          memoryCoordsCache.set(storeId, loc);
-          if (typeof window !== 'undefined' && storeId) {
-            try {
-              localStorage.setItem(`sob_store_coords_${storeId}`, JSON.stringify(loc));
-            } catch {}
-          }
-          return loc;
-        }
-      }
-    } catch {
-      // Fall through to district heuristic
+  if (explicit && (explicit.lat !== 0 || explicit.lng !== 0)) return explicit;
+  const address = (store.address || '').trim();
+  if (address.length < 6) return null;
+  // Do not reuse legacy localStorage coordinates: they were keyed only by store
+  // ID and could survive an address change indefinitely.
+  const cacheKey = String(store.storeId || store.id || '') + ':' + address;
+  const cached = memoryCoordsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.point;
+  const key = (import.meta.env.VITE_GOONG_API_KEY || '').trim();
+  if (!key) return null;
+  try {
+    const response = await geocodeGoong(key, { address });
+    const result = response.results?.[0]?.geometry.location;
+    const point = result ? readDeliveryLocation(result.lat(), result.lng()) : null;
+    if (point && (point.lat !== 0 || point.lng !== 0)) {
+      memoryCoordsCache.set(cacheKey, { point, expiresAt: Date.now() + COORDINATE_CACHE_TTL });
+      return point;
     }
-  }
-
-  // 5. District center heuristic fallback
-  if (addr) {
-    const fallback = matchDistrictFallback(addr);
-    if (fallback) {
-      if (storeId) memoryCoordsCache.set(storeId, fallback);
-      return fallback;
-    }
-  }
-
+  } catch { /* Unknown coordinates must not be presented as a real distance. */ }
   return null;
 }
 

@@ -21,8 +21,9 @@
 .site-footer__guide svg { flex-shrink: 0; }
 .site-footer__guide:hover { color: #fff; }
 .site-footer__navigation h3 { display: flex; align-items: center; min-height: 38px; margin: 0 0 .75rem; font-size: 13px; line-height: 1.6; color: #fff; font-weight: 650; }
-.site-footer__navigation ul { display: flex; flex-direction: column; gap: .625rem; list-style: none; padding: 0; margin: 0; }
-.site-footer__navigation li a { display: inline-flex; align-items: center; font-size: 13px; line-height: 1.6; color: #bdcddb; }
+.site-footer__navigation ul { display: flex; flex-direction: column; gap: .125rem; list-style: none; padding: 0; margin: 0; }
+.site-footer__navigation li a { display: inline-flex; align-items: center; min-height: 36px; padding-block: 4px; font-size: 13px; line-height: 1.6; color: #bdcddb; }
+.site-footer__navigation li a[aria-current="page"] { color: #fff; font-weight: 650; }
 .site-footer__navigation li a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 .site-footer__bottom { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.5rem; padding: .875rem 0; border-top: 1px solid #2a465a; font-size: 11px; line-height: 1.7; color: #afc3d2; }
 .site-footer__bottom p:nth-child(2) { text-align: center; }

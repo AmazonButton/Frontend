@@ -1,3 +1,4 @@
+import { DeliveryPolicyNotice } from './components/customer/DeliveryPolicyNotice';
 import React, { Suspense } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { Routes, Route, Navigate, useLocation, Outlet } from 'react-router-dom';
@@ -166,7 +167,7 @@ export const App: React.FC = () => {
           <Route path="/policies/:slug" element={<PublicInfoPage />} />
           <Route
             path="/shop"
-            element={user?.role === 'CUSTOMER' ? <AppShellLayout showBackNavigation={false} edgeToEdge><ShopPage /></AppShellLayout> : <ShopPage />}
+            element={<ProtectedRoute>{user?.role === 'CUSTOMER' ? <AppShellLayout showBackNavigation={false} edgeToEdge><ShopPage /></AppShellLayout> : <ShopPage />}</ProtectedRoute>}
           />
           <Route path="/quick-setup" element={<QuickSetupPage />} />
           <Route path="/login" element={<LoginPage initialMode="login" />} />
@@ -291,6 +292,7 @@ export const App: React.FC = () => {
         </Suspense>
       </div>
       {showFooter && <Footer />}
+      <DeliveryPolicyNotice />
     </div>
     </MotionConfig>
   );

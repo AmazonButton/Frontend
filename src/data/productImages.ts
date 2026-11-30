@@ -144,5 +144,5 @@ export const PRODUCT_IMAGES: Record<string, ProductImageConfig> = {
  * Helper lấy URL hình ảnh theo key, tự động fallback nếu không tìm thấy
  */
 export const getProductImage = (key: string): string => {
-  return PRODUCT_IMAGES[key]?.primaryUrl || 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?auto=format&fit=crop&w=1200&q=80';
+  return PRODUCT_IMAGES[key]?.primaryUrl || '/assets/products/product-placeholder.svg';
 };

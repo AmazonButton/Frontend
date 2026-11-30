@@ -227,7 +227,7 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs overflow-y-auto"
+        className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs overflow-y-auto"
         onClick={() => {
           if (!isCancelling && !isPaid) {
             toast.info('Đơn hàng vẫn đang chờ thanh toán. Bạn có thể mở lại để thanh toán bất cứ lúc nào.');

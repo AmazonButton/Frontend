@@ -69,6 +69,8 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
   const [resolvedCustomerLocation, setResolvedCustomerLocation] = useState<DeliveryLocation | null>(null);
   const [storeDistances, setStoreDistances] = useState<Record<string, StoreDistanceInfo>>({});
   const [onlyNearbyFilter, setOnlyNearbyFilter] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>('');
 
   useBodyScrollLock(isOpen);
 
@@ -78,25 +80,56 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
 
     if (propCustomerLocation) {
       setResolvedCustomerLocation(propCustomerLocation);
-      return;
     }
 
     // Try reading from user profile / default address
     api.get('/customer-addresses')
-      .then((res) => {
+      .then(async (res) => {
         const list = res.data?.data ?? res.data ?? [];
         if (Array.isArray(list) && list.length > 0) {
+          setSavedAddresses(list);
           const def = list.find((a: any) => a.isDefault || a.is_default) || list[0];
-          const lat = Number(def.latitude ?? def.lat);
-          const lng = Number(def.longitude ?? def.lng);
-          const loc = readDeliveryLocation(lat, lng);
-          if (loc) {
-            setResolvedCustomerLocation(loc);
+          const defId = String(def.id || def.addressId || def.customerAddressId);
+          setSelectedAddressId(defId);
+
+          if (!propCustomerLocation) {
+            let lat = Number(def.latitude ?? def.lat);
+            let lng = Number(def.longitude ?? def.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+              const text = def.addressDetail || def.fullAddress || [def.streetAddress, def.ward, def.district, def.city].filter(Boolean).join(', ') || '';
+              const resolved = await resolveStoreCoordinates({ address: text });
+              if (resolved) {
+                lat = resolved.lat;
+                lng = resolved.lng;
+              }
+            }
+            const loc = readDeliveryLocation(lat, lng);
+            if (loc) {
+              setResolvedCustomerLocation(loc);
+            }
           }
         }
       })
       .catch(() => {});
   }, [isOpen, propCustomerLocation]);
+
+  const handleSelectModalAddress = async (addrId: string) => {
+    setSelectedAddressId(addrId);
+    const target = savedAddresses.find((a) => String(a.id || a.addressId || a.customerAddressId) === addrId);
+    if (!target) return;
+    let lat = Number(target.latitude ?? target.lat);
+    let lng = Number(target.longitude ?? target.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      const text = target.addressDetail || target.fullAddress || [target.streetAddress, target.ward, target.district, target.city].filter(Boolean).join(', ') || '';
+      const resolved = await resolveStoreCoordinates({ address: text });
+      if (resolved) {
+        lat = resolved.lat;
+        lng = resolved.lng;
+      }
+    }
+    const loc = readDeliveryLocation(lat, lng);
+    setResolvedCustomerLocation(loc);
+  };
 
   // 2. Load Active Stores
   const load = useCallback(async (term = '') => {
@@ -231,6 +264,32 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
               Tìm
             </button>
           </form>
+
+          {/* Saved address selector for multi-address customers */}
+          {savedAddresses.length > 1 && (
+            <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <MapPin className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
+                <span className="text-slate-400 shrink-0 text-[11px]">Đo từ:</span>
+                <select
+                  value={selectedAddressId}
+                  onChange={(e) => void handleSelectModalAddress(e.target.value)}
+                  className="rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-slate-800 dark:text-zinc-200 outline-none focus:border-[#0E6BA8] cursor-pointer max-w-[260px] truncate"
+                  title="Chọn địa chỉ để tính lại khoảng cách tới từng cửa hàng"
+                >
+                  {savedAddresses.map((a) => {
+                    const aId = String(a.id || a.addressId || a.customerAddressId);
+                    const aText = a.addressDetail || a.fullAddress || a.recipientName || 'Địa chỉ';
+                    return (
+                      <option key={aId} value={aId}>
+                        {a.isDefault ? '⭐ [Mặc định] ' : ''}{aText}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+          )}
 
           {/* Quick filter pill */}
           {resolvedCustomerLocation && (

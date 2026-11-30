@@ -351,7 +351,7 @@ export const StoreDashboard: React.FC = () => {
 
   const handleConfirmReject = async () => {
     if (!rejectingOrder || isSubmittingReject) return;
-    const finalReason = (rejectReason === 'Lý do khác' ? customRejectReason.trim() : (customRejectReason.trim() || rejectReason.trim())) || 'Cửa hàng không thể tiếp nhận đơn hàng này';
+    const finalReason = customRejectReason.trim() || (rejectReason === 'Lý do khác' ? '' : rejectReason.trim());
     if (!finalReason) {
       toast.error('Vui lòng chọn hoặc nhập lý do từ chối đơn hàng');
       return;
@@ -362,9 +362,8 @@ export const StoreDashboard: React.FC = () => {
     const orderNum = rejectingOrder.orderNumber;
     try {
       // Gọi API cập nhật trạng thái đơn sang 'REJECTED'
-      // LƯU Ý: Backend bật ValidationPipe forbidNonWhitelisted: true, body chỉ gửi status!
-      await api.patch(`/orders/${orderId}/status`, { status: 'REJECTED' });
-      const confirmedReason = finalReason;
+      const response = await api.patch(`/orders/${orderId}/status`, { status: 'REJECTED', reason: finalReason });
+      const confirmedReason = response.data?.data?.failureNote || finalReason;
 
       try {
         localStorage.setItem(`sob_order_rejection_reason_${orderId}`, confirmedReason);
@@ -2504,6 +2503,7 @@ export const StoreDashboard: React.FC = () => {
                       <button
                         key={reasonOption}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => {
                           setRejectReason(reasonOption);
                           if (reasonOption !== 'Lý do khác') {
@@ -2524,12 +2524,17 @@ export const StoreDashboard: React.FC = () => {
 
                 <div>
                   <textarea
+                    maxLength={1000}
+                    aria-label="Lý do từ chối nhập tay"
                     value={customRejectReason}
-                    onChange={(e) => setCustomRejectReason(e.target.value)}
+                    onChange={(e) => {
+                      setCustomRejectReason(e.target.value);
+                      setRejectReason('');
+                    }}
                     placeholder={
                       rejectReason === 'Lý do khác'
                         ? 'Vui lòng nhập chi tiết lý do từ chối...'
-                        : 'Ghi chú thêm lý do chi tiết cho khách hàng (không bắt buộc)...'
+                        : 'Nhập lý do riêng thay cho lý do có sẵn...'
                     }
                     rows={2}
                     className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-2.5 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
@@ -2555,7 +2560,7 @@ export const StoreDashboard: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={isSubmittingReject || (rejectReason === 'Lý do khác' && !customRejectReason.trim())}
+                disabled={isSubmittingReject || (!customRejectReason.trim() && (!rejectReason || rejectReason === 'Lý do khác'))}
                 onClick={handleConfirmReject}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
               >

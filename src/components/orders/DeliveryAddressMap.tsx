@@ -42,12 +42,13 @@ export const DeliveryAddressMap: React.FC<Props> = ({ address, location, onSelec
   const chooseSuggestion = async (suggestion: AddressSuggestion) => {
     if (!key) return;
     const request = ++sequence.current;
+    const requestedAddress = latest.current.address;
     ++searchSequence.current;
     setSuggestions([]);
     setSearchMessage('Đang lấy vị trí địa chỉ đã chọn…');
     try {
       const place = await getGoongPlace(key, suggestion.id);
-      if (request !== sequence.current) return;
+      if (request !== sequence.current || latest.current.address !== requestedAddress) return;
       chosenAddress.current = place.address;
       latest.current.onSelect(place.address, place.point);
       setSearchMessage('');
@@ -108,7 +109,7 @@ export const DeliveryAddressMap: React.FC<Props> = ({ address, location, onSelec
       setMessage('Đang tìm vị trí theo địa chỉ…');
       try {
         const { results } = await new maps.Geocoder().geocode({ address });
-        if (request !== sequence.current) return;
+        if (request !== sequence.current || latest.current.address !== address) return;
         if (!results[0]) throw new Error('No address');
         const point = results[0].geometry.location;
         // Keep the customer's house/apartment details exactly as entered.

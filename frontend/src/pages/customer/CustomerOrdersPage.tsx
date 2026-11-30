@@ -329,7 +329,7 @@ export const CustomerOrdersPage: React.FC = () => {
       if (['CANCELLED', 'REJECTED'].includes(String(nextStatus))) {
         const orderNum = incoming?.orderNumber || incoming?.orderCode || targetId;
         if (reason) {
-          toast.error(`Cửa hàng từ chối tiếp nhận đơn #${orderNum}: ${reason}`, { duration: 7000 });
+          toast.warning(`Cửa hàng từ chối tiếp nhận đơn #${orderNum}: ${reason}`, { title: 'Cửa hàng từ chối tiếp nhận đơn', duration: 7000 });
         } else {
           toast.info(`Đơn hàng #${orderNum} đã bị hủy.`);
         }
@@ -389,7 +389,7 @@ export const CustomerOrdersPage: React.FC = () => {
       }
       const orderCode = incoming?.orderCode || incoming?.orderNumber || targetId;
       if (reason) {
-        toast.error(`Cửa hàng đã từ chối tiếp nhận đơn hàng #${orderCode}. Lý do: ${reason}`, { duration: 7000 });
+        toast.warning(`Cửa hàng đã từ chối tiếp nhận đơn hàng #${orderCode}. Lý do: ${reason}`, { title: 'Cửa hàng từ chối tiếp nhận đơn', duration: 7000 });
       } else {
         toast.info(`Đơn hàng #${orderCode} đã bị hủy.`);
       }
@@ -817,6 +817,14 @@ export const CustomerOrdersPage: React.FC = () => {
         })}
       </section>
 
+      <aside aria-labelledby="order-receipt-notice" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 border-l-2 border-l-amber-500 bg-amber-50 px-3 py-2.5 dark:border-amber-800 dark:border-l-amber-500 dark:bg-amber-950/40">
+        <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <div className="min-w-0">
+          <h2 id="order-receipt-notice" className="text-[13px] font-semibold text-amber-950 dark:text-amber-200">Lưu ý quan trọng sau khi nhận hàng</h2>
+          <p className="mt-0.5 text-xs leading-5 text-amber-950 dark:text-amber-100">Sau khi nhận hàng thành công, đơn hàng <strong className="font-bold">không áp dụng hoàn tiền hoặc đổi trả</strong>. Nếu sản phẩm bị lỗi hoặc hư hỏng, vui lòng <strong className="font-bold">mang sản phẩm đến cửa hàng</strong> để được kiểm tra và hỗ trợ.</p>
+        </div>
+      </aside>
+
       <section data-page-motion className="orders-list mt-6 rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-zinc-800">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -957,7 +965,7 @@ export const CustomerOrdersPage: React.FC = () => {
                           </div>
                           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400 truncate">{itemSummary}{order.items.length > 2 ? ` và ${order.items.length - 2} sản phẩm khác` : ''}</p>
                           {isCancelled && rejectionReason && (
-                            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-medium truncate">
+                            <p className="mt-1 whitespace-pre-wrap break-words text-xs text-rose-600 dark:text-rose-400 font-medium">
                               {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Lý do hủy: '}
                               <span className="font-normal text-rose-700 dark:text-rose-300">{rejectionReason}</span>
                             </p>

@@ -122,6 +122,10 @@ export const ProfilePage: React.FC = () => {
     user?.store?.name || ''
   );
   const [customerAddresses, setCustomerAddresses] = useState<any[]>([]);
+  const defaultCustomerAddress = customerAddresses.find((address: any) => address.isDefault || address.is_default) || customerAddresses[0];
+  const savedCustomerAddressText = defaultCustomerAddress
+    ? defaultCustomerAddress.addressDetail || defaultCustomerAddress.address_detail || defaultCustomerAddress.fullAddress || [defaultCustomerAddress.streetAddress || defaultCustomerAddress.addressLine, defaultCustomerAddress.ward, defaultCustomerAddress.district, defaultCustomerAddress.city].filter(Boolean).join(', ')
+    : '';
   const getInitialAvatar = () => {
     const uid = user?.id || (user as any)?.userId || 'store-owner';
     return (
@@ -273,7 +277,7 @@ export const ProfilePage: React.FC = () => {
          (storeLocation?.lat ?? null) !== savedBaseline.storeLat ||
          (storeLocation?.lng ?? null) !== savedBaseline.storeLng)
       : (phone.trim() !== savedBaseline.phone.trim() ||
-         deliveryAddress.trim() !== savedBaseline.deliveryAddress.trim()))
+         (!isCustomer && deliveryAddress.trim() !== savedBaseline.deliveryAddress.trim())))
   );
 
   useEffect(() => {
@@ -576,33 +580,7 @@ export const ProfilePage: React.FC = () => {
           await api.patch('/auth/profile', profilePayload);
         }
 
-        // Save delivery address for Customer
         const trimmedAddress = deliveryAddress.trim();
-        if (trimmedAddress && isCustomer) {
-          try {
-            const defaultAddr = customerAddresses.find((a: any) => a.isDefault) || customerAddresses[0];
-            if (defaultAddr && (defaultAddr.id || defaultAddr.addressId)) {
-              const addrId = defaultAddr.id || defaultAddr.addressId;
-              await api.patch(`/customer-addresses/${addrId}`, {
-                addressDetail: trimmedAddress,
-                recipientName: trimmedName || user?.fullName || 'Khách hàng',
-                phone: trimmedPhone || user?.phone || '0900000000',
-              });
-            } else {
-              const newAddrRes = await api.post('/customer-addresses', {
-                addressDetail: trimmedAddress,
-                recipientName: trimmedName || user?.fullName || 'Khách hàng',
-                phone: trimmedPhone || user?.phone || '0900000000',
-                isDefault: true,
-              });
-              if (newAddrRes.data?.data) {
-                setCustomerAddresses(prev => [newAddrRes.data.data, ...prev]);
-              }
-            }
-          } catch (addrErr) {
-            console.warn('Customer address sync non-blocking error:', addrErr);
-          }
-        }
 
         try {
           localStorage.setItem('smart_order_catalog_changed', `${Date.now()}-${Math.random()}`);
@@ -706,6 +684,8 @@ export const ProfilePage: React.FC = () => {
       }
       setAddrModalOpen(false);
       await reloadCustomerAddresses();
+      window.dispatchEvent(new CustomEvent('sob_default_address_changed'));
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
       setTimeout(() => setSuccessToast(null), 3500);
     } catch (err: any) {
       setErrorToast(err?.response?.data?.message || 'Không thể lưu địa chỉ.');
@@ -718,6 +698,8 @@ export const ProfilePage: React.FC = () => {
     try {
       await api.patch(`/customer-addresses/${addrId}`, { isDefault: true });
       await reloadCustomerAddresses();
+      window.dispatchEvent(new CustomEvent('sob_default_address_changed', { detail: { addressId: addrId } }));
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
       setSuccessToast('Đã đặt làm địa chỉ giao hàng mặc định.');
       setTimeout(() => setSuccessToast(null), 3000);
     } catch (err: any) {
@@ -758,6 +740,8 @@ export const ProfilePage: React.FC = () => {
       setDeletingDefaultAddr(null);
       setReplacementDefaultId('');
       await reloadCustomerAddresses();
+      window.dispatchEvent(new CustomEvent('sob_default_address_changed', { detail: { addressId: replacementDefaultId } }));
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
       setSuccessToast('Đã chuyển địa chỉ mặc định mới và xóa địa chỉ cũ.');
       setTimeout(() => setSuccessToast(null), 3500);
     } catch (err: any) {
@@ -1547,22 +1531,20 @@ export const ProfilePage: React.FC = () => {
                     {/* Địa chỉ nhận hàng (Flat form) */}
                     <div>
                       <label htmlFor={isCustomer ? 'customer-profile-address' : undefined} className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
-                        Địa chỉ nhận hàng <span className="text-rose-500">*</span>
+                        Địa chỉ nhận hàng {!isCustomer && <span className="text-rose-500">*</span>}
                       </label>
-                      <textarea
+                      {isCustomer ? <p id="customer-profile-address" className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600 dark:bg-zinc-800/40 dark:text-zinc-300">{savedCustomerAddressText || 'Chưa có địa chỉ đã lưu. Thêm tại mục Địa chỉ giao hàng.'}</p> : <textarea
                           id={isCustomer ? 'customer-profile-address' : undefined}
                         rows={2}
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="Nhập địa chỉ giao hàng..."
                         className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-normal placeholder:text-slate-400 focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all resize-none"
-                      />
+                      />}
                       {!isCustomer && <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 mt-1.5"><span>Đại lý phục vụ: <strong>{linkedStoreName}</strong></span><span className="text-slate-300 dark:text-zinc-600">·</span><span className="text-emerald-600 dark:text-emerald-400 font-medium">Đang kết nối</span></div>}
                     </div>
                   </>
                 )}
-
-                {isCustomer && <div className="account-dealer-line"><Store aria-hidden="true" className="h-4 w-4 shrink-0" />{user?.store?.name ? <><span>Đại lý phục vụ: <strong>{user.store.name}</strong></span>{user.store.status && <span className="account-dealer-status">{({ ACTIVE: 'Đang hoạt động', SUSPENDED: 'Tạm ngừng', PENDING_APPROVAL: 'Chờ duyệt', REJECTED: 'Chưa được duyệt' } as Record<string, string>)[user.store.status] || user.store.status}</span>}</> : <span>Chưa có thông tin đại lý phục vụ.</span>}</div>}
 
                 {/* Form Buttons */}
                 <div className={isCustomer ? 'account-form-actions flex flex-wrap items-center gap-3 pt-2' : 'flex flex-wrap items-center gap-3 pt-2'}>
