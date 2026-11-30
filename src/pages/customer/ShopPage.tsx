@@ -563,7 +563,7 @@ export const ShopPage: React.FC = () => {
               const matrixData = await matrixRes.json();
               const elem = matrixData.rows?.[0]?.elements?.[0];
               if (elem && elem.status === 'OK' && typeof elem.distance?.value === 'number') {
-          distanceKm = Math.round(elem.distance.value / 1000);
+                distanceKm = Math.round((elem.distance.value / 1000) * 10) / 10;
               }
             }
           } catch {
@@ -582,7 +582,7 @@ export const ShopPage: React.FC = () => {
               Math.cos((effectiveLocation.lat * Math.PI) / 180) *
               Math.sin(dLon / 2) *
               Math.sin(dLon / 2);
-          distanceKm = Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+          distanceKm = Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
         }
 
         if (!active) return;
@@ -1265,7 +1265,7 @@ export const ShopPage: React.FC = () => {
                           title={pDist.statusText}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${pDist.isNearby ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                          Cách {Math.round(pDist.distanceKm)} km · {pDist.statusText}
+                          Cách {pDist.formattedDistance} · {pDist.statusText}
                         </span>
                       );
                     })()}
