@@ -662,6 +662,13 @@ export const StoreDashboard: React.FC = () => {
     socket.on('ORDER_CREATED', handleOrderCreated);
     socket.on('order:created', handleOrderCreated);
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
+    socket.on('ORDER_CONFIRMED', handleOrderUpdated);
+    socket.on('ORDER_CLAIMED', handleOrderUpdated);
+    socket.on('ORDER_READY_FOR_DELIVERY', handleOrderUpdated);
+    socket.on('ORDER_DELIVERED', handleOrderUpdated);
+    socket.on('ORDER_DELIVERY_FAILED', handleOrderUpdated);
+    socket.on('ORDER_REFUNDED', handleOrderUpdated);
+    socket.on('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_CONFIRMED', (payload: any) => {
       handleOrderUpdated({ ...payload, paymentStatus: 'PAID' });
@@ -689,6 +696,13 @@ export const StoreDashboard: React.FC = () => {
       socket.off('ORDER_CREATED', handleOrderCreated);
       socket.off('order:created', handleOrderCreated);
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
+      socket.off('ORDER_CONFIRMED', handleOrderUpdated);
+      socket.off('ORDER_CLAIMED', handleOrderUpdated);
+      socket.off('ORDER_READY_FOR_DELIVERY', handleOrderUpdated);
+      socket.off('ORDER_DELIVERED', handleOrderUpdated);
+      socket.off('ORDER_DELIVERY_FAILED', handleOrderUpdated);
+      socket.off('ORDER_REFUNDED', handleOrderUpdated);
+      socket.off('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
       socket.off('order:status_changed', handleOrderUpdated);

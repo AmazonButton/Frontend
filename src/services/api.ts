@@ -253,7 +253,33 @@ function clearRejectedSession(refreshToken: string | null) {
   delete api.defaults.headers.common['Authorization'];
 }
 
-// The request interceptor, 401 recovery and socket share exactly one refresh.
+const CROSS_TAB_REFRESH_LOCK_KEY = 'sob_auth_refresh_lock';
+
+async function withCrossTabRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && (navigator as any).locks?.request) {
+    return (navigator as any).locks.request('sob_auth_refresh', fn);
+  }
+  const owner = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const raw = localStorage.getItem(CROSS_TAB_REFRESH_LOCK_KEY);
+    const expiresAt = raw ? Number(raw.split(':')[1] || 0) : 0;
+    if (!raw || expiresAt < Date.now()) {
+      localStorage.setItem(CROSS_TAB_REFRESH_LOCK_KEY, `${owner}:${Date.now() + 25000}`);
+      if (localStorage.getItem(CROSS_TAB_REFRESH_LOCK_KEY)?.startsWith(owner)) break;
+    }
+    await new Promise(resolve => setTimeout(resolve, 60));
+  }
+  try {
+    return await fn();
+  } finally {
+    if (localStorage.getItem(CROSS_TAB_REFRESH_LOCK_KEY)?.startsWith(owner)) {
+      localStorage.removeItem(CROSS_TAB_REFRESH_LOCK_KEY);
+    }
+  }
+}
+
+// The request interceptor, 401 recovery and socket share exactly one refresh across tabs.
 export async function getOrRefreshValidToken(forceRefresh = false): Promise<string | null> {
   const token = localStorage.getItem('smart_order_token');
   const refreshToken = localStorage.getItem('smart_order_refresh_token');
@@ -261,11 +287,18 @@ export async function getOrRefreshValidToken(forceRefresh = false): Promise<stri
   if (!refreshToken || getApiRetryUntil()) return null;
   if (activeRefreshPromise) return activeRefreshPromise;
   const scope = apiSessionMarker();
-  activeRefreshPromise = (async () => {
+  activeRefreshPromise = withCrossTabRefreshLock(async () => {
     try {
+      const latestToken = localStorage.getItem('smart_order_token');
+      const latestRefresh = localStorage.getItem('smart_order_refresh_token');
+      if (latestToken && !isTokenExpired(latestToken) && (!forceRefresh || latestToken !== token)) {
+        api.defaults.headers.common['Authorization'] = `Bearer ${latestToken}`;
+        return latestToken;
+      }
+      if (!latestRefresh || getApiRetryUntil()) return null;
       const base = resolveApiUrl();
-      const res = await axios.post(`${base}${API_PREFIX}/auth/refresh`, { refreshToken }, { timeout: 25000 });
-      if (apiSessionMarker() !== scope || localStorage.getItem('smart_order_refresh_token') !== refreshToken) return null;
+      const res = await axios.post(`${base}${API_PREFIX}/auth/refresh`, { refreshToken: latestRefresh }, { timeout: 25000 });
+      if (apiSessionMarker() !== scope || localStorage.getItem('smart_order_refresh_token') !== latestRefresh) return null;
       if (res.data?.success === false) { deferApiRequests(15000); return null; }
       const nextToken = res.data?.accessToken || res.data?.token || res.data?.data?.accessToken || res.data?.data?.token;
       if (!nextToken || isTokenExpired(nextToken)) { deferApiRequests(15000); return null; }
@@ -275,14 +308,15 @@ export async function getOrRefreshValidToken(forceRefresh = false): Promise<stri
       api.defaults.headers.common['Authorization'] = `Bearer ${nextToken}`;
       return nextToken;
     } catch (error: any) {
-      if (apiSessionMarker() !== scope || localStorage.getItem('smart_order_refresh_token') !== refreshToken) return null;
+      const latestRefresh = localStorage.getItem('smart_order_refresh_token');
+      if (apiSessionMarker() !== scope || !latestRefresh) return null;
       const status = error?.response?.status;
-      if (status === 401 || status === 403 || status === 400) clearRejectedSession(refreshToken);
+      if (status === 401 || status === 403 || status === 400) clearRejectedSession(latestRefresh);
       else if (status === 429) recordRateLimit(error);
       else deferApiRequests(15000);
       return null;
     } finally { activeRefreshPromise = null; }
-  })();
+  });
   return activeRefreshPromise;
 }
 

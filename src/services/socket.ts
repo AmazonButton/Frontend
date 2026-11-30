@@ -54,8 +54,8 @@ export async function reconnectSocketWithFreshToken(forceRefresh = true): Promis
     if (disposed || pagePaused || !socket) return;
     if (!token) { connectionFailed(); return; }
     setSocketToken(token);
-    if (socket.connected) { socket.emit('authenticate', { token }); resubscribe(); }
-    else if (!connecting && !getApiRetryUntil()) { connecting = true; socket.connect(); }
+    if (socket.connected) { socket.disconnect(); }
+    if (!connecting && !getApiRetryUntil()) { connecting = true; socket.connect(); }
   } finally { refreshing = false; }
 }
 export const reconnectSocket = reconnectSocketWithFreshToken;
@@ -89,10 +89,9 @@ export function getSocket(): Socket {
     socket.on('connect', () => {
       connecting = false; failures = 0; retryAt = 0; clearRetry();
       const token = getStoredToken();
-      if (token) socket?.emit('authenticate', { token }); else socket?.disconnect();
-      resubscribe();
+      if (!token) socket?.disconnect();
+      else resubscribe();
     });
-    socket.on('authenticated', resubscribe);
     socket.on('disconnect', reason => { connecting = false; if (reason !== 'io client disconnect') connectionFailed(); });
     socket.on('connect_error', (error: any) => {
       connecting = false;
@@ -102,6 +101,7 @@ export function getSocket(): Socket {
       else connectionFailed();
     });
     socket.on('unauthorized', () => { void reconnectSocketWithFreshToken(true); });
+    socket.on('auth:expired', () => { void reconnectSocketWithFreshToken(true); });
     socket.on('auth:revoked', (payload: any) => {
       connecting = false;
       clearRetry();
@@ -126,9 +126,11 @@ export function updateSocketAuth(token?: string | null) {
   if (!validToken) { clearRetry(); connecting = false; socket?.disconnect(); setSocketToken(null); return; }
   const previous = socket && typeof socket.auth === 'object' ? socket.auth.token : undefined;
   const s = getSocket(); setSocketToken(validToken);
-  if (previous !== `Bearer ${validToken}`) { clearRetry(); failures = 0; retryAt = 0; lastAuthRefresh = 0; }
-  if (s.connected) { s.emit('authenticate', { token: validToken }); resubscribe(); }
-  else scheduleConnection();
+  if (previous !== `Bearer ${validToken}`) {
+    clearRetry(); failures = 0; retryAt = 0; lastAuthRefresh = 0;
+    if (s.connected) s.disconnect();
+  }
+  if (!s.connected) scheduleConnection();
 }
 export function subscribeToStore(storeId: string) {
   subscribedStoreId = storeId;

@@ -606,6 +606,12 @@ const CustomerHomeWorkspace: React.FC = () => {
 
     socket.on('ORDER_CREATED', handleOrderCreated);
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
+    socket.on('ORDER_CONFIRMED', handleOrderUpdated);
+    socket.on('ORDER_DELIVERED', handleOrderUpdated);
+    socket.on('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
+    socket.on('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
+    socket.on('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
+    socket.on('ORDER_REFUNDED', handleOrderUpdated);
     socket.on('order:status_changed', handleOrderUpdated);
     socket.on('order:updated', handleOrderUpdated);
     socket.on('ORDER_CANCELLED', handleOrderCancelled);
@@ -617,6 +623,8 @@ const CustomerHomeWorkspace: React.FC = () => {
     socket.on('device:wifi_changed', handleDeviceClaimed);
     socket.on('DEVICE_PROVISIONED', handleDeviceClaimed);
     socket.on('device:product_changed', handleDeviceClaimed);
+    socket.on('device:configured', handleDeviceClaimed);
+    socket.on('device:deleted', handleDeviceClaimed);
 
     // Continuous 4s background polling ensures real-time parity even if WebSocket drops
     const pollInterval = setInterval(() => {
@@ -628,6 +636,12 @@ const CustomerHomeWorkspace: React.FC = () => {
       window.removeEventListener('sob_device_claimed_success', handleDeviceClaimed);
       socket.off('ORDER_CREATED', handleOrderCreated);
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
+      socket.off('ORDER_CONFIRMED', handleOrderUpdated);
+      socket.off('ORDER_DELIVERED', handleOrderUpdated);
+      socket.off('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
+      socket.off('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
+      socket.off('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
+      socket.off('ORDER_REFUNDED', handleOrderUpdated);
       socket.off('order:status_changed', handleOrderUpdated);
       socket.off('order:updated', handleOrderUpdated);
       socket.off('ORDER_CANCELLED', handleOrderCancelled);
@@ -639,6 +653,8 @@ const CustomerHomeWorkspace: React.FC = () => {
       socket.off('device:wifi_changed', handleDeviceClaimed);
       socket.off('DEVICE_PROVISIONED', handleDeviceClaimed);
       socket.off('device:product_changed', handleDeviceClaimed);
+      socket.off('device:configured', handleDeviceClaimed);
+      socket.off('device:deleted', handleDeviceClaimed);
     };
   }, [user, customerId]);
 
