@@ -175,6 +175,7 @@ export interface Device {
   pairingToken?: string | null;
   qrPayload?: string;
   firmwareVersion: string;
+  ipAddress?: string | null;
   hardwareModel: string;
   status: 'MANUFACTURED' | 'UNCLAIMED' | 'CLAIMED' | 'ASSIGNED' | 'ACTIVE' | 'DISABLED' | 'READY_FOR_CUSTOMER' | 'EXPIRED';
   storeId?: string | null;

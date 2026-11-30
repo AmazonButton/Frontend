@@ -112,13 +112,19 @@ export const CustomerDeviceDetailPage: React.FC = () => {
     };
     socket.on('DEVICE_HEARTBEAT', onDeviceEvent);
     socket.on('DEVICE_PROVISIONED', onDeviceEvent);
+    socket.on('DEVICE_FAULT_ALERT', onDeviceEvent);
     socket.on('device:wifi_changed', onDeviceEvent);
     socket.on('device:product_changed', onDeviceEvent);
+    socket.on('device:configured', onDeviceEvent);
+    socket.on('device:deleted', onDeviceEvent);
     return () => {
       socket.off('DEVICE_HEARTBEAT', onDeviceEvent);
       socket.off('DEVICE_PROVISIONED', onDeviceEvent);
+      socket.off('DEVICE_FAULT_ALERT', onDeviceEvent);
       socket.off('device:wifi_changed', onDeviceEvent);
       socket.off('device:product_changed', onDeviceEvent);
+      socket.off('device:configured', onDeviceEvent);
+      socket.off('device:deleted', onDeviceEvent);
     };
   }, [user?.customerProfileId, id, loadDevice]);
 
@@ -467,6 +473,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         deviceId={device?.deviceId || id || ''}
         defaultBinUrl={otaRelease?.binUrl || ''}
         targetVersion={otaRelease?.version || ''}
+        defaultIpAddress={device?.ipAddress}
       />
     </div>
   );

@@ -8,7 +8,16 @@ interface DeviceOtaModalProps {
   deviceId: string;
   defaultBinUrl?: string;
   targetVersion?: string;
+  defaultIpAddress?: string | null;
 }
+
+const buildDefaultOtaHost = (deviceId: string, defaultIpAddress?: string | null) => {
+  const cleanIp = defaultIpAddress?.trim();
+  if (cleanIp) {
+    return /^https?:\/\//i.test(cleanIp) ? cleanIp : `http://${cleanIp}`;
+  }
+  return `http://${deviceId.trim().toLowerCase()}.local`;
+};
 
 export const DeviceOtaModal: React.FC<DeviceOtaModalProps> = ({
   isOpen,
@@ -16,19 +25,19 @@ export const DeviceOtaModal: React.FC<DeviceOtaModalProps> = ({
   deviceId,
   defaultBinUrl = '',
   targetVersion = '',
+  defaultIpAddress = null,
 }) => {
-  const defaultHost = `http://${deviceId.trim().toLowerCase()}.local`;
-  const [deviceHost, setDeviceHost] = useState(defaultHost);
+  const [deviceHost, setDeviceHost] = useState(() => buildDefaultOtaHost(deviceId, defaultIpAddress));
   const [binUrl, setBinUrl] = useState(defaultBinUrl);
   const [binFile, setBinFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'URL' | 'FILE'>(defaultBinUrl ? 'URL' : 'FILE');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setDeviceHost(`http://${deviceId.trim().toLowerCase()}.local`);
+    setDeviceHost(buildDefaultOtaHost(deviceId, defaultIpAddress));
     setBinUrl(defaultBinUrl);
     if (defaultBinUrl) setMode('URL');
-  }, [deviceId, defaultBinUrl]);
+  }, [deviceId, defaultBinUrl, defaultIpAddress, isOpen]);
 
   if (!isOpen) return null;
 
