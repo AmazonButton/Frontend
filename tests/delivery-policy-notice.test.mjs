@@ -7,11 +7,12 @@ import test from 'node:test';
 const ts = createRequire(import.meta.url)('typescript');
 const source = readFileSync(new URL('../src/components/customer/DeliveryPolicyNotice.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('DeliveryPolicyNotice.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-let eligibility, effect, close;
+let eligibility, effect, close, reopenEffect;
 function visit(node) {
   if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'eligible') eligibility = node.initializer.getText(ast);
   if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'close') close = node.initializer.arguments[0].getText(ast);
   if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect' && node.arguments[0]?.getText(ast).includes('acknowledged')) effect = node.arguments[0].getText(ast);
+  if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect' && node.arguments[0]?.getText(ast).includes('OPEN_DELIVERY_POLICY_NOTICE')) reopenEffect = node.arguments[0].getText(ast);
   ts.forEachChild(node, visit);
 }
 visit(ast);
@@ -50,4 +51,21 @@ test('Dismissal survives navigation and reload; a new login can show the notice 
   context.isAuthenticated = true;
   evaluate(effect, context)();
   assert.equal(state.open, true);
+});
+
+test('Header info button can reopen a dismissed notice and the listener cleans up', () => {
+  const target = new EventTarget();
+  let open = false;
+  const context = {
+    eligible: true, window: target,
+    OPEN_DELIVERY_POLICY_NOTICE: 'sob:open-delivery-policy-notice',
+    setOpen: value => { open = value; },
+  };
+  const cleanup = evaluate(reopenEffect, context)();
+  target.dispatchEvent(new Event(context.OPEN_DELIVERY_POLICY_NOTICE));
+  assert.equal(open, true);
+  cleanup();
+  open = false;
+  target.dispatchEvent(new Event(context.OPEN_DELIVERY_POLICY_NOTICE));
+  assert.equal(open, false);
 });

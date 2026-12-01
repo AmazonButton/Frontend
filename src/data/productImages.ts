@@ -146,3 +146,9 @@ export const PRODUCT_IMAGES: Record<string, ProductImageConfig> = {
 export const getProductImage = (key: string): string => {
   return PRODUCT_IMAGES[key]?.primaryUrl || '/assets/products/product-placeholder.svg';
 };
+
+// Replace only the known unavailable image, including older query variants.
+export function displayProductImage(source: string): string {
+  return /^https?:\/\/images\.unsplash\.com\/photo-1548839140-29a749e1bc4e(?:[?#]|$)/i.test(source)
+    ? '/assets/products/product-placeholder.svg' : source;
+}

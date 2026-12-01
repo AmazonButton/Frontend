@@ -47,12 +47,13 @@ export function storeBankNeedsPolling(transaction: StoreBankTransaction, now = D
   return (transaction.status === 'PENDING' && !bankSessionExpired(transaction.expiresAt, now))
     || ['PENDING', 'PENDING_REFUND', 'PROCESSING', 'PROCESSING_REFUND', 'FAILED_RETRY', 'PENDING_RECONCILIATION'].includes(transaction.refundStatus);
 }
-export function bankRefundMessage(status: string | null | undefined, amount: unknown) {
-  const value = bankMoney(amount);
+export function bankRefundMessage(status: string | null | undefined, amount?: unknown) {
+  const formatted = bankMoney(amount);
+  const value = formatted === '—' ? 'khoản tiền xác minh' : formatted;
   status = status === 'PENDING_REFUND' ? 'PENDING' : status === 'PROCESSING_REFUND' ? 'PROCESSING' : status;
   return ({
-    PENDING: `Hệ thống đã ghi nhận hoàn ${value}; tiền sẽ được đối soát và chuyển hoàn về tài khoản sau 12–24 giờ làm việc.`,
-    PROCESSING: `Hệ thống đang tiến hành chi trả chuyển hoàn ${value}; đang chờ ngân hàng xác nhận giao dịch.`,
+    PENDING: `Hệ thống đã ghi nhận hoàn ${value}; đang chờ đối soát và xử lý, chưa xác nhận tiền đã về tài khoản.`,
+    PROCESSING: `Hệ thống đang tiến hành chi trả chuyển hoàn ${value}; đang chờ ngân hàng xác nhận giao dịch, chưa xác nhận tiền đã về tài khoản.`,
     PENDING_RECONCILIATION: `Khoản hoàn ${value} đang chờ đối soát kết quả chi trả.`,
     PENDING_MANUAL_REFUND: `Khoản hoàn ${value} đang chờ xử lý hoàn thủ công (thiếu thông tin tài khoản nguồn hoặc cần đối soát); vui lòng liên hệ hỗ trợ nếu cần.`,
     PARTIALLY_REFUNDED: `Hệ thống đã hoàn một phần cho ${value}; phần còn lại đang được xử lý.`,
@@ -168,7 +169,7 @@ export function customerBankResumeAccount(accounts: CustomerBankAccount[], histo
   pending.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return accounts.find(account => account.id === pending[0]?.accountId) || null;
 }
-export const bankMoney = (value: unknown) => value !== null && value !== undefined && Number.isFinite(Number(value))
+export const bankMoney = (value: unknown) => (typeof value === 'number' || typeof value === 'string') && String(value).trim() !== '' && Number.isFinite(Number(value)) && Math.abs(Number(value)) <= Number.MAX_SAFE_INTEGER
   ? `${Number(value).toLocaleString('vi-VN')} ₫` : '—';
 export const bankDate = (value?: string | null) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';

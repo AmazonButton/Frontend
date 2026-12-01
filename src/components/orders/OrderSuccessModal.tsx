@@ -91,10 +91,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
         const res = await paymentsService.createPayosLink({
           orderId: validOrderId,
           amount: totalAmount,
-          description: `SOB ${orderNumber}`.slice(0, 25),
-          buyerName: order.customerName || undefined,
-          buyerPhone: order.customerPhone || undefined,
-        });
+          description: `SOB ${orderNumber}`.slice(0, 25),        });
 
         if (isMounted && res.success && res.data) {
           setPaymentData(res.data);
@@ -243,10 +240,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
       const res = await paymentsService.createPayosLink({
         orderId: validOrderId,
         amount: totalAmount,
-        description: `SOB ${orderNumber}`.slice(0, 25),
-        buyerName: order.customerName || undefined,
-        buyerPhone: order.customerPhone || undefined,
-      });
+        description: `SOB ${orderNumber}`.slice(0, 25),      });
       if (res.success && res.data) setPaymentData(res.data);
     } catch (err: any) {
       setPayosError(err.response?.data?.message || 'Không thể tạo liên kết thanh toán PayOS');

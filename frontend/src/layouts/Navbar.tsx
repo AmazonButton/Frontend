@@ -1,15 +1,19 @@
+import { openDeliveryPolicyNotice } from '../services/delivery-policy-notice';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useSound } from '../context/OrderSoundContext';
-import { LogOut, Shield, Store, Sun, Moon, Volume2, VolumeX, Menu, X, ShoppingCart, Wrench } from 'lucide-react';
+import { Info, LogOut, Shield, Store, Sun, Moon, Volume2, VolumeX, Menu, X, ShoppingCart, Wrench } from 'lucide-react';
 import { HeaderNavigation } from '../components/common/HeaderNavigation';
 import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
 import { NotificationBellPopover } from '../components/common/NotificationBellPopover';
 
 import { ROLE_BADGE_META, isAdminRole, isSystemStaffRole } from '../utils/authority';
+
+const CART_KEY = 'sob_storefront_cart_v1';
+const readCartCount = () => { try { const items = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); return Array.isArray(items) ? items.reduce((sum, line) => sum + (Number(line?.quantity) || 0), 0) : 0; } catch { return 0; } };
 
 const MotionLink = (motion.create || motion)(Link);
 
@@ -23,6 +27,8 @@ export const Navbar: React.FC = () => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [cartCount, setCartCount] = useState(readCartCount);
+  const [cartBump, setCartBump] = useState(false);
   const isCustomer = user?.role === 'CUSTOMER';
   const isStoreUser = user?.role === 'STORE_OWNER';
 
@@ -83,6 +89,15 @@ export const Navbar: React.FC = () => {
     };
   }, [user]);
 
+  useEffect(() => {
+    const syncCart = () => setCartCount(readCartCount());
+    const bumpCart = () => { syncCart(); setCartBump(true); window.setTimeout(() => setCartBump(false), 450); };
+    window.addEventListener('storage', syncCart);
+    window.addEventListener('sob_cart_updated', syncCart);
+    window.addEventListener('sob_cart_item_added', bumpCart);
+    return () => { window.removeEventListener('storage', syncCart); window.removeEventListener('sob_cart_updated', syncCart); window.removeEventListener('sob_cart_item_added', bumpCart); };
+  }, []);
+
   const isActive = (path: string) => location.pathname === path;
 
   const getRoleBadge = (role: string) => {
@@ -132,6 +147,9 @@ export const Navbar: React.FC = () => {
             <div className="w-8 h-8 rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 flex items-center justify-center shrink-0">
               <img
                 src="/assets/logo.png"
+                width={32}
+                height={32}
+                decoding="async"
                 alt="Smart Order Button"
                 className="w-full h-full object-contain"
               />
@@ -225,6 +243,8 @@ export const Navbar: React.FC = () => {
                 </Link>
               )}
               <div role="group" aria-label="Thông báo và giao diện" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                {isCustomer && location.pathname === '/shop' && <motion.button type="button" onClick={() => window.dispatchEvent(new Event('sob_open_cart'))} aria-label={`M? gi? h?ng, ${cartCount} s?n ph?m`} title="Gi? h?ng" animate={cartBump ? { scale: [1, 1.2, 0.94, 1.05, 1] } : {}} transition={{ duration: 0.4 }} data-cart-target="true" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white"><ShoppingCart aria-hidden="true" className="h-5 w-5" />{cartCount > 0 && <motion.span key={cartCount} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{cartCount}</motion.span>}</motion.button>}
+                {isCustomer && <button type="button" onClick={openDeliveryPolicyNotice} aria-label="Thông tin giao hàng và hoàn tiền" aria-haspopup="dialog" title="Thông tin giao hàng & hoàn tiền" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-offset-zinc-900"><Info aria-hidden="true" className="h-5 w-5" /></button>}
                 <NotificationBellPopover />
                 {isStoreUser && (
                   <button

@@ -707,6 +707,8 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
+  const [addressToDelete, setAddressToDelete] = useState<any | null>(null);
+
   const handleRequestDeleteAddress = async (addr: any) => {
     const id = String(addr.id || addr.addressId);
     const others = customerAddresses.filter((a) => String(a.id || a.addressId) !== id);
@@ -716,11 +718,17 @@ export const ProfilePage: React.FC = () => {
       setDeletingDefaultAddr(addr);
       return;
     }
-    if (!window.confirm('Xác nhận xóa địa chỉ này khỏi sổ địa chỉ?')) return;
+    setAddressToDelete(addr);
+  };
+
+  const handleConfirmDeleteAddress = async () => {
+    if (!addressToDelete || addrDeleting) return;
+    const id = String(addressToDelete.id || addressToDelete.addressId);
     setAddrDeleting(true);
     try {
       await api.delete(`/customer-addresses/${id}`);
       await reloadCustomerAddresses();
+      setAddressToDelete(null);
       setSuccessToast('Đã xóa địa chỉ.');
       setTimeout(() => setSuccessToast(null), 3000);
     } catch (err: any) {
@@ -2046,26 +2054,6 @@ export const ProfilePage: React.FC = () => {
               transition={{ duration: 0.2 }}
               className="profile-security bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-6"
             >
-              {/* Security Status Box */}
-              <div className="security-hardware p-4 rounded-xl bg-slate-50 dark:bg-zinc-850 border border-slate-200 dark:border-zinc-800 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center border border-emerald-200 dark:border-emerald-800">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
-                      Xác thực & Mã hóa Phần Cứng (Hardware HMAC-SHA256)
-                    </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Mỗi lần bấm nút đều được ký bảo mật với khóa bí mật phần cứng chống tấn công replay.
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200">
-                  Kích hoạt
-                </span>
-              </div>
-
               {/* Password Change Form */}
               <form onSubmit={handleChangePassword} className="security-password-form space-y-4 max-w-lg">
                 <div className="flex items-center justify-between">
@@ -2229,6 +2217,20 @@ export const ProfilePage: React.FC = () => {
           )}
         </section>
       </div>
+
+      <AnimatePresence>
+        {addressToDelete && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[110] grid place-items-center overflow-y-auto bg-slate-950/50 p-4" onClick={() => !addrDeleting && setAddressToDelete(null)}>
+          <motion.section initial={{ y: 12, scale: 0.98 }} animate={{ y: 0, scale: 1 }} role="dialog" aria-modal="true" aria-labelledby="delete-address-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape' && !addrDeleting) setAddressToDelete(null); }} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+            <h2 id="delete-address-title" className="text-lg font-bold text-slate-900 dark:text-white">Xóa địa chỉ nhận hàng?</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Địa chỉ này sẽ được xóa khỏi sổ địa chỉ của bạn.</p>
+            <p className="mt-3 break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-zinc-800 dark:text-slate-200">{addressToDelete.addressDetail || addressToDelete.fullAddress || addressToDelete.address_detail}</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button autoFocus type="button" disabled={addrDeleting} onClick={() => setAddressToDelete(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50 dark:text-slate-200">Hủy</button>
+              <button type="button" disabled={addrDeleting} onClick={() => void handleConfirmDeleteAddress()} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">{addrDeleting ? 'Đang xóa…' : 'Xóa địa chỉ'}</button>
+            </div>
+          </motion.section>
+        </motion.div>}
+      </AnimatePresence>
 
       {/* Designer Logout Confirmation Modal */}
       <LogoutConfirmModal

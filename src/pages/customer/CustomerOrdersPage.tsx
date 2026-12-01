@@ -1,3 +1,4 @@
+import { loadCustomerOrderList } from '../../services/customer-order-list';
 // @refresh reset
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
@@ -252,9 +253,8 @@ export const CustomerOrdersPage: React.FC = () => {
       do {
         requests.queued = false;
         try {
-          const response = await api.get('/orders');
-          const data = response.data?.data ?? response.data;
-          if (!Array.isArray(data)) throw new Error('Invalid order list');
+          const data = await loadCustomerOrderList(api, () => requests.generation === generation);
+          if (data === null) return;
           if (requests.generation !== generation) return;
           const mappedOrders = data.map(normalizeOrder);
           setOrders(mappedOrders);
@@ -575,7 +575,10 @@ export const CustomerOrdersPage: React.FC = () => {
     }
   };
 
-  const summary = useMemo(() => orderDashboardMetrics(orders), [orders]);
+  const summary = useMemo(() => ({
+    ...orderDashboardMetrics(orders),
+    active: orders.filter(order => isActiveOrder(getOrderStatus(order)) || getOrderStatus(order) === 'DELIVERY_FAILED').length,
+  }), [orders]);
 
   const filteredOrders = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('vi-VN');

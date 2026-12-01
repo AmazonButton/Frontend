@@ -68,6 +68,7 @@ export function resolvePostLoginRedirect(
 ): string {
   const fallback = getRoleHomePath(role);
   const pathname = fromLocation?.pathname || '';
+  if (isStoreOwnerRole(role) && (pathname === '/shop' || pathname === '/')) return fallback;
   if (!pathname || !pathname.startsWith('/')) return fallback;
   const authPaths = ['/login', '/register', '/phone-auth', '/forgot-password', '/reset-password', '/verify-email', '/403'];
   if (authPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return fallback;

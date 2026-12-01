@@ -116,13 +116,19 @@ export function parseStoreSubscriptionItem(store: any, subscriptionData: any | n
   };
 }
 
+const overviewRequests = new WeakMap<object, Map<string, { expires: number; request: Promise<any> }>>();
+
 export async function loadStoresSubscriptionOverview(
   apiClient: { get(path: string, config?: any): Promise<any> },
   stores: any[],
-  concurrency = 5
+  concurrency = 5,
+  forceRefresh = false,
+  cacheScope = ''
 ): Promise<AdminStoreSubscriptionItem[]> {
   if (!Array.isArray(stores) || stores.length === 0) return [];
 
+  let cache = overviewRequests.get(apiClient);
+  if (!cache) { cache = new Map(); overviewRequests.set(apiClient, cache); }
   const results: AdminStoreSubscriptionItem[] = [];
   const queue = [...stores];
 
@@ -134,9 +140,15 @@ export async function loadStoresSubscriptionOverview(
       const sId = store.storeId || store.id;
       let subData: any = null;
       try {
-        const response = await apiClient.get(`/store/subscriptions/current`, {
-          params: { storeId: sId },
-        });
+        const key = cacheScope + ':' + String(sId);
+        let entry = cache!.get(key);
+        if (forceRefresh || !entry || entry.expires <= Date.now()) {
+          entry = { expires: Date.now() + 30000, request: apiClient.get('/store/subscriptions/current', { params: { storeId: sId } }) };
+          cache!.set(key, entry);
+          const pending = entry;
+          pending.request.catch(() => { if (cache!.get(key) === pending) cache!.delete(key); });
+        }
+        const response = await entry.request;
         if (response?.data?.success && response.data.data) {
           subData = response.data.data;
         }

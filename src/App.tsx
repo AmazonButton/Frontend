@@ -167,7 +167,7 @@ export const App: React.FC = () => {
           <Route path="/policies/:slug" element={<PublicInfoPage />} />
           <Route
             path="/shop"
-            element={<ProtectedRoute>{user?.role === 'CUSTOMER' ? <AppShellLayout showBackNavigation={false} edgeToEdge><ShopPage /></AppShellLayout> : <ShopPage />}</ProtectedRoute>}
+            element={<ProtectedRoute>{user?.role === 'STORE_OWNER' ? <Navigate to="/store/dashboard" replace /> : user?.role === 'CUSTOMER' ? <AppShellLayout showBackNavigation={false} edgeToEdge><ShopPage /></AppShellLayout> : <ShopPage />}</ProtectedRoute>}
           />
           <Route path="/quick-setup" element={<QuickSetupPage />} />
           <Route path="/login" element={<LoginPage initialMode="login" />} />

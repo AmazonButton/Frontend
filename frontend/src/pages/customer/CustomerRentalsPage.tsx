@@ -143,6 +143,32 @@ export const CustomerRentalsPage: React.FC = () => {
     };
   }, [fetchData]);
 
+  // Refresh the catalog quietly across browsers; keep the existing contracts and form intact.
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    const refreshPackages = async () => {
+      if (pending || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const latest = await rentalsService.listPackages();
+        if (!active) return;
+        setPackages(latest);
+        setPackagesError('');
+        setSelectedPackage(current => {
+          if (!current) return current;
+          return latest.find(pkg => String(pkg.packageId || pkg.id) === String(current.packageId || current.id)) || null;
+        });
+      } catch { /* Keep the last confirmed catalog during a temporary outage. */ }
+      finally { pending = false; }
+    };
+    const timer = window.setInterval(refreshPackages, 15000);
+    window.addEventListener('focus', refreshPackages);
+    document.addEventListener('visibilitychange', refreshPackages);
+    const unsubscribe = subscribeRentalChannelEvents({ onRentalPackageCreated: refreshPackages });
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refreshPackages); document.removeEventListener('visibilitychange', refreshPackages); unsubscribe(); };
+  }, [user?.id]);
+
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await fetchData();
@@ -1006,7 +1032,7 @@ export const CustomerRentalsPage: React.FC = () => {
       {/* ========================================================================= */}
       <AnimatePresence>
         {isCheckoutOpen && selectedPackage && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overscroll-contain responsive-modal overflow-y-auto">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 overscroll-contain responsive-modal">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1019,10 +1045,10 @@ export const CustomerRentalsPage: React.FC = () => {
               initial={{ opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              className="relative z-10 w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 sm:p-7 space-y-5"
+              className="relative z-10 flex w-full max-w-2xl max-h-[calc(100dvh-1rem)] flex-col overflow-hidden bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-4 sm:p-6"
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-[#0E6BA8]/10 text-[#0E6BA8] flex items-center justify-center font-bold">
                     <Cpu className="w-4 h-4" />
@@ -1046,7 +1072,8 @@ export const CustomerRentalsPage: React.FC = () => {
               </div>
 
               {/* Form */}
-              <form onSubmit={handleSubmitOrder} className="space-y-4">
+              <form onSubmit={handleSubmitOrder} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain py-4 pr-1">
                 {/* 1. Chọn thời hạn thuê */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-800 dark:text-zinc-200 mb-1.5 flex items-center justify-between">
@@ -1230,7 +1257,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3.5 px-6 rounded-2xl bg-[#0E6BA8] hover:bg-[#0c598c] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                  className="sticky bottom-0 z-10 mt-2 w-full shrink-0 py-3.5 px-6 rounded-2xl border-t border-slate-100 bg-[#0E6BA8] hover:bg-[#0c598c] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                 >
                   {isSubmitting ? (
                     <>
@@ -1244,6 +1271,8 @@ export const CustomerRentalsPage: React.FC = () => {
                     </>
                   )}
                 </button>
+                </div>
+
               </form>
             </motion.div>
           </div>

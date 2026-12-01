@@ -1,3 +1,4 @@
+import { getSocket } from '../../services/socket';
 import { EditStorePlanModal } from '../../components/admin/EditStorePlanModal';
 import './admin-ui.css';
 import { ADMIN_SECTIONS, adminActionLabel, adminEntityLabel, adminTriggerLabel } from './admin-presentation';
@@ -352,12 +353,21 @@ export const AdminDashboard: React.FC = () => {
   const [pendingStores, setPendingStores] = useState<Store[]>([]);
   const [subscriptionPlans, setSubscriptionPlans] = useState<any[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
+  const [storePlanPage, setStorePlanPage] = useState(1);
+  const [rentalPlanPage, setRentalPlanPage] = useState(1);
   const [editingPlan, setEditingPlan] = useState<any>(null);
   const [planSaving, setPlanSaving] = useState(false);
-  const [plansSubTab, setPlansSubTab] = useState<'STORE_PLANS' | 'STORE_SUBSCRIPTIONS' | 'RENTAL_PACKAGES'>('STORE_PLANS');
+  const [plansSubTab, setPlansSubTab] = useState<'STORE_PLANS' | 'STORE_SUBSCRIPTIONS' | 'RENTAL_PACKAGES'>(() => searchParams.get('subtab') === 'STORE_SUBSCRIPTIONS' ? 'STORE_SUBSCRIPTIONS' : searchParams.get('section') === 'RENTALS' ? 'RENTAL_PACKAGES' : 'STORE_PLANS');
+  useEffect(() => {
+    setPlansSubTab(searchParams.get('subtab') === 'STORE_SUBSCRIPTIONS' ? 'STORE_SUBSCRIPTIONS' : searchParams.get('section') === 'RENTALS' ? 'RENTAL_PACKAGES' : 'STORE_PLANS');
+  }, [searchParams]);
   const [rentalPackages, setRentalPackages] = useState<RentalPackageItem[]>([]);
-  const [rentalPackagesLoading, setRentalPackagesLoading] = useState(false);
+  const [rentalPackagesLoading, setRentalPackagesLoading] = useState(true);
+  const [rentalPackagesError, setRentalPackagesError] = useState(false);
+  const rentalPackagesInFlight = useRef(false);
   const [rentalPackageSaving, setRentalPackageSaving] = useState(false);
+  const [editingRentalPackage, setEditingRentalPackage] = useState<RentalPackageItem | null>(null);
+  const [rentalPackageEdit, setRentalPackageEdit] = useState({ packageName: '', description: '', buttonQuantity: '1', monthlyPrice: '0', depositFee: '0' });
   const [newRentalPackage, setNewRentalPackage] = useState({
     packageCode: '',
     packageName: '',
@@ -367,17 +377,36 @@ export const AdminDashboard: React.FC = () => {
     depositFee: '100000',
   });
 
+  const storePlanPages = Math.max(1, Math.ceil(subscriptionPlans.length / 10));
+  const rentalPlanPages = Math.max(1, Math.ceil(rentalPackages.length / 10));
+  const currentStorePlanPage = Math.min(storePlanPage, storePlanPages);
+  const currentRentalPlanPage = Math.min(rentalPlanPage, rentalPlanPages);
+  const packagePagination = (page: number, pages: number, setPage: (value: number) => void) => <nav aria-label="Package pages" className="flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 p-4 dark:border-zinc-800">
+    <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label={'Trang tr\u01b0\u1edbc'} className="inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-sm disabled:opacity-40 dark:border-zinc-700"><ChevronLeft className="h-4 w-4" />{'Tr\u01b0\u1edbc'}</button>
+    {Array.from({ length: pages }, (_, index) => index + 1).map(value => <button type="button" key={value} onClick={() => setPage(value)} aria-current={page === value ? 'page' : undefined} className={`h-9 min-w-9 rounded-lg border px-3 text-sm ${page === value ? 'border-[#287DA8] bg-[#287DA8] text-white' : 'dark:border-zinc-700'}`}>{value}</button>)}
+    <button type="button" disabled={page === pages} onClick={() => setPage(page + 1)} aria-label="Trang sau" className="inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-sm disabled:opacity-40 dark:border-zinc-700">Sau<ChevronRight className="h-4 w-4" /></button>
+  </nav>;
+
   const loadRentalPackages = async () => {
+    if (rentalPackagesInFlight.current) return;
+    rentalPackagesInFlight.current = true;
+    setRentalPackagesError(false);
     setRentalPackagesLoading(true);
     try {
       const data = await rentalsService.adminListPackages();
       setRentalPackages(data || []);
     } catch (err: any) {
+      setRentalPackagesError(true);
       toast.error('Không thể tải danh sách gói thuê nút.');
     } finally {
+      rentalPackagesInFlight.current = false;
       setRentalPackagesLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (activeTab === 'RENTALS' || (activeTab === 'PLANS' && plansSubTab === 'RENTAL_PACKAGES')) void loadRentalPackages();
+  }, [activeTab, plansSubTab]);
 
   const handleCreateRentalPackage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -414,6 +443,35 @@ export const AdminDashboard: React.FC = () => {
       await loadRentalPackages();
     } catch (err: any) {
       toast.error(err.response?.data?.message || err.message || 'Không thể tạo gói thuê nút.');
+    } finally {
+      setRentalPackageSaving(false);
+    }
+  };
+
+  const openRentalPackageEdit = (pkg: RentalPackageItem) => {
+    setEditingRentalPackage(pkg);
+    setRentalPackageEdit({ packageName: pkg.packageName || pkg.name || '', description: pkg.description || '', buttonQuantity: String(pkg.buttonQuantity ?? 1), monthlyPrice: String(pkg.monthlyPrice ?? pkg.monthlyFee ?? 0), depositFee: String(pkg.depositFee ?? 0) });
+  };
+
+  const handleUpdateRentalPackage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingRentalPackage) return;
+    const id = editingRentalPackage.packageId || (editingRentalPackage as any).id;
+    const buttonQuantity = Number(rentalPackageEdit.buttonQuantity);
+    const monthlyPrice = Number(rentalPackageEdit.monthlyPrice);
+    const depositFee = Number(rentalPackageEdit.depositFee);
+    if (!String(rentalPackageEdit.packageName).trim() || !Number.isInteger(buttonQuantity) || buttonQuantity < 1 || !Number.isFinite(monthlyPrice) || monthlyPrice < 0 || !Number.isFinite(depositFee) || depositFee < 0) {
+      toast.warning('Vui lòng kiểm tra tên gói, số nút và các khoản phí.');
+      return;
+    }
+    setRentalPackageSaving(true);
+    try {
+      await rentalsService.adminUpdatePackage(id, { packageName: rentalPackageEdit.packageName.trim(), description: rentalPackageEdit.description.trim(), buttonQuantity, monthlyPrice, depositFee });
+      toast.success('Đã cập nhật gói thuê nút.');
+      setEditingRentalPackage(null);
+      await loadRentalPackages();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || err.message || 'Không thể cập nhật gói thuê nút.');
     } finally {
       setRentalPackageSaving(false);
     }
@@ -466,13 +524,16 @@ export const AdminDashboard: React.FC = () => {
   const [storesPage, setStoresPage] = useState(1);
   const STORES_PER_PAGE = 15;
 
-  const loadStoreSubscriptions = useCallback(async (storesList?: any[]) => {
+  const storeSubsRequestVersion = useRef(0);
+  const loadStoreSubscriptions = useCallback(async (storesList?: any[], forceRefresh = false) => {
     const list = storesList || allStores;
     if (!list || list.length === 0) return;
     setStoreSubsLoading(true);
     try {
-      const items = await loadStoresSubscriptionOverview(api, list);
-      setStoreSubs(items);
+      const version = ++storeSubsRequestVersion.current;
+      const scope = apiSessionMarker();
+      const items = await loadStoresSubscriptionOverview(api, list, 5, forceRefresh, scope);
+      if (version === storeSubsRequestVersion.current && scope === apiSessionMarker()) setStoreSubs(items);
     } catch {
       // silently handle
     } finally {
@@ -485,6 +546,40 @@ export const AdminDashboard: React.FC = () => {
       void loadStoreSubscriptions(allStores);
     }
   }, [allStores, plansSubTab, loadStoreSubscriptions]);
+
+  useEffect(() => {
+    if (activeTab !== 'STORES') return;
+    let active = true;
+    let pending = false;
+    const scope = apiSessionMarker();
+    const refreshStores = async () => {
+      if (pending || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const rows: any[] = [];
+        let pages = 1;
+        for (let page = 1; page <= pages; page++) {
+          const response = await api.get('/admin/stores', { params: { page, pageSize: 100 } });
+          if (!active || scope !== apiSessionMarker()) return;
+          if (response.data?.success !== true || !Array.isArray(response.data.data)) return;
+          rows.push(...response.data.data);
+          pages = Math.max(1, Number(response.data.pagination?.totalPages) || 1);
+          if (pages > 500) return;
+        }
+        setAllStores(previous => JSON.stringify(previous) === JSON.stringify(rows) ? previous : rows);
+        try { sessionStorage.setItem('sob_cached_admin_stores', JSON.stringify(rows)); } catch {}
+      } catch { /* Preserve the last successfully loaded directory. */ }
+      finally { pending = false; }
+    };
+    const socket = getSocket();
+    socket.on('STORE_UPDATED', refreshStores);
+    socket.on('connect', refreshStores);
+    window.addEventListener('focus', refreshStores);
+    document.addEventListener('visibilitychange', refreshStores);
+    const timer = window.setInterval(refreshStores, 15000);
+    void refreshStores();
+    return () => { active = false; socket.off('STORE_UPDATED', refreshStores); socket.off('connect', refreshStores); window.removeEventListener('focus', refreshStores); document.removeEventListener('visibilitychange', refreshStores); window.clearInterval(timer); };
+  }, [activeTab]);
 
   const filteredStoreSubs = useMemo(() => {
     return storeSubs.filter((item) => {
@@ -504,6 +599,11 @@ export const AdminDashboard: React.FC = () => {
       return true;
     });
   }, [storeSubs, storeSubsFilter, storeSubsSearch]);
+
+  const [storeSubsPage, setStoreSubsPage] = useState(1);
+  const storeSubsPages = Math.max(1, Math.ceil(filteredStoreSubs.length / 10));
+  const currentStoreSubsPage = Math.min(storeSubsPage, storeSubsPages);
+  useEffect(() => { setStoreSubsPage(1); }, [storeSubsFilter, storeSubsSearch]);
 
   const filteredAllStores = useMemo(() => {
     return allStores.filter((s) => {
@@ -1318,7 +1418,7 @@ export const AdminDashboard: React.FC = () => {
       {activeTab === 'STORES' && (
         <div className="space-y-5">
           {/* Pending Store Approvals */}
-          <div className="space-y-2.5">
+          {pendingStores.length > 0 && <div className="space-y-2.5">
             <div className="admin-section-heading">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
@@ -1329,15 +1429,7 @@ export const AdminDashboard: React.FC = () => {
               <span className="text-[11px] text-zinc-600 ">Xác minh giấy phép & kho</span>
             </div>
 
-            {pendingStores.length === 0 ? (
-              <div className="p-6 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-lg text-center space-y-1.5 bg-zinc-50/50 dark:bg-zinc-900/50">
-                <CheckCircle2 className="w-5 h-5 text-emerald-500 mx-auto" />
-                <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Không có đơn đại lý nào chờ duyệt</p>
-                <p className="text-[11px] text-zinc-600 ">
-                  Tất cả các trạm cửa hàng đăng ký đều đã được xử lý hoàn tất.
-                </p>
-              </div>
-            ) : (
+            {
               <div className="space-y-2">
                 {pendingStores.map((store) => {
                   const sId = String(store.id || store.storeId || '');
@@ -1379,8 +1471,8 @@ export const AdminDashboard: React.FC = () => {
                   );
                 })}
               </div>
-            )}
-          </div>
+            }
+          </div>}
 
           {/* Active Stores Fleet Directory */}
           <div className="space-y-4">
@@ -1851,7 +1943,7 @@ export const AdminDashboard: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => { setPlansSubTab('STORE_SUBSCRIPTIONS'); selectTab('PLANS'); }}
+              onClick={() => { setPlansSubTab('STORE_SUBSCRIPTIONS'); setActiveTab('PLANS'); setSearchParams({ section: 'PLANS', subtab: 'STORE_SUBSCRIPTIONS' }); }}
               aria-pressed={plansSubTab === 'STORE_SUBSCRIPTIONS' && activeTab === 'PLANS'}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${plansSubTab === 'STORE_SUBSCRIPTIONS' && activeTab === 'PLANS' ? 'bg-[#0E6BA8] text-white shadow-xs' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
             >
@@ -1863,7 +1955,7 @@ export const AdminDashboard: React.FC = () => {
               onClick={() => {
                 setPlansSubTab('RENTAL_PACKAGES');
                 selectTab('RENTALS');
-                loadRentalPackages();
+
               }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 plansSubTab === 'RENTAL_PACKAGES' || activeTab === 'RENTALS'
@@ -1900,14 +1992,15 @@ export const AdminDashboard: React.FC = () => {
                     <div><h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Danh sách gói</h3><p className="mt-0.5 text-xs text-zinc-500">Danh sách các gói dịch vụ hiện có.</p></div>
                     <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{subscriptionPlans.length} gói</span>
                   </div>
-                  {plansLoading ? <div className="p-8 text-center text-sm text-zinc-500">Đang tải gói dịch vụ…</div> : subscriptionPlans.length === 0 ? <div className="p-8 text-center text-sm text-zinc-500">Chưa có gói nào. Tạo gói đầu tiên ở biểu mẫu bên phải.</div> : <div className="divide-y divide-zinc-100 dark:divide-zinc-800">{subscriptionPlans.map((plan) => {
+                  {plansLoading ? <div className="p-8 text-center text-sm text-zinc-500">Đang tải gói dịch vụ…</div> : subscriptionPlans.length === 0 ? <div className="p-8 text-center text-sm text-zinc-500">Chưa có gói nào. Tạo gói đầu tiên ở biểu mẫu bên phải.</div> : <div className="divide-y divide-zinc-100 dark:divide-zinc-800">{subscriptionPlans.slice((currentStorePlanPage - 1) * 10, currentStorePlanPage * 10).map((plan) => {
                     const planId = String(plan.planId || plan.id || '');
                     return <div key={planId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{plan.planName}</p><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${plan.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'}`}>{plan.isActive ? 'ĐANG HOẠT ĐỘNG' : 'TẠM DỪNG'}</span></div><p className="mt-1 text-xs text-zinc-500">{plan.planCode} · {Number(plan.price || 0).toLocaleString('vi-VN')} ₫ · {plan.durationDays} ngày · tối đa {plan.maxProducts} sản phẩm</p>{plan.description && <p className="mt-1 text-xs text-zinc-500">{plan.description}</p>}</div>
+                      <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{plan.planName}</p><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${plan.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'}`}>{plan.isActive ? 'ĐANG HOẠT ĐỘNG' : 'TẠM DỪNG'}</span></div><p className="mt-1 text-xs text-zinc-500">{plan.planCode} · {Number(plan.price || 0).toLocaleString('vi-VN')} ₫ · {plan.durationDays} ngày · tối đa {plan.maxProducts} sản phẩm</p>{plan.description && <p className="mt-1 text-xs text-zinc-500">{plan.description}</p>}</div>
                       <div className="flex shrink-0 flex-wrap items-center gap-2"><button type="button" onClick={() => setEditingPlan(plan)} className="min-h-9 rounded-lg border border-sky-200 px-3 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300">Chỉnh sửa</button>
                       <button type="button" onClick={() => handlePlanActiveChange(plan)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${plan.isActive ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>{plan.isActive ? 'Tạm dừng' : 'Kích hoạt'}</button></div>
                     </div>;
                   })}</div>}
+                {subscriptionPlans.length > 0 && !plansLoading && packagePagination(currentStorePlanPage, storePlanPages, setStorePlanPage)}
                 </section>
 
                 <form onSubmit={handleCreatePlan} className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
@@ -1942,7 +2035,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => void loadStoreSubscriptions()}
+                      onClick={() => void loadStoreSubscriptions(undefined, true)}
                       disabled={storeSubsLoading}
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
@@ -2033,7 +2126,7 @@ export const AdminDashboard: React.FC = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                        {filteredStoreSubs.map((item) => (
+                        {filteredStoreSubs.slice((currentStoreSubsPage - 1) * 10, currentStoreSubsPage * 10).map((item) => (
                           <tr key={item.storeId} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40">
                             <td className="px-4 py-3">
                               <p className="font-semibold text-zinc-900 dark:text-white">{item.storeName}</p>
@@ -2055,34 +2148,8 @@ export const AdminDashboard: React.FC = () => {
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-3">
-                              <p className="font-medium text-zinc-900 dark:text-white">{item.planName}</p>
-                              {item.planPrice > 0 && (
-                                <p className="text-[11px] text-zinc-400">
-                                  {item.planPrice.toLocaleString('vi-VN')} ₫ · Tối đa {item.maxProducts} sản phẩm
-                                </p>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              {item.isGrandfathered ? (
-                                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                                  Vô thời hạn (Miễn trừ)
-                                </span>
-                              ) : item.subscription ? (
-                                <div>
-                                  <p className="font-medium text-zinc-900 dark:text-white">
-                                    {item.daysRemaining !== null ? `Còn ${item.daysRemaining} ngày` : '—'}
-                                  </p>
-                                  {item.endDate && (
-                                    <p className="text-[10px] text-zinc-400">
-                                      Hết hạn: {new Date(item.endDate).toLocaleDateString('vi-VN')}
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-zinc-400 italic">Chưa đăng ký</span>
-                              )}
-                            </td>
+                            <td className="px-4 py-3"><p className="font-medium">{item.planName}</p>{item.subscription && <p className="text-xs text-zinc-400">{item.planPrice.toLocaleString('vi-VN')} VND</p>}</td>
+                            <td className="px-4 py-3">{item.subscription ? <div><p>{item.endDate && Number.isFinite(Date.parse(item.endDate)) ? Math.max(0, Math.ceil((Date.parse(item.endDate) - Date.now()) / 86400000)) + ' ng\u00e0y c\u00f2n l\u1ea1i' : '\u2014'}</p>{item.startDate && <p className="text-xs text-zinc-400">{new Date(item.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}{item.endDate && <p className="text-xs text-zinc-400">{new Date(item.endDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}</div> : item.isGrandfathered ? 'Mi\u1ec5n tr\u1eeb' : 'Ch\u01b0a \u0111\u0103ng k\u00fd'}</td>
                             <td className="px-4 py-3 whitespace-nowrap">
                               {item.canListProducts ? (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -2102,6 +2169,7 @@ export const AdminDashboard: React.FC = () => {
                     </table>
                   )}
                 </div>
+                {filteredStoreSubs.length > 0 && <nav aria-label="Subscription pages" className="flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 p-4 dark:border-zinc-800"><button type="button" aria-label={'Trang tr\u01b0\u1edbc'} disabled={currentStoreSubsPage === 1} onClick={() => setStoreSubsPage(currentStoreSubsPage - 1)} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"><ChevronLeft className="h-4 w-4" /><span>{'Tr\u01b0\u1edbc'}</span></button>{Array.from({ length: storeSubsPages }, (_, i) => i + 1).map(page => <button type="button" key={page} onClick={() => setStoreSubsPage(page)} aria-current={currentStoreSubsPage === page ? 'page' : undefined} className={`h-9 min-w-9 rounded-lg border px-3 text-sm font-semibold ${currentStoreSubsPage === page ? 'border-[#287DA8] bg-[#287DA8] text-white' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>{page}</button>)}<button type="button" aria-label="Trang sau" disabled={currentStoreSubsPage === storeSubsPages} onClick={() => setStoreSubsPage(currentStoreSubsPage + 1)} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"><span>Sau</span><ChevronRight className="h-4 w-4" /></button></nav>}
               </section>
 
               </section>}
@@ -2143,13 +2211,13 @@ export const AdminDashboard: React.FC = () => {
 
                   {rentalPackagesLoading ? (
                     <div className="p-8 text-center text-sm text-zinc-500">Đang tải gói thuê nút…</div>
-                  ) : rentalPackages.length === 0 ? (
+                  ) : rentalPackagesError ? (<div role="alert" className="p-8 text-center text-sm text-rose-600">{'Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c danh s\u00e1ch g\u00f3i. Vui l\u00f2ng th\u1eed l\u1ea1i.'} <button type="button" onClick={loadRentalPackages} className="ml-2 font-semibold underline">{'T\u1ea3i l\u1ea1i'}</button></div>) : rentalPackages.length === 0 ? (
                     <div className="p-8 text-center text-sm text-zinc-500">
                       Chưa có gói thuê nút nào. Hãy tạo gói đầu tiên ở biểu mẫu bên phải!
                     </div>
                   ) : (
                     <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                      {rentalPackages.map((pkg) => {
+                      {rentalPackages.slice((currentRentalPlanPage - 1) * 10, currentRentalPlanPage * 10).map((pkg) => {
                         const pkgId = String(pkg.packageId || pkg.id || '');
                         const mPrice = Number(pkg.monthlyPrice || pkg.monthlyFee || 0);
                         const dFee = Number(pkg.depositFee || 0);
@@ -2175,7 +2243,9 @@ export const AdminDashboard: React.FC = () => {
                               </p>
                               {pkg.description && <p className="mt-1 text-xs text-zinc-500 break-words">{pkg.description}</p>}
                             </div>
-                            <button
+                            <div className="flex shrink-0 items-center gap-2">
+                              <button type="button" onClick={() => openRentalPackageEdit(pkg)} className="min-h-9 rounded-lg border border-sky-200 px-3 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950/30">Chỉnh sửa</button>
+                              <button
                               type="button"
                               onClick={() => handleRentalPackageActiveChange(pkg)}
                               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
@@ -2186,11 +2256,13 @@ export const AdminDashboard: React.FC = () => {
                             >
                               {pkg.isActive ? 'Tạm dừng' : 'Kích hoạt'}
                             </button>
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   )}
+                {rentalPackages.length > 0 && !rentalPackagesLoading && !rentalPackagesError && packagePagination(currentRentalPlanPage, rentalPlanPages, setRentalPlanPage)}
                 </section>
 
                 {/* Create rental package form */}
@@ -2787,6 +2859,20 @@ export const AdminDashboard: React.FC = () => {
         </AnimatePresence>,
         document.body
       )}
+
+      {editingRentalPackage && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !rentalPackageSaving) setEditingRentalPackage(null); }}>
+        <form onSubmit={handleUpdateRentalPackage} role="dialog" aria-modal="true" aria-labelledby="edit-rental-package-title" className="my-auto w-full max-w-xl space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="flex items-start justify-between gap-4"><div><h2 id="edit-rental-package-title" className="text-lg font-bold text-zinc-900 dark:text-white">Chỉnh sửa gói thuê nút</h2><p className="mt-1 text-xs text-zinc-500">Mã gói: {editingRentalPackage.packageCode} (không thể đổi)</p></div><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} aria-label="Đóng" className="rounded-lg px-2 py-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">×</button></div>
+          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói *<input required maxLength={120} value={rentalPackageEdit.packageName} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, packageName: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả<textarea rows={3} maxLength={1000} value={rentalPackageEdit.description} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, description: e.target.value })} className="mt-1 w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Số nút *<input required type="number" min="1" step="1" value={rentalPackageEdit.buttonQuantity} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, buttonQuantity: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá/tháng (₫) *<input required type="number" min="0" step="1" value={rentalPackageEdit.monthlyPrice} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, monthlyPrice: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc (₫) *<input required type="number" min="0" step="1" value={rentalPackageEdit.depositFee} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, depositFee: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800"><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200">Hủy</button><button type="submit" disabled={rentalPackageSaving} className="rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#21698e] disabled:opacity-50">{rentalPackageSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div>
+        </form>
+      </div>}
 
       {editingPlan && <EditStorePlanModal key={String(editingPlan.planId || editingPlan.id)} plan={editingPlan} onClose={() => setEditingPlan(null)} onSaved={changes => {
         setSubscriptionPlans(items => items.map(item => String(item.planId || item.id) === String(editingPlan.planId || editingPlan.id) ? { ...item, ...changes } : item));

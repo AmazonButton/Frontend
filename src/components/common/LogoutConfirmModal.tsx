@@ -155,7 +155,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
 
             {/* Current Account Card */}
             {user && (
-              <div className="bg-slate-50/80 dark:bg-zinc-850/60 border border-slate-200/70 dark:border-zinc-800 rounded-xl p-3 my-4 flex items-center justify-between gap-3">
+              <div className="bg-slate-50/80 dark:bg-zinc-800 border border-slate-200/70 dark:border-zinc-700 rounded-xl p-3 my-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-semibold text-xs shrink-0 overflow-hidden">
                     {avatarUrl ? (
@@ -168,13 +168,13 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                     <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                       {cleanName}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-300 truncate">
                       {user.email || 'dinh.nguyen@gmail.com'}
                     </p>
                   </div>
                 </div>
 
-                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-[#0E6BA8] border border-blue-200/80 dark:bg-blue-950/40 dark:text-[#38a5da] dark:border-blue-800/60 shrink-0">
+                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-[#0E6BA8] border border-blue-200/80 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-800 shrink-0">
                   {getRoleLabel(user.role)}
                 </span>
               </div>

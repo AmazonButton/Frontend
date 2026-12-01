@@ -522,6 +522,11 @@ export const AdminRefundsWorkspace: React.FC = () => {
     });
   }, [items, searchQuery, statusFilter, typeFilter]);
 
+  const [refundPage, setRefundPage] = useState(1);
+  const refundPages = Math.max(1, Math.ceil(filteredItems.length / 10));
+  const currentRefundPage = Math.min(refundPage, refundPages);
+  useEffect(() => { setRefundPage(1); }, [searchQuery, statusFilter, typeFilter]);
+
   // Execute payout
   const handleExecutePayout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -928,7 +933,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
-                {filteredItems.map(item => {
+                {filteredItems.slice((currentRefundPage - 1) * 10, currentRefundPage * 10).map(item => {
                   const typeMeta = OBLIGATION_TYPE_MAP[item.obligationType] || {
                     label: item.obligationType,
                     icon: Receipt,
@@ -1151,6 +1156,11 @@ export const AdminRefundsWorkspace: React.FC = () => {
             </table>
           </div>
         )}
+        {!loading && filteredItems.length > 0 && <nav aria-label="Refund pages" className="flex flex-wrap items-center justify-center gap-2 border-t p-4 dark:border-zinc-800">
+          <button type="button" disabled={currentRefundPage === 1} onClick={() => setRefundPage(currentRefundPage - 1)} className="h-9 rounded-lg border px-3 text-sm disabled:opacity-40 dark:border-zinc-700">{'\u2039 Tr\u01b0\u1edbc'}</button>
+          {Array.from({ length: refundPages }, (_, i) => i + 1).map(page => <button type="button" key={page} onClick={() => setRefundPage(page)} aria-current={page === currentRefundPage ? 'page' : undefined} className={`h-9 min-w-9 rounded-lg border px-3 text-sm ${page === currentRefundPage ? 'bg-[#287DA8] border-[#287DA8] text-white' : 'dark:border-zinc-700'}`}>{page}</button>)}
+          <button type="button" disabled={currentRefundPage === refundPages} onClick={() => setRefundPage(currentRefundPage + 1)} className="h-9 rounded-lg border px-3 text-sm disabled:opacity-40 dark:border-zinc-700">{'Sau \u203a'}</button>
+        </nav>}
       </section>
       </>
       )}

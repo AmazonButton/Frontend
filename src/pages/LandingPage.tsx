@@ -1,3 +1,4 @@
+import { displayProductImage } from '../data/productImages';
 import { StoreInfoModal } from '../components/customer/StoreInfoModal';
 import React, { useEffect, useState, useRef } from 'react';
 import { useProductDiscounts } from '../hooks/useProductDiscounts';
@@ -17,12 +18,12 @@ import { useAuth } from '../context/AuthContext';
  * the product. `object-cover` then crops the actual product out of the card.
  * Trim transparent borders in the browser before displaying data-URL images.
  */
-const StorefrontProductImage: React.FC<{ src: string; alt: string; className?: string }> = ({ src, alt, className = 'w-full h-full object-contain' }) => {
-  const [displaySrc, setDisplaySrc] = useState(src);
+const StorefrontProductImage: React.FC<{ src: string; alt: string; className?: string; loading?: 'lazy' | 'eager' }> = ({ src, alt, className = 'w-full h-full object-contain', loading = 'lazy' }) => {
+  const [displaySrc, setDisplaySrc] = useState(() => displayProductImage(src));
   const processedSourceRef = useRef<string | null>(null);
 
   useEffect(() => {
-    setDisplaySrc(src);
+    setDisplaySrc(displayProductImage(src));
     processedSourceRef.current = null;
   }, [src]);
 
@@ -79,7 +80,7 @@ const StorefrontProductImage: React.FC<{ src: string; alt: string; className?: s
     }
   };
 
-  return <img src={displaySrc} alt={alt} onLoad={trimTransparentCanvas} className={className} loading="lazy" />;
+  return <img src={displaySrc} alt={alt} width={400} height={300} decoding="async" onLoad={trimTransparentCanvas} onError={() => { if (displaySrc !== '/assets/products/product-placeholder.svg') setDisplaySrc('/assets/products/product-placeholder.svg'); }} className={className} loading={loading} />;
 };
 
 const PARTNER_BRANDS = [
@@ -452,7 +453,7 @@ export const LandingPage: React.FC = () => {
               <div className="relative my-auto grid w-full overflow-hidden rounded-3xl bg-white shadow-2xl md:grid-cols-2">
                 <button type="button" onClick={() => setSelectedProduct(null)} className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-slate-500 shadow-sm transition hover:bg-slate-100 hover:text-slate-900" aria-label="Đóng chi tiết sản phẩm"><X size={19}/></button>
                 <div className="flex min-h-[300px] items-center justify-center bg-slate-50 p-8 sm:min-h-[440px] sm:p-12">
-                  {selectedProduct.imageUrl ? <StorefrontProductImage src={selectedProduct.imageUrl} alt={selectedProduct.name} className="max-h-[380px] w-full object-contain" /> : <span className="text-7xl">🛍️</span>}
+                  {selectedProduct.imageUrl ? <StorefrontProductImage src={displayProductImage(selectedProduct.imageUrl)} alt={selectedProduct.name} className="max-h-[380px] w-full object-contain" loading="eager" /> : <span className="text-7xl">🛍️</span>}
                 </div>
                 <div className="flex flex-col p-6 sm:p-9">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#1976D2]"><ShoppingCart className="h-4 w-4"/>{selectedProduct.store?.name || 'Cửa hàng đối tác'}</div>
@@ -549,7 +550,7 @@ export const LandingPage: React.FC = () => {
               <div className="flex w-max items-center gap-5 sm:gap-7">
                 {PARTNER_BRANDS.map((brand) => (
                   <div key={brand.name} role="listitem" className="grid h-20 w-[132px] shrink-0 place-items-center px-2 sm:h-24 sm:w-[160px] sm:px-3">
-                    <img src={brand.logo} alt={brand.alt} className="max-h-12 max-w-full object-contain sm:max-h-14" loading="lazy" />
+                    <img src={brand.logo} alt={brand.alt} width={360} height={180} decoding="async" className="max-h-12 max-w-full object-contain sm:max-h-14" loading="lazy" />
                   </div>
                 ))}
               </div>
@@ -641,7 +642,7 @@ export const LandingPage: React.FC = () => {
                 >
                   <div className="flex w-full min-w-0 flex-1 flex-col text-left">
                     <button type="button" onClick={() => canShop ? setSelectedProduct(product) : navigate('/login', { state: { from: { pathname: '/shop' } } })} aria-label={`Xem chi tiết ${product.name}`} className="grid w-full aspect-[4/3] place-items-center overflow-hidden bg-slate-50 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:bg-zinc-800/70">
-                      {product.imageUrl ? <StorefrontProductImage src={product.imageUrl} alt={product.name} /> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
+                      {product.imageUrl ? <StorefrontProductImage src={displayProductImage(product.imageUrl)} alt={product.name} /> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
                     </button>
                     <div className="flex w-full min-w-0 flex-1 flex-col gap-2 p-4 pb-2">
                       <button type="button" onClick={() => canShop ? setSelectedStoreInfo({ ...product.store, storeId: product.storeId || product.store?.storeId || product.store?.id }) : navigate('/login', { state: { from: { pathname: '/' } } })} className="flex items-start gap-1.5 text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] text-sm font-semibold leading-5 text-[#287DA8] dark:text-sky-400"><Store aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{product.store?.name || 'Cửa hàng'}</span></button>
@@ -791,6 +792,9 @@ export const LandingPage: React.FC = () => {
               <div className="relative overflow-hidden rounded-xl border border-[#E5EAF0] bg-white dark:border-zinc-800 dark:bg-zinc-900">
                 <img
                   src="/assets/partner-cta-showcase.jpg"
+                  width={1376}
+                  height={768}
+                  decoding="async"
                   alt="Hệ thống Smart Order Button và hộp giao hàng nhu yếu phẩm"
                   className="w-full aspect-[16/9] object-cover"
                   loading="lazy"

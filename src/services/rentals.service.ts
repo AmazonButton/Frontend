@@ -225,9 +225,9 @@ export const rentalsService = {
         }));
       }
     } catch (e) {
-      console.warn('Could not fetch admin rental packages:', e);
+      throw e;
     }
-    return [];
+    throw new Error('Invalid rental package list response');
   },
 
   /**
@@ -292,6 +292,7 @@ export const rentalsService = {
     if (payload.isActive !== undefined) body.isActive = Boolean(payload.isActive);
 
     const res = await api.put(`/admin/rentals/packages/${id}`, body);
+    if (res.data?.success !== false) publishRentalPackageCreated({ packageId: id, packageCode: '', packageName: payload.packageName || '', buttonQuantity: payload.buttonQuantity ?? 0, monthlyPrice: payload.monthlyPrice ?? 0, depositFee: payload.depositFee ?? 0 });
     return res.data;
   },
 

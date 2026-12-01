@@ -1,3 +1,5 @@
+import { loadCustomerOrderList as loadCompleteOrderList } from '../../services/customer-order-list';
+import { displayProductImage } from '../../data/productImages';
 // @refresh reset
 import './StoreDashboard.css';
 import { deliveryMapUrl } from '../../services/delivery-location';
@@ -461,14 +463,20 @@ export const StoreDashboard: React.FC = () => {
     });
   };
 
+  const ordersReadRunning = useRef(false);
+  const ordersRetryAt = useRef(0);
+  const ordersReadNotified = useRef(false);
   const fetchOrders = async () => {
+    if (ordersReadRunning.current || Date.now() < ordersRetryAt.current) return;
+    ordersReadRunning.current = true;
     const revision = orderListRevision.current;
     try {
-      const orderRes = await api.get('/orders');
-      if (revision !== orderListRevision.current) return;
-      if (orderRes.data?.success && Array.isArray(orderRes.data.data)) {
+      const completeOrders = await loadCompleteOrderList(api, () => revision === orderListRevision.current);
+      if (completeOrders === null || revision !== orderListRevision.current) return;
+      if (Array.isArray(completeOrders)) {
+        ordersRetryAt.current = 0; ordersReadNotified.current = false;
         setOrdersReady(true); setOrdersError('');
-        const fetchedOrders: Order[] = orderRes.data.data.map((raw: any) => {
+        const fetchedOrders: Order[] = completeOrders.map((raw: any) => {
           const order = normalizeOrder(raw);
           const pending = statusUpdatesRef.current.get(order.id);
           return pending ? { ...order, status: pending.displayStatus as Order['status'], orderStatus: pending.displayStatus } : order;
@@ -513,10 +521,15 @@ export const StoreDashboard: React.FC = () => {
       } else {
         throw new Error('Invalid order list');
       }
-    } catch (_) {
+    } catch (error: any) {
+      if ([502, 503, 504].includes(error?.response?.status)) ordersRetryAt.current = Date.now() + 15000;
       setOrdersError('Chưa cập nhật được đơn hàng. Dữ liệu đã tải được giữ lại.');
-      toast.error('Không tải được dữ liệu đơn hàng. Vui lòng thử lại.');
+      if (!ordersReadNotified.current) {
+        toast.error('Không tải được dữ liệu đơn hàng. Vui lòng thử lại.');
+        ordersReadNotified.current = true;
+      }
     } finally {
+      ordersReadRunning.current = false;
       setLoading(false);
     }
   };
@@ -939,6 +952,7 @@ export const StoreDashboard: React.FC = () => {
       const matchStatus =
         statusFilter === 'ALL' ||
         o.status === statusFilter ||
+        (statusFilter === 'CANCELLED' && (o.status as string) === 'REJECTED') ||
         (statusFilter === 'COMPLETED' && (o.status as string) === 'DELIVERED') ||
         (statusFilter === 'OUT_FOR_DELIVERY' && ['SHIPPING', 'READY_FOR_DELIVERY'].includes(o.status as string));
       const matchSearch =
@@ -1358,11 +1372,11 @@ export const StoreDashboard: React.FC = () => {
             {[
               { key: 'ALL', label: 'Tất cả', count: orders.length },
               { key: 'PENDING', label: 'Chờ xử lý', count: pendingCount, urgent: pendingCount > 0 },
-              { key: 'CONFIRMED', label: 'Đã nhận' },
-              { key: 'PREPARING', label: 'Chuẩn bị' },
-              { key: 'OUT_FOR_DELIVERY', label: 'Đang giao' },
+              { key: 'CONFIRMED', label: 'Đã nhận', count: orders.filter(order => order.status === 'CONFIRMED').length },
+              { key: 'PREPARING', label: 'Chuẩn bị', count: orders.filter(order => order.status === 'PREPARING').length },
+              { key: 'OUT_FOR_DELIVERY', label: 'Đang giao', count: orders.filter(order => ['OUT_FOR_DELIVERY', 'SHIPPING', 'READY_FOR_DELIVERY'].includes(order.status as string)).length },
               { key: 'COMPLETED', label: 'Đã giao', count: completedCount },
-              { key: 'CANCELLED', label: 'Đã hủy' },
+              { key: 'CANCELLED', label: 'Đã hủy', count: orders.filter(order => ['CANCELLED', 'REJECTED'].includes(order.status as string)).length },
             ].map((tab) => {
               const isActive = statusFilter === tab.key;
               return (
@@ -2030,7 +2044,7 @@ export const StoreDashboard: React.FC = () => {
                       {/* Product Thumbnail with subtle hover actions */}
                       <div className="relative shrink-0 w-12 h-12 rounded-[6px] overflow-hidden border border-slate-200/80 dark:border-zinc-700/80 bg-white dark:bg-zinc-800 group/thumb">
                         <img
-                          src={item.imageUrl}
+                          src={displayProductImage(item.imageUrl)}
                           alt={item.name}
                           loading="lazy"
                           decoding="async"

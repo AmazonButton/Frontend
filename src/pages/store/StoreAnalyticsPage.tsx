@@ -1,3 +1,4 @@
+import { loadCustomerOrderList as loadCompleteReportList } from '../../services/customer-order-list';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -62,9 +63,8 @@ export const StoreAnalyticsPage: React.FC = () => {
     const work=(async()=>{
       const errors:string[]=[];
       await Promise.allSettled(['/orders','/devices','/products'].map(async(path,index)=>{
-        try { const response=await api.get(path); if(response.data?.success!==true || !Array.isArray(response.data.data))throw new Error('Unavailable');
-          if(generation!==analyticsGeneration.current || session!==apiSessionMarker())return;
-          const data=response.data.data;
+        try { const data=await loadCompleteReportList(api, () => generation===analyticsGeneration.current && session===apiSessionMarker(), path);
+          if(data===null || generation!==analyticsGeneration.current || session!==apiSessionMarker())return;
           if(index===0)setOrders(data.map(normalizeOrder));
           if(index===1)setDevices(data);
           if(index===2)setProducts(data.map((p:any)=>({...p,id:String(p.id||p.productId),name:p.name||p.productName,category:typeof p.category==='object'&&p.category ? p.category.categoryName||p.category.name||'Chưa phân loại' : p.category||'Chưa phân loại'})));
@@ -360,7 +360,7 @@ export const StoreAnalyticsPage: React.FC = () => {
                       : 'text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  Doanh Thu (VNĐ)
+                  Doanh số tạm tính (VNĐ)
                 </button>
                 <button
                   type="button"
@@ -423,7 +423,7 @@ export const StoreAnalyticsPage: React.FC = () => {
                       chartMetric === 'REVENUE'
                         ? `${Number(val).toLocaleString()} ₫`
                         : `${val} đơn hàng`,
-                      chartMetric === 'REVENUE' ? 'Doanh Thu' : 'Số Đơn',
+                      chartMetric === 'REVENUE' ? 'Doanh số tạm tính' : 'Số Đơn',
                     ]}
                     labelFormatter={(label) => `Ngày: ${label}`}
                   />
@@ -471,10 +471,10 @@ export const StoreAnalyticsPage: React.FC = () => {
             <div>
               <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <Package className="w-4 h-4 text-emerald-500" />
-                Top Sản Phẩm Bán Chạy Nhất
+                Top sản phẩm theo doanh số tạm tính
               </h3>
               <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                Xếp hạng theo tổng doanh thu thu về từ nút bấm
+                Xếp hạng theo giá trị sản phẩm trong các đơn không bị hủy / từ chối
               </p>
             </div>
             <span className="text-[10px] font-mono text-zinc-400">TOP 5</span>
@@ -500,14 +500,14 @@ export const StoreAnalyticsPage: React.FC = () => {
                       {p.name}
                     </p>
                     <span className="text-[10px] font-mono text-zinc-400 uppercase">
-                      {p.sku} • {p.quantity} đã giao
+                      {p.sku} • {p.quantity} sản phẩm trong đơn
                     </span>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0 ml-3">
                   <span className="text-xs font-bold font-mono text-zinc-900 dark:text-zinc-100 block">
-                    {p.revenue.toLocaleString()} ₫
+                    {p.revenue.toLocaleString('vi-VN')} ₫
                   </span>
                   <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
                     {p.percent}% doanh thu

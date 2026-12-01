@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Info, MapPin, Wallet, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { OPEN_DELIVERY_POLICY_NOTICE } from '../../services/delivery-policy-notice';
 
 const noticeKey = (id: string) => `sob_delivery_notice_v1_${id}`;
 
@@ -28,6 +29,13 @@ export function DeliveryPolicyNotice() {
     try { acknowledged = acknowledged || sessionStorage.getItem(noticeKey(userId)) === 'seen'; } catch { /* Use the in-memory acknowledgement. */ }
     setOpen(!acknowledged);
   }, [eligible, isAuthenticated, userId]);
+
+  useEffect(() => {
+    if (!eligible) return;
+    const reopen = () => setOpen(true);
+    window.addEventListener(OPEN_DELIVERY_POLICY_NOTICE, reopen);
+    return () => window.removeEventListener(OPEN_DELIVERY_POLICY_NOTICE, reopen);
+  }, [eligible]);
 
   const close = useCallback(() => {
     if (userId) {

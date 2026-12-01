@@ -1,3 +1,4 @@
+import { displayProductImage } from '../../data/productImages';
 import { StoreInfoModal } from '../../components/customer/StoreInfoModal';
 import { useProductDiscounts } from '../../hooks/useProductDiscounts';
 import { discountedPrice } from '../../services/product-discounts';
@@ -103,7 +104,7 @@ export const ShopPage: React.FC = () => {
     paymentLinkId?: string;
     order?: Order;
   } | null>(null);
-  const [flyingProduct, setFlyingProduct] = useState<{ product: Product; x: number; y: number } | null>(null);
+  const [flyingProduct, setFlyingProduct] = useState<{ product: Product; x: number; y: number; targetX: number; targetY: number; reverse?: boolean } | null>(null);
   const isCustomerLoggedIn = typeof window !== 'undefined' && Boolean(localStorage.getItem('smart_order_token'));
   const [form, setForm] = useState({
     customerName: '',
@@ -148,7 +149,13 @@ export const ShopPage: React.FC = () => {
   const visibleContactError = (field: ShippingContactField) => contactTouched[field] ? contactErrors[field] : undefined;
   const touchContact = (field: ShippingContactField) => setContactTouched((previous) => ({ ...previous, [field]: true }));
 
-  useEffect(() => { localStorage.setItem(CART_KEY, JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { localStorage.setItem(CART_KEY, JSON.stringify(cart)); window.dispatchEvent(new Event('sob_cart_updated')); }, [cart]);
+
+  useEffect(() => {
+    const openCart = () => setCartOpen(true);
+    window.addEventListener('sob_open_cart', openCart);
+    return () => window.removeEventListener('sob_open_cart', openCart);
+  }, []);
 
   const scrollToCatalog = () => {
     const catalogElement = document.getElementById('storefront-catalog');
@@ -705,6 +712,15 @@ export const ShopPage: React.FC = () => {
     return old.map((item) => item.product.id === product.id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item).filter((item) => item.quantity > 0);
   });
   const removeCartItem = (productId: string) => setCart((old) => old.filter((item) => item.product.id !== productId));
+  const decreaseQuantityWithAnimation = (product: Product, event: React.MouseEvent<HTMLButtonElement>) => {
+    const source = event.currentTarget.getBoundingClientRect();
+    const target = document.querySelector<HTMLElement>(`[data-product-card="${CSS.escape(String(product.id))}"]`);
+    const destination = target?.getBoundingClientRect();
+    if (destination) setFlyingProduct({ product, x: source.left + source.width / 2, y: source.top + source.height / 2, targetX: destination.left + Math.min(destination.width / 2, 80), targetY: destination.top + Math.min(destination.height / 2, 80), reverse: true });
+    changeQuantity(product, -1);
+    setCartBump(true);
+    window.setTimeout(() => setCartBump(false), 400);
+  };
   const toggleCartSelection = (product: Product) => setCart((old) => {
     const target = old.find((line) => line.product.id === product.id);
     if (!target || target.selected) return old.map((line) => line.product.id === product.id ? { ...line, selected: false } : line);
@@ -720,7 +736,9 @@ export const ShopPage: React.FC = () => {
   };
   const addWithAnimation = (product: Product, event: React.MouseEvent<HTMLButtonElement>) => {
     changeQuantity(product, 1);
-    setFlyingProduct({ product, x: event.clientX, y: event.clientY });
+    const target = document.querySelector<HTMLElement>('[data-cart-target="true"]');
+    const rect = target?.getBoundingClientRect();
+    setFlyingProduct({ product, x: event.clientX, y: event.clientY, targetX: rect ? rect.left + rect.width / 2 : window.innerWidth - 32, targetY: rect ? rect.top + rect.height / 2 : 32 });
     setCartBump(true);
     setTimeout(() => setCartBump(false), 400);
   };
@@ -955,12 +973,12 @@ export const ShopPage: React.FC = () => {
     {flyingProduct && <motion.div
       key={`${flyingProduct.product.id}-${flyingProduct.x}-${flyingProduct.y}`}
       initial={{ left: flyingProduct.x - 24, top: flyingProduct.y - 24, opacity: 1, scale: 1 }}
-      animate={{ left: 'calc(100% - 64px)', top: 22, opacity: 0.15, scale: 0.25, rotate: 360 }}
+      animate={{ left: flyingProduct.targetX - 24, top: flyingProduct.targetY - 24, opacity: 0.15, scale: 0.25, rotate: flyingProduct.reverse ? -360 : 360 }}
       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       onAnimationComplete={() => setFlyingProduct(null)}
       className="pointer-events-none fixed z-[100] h-12 w-12 overflow-hidden rounded-xl border-2 border-[#287DA8] bg-white shadow-xl"
     >
-      {flyingProduct.product.imageUrl ? <img src={flyingProduct.product.imageUrl} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-xl">🛍️</span>}
+      {flyingProduct.product.imageUrl ? <img src={displayProductImage(flyingProduct.product.imageUrl)} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-xl">🛍️</span>}
     </motion.div>}
     {/* Full-Bleed / Edge-to-Edge Hero Banner */}
     <section
@@ -969,7 +987,7 @@ export const ShopPage: React.FC = () => {
     >
       {/* Subtle Gradient Overlay: Soft pastel-tinted on left, smoothly transparent on right to reveal illustration */}
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#eaf7f8]/98 via-[#eaf7f8]/85 to-transparent sm:from-[#eaf7f8]/95 sm:via-[#eaf7f8]/75 sm:to-transparent lg:w-[68%]"
+        className="shop-hero-overlay pointer-events-none absolute inset-0 bg-gradient-to-r from-[#eaf7f8]/98 via-[#eaf7f8]/85 to-transparent sm:from-[#eaf7f8]/95 sm:via-[#eaf7f8]/75 sm:to-transparent lg:w-[68%]"
         aria-hidden="true"
       />
 
@@ -1054,7 +1072,7 @@ export const ShopPage: React.FC = () => {
 
       {/* Delivery Destination Status Bar */}
       {isCustomerLoggedIn && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white p-3.5 sm:px-4 sm:py-3 shadow-2xs backdrop-blur-xs text-xs text-slate-600">
+        <div className="shop-destination mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white p-3.5 sm:px-4 sm:py-3 shadow-2xs backdrop-blur-xs text-xs text-slate-600">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#287DA8]/10 text-[#287DA8]">
               <MapPin size={15} />
@@ -1124,27 +1142,7 @@ export const ShopPage: React.FC = () => {
               </button>
             )}
           </label>
-          <motion.button
-            animate={cartBump ? { scale: [1, 1.15, 0.95, 1.05, 1] } : {}}
-            transition={{ duration: 0.35 }}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setCartOpen(true)}
-            className="relative flex shrink-0 items-center gap-2 rounded-xl bg-[#287DA8] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#206588]"
-          >
-            <ShoppingCart size={18}/>
-            <span>Giỏ hàng</span>
-            {cartCount > 0 && (
-              <motion.span
-                key={cartCount}
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-[#E53E3E] px-1 text-[11px] font-bold text-white shadow-xs"
-              >
-                {cartCount}
-              </motion.span>
-            )}
-          </motion.button>
+          
         </div>
       </div>
 
@@ -1221,11 +1219,11 @@ export const ShopPage: React.FC = () => {
         const line = cartByProductId.get(product.id);
         const stock = Math.max(0, product.stock - product.reservedStock);
         const dist = storeDistances[String(product.storeId)];
-        return <article key={product.id} className="shop-product group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        return <article data-product-card={String(product.id)} key={product.id} className="shop-product group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
           <button type="button" onClick={() => setSelectedProduct(product)} className="shop-product-image relative block aspect-square w-full overflow-hidden bg-slate-50 text-left">
-            {product.imageUrl ? <img src={product.imageUrl} alt={product.name} crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
+            {product.imageUrl ? <img src={displayProductImage(product.imageUrl)} alt={product.name} crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
           </button>
-          <div className="shop-product-info p-3 sm:p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><button type="button" onClick={() => setSelectedStoreInfo({ ...product.store, storeId: product.storeId })} className="flex min-w-0 items-start gap-1.5 break-words text-left text-sm font-semibold text-[#287DA8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8]"><Store size={15} className="mt-0.5 shrink-0" aria-hidden="true"/>{product.store.name}</button>{dist?.distanceKm != null ? <span className={'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ' + (dist.distanceKm <= 5 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700')} title="Khoảng cách ước tính đến vị trí giao hàng"><MapPin size={12} className="shrink-0" aria-hidden="true"/><span>Cách <strong className="text-xs font-semibold tabular-nums">{dist.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km</strong></span></span> : <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600"><MapPin size={14} className="shrink-0" aria-hidden="true"/>{distancesLoading ? 'Đang tính khoảng cách…' : deliveryLocation ? 'Chưa xác định khoảng cách' : 'Chọn vị trí để xem km'}</span>}</div><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="break-words text-left hover:text-[#287DA8] hover:underline">Sản phẩm: {product.name}</button></h3><p className="mt-1 whitespace-normal break-words text-xs text-slate-500">Thương hiệu: {product.brand?.trim() || 'Chưa cập nhật'}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
+          <div className="shop-product-info p-3 sm:p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><button type="button" onClick={() => setSelectedStoreInfo({ ...product.store, storeId: product.storeId })} className="flex min-w-0 items-start gap-1.5 break-words text-left text-sm font-semibold text-[#287DA8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8]"><Store size={15} className="mt-0.5 shrink-0" aria-hidden="true"/>{product.store.name}</button>{dist?.distanceKm != null ? <span className={'shop-distance-badge inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ' + (dist.distanceKm <= 5 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700')} title="Khoảng cách ước tính đến vị trí giao hàng"><MapPin size={12} className="shrink-0" aria-hidden="true"/><span>Cách <strong className="text-xs font-semibold tabular-nums">{dist.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km</strong></span></span> : <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600"><MapPin size={14} className="shrink-0" aria-hidden="true"/>{distancesLoading ? 'Đang tính khoảng cách…' : deliveryLocation ? 'Chưa xác định khoảng cách' : 'Chọn vị trí để xem km'}</span>}</div><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="break-words text-left hover:text-[#287DA8] hover:underline">Sản phẩm: {product.name}</button></h3><p className="mt-1 whitespace-normal break-words text-xs text-slate-500">Thương hiệu: {product.brand?.trim() || 'Chưa cập nhật'}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
         </article>;
       })}</div>}
       <p className="mt-8 text-center text-xs text-slate-400">Bạn có thể xem sản phẩm mà không cần tài khoản. Đơn hàng trực tuyến sẽ được gửi trực tiếp đến cửa hàng bán sản phẩm.</p>
@@ -1245,7 +1243,7 @@ export const ShopPage: React.FC = () => {
               <div className="relative my-auto grid w-full overflow-hidden rounded-3xl bg-white shadow-2xl md:grid-cols-2">
                 <button type="button" onClick={() => setSelectedProduct(null)} className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-slate-500 shadow-sm transition hover:bg-slate-100 hover:text-slate-900" aria-label="Đóng chi tiết sản phẩm"><X size={19}/></button>
                 <div className="flex min-h-[300px] items-center justify-center bg-slate-50 p-8 sm:min-h-[500px] sm:p-12">
-                  {selectedProduct.imageUrl ? <img src={selectedProduct.imageUrl} alt={selectedProduct.name} crossOrigin="anonymous" referrerPolicy="no-referrer" className="max-h-[430px] w-full object-contain" /> : <span className="text-7xl">🛍️</span>}
+                  {selectedProduct.imageUrl ? <img src={displayProductImage(selectedProduct.imageUrl)} alt={selectedProduct.name} crossOrigin="anonymous" referrerPolicy="no-referrer" className="max-h-[430px] w-full object-contain" /> : <span className="text-7xl">🛍️</span>}
                 </div>
                 <div className="flex flex-col p-6 sm:p-9">
                   <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -1434,7 +1432,7 @@ export const ShopPage: React.FC = () => {
                       </label>
                       <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 border border-slate-100">
                         {product.imageUrl ? (
-                          <img src={product.imageUrl} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover" />
+                          <img src={displayProductImage(product.imageUrl)} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover" />
                         ) : (
                           '🛍️'
                         )}

@@ -130,10 +130,7 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
 
       const payload: any = {
         orderId,
-        amount: totalAmount,
-        buyerName: order?.customerName,
-        buyerPhone: order?.customerPhone,
-      };
+        amount: totalAmount,      };
 
       if (isAllowedDomain) {
         payload.returnUrl = `${window.location.origin}/shop?payos_status=success&orderId=${encodeURIComponent(orderId)}`;
