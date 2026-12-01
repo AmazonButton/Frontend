@@ -1,4 +1,5 @@
 import { api } from './api';
+import { validTopupAmount } from './store-wallet-policy';
 import { normalizeWalletInfo, normalizeWalletHistory, walletEnvelope } from './wallet-api-data';
 
 export interface StoreWalletInfo {
@@ -66,6 +67,14 @@ export interface WithdrawalItem {
 }
 
 export const walletService = {
+  async topup(amount: number, key: string) {
+    if (!validTopupAmount(amount) || !key) throw new Error('Số tiền nạp phải là số nguyên từ 10.000đ đến 50.000.000đ.');
+    const base = `${window.location.origin}/store/wallet`;
+    const res = await api.post('/store/wallet/topup', {
+      amount, returnUrl: `${base}?topup=success`, cancelUrl: `${base}?topup=cancel`,
+    }, { headers: { 'x-idempotency-key': key } });
+    return walletEnvelope(res.data);
+  },
   /**
    * Lấy thông tin ví và số dư khả dụng của cửa hàng
    */

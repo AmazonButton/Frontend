@@ -327,10 +327,10 @@ export const AdminDashboard: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   // Navigation tabs organized sequentially by physical IoT operational lifecycle
   const [activeTab, setActiveTab] = useState<
-    'OVERVIEW' | 'STORES' | 'PLANS' | 'RENTALS' | 'CATALOG' | 'DEVICES' | 'WARRANTY' | 'RBAC' | 'TELEMETRY' | 'ANALYTICS' | 'NOTIFICATIONS'
+    'OVERVIEW' | 'STORES' | 'PLANS' | 'RENTALS' | 'CATALOG' | 'DEVICES' | 'WARRANTY' | 'RBAC' | 'TELEMETRY' | 'ANALYTICS'
   >(() => {
     const section = searchParams.get('section');
-    return ['OVERVIEW', 'STORES', 'PLANS', 'RENTALS', 'CATALOG', 'DEVICES', 'WARRANTY', 'RBAC', 'TELEMETRY', 'ANALYTICS', 'NOTIFICATIONS'].includes(section || '')
+    return ['OVERVIEW', 'STORES', 'PLANS', 'RENTALS', 'CATALOG', 'DEVICES', 'WARRANTY', 'RBAC', 'TELEMETRY', 'ANALYTICS'].includes(section || '')
       ? section as any
       : 'OVERVIEW';
   });
@@ -338,7 +338,7 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     const section = searchParams.get('section');
-    if (section && ['OVERVIEW', 'STORES', 'PLANS', 'RENTALS', 'CATALOG', 'DEVICES', 'WARRANTY', 'RBAC', 'TELEMETRY', 'ANALYTICS', 'NOTIFICATIONS'].includes(section)) {
+    if (section && ['OVERVIEW', 'STORES', 'PLANS', 'RENTALS', 'CATALOG', 'DEVICES', 'WARRANTY', 'RBAC', 'TELEMETRY', 'ANALYTICS'].includes(section)) {
       setActiveTab(section as any);
     } else {
       setActiveTab('OVERVIEW');
@@ -2499,141 +2499,6 @@ export const AdminDashboard: React.FC = () => {
       {/* MODULE 5: 4.2.4 ANALYTICS & EXPORT REPORTS (CSV / PDF)                   */}
       {/* ========================================================================= */}
       {activeTab === 'ANALYTICS' && <React.Suspense fallback={<div role="status" className="space-y-2 py-12 text-center text-sm text-zinc-500"><h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{ADMIN_SECTIONS.ANALYTICS.title}</h2><p>Đang tải dữ liệu...</p></div>}><AdminLiveAnalytics /></React.Suspense>}
-
-      {/* ========================================================================= */}
-      {/* MODULE 6: 4.2.5 FCM NOTIFICATIONS & MESSAGE TEMPLATES                     */}
-      {/* ========================================================================= */}
-      {activeTab === 'NOTIFICATIONS' && (
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
-              <Bell className="w-4 h-4 text-zinc-900 dark:text-white" />
-              <span>Cài đặt thông báo</span>
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Quản lý nội dung và thời điểm gửi thông báo tự động đến khách hàng.
-            </p>
-          </div>
-
-          <details className="admin-advanced">
-            <summary>Cấu hình kết nối nâng cao</summary>
-          {/* FCM Configuration Form */}
-          <div className="p-4 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <h3 className="text-xs font-semibold  text-zinc-900 dark:text-white  ">
-              Kết nối dịch vụ thông báo
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Khóa kết nối thông báo
-                </label>
-                <input
-                  type="password"
-                  value={fcmConfig.serverKey}
-                  onChange={(e) => setFcmConfig({ ...fcmConfig, serverKey: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100 "
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Mã dự án thông báo
-                </label>
-                <input
-                  type="text"
-                  value={fcmConfig.projectId}
-                  onChange={(e) => setFcmConfig({ ...fcmConfig, projectId: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100 "
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-1">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-zinc-800 dark:text-zinc-200">
-                <input
-                  type="checkbox"
-                  checked={fcmConfig.enablePush}
-                  onChange={(e) => setFcmConfig({ ...fcmConfig, enablePush: e.target.checked })}
-                  className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 text-zinc-900 focus:ring-zinc-900 accent-zinc-900 cursor-pointer"
-                />
-                <span>Gửi thông báo đến ứng dụng di động</span>
-              </label>
-            </div>
-          </div>
-
-          </details>
-
-          {/* Message Templates List */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-semibold  text-zinc-900 dark:text-white  ">
-              Mẫu thông báo tự động
-            </h3>
-
-            <div className="space-y-2">
-              {messageTemplates.map((tpl) => (
-                <div
-                  key={tpl.id}
-                  className="p-3.5 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 space-y-2.5"
-                >
-                  <div className="admin-section-heading">
-                    <span className="text-[10px]  font-medium px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-                      Gửi khi: {adminTriggerLabel(tpl.trigger)}
-                    </span>
-                    <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={tpl.enabled}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setMessageTemplates((prev) =>
-                            prev.map((t) => (t.id === tpl.id ? { ...t, enabled: checked } : t))
-                          );
-                        }}
-                        className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 text-zinc-900 focus:ring-zinc-900 accent-zinc-900 cursor-pointer"
-                      />
-                      <span className="font-medium">Bật gửi</span>
-                    </label>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                      Tiêu đề thông báo:
-                    </label>
-                    <input
-                      type="text"
-                      value={tpl.title}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setMessageTemplates((prev) =>
-                          prev.map((t) => (t.id === tpl.id ? { ...t, title: val } : t))
-                        );
-                      }}
-                      className="w-full px-3 py-1.5 text-xs rounded-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white font-medium focus:outline-none focus:border-zinc-900"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                      Nội dung thông báo (Biến: {"{{apartment}}, {{productName}}, {{quantity}}"}):
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={tpl.body}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setMessageTemplates((prev) =>
-                          prev.map((t) => (t.id === tpl.id ? { ...t, body: val } : t))
-                        );
-                      }}
-                      className="w-full px-3 py-1.5 text-xs rounded-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-zinc-900"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       </main>
 

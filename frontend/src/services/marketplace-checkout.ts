@@ -51,6 +51,7 @@ export function extractStoreOrderError(error: any): { errorCode?: string; messag
       message: serverMsg || 'Cửa hàng hiện đang tạm ngưng nhận đơn do gói dịch vụ duy trì kệ đã hết hạn.',
     };
   }
+  if (errorCode === 'STORE_COD_CREDIT_LIMIT_EXCEEDED') return { errorCode, message: 'Cửa hàng tạm thời không hỗ trợ thanh toán tiền mặt (COD) cho đơn hàng này. Vui lòng chọn thanh toán online qua PayOS.' };
   if (errorCode === 'STORE_INACTIVE') {
     return {
       errorCode,

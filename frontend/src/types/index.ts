@@ -4,6 +4,7 @@ export type UserRole =
   | 'ADMIN'
   | 'SYSTEM_STAFF'
   | 'STORE_OWNER'
+  | 'STORE_MANAGER'
   | 'CUSTOMER';
 
 export interface RoleCapabilities {

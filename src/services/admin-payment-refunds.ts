@@ -2,6 +2,8 @@ import { api } from './api';
 
 export interface PaymentRefundObligation {
   obligationId: string;
+  canPayout?: boolean;
+  blockedReasonCode?: string;
   orderId?: string | null;
   sourcePaymentTransactionId?: string | null;
   receiptId?: string | null;

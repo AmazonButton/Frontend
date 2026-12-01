@@ -35,6 +35,8 @@ export interface AppNotification {
     | 'ORDER_CANCELLED'
     | 'ORDER_STATUS_CHANGED'
     | 'ORDER_DELIVERED'
+    | 'ORDER_PAYMENT_CONFIRMED'
+    | 'ORDER_REFUNDED'
     | 'SYSTEM'
     | 'DEVICES_ALLOCATED'
     | 'DEVICE_ASSIGNED'
@@ -276,10 +278,12 @@ export const NotificationBellPopover: React.FC = () => {
                   const ordersData = res.data?.data || res.data || [];
                   if (Array.isArray(ordersData)) {
                     ordersData.slice(0, 25).map(normalizeOrder).forEach((ord: any) => {
+                      if (!storeId || String(ord.storeId || '') !== storeId) return;
                       const firstItem = ord.items?.[0];
                       const productName = firstItem?.product?.name || firstItem?.productName || 'Nhu yếu phẩm';
                       const qty = firstItem?.quantity || 1;
                       const isCancelled = ['CANCELLED', 'REJECTED'].includes(ord.status);
+                      const paidOnline = String(ord.paymentMethod || '').toUpperCase() === 'PAYOS' && ['PAID', 'REFUND_PENDING', 'REFUNDING'].includes(String(ord.paymentStatus || '').toUpperCase());
                       const orderNum = ord.orderNumber || (ord.id ? String(ord.id).slice(-6) : 'SOB');
 
                       if (isCancelled) {
@@ -287,7 +291,9 @@ export const NotificationBellPopover: React.FC = () => {
                           id: orderEventKey('ORDER_CANCELLED', ord),
                           type: 'ORDER_CANCELLED',
                           roleScope: 'STORE',
-                          title: `Đã hủy #${orderNum}`,
+                          title: paidOnline ? `Đơn #${orderNum} đã hủy · cần đối soát hoàn tiền` : `Đã hủy #${orderNum}`,
+                          itemsSummary: paidOnline ? 'Khách đã thanh toán PayOS. Mở Hoàn tiền đơn hủy để kiểm tra khoản cần hoàn.' : undefined,
+                          storeId,
                           orderNumber: orderNum,
                           orderId: ord.id,
                           productName,
@@ -302,6 +308,14 @@ export const NotificationBellPopover: React.FC = () => {
                           timestamp: ord.cancelledAt || ord.updatedAt || ord.createdAt,
                         });
                       } else {
+                        if (paidOnline && !['DELIVERED', 'COMPLETED'].includes(ord.status)) realNotifs.push({
+                          id: `ORDER_PAYMENT_CONFIRMED:${ord.id}`,
+                          type: 'ORDER_PAYMENT_CONFIRMED', roleScope: 'STORE',
+                          title: `Khách đã thanh toán PayOS đơn #${orderNum}`,
+                          itemsSummary: 'Thanh toán đã được xác nhận. Tiền đơn hàng đang được giữ đến khi giao thành công.',
+                          storeId, orderId: ord.id, orderNumber: orderNum, totalAmount: ord.totalAmount,
+                          isRead: true, timestamp: ord.updatedAt || ord.createdAt,
+                        });
                         realNotifs.push({
                           id: orderEventKey('ORDER_CREATED', ord),
                           type: 'ORDER_CREATED',
@@ -428,6 +442,7 @@ export const NotificationBellPopover: React.FC = () => {
               const notifId = String(dbItem.notificationId || '');
               if (!notifId) return;
               const rawType = String(dbItem.type || 'SYSTEM').toUpperCase();
+              if (isStore && storeId && dbItem.data?.storeId && String(dbItem.data.storeId) !== storeId) return;
               realNotifs.push({
                 id: `db_${notifId}`,
                 dbNotificationId: notifId,
@@ -622,16 +637,18 @@ export const NotificationBellPopover: React.FC = () => {
         const orderId = payload.orderId || payload.id;
         const orderNum = payload.orderNumber || (orderId ? String(orderId).slice(-6) : 'SOB');
         const reason = payload.reason || payload.cancellationReason || 'Khách hủy đơn';
+        const paidOnline = String(payload.order.paymentMethod || '').toUpperCase() === 'PAYOS' && ['PAID', 'REFUND_PENDING', 'REFUNDING'].includes(String(payload.order.paymentStatus || '').toUpperCase());
 
         const cancelNotif: AppNotification = {
           id: orderEventKey('ORDER_CANCELLED', payload),
           type: 'ORDER_CANCELLED',
           roleScope: 'STORE',
-          title: `Đã hủy #${orderNum}`,
+          title: paidOnline ? `Đơn #${orderNum} đã hủy · cần đối soát hoàn tiền` : `Đã hủy #${orderNum}`,
+          storeId: storeId || undefined,
           orderNumber: orderNum,
           orderId,
           productName: payload.order.items?.[0]?.productName || payload.productName || 'Đơn hàng',
-          itemsSummary: resolveItemsSummary(payload.order),
+          itemsSummary: [paidOnline ? 'Khách đã thanh toán PayOS. Mở Hoàn tiền đơn hủy để kiểm tra khoản cần hoàn.' : '', resolveItemsSummary(payload.order)].filter(Boolean).join(' · '),
           quantity: payload.order.items?.[0]?.quantity,
           totalAmount: payload.order.totalAmount,
           customerName: payload.customerName || payload.order?.customerName,
@@ -650,9 +667,36 @@ export const NotificationBellPopover: React.FC = () => {
         } catch {}
 
         toast.info(resolveNotificationMessage({ ...payload, reason }, reason ? ('Đơn hàng #' + orderNum + ' đã bị hủy. Lý do: ' + reason) : ('Đơn hàng #' + orderNum + ' đã bị hủy')), {
-          title: 'Đơn hàng đã hủy',
+          title: paidOnline ? 'Đơn đã thanh toán bị hủy · cần đối soát hoàn tiền' : 'Đơn hàng đã hủy',
           duration: notifDuration,
         });
+      };
+
+      const handleStorePaymentConfirmed = (raw: any) => {
+        const event = normalizeOrderEvent(raw);
+        const order = event.order;
+        if (!storeId || String(order.storeId || '') !== storeId || !order.id || String(order.paymentStatus || '').toUpperCase() !== 'PAID') return;
+        const orderNum = order.orderNumber || order.id;
+        const paymentNotif: AppNotification = {
+          id: `ORDER_PAYMENT_CONFIRMED:${order.id}`, type: 'ORDER_PAYMENT_CONFIRMED', roleScope: 'STORE',
+          title: `Khách đã thanh toán PayOS đơn #${orderNum}`,
+          itemsSummary: 'Thanh toán đã được xác nhận. Tiền đơn hàng đang được giữ đến khi giao thành công.',
+          storeId, orderId: order.id, orderNumber: orderNum, totalAmount: order.totalAmount,
+          isRead: false, timestamp: new Date().toISOString(),
+        };
+        setNotifications(prev => [paymentNotif, ...prev.filter(n => n.id !== paymentNotif.id)]);
+      };
+
+      const handleStoreRefunded = (payload: any) => {
+        if (!storeId || String(payload?.storeId || payload?.order?.storeId || '') !== storeId || !payload?.orderId) return;
+        const refunded: AppNotification = {
+          id: `ORDER_REFUNDED:${payload.orderId}:${payload.obligationId || ''}`, type: 'ORDER_REFUNDED', roleScope: 'STORE',
+          title: `Đã hoàn tiền đơn #${payload.orderCode || payload.orderId}`,
+          itemsSummary: 'Khoản hoàn đã được xác nhận. Xem đối soát tại Hoàn tiền đơn hủy.',
+          storeId, orderId: String(payload.orderId), totalAmount: payload.refundAmount,
+          isRead: false, timestamp: new Date().toISOString(),
+        };
+        setNotifications(prev => [refunded, ...prev.filter(n => n.id !== refunded.id)]);
       };
 
       const handleDevicesAllocated = (payload: any) => {
@@ -690,6 +734,8 @@ export const NotificationBellPopover: React.FC = () => {
         const { type, payload } = (event as CustomEvent).detail;
         if (type === 'ORDER_CREATED') handleStoreOrderCreated(payload);
         else if (type === 'ORDER_CANCELLED') handleStoreOrderCancelled(payload);
+        else if (type === 'ORDER_PAYMENT_CHANGED' || type === 'ORDER_PAYMENT_CONFIRMED') handleStorePaymentConfirmed(payload);
+        else if (type === 'ORDER_REFUNDED') handleStoreRefunded(payload);
         else handleStoreStatus(payload);
       };
       window.addEventListener(ORDER_EVENT, handleLocalEvent);
@@ -697,6 +743,9 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('ORDER_CREATED', handleStoreOrderCreated);
       socket.on('order:created', handleStoreOrderCreated);
       socket.on('ORDER_CANCELLED', handleStoreOrderCancelled);
+      socket.on('ORDER_PAYMENT_CONFIRMED', handleStorePaymentConfirmed);
+      socket.on('ORDER_REFUNDED', handleStoreRefunded);
+      socket.on('order:refunded', handleStoreRefunded);
       socket.on('order:cancelled', handleStoreOrderCancelled);
       socket.on('DEVICES_ALLOCATED', handleDevicesAllocated);
       socket.on('devices:allocated', handleDevicesAllocated);
@@ -708,6 +757,9 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('ORDER_CREATED', handleStoreOrderCreated);
         socket.off('order:created', handleStoreOrderCreated);
         socket.off('ORDER_CANCELLED', handleStoreOrderCancelled);
+        socket.off('ORDER_PAYMENT_CONFIRMED', handleStorePaymentConfirmed);
+        socket.off('ORDER_REFUNDED', handleStoreRefunded);
+        socket.off('order:refunded', handleStoreRefunded);
         socket.off('order:cancelled', handleStoreOrderCancelled);
         socket.off('DEVICES_ALLOCATED', handleDevicesAllocated);
         socket.off('devices:allocated', handleDevicesAllocated);
@@ -800,21 +852,48 @@ export const NotificationBellPopover: React.FC = () => {
         }
         const orderId = payload.orderId || payload.id;
         const orderNum = payload.orderNumber || (orderId ? String(orderId).slice(-6) : 'SOB');
-        const status = payload.status || payload.orderStatus;
+        const status = String(payload.status || payload.orderStatus || '').toUpperCase();
 
-        let title = `Đơn hàng #${orderNum} cập nhật: ${status}`;
+        const STATUS_LABELS_VI: Record<string, string> = {
+          PENDING: 'Chờ xác nhận',
+          CONFIRMED: 'Đã xác nhận',
+          PREPARING: 'Đang chuẩn bị hàng',
+          PROCESSING: 'Đang xử lý',
+          READY_FOR_DELIVERY: 'Sẵn sàng giao hàng',
+          READY: 'Sẵn sàng giao hàng',
+          SHIPPING: 'Đang giao hàng',
+          OUT_FOR_DELIVERY: 'Đang giao hàng',
+          DELIVERED: 'Đã giao thành công',
+          COMPLETED: 'Đã hoàn tất',
+          DELIVERY_FAILED: 'Giao hàng không thành công',
+          CANCELLED: 'Đã bị hủy',
+          REJECTED: 'Cửa hàng từ chối nhận đơn',
+          REFUND_PENDING: 'Đang chờ hoàn tiền',
+          REFUNDED: 'Đã hoàn tiền',
+        };
+        const statusVi = STATUS_LABELS_VI[status] || 'Đang cập nhật';
+        let title = `Đơn hàng #${orderNum} cập nhật: ${statusVi}`;
         let type: AppNotification['type'] = 'ORDER_STATUS_CHANGED';
 
         if (['DELIVERED', 'COMPLETED'].includes(status)) {
           title = `Đơn hàng #${orderNum} đã giao thành công`;
           type = 'ORDER_DELIVERED';
-        } else if (['CANCELLED', 'REJECTED'].includes(status)) {
+        } else if (status === 'REJECTED') {
+          title = `Cửa hàng từ chối nhận đơn #${orderNum}`;
+          type = 'ORDER_CANCELLED';
+        } else if (status === 'CANCELLED') {
           title = `Đơn hàng #${orderNum} đã bị hủy`;
           type = 'ORDER_CANCELLED';
         } else if (['SHIPPING', 'OUT_FOR_DELIVERY'].includes(status)) {
           title = `Tài xế đang giao đơn hàng #${orderNum} đến bạn`;
         } else if (status === 'CONFIRMED') {
           title = `Cửa hàng đã xác nhận đơn hàng #${orderNum}`;
+        } else if (status === 'PREPARING' || status === 'PROCESSING') {
+          title = `Cửa hàng đang chuẩn bị đơn hàng #${orderNum}`;
+        } else if (status === 'READY_FOR_DELIVERY' || status === 'READY') {
+          title = `Đơn hàng #${orderNum} đã sẵn sàng giao hàng`;
+        } else if (status === 'DELIVERY_FAILED') {
+          title = `Đơn hàng #${orderNum} giao hàng chưa thành công`;
         }
 
         if (!acceptOrderEvent(type, payload)) return;
@@ -1072,6 +1151,10 @@ export const NotificationBellPopover: React.FC = () => {
     }
 
     if (isStore) {
+      if (['ORDER_REFUNDED', 'ORDER_CANCELLED'].includes(notif.type) && /hoàn tiền|đối soát/i.test(`${notif.title} ${notif.itemsSummary || ''}`)) {
+        navigate('/store/refunds');
+        return;
+      }
       if (['STORE_MISSED_IOT_ORDER', 'STORE_SUBSCRIPTION_EXPIRED'].includes(notif.type)) {
         navigate('/store/service-plans');
         return;

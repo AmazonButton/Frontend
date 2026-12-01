@@ -328,10 +328,13 @@ export const CustomerOrdersPage: React.FC = () => {
       }
       if (['CANCELLED', 'REJECTED'].includes(String(nextStatus))) {
         const orderNum = incoming?.orderNumber || incoming?.orderCode || targetId;
-        if (reason) {
+        const isCustomerCancel =
+          String(nextStatus) !== 'REJECTED' &&
+          (!reason || /khách hàng.*hủy|khách.*hủy|hủy thanh toán|tự hủy|customer.*cancel|hết hạn|timeout/i.test(reason));
+        if (reason && !isCustomerCancel) {
           toast.warning(`Cửa hàng từ chối tiếp nhận đơn #${orderNum}: ${reason}`, { title: 'Cửa hàng từ chối tiếp nhận đơn', duration: 7000 });
         } else {
-          toast.info(`Đơn hàng #${orderNum} đã bị hủy.`);
+          toast.info(`Đơn hàng #${orderNum} đã được hủy.`);
         }
       }
       loadOrders();
@@ -388,10 +391,13 @@ export const CustomerOrdersPage: React.FC = () => {
         );
       }
       const orderCode = incoming?.orderCode || incoming?.orderNumber || targetId;
-      if (reason) {
+      const isCustomerCancel =
+        String(incoming?.orderStatus || incoming?.status || '') !== 'REJECTED' &&
+        (!reason || /khách hàng.*hủy|khách.*hủy|hủy thanh toán|tự hủy|customer.*cancel|hết hạn|timeout/i.test(reason));
+      if (reason && !isCustomerCancel) {
         toast.warning(`Cửa hàng đã từ chối tiếp nhận đơn hàng #${orderCode}. Lý do: ${reason}`, { title: 'Cửa hàng từ chối tiếp nhận đơn', duration: 7000 });
       } else {
-        toast.info(`Đơn hàng #${orderCode} đã bị hủy.`);
+        toast.info(`Đơn hàng #${orderCode} đã được hủy.`);
       }
       loadOrders();
     };
@@ -532,15 +538,29 @@ export const CustomerOrdersPage: React.FC = () => {
   }, [orders, loadOrders]);
 
   const confirmCancellation = async () => {
-    if (!orderToCancel) return;
+    if (!orderToCancel || isCancelling) return;
 
     setIsCancelling(true);
     const targetId = orderToCancel.id || (orderToCancel as any).orderId;
     const targetCode = orderToCancel.orderNumber || (orderToCancel as any).orderCode || targetId;
     try {
-      const response = await api.post(`/orders/${targetId}/cancel`, {
-        reason: 'Khách hàng yêu cầu hủy đơn',
-      });
+      let response: any;
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          response = await api.post(`/orders/${targetId}/cancel`, {
+            reason: 'Khách hàng yêu cầu hủy đơn',
+          });
+          break;
+        } catch (err: any) {
+          const status = err?.response?.status;
+          const isTransient5xx = !status || status >= 500;
+          if (!isTransient5xx || attempt === maxAttempts) {
+            throw err;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 650));
+        }
+      }
       const updatedOrder = response.data?.data;
       const nextStatus = updatedOrder?.orderStatus || updatedOrder?.status || 'CANCELLED';
       const nextPaymentStatus =
@@ -923,12 +943,13 @@ export const CustomerOrdersPage: React.FC = () => {
                   storedRejectionReason ||
                   (currentStatus === 'REJECTED' ? 'Cửa hàng từ chối tiếp nhận đơn' : null);
 
+                const isCustomerCancelReason = Boolean(
+                  rejectionReason &&
+                    /khách hàng.*hủy|khách.*hủy|hủy thanh toán|tự hủy|customer.*cancel|hết hạn|timeout/i.test(rejectionReason)
+                );
                 const isStoreRejected = Boolean(
                   currentStatus === 'REJECTED' ||
-                  (isCancelled && (
-                    currentStatus === 'REJECTED' ||
-                    (rejectionReason && !rejectionReason.toLowerCase().includes('khách hàng hủy') && !rejectionReason.toLowerCase().includes('khách hủy') && !rejectionReason.toLowerCase().includes('hủy thanh toán'))
-                  ))
+                  (isCancelled && rejectionReason && !isCustomerCancelReason)
                 );
 
                 const payStatusUpper = String(order.paymentStatus || '').toUpperCase();
@@ -942,7 +963,7 @@ export const CustomerOrdersPage: React.FC = () => {
                 // Khách hàng có thể tự hủy đơn khi đơn ở PENDING, CONFIRMED hoặc DELIVERY_FAILED (Hướng B)
                 const canCancel = !isCancelled && ['PENDING', 'CONFIRMED', 'DELIVERY_FAILED'].includes(currentStatus);
                 const canPayNow = canSwitchPayment && !isCod;
-                const canSwitchToPayos = canSwitchPayment && isCod;
+                const canSwitchToPayos = false;
                 const itemSummary = order.items.slice(0, 2).map((item) => `${item.quantity}× ${item.productName}`).join(', ');
                 return (
                   <motion.article key={order.id || order.orderNumber || index} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.035, 0.22) }}>
@@ -960,7 +981,12 @@ export const CustomerOrdersPage: React.FC = () => {
                             {isStoreRejected ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
                                 <CircleAlert className="w-3 h-3 text-rose-600" />
-                                Cửa hàng từ chối tiếp nhận
+                                Cửa hàng từ chối nhận đơn
+                              </span>
+                            ) : isCancelled ? (
+                              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>
+                                <StatusIcon className="w-3 h-3" />
+                                Khách hàng hủy
                               </span>
                             ) : (
                               <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}><StatusIcon className="w-3 h-3" />{meta.label}</span>
@@ -968,9 +994,9 @@ export const CustomerOrdersPage: React.FC = () => {
                           </div>
                           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400 truncate">{itemSummary}{order.items.length > 2 ? ` và ${order.items.length - 2} sản phẩm khác` : ''}</p>
                           {isCancelled && rejectionReason && (
-                            <p className="mt-1 whitespace-pre-wrap break-words text-xs text-rose-600 dark:text-rose-400 font-medium">
-                              {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Lý do hủy: '}
-                              <span className="font-normal text-rose-700 dark:text-rose-300">{rejectionReason}</span>
+                            <p className={`mt-1 whitespace-pre-wrap break-words text-xs font-medium ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-zinc-300'}`}>
+                              {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Khách hàng hủy: '}
+                              <span className={`font-normal ${isStoreRejected ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-zinc-400'}`}>{rejectionReason}</span>
                             </p>
                           )}
                           <p className="mt-1.5 text-[11px] text-slate-400 tabular-nums">{formatDate(order.createdAt)}</p>
@@ -1027,15 +1053,17 @@ export const CustomerOrdersPage: React.FC = () => {
                                   }`}>
                                     <div className="flex items-center gap-1.5 font-bold">
                                       <CircleAlert className={`w-4 h-4 shrink-0 ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`} />
-                                      <span>{isStoreRejected ? 'Chủ cửa hàng từ chối tiếp nhận đơn' : 'Đơn hàng đã được hủy'}</span>
+                                      <span>{isStoreRejected ? 'Cửa hàng từ chối nhận đơn' : 'Khách hàng hủy đơn'}</span>
                                     </div>
                                     {rejectionReason ? (
                                       <p className="text-[11.5px] leading-relaxed">
-                                        <strong className="text-rose-800 dark:text-rose-300">Lý do:</strong> {rejectionReason}
+                                        <strong className={isStoreRejected ? 'text-rose-800 dark:text-rose-300' : 'text-slate-700 dark:text-zinc-200'}>Lý do:</strong> {rejectionReason}
                                       </p>
                                     ) : (
                                       <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
-                                        Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.
+                                        {isStoreRejected
+                                          ? 'Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.'
+                                          : 'Đơn hàng đã được hủy theo yêu cầu của khách hàng.'}
                                       </p>
                                     )}
                                   </div>

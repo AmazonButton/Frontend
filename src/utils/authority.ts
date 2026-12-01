@@ -8,6 +8,7 @@ export const ACTIVE_ROLES: readonly UserRole[] = [
   'ADMIN',
   'SYSTEM_STAFF',
   'STORE_OWNER',
+  'STORE_MANAGER',
   'CUSTOMER',
 ];
 
@@ -32,6 +33,7 @@ export const ROLE_BADGE_META: Record<string, { label: string; color: string }> =
     label: 'Chủ Cửa Hàng',
     color: 'bg-[#287DA8]/10 text-[#287DA8] dark:text-[#38a5da] border-[#287DA8]/25',
   },
+  STORE_MANAGER: { label: 'Quản lý cửa hàng', color: 'bg-sky-50 text-sky-700 border-sky-200' },
   CUSTOMER: {
     label: 'Khách Hàng',
     color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
@@ -58,6 +60,7 @@ export function getRoleHomePath(role?: string | null): string {
   if (isAdminRole(role)) return '/admin/dashboard';
   if (isSystemStaffRole(role)) return '/system-staff/devices';
   if (isStoreOwnerRole(role)) return '/store/dashboard';
+  if (role === 'STORE_MANAGER') return '/store/wallet';
   if (role === 'CUSTOMER') return '/shop';
   return '/';
 }
@@ -74,6 +77,7 @@ export function resolvePostLoginRedirect(
   if (authPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return fallback;
   if (pathname.startsWith('/admin') && !isAdminRole(role)) return fallback;
   if (pathname.startsWith('/system-staff') && !isSystemStaffRole(role)) return fallback;
+  if (role === 'STORE_MANAGER') return pathname === '/store/wallet' ? `${pathname}${fromLocation?.search || ''}` : fallback;
   if (pathname.startsWith('/store') && !isStoreOwnerRole(role)) return fallback;
   if (pathname.startsWith('/driver') && !(isStoreOwnerRole(role) || role === 'SUPER_ADMIN' || role === 'SYSTEM_ADMIN')) return fallback;
   if (pathname.startsWith('/customer') && role !== 'CUSTOMER') return fallback;

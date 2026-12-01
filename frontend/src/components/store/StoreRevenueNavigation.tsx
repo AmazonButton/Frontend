@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { BarChart3, ChevronDown, Wallet } from 'lucide-react';
+import { BarChart3, ChevronDown, Wallet, RotateCcw } from 'lucide-react';
 
 export const STORE_REVENUE_LINKS = [
+  { to: '/store/refunds', label: 'Hoàn tiền đơn hủy', icon: RotateCcw },
   { to: '/store/cashflow', label: 'Dòng tiền & đối soát', icon: BarChart3 },
   { to: '/store/analytics', label: 'Tổng quan doanh thu', icon: BarChart3 },
   { to: '/store/analytics?tab=WALLET', label: 'Ví & rút tiền', icon: Wallet },
@@ -14,7 +15,7 @@ export const StoreRevenueNavigation: React.FC<{
   onExpandSidebar?: () => void; onNavigate?: () => void;
 }> = ({ mobile = false, collapsed = false, onExpandSidebar, onNavigate }) => {
   const location = useLocation();
-  const isRevenue = location.pathname === '/store/cashflow' || location.pathname === '/store/analytics' || location.pathname === '/store/wallet';
+  const isRevenue = location.pathname === '/store/refunds' || location.pathname === '/store/cashflow' || location.pathname === '/store/analytics' || location.pathname === '/store/wallet';
   const isWallet = location.pathname === '/store/wallet' || new URLSearchParams(location.search).get('tab') === 'WALLET';
   const [expanded, setExpanded] = useState(isRevenue);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,7 +36,7 @@ export const StoreRevenueNavigation: React.FC<{
       {expanded && !collapsed && <motion.div id={submenuId} key="revenue-submenu" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }} className="overflow-hidden">
         <ul className="my-1 ml-5 space-y-1 border-l border-zinc-200 pl-2 dark:border-zinc-800">
           {STORE_REVENUE_LINKS.map(({ to, label, icon: Icon }) => {
-            const active = to === '/store/cashflow' ? location.pathname === '/store/cashflow' : location.pathname !== '/store/cashflow' && isRevenue && (to.includes('tab=WALLET') ? isWallet : !isWallet);
+            const active = to === '/store/refunds' ? location.pathname === '/store/refunds' : location.pathname !== '/store/refunds' && (to === '/store/cashflow' ? location.pathname === '/store/cashflow' : location.pathname !== '/store/cashflow' && isRevenue && (to.includes('tab=WALLET') ? isWallet : !isWallet));
             return <li key={to}><Link to={to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-xs leading-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] ${active ? 'bg-[#287DA8]/10 font-semibold text-[#287DA8] dark:bg-sky-950/50 dark:text-sky-300' : 'font-medium text-zinc-500 hover:bg-zinc-100 hover:text-[#287DA8] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-sky-300'}`}>
               <Icon aria-hidden="true" size={16} strokeWidth={1.5} className="shrink-0" /><span>{label}</span>
             </Link></li>;

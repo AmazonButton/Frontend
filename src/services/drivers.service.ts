@@ -126,7 +126,7 @@ export const driversService = {
   },
   async completeDelivery(orderId: string | number, data: DeliverOrderDto) {
     validateDeliveryPayload(data);
-    return changedOrder((await api.post(`/orders/${idPath(orderId)}/deliver`, data)).data, 'DELIVERED');
+    return changedOrder((await api.post(`/orders/${idPath(orderId)}/deliver`, data)).data, 'DELIVERED', orderId);
   },
   async failDelivery(orderId: string | number, data: DeliveryFailureDto) {
     validateFailurePayload(data);

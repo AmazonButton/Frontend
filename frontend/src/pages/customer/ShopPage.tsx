@@ -134,6 +134,7 @@ export const ShopPage: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [recoveryOrder, setRecoveryOrder] = useState<PayOSRecoveryOrder | null>(null);
   const [receipt, setReceipt] = useState<Order | null>(null);
+  const cancelledPayosOrderIdRef = React.useRef<string | null>(null);
   const [marketplaceResult, setMarketplaceResult] = useState<MarketplaceCheckoutResult | null>(null);
   const [rejectedStoreAlert, setRejectedStoreAlert] = useState<{ storeId: string; storeName: string; message: string; errorCode?: string } | null>(null);
   const removeStoreFromCart = (storeIdToRemove: string) => {
@@ -807,6 +808,10 @@ export const ShopPage: React.FC = () => {
           },
         });
         if (apiSessionMarker() !== checkoutSession) return;
+        if (result.failed.some(entry => entry.errorCode === 'STORE_COD_CREDIT_LIMIT_EXCEEDED')) {
+          setForm(previous => ({ ...previous, paymentMethod: 'PAYOS' }));
+          setNotice('Cửa hàng tạm thời không hỗ trợ thanh toán tiền mặt (COD) cho đơn hàng này. Vui lòng chọn thanh toán online qua PayOS cho các đơn chưa đặt.');
+        }
         setMarketplaceResult(result);
         setCheckoutOpen(false); setCartOpen(false);
       } finally { setBusy(false); }
@@ -906,6 +911,11 @@ export const ShopPage: React.FC = () => {
       setNotice(`Đặt hàng thành công! Mã đơn ${order.orderNumber}. Thanh toán tiền mặt khi nhận hàng.`);
     } catch (e: any) {
       const errorData = e?.response?.data;
+      if (e?.response?.status === 400 && errorData?.errorCode === 'STORE_COD_CREDIT_LIMIT_EXCEEDED') {
+        setNotice('Cửa hàng tạm thời không hỗ trợ thanh toán tiền mặt (COD) cho đơn hàng này. Vui lòng chọn thanh toán online qua PayOS.');
+        setForm(previous => ({ ...previous, paymentMethod: 'PAYOS' }));
+        return;
+      }
       const fallbackMsg = Array.isArray(errorData?.errors) && errorData.errors.length
         ? errorData.errors.join('; ')
         : (errorData?.message || e?.message || 'Đặt hàng chưa thành công. Vui lòng thử lại.');
@@ -2151,7 +2161,14 @@ export const ShopPage: React.FC = () => {
       <StorefrontReceipt
         order={receipt}
         loggedIn={isCustomerLoggedIn}
-        paymentError={receipt.paymentMethod === 'PAYOS' && receipt.paymentStatus !== 'PAID' && notice && !/thành công/i.test(notice) ? notice : undefined}
+        paymentError={
+          receipt.paymentMethod === 'PAYOS' &&
+          receipt.paymentStatus !== 'PAID' &&
+          notice &&
+          !/thành công|Đã hủy đơn hàng/i.test(notice)
+            ? notice
+            : undefined
+        }
         onClose={() => setReceipt(null)}
         onPayAhead={async (orderToPay) => {
           const oId = String(orderToPay.id);
@@ -2232,6 +2249,11 @@ export const ShopPage: React.FC = () => {
       <PayOSOrderQrModal
         isOpen={Boolean(payosModalData)}
         onClose={() => {
+          if (cancelledPayosOrderIdRef.current && String(cancelledPayosOrderIdRef.current) === String(payosModalData?.orderId)) {
+            cancelledPayosOrderIdRef.current = null;
+            setPayosModalData(null);
+            return;
+          }
           setReceipt((prev) => {
             if (
               prev &&
@@ -2275,7 +2297,9 @@ export const ShopPage: React.FC = () => {
           setNotice(`Đơn hàng #${payosModalData.orderNumber} đã thanh toán PayOS thành công! Cửa hàng đang chuẩn bị sản phẩm.`);
         }}
         onCancelled={() => {
+          cancelledPayosOrderIdRef.current = String(payosModalData.orderId);
           setPayosModalData(null);
+          setReceipt(null);
           setNotice(`Đã hủy đơn hàng #${payosModalData.orderNumber}.`);
         }}
       />

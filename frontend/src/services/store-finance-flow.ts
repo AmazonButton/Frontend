@@ -128,7 +128,7 @@ export function storeWalletRedirect(search: string) {
   const result = new URLSearchParams(search).get('bank_verification');
   return result === 'return' || result === 'cancel'
     ? `/store/finance?bank_verification=${result}#store-bank-accounts`
-    : '/store/analytics?tab=WALLET';
+    : `/store/analytics?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), tab: 'WALLET' }).toString()}`;
 }
 
 export function readFinanceVerification(value: string | null): FinanceVerification | null {

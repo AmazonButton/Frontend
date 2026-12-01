@@ -24,13 +24,28 @@ const dateLabel = (value: string) => {
 };
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
-function DateTime24Field({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) {
+function DateTime24Field({
+  label,
+  value,
+  minDate,
+  minDateTime,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  minDate?: string;
+  minDateTime?: string;
+  onChange: (next: string) => void;
+}) {
   const [datePart = '', timePart = '00:00'] = (value || '').split('T');
   const [rawH = '00', rawM = '00'] = timePart.split(':');
   const hourPart = HOURS_24.includes(rawH) ? rawH : '00';
   const minutePart = MINUTES_60.includes(rawM) ? rawM : '00';
   const hNum = Number(hourPart);
   const displayDate = datePart ? datePart.split('-').reverse().join('/') : '--/--/----';
+  const [minD = '', minT = ''] = (minDateTime || '').split('T');
+  const [minH = '', minM = ''] = minT.split(':');
+  const isOnMinDate = Boolean(minD && datePart === minD);
   return (
     <div className="discount-datetime-field">
       <span className="discount-datetime-label">{label}</span>
@@ -38,6 +53,7 @@ function DateTime24Field({ label, value, onChange }: { label: string; value: str
         <input
           required
           type="date"
+          min={minDate}
           aria-label={`${label} - Ngày`}
           value={datePart}
           onChange={(e) => onChange(`${e.target.value}T${hourPart}:${minutePart}`)}
@@ -48,7 +64,9 @@ function DateTime24Field({ label, value, onChange }: { label: string; value: str
           onChange={(e) => onChange(`${datePart}T${e.target.value}:${minutePart}`)}
         >
           {HOURS_24.map((hh) => (
-            <option key={hh} value={hh}>{hh}h ({dayPeriod(Number(hh))})</option>
+            <option key={hh} value={hh} disabled={isOnMinDate && Boolean(minH) && hh < minH}>
+              {hh}h ({dayPeriod(Number(hh))})
+            </option>
           ))}
         </select>
         <select
@@ -57,7 +75,9 @@ function DateTime24Field({ label, value, onChange }: { label: string; value: str
           onChange={(e) => onChange(`${datePart}T${hourPart}:${e.target.value}`)}
         >
           {MINUTES_60.map((mm) => (
-            <option key={mm} value={mm}>{mm} phút</option>
+            <option key={mm} value={mm} disabled={isOnMinDate && Boolean(minH) && hourPart === minH && Boolean(minM) && mm < minM}>
+              {mm} phút
+            </option>
           ))}
         </select>
       </div>
@@ -119,8 +139,33 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
     if (!value.trim() || !Number.isFinite(amount) || amount <= 0 || amount > (kind === 'percent' ? 100 : product.price)) {
       setError(kind === 'percent' ? 'Nhập mức giảm lớn hơn 0 và tối đa 100%.' : 'Mức giảm phải lớn hơn 0 và không vượt giá gốc.'); return;
     }
-    if (!start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || new Date(start) >= new Date(end)) {
+    if (!start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end))) {
+      setError('Vui lòng chọn đầy đủ thời gian bắt đầu và kết thúc hợp lệ.'); return;
+    }
+    const startMs = new Date(start).getTime();
+    const endMs = new Date(end).getTime();
+    const nowMs = Date.now();
+    // Allow 2 minutes grace from when the form was opened so creating an immediate promo works smoothly
+    if (!editing && startMs < nowMs - 2 * 60 * 1000) {
+      setError('Thời gian bắt đầu không được ở trong quá khứ.'); return;
+    }
+    if (endMs <= nowMs) {
+      setError('Thời gian kết thúc phải lớn hơn thời điểm hiện tại.'); return;
+    }
+    if (startMs >= endMs) {
       setError('Thời gian kết thúc phải sau thời gian bắt đầu.'); return;
+    }
+    if (status === 'ACTIVE') {
+      const overlapped = items.find((other) => {
+        if (editing && other.discountId === editing.discountId) return false;
+        if (other.status !== 'ACTIVE') return false;
+        const oStart = Date.parse(other.startAt);
+        const oEnd = Date.parse(other.endAt);
+        return Number.isFinite(oStart) && Number.isFinite(oEnd) && startMs < oEnd && endMs > oStart;
+      });
+      if (overlapped) {
+        setError('Khoảng thời gian này đang trùng với một ưu đãi đang bật khác của sản phẩm.'); return;
+      }
     }
     const input: DiscountInput = { startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString(), status,
       ...(kind === 'percent' ? { discountPercent: amount } : { discountAmount: amount }) };
@@ -164,8 +209,33 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
           <label>Mức giảm {kind === 'percent' ? '(%)' : '(₫)'}<input required type="number" min="0.01" step="any" max={kind === 'percent' ? 100 : product.price} value={value} onChange={event => setValue(event.target.value)}/></label>
           <div className="discount-preview"><span>Khách mua với giá</span><div><strong>{money(Number.isFinite(previewPrice) ? previewPrice : product.price)}</strong><del>{money(product.price)}</del></div><small>Áp dụng tự động trong thời gian ưu đãi</small></div>
           <div className="discount-dates">
-            <DateTime24Field label="Bắt đầu" value={start} onChange={setStart} />
-            <DateTime24Field label="Kết thúc" value={end} onChange={setEnd} />
+            {(() => {
+              const todayLocal = localDate(new Date());
+              const todayDate = todayLocal.slice(0, 10);
+              const startDate = (start || '').slice(0, 10);
+              const minStartDate = editing ? undefined : todayDate;
+              const minStartDateTime = editing ? undefined : todayLocal;
+              const minEndDate = startDate && startDate > todayDate ? startDate : todayDate;
+              const minEndDateTime = start && start > todayLocal ? start : todayLocal;
+              return (
+                <>
+                  <DateTime24Field
+                    label="Bắt đầu"
+                    value={start}
+                    minDate={minStartDate}
+                    minDateTime={minStartDateTime}
+                    onChange={setStart}
+                  />
+                  <DateTime24Field
+                    label="Kết thúc"
+                    value={end}
+                    minDate={minEndDate}
+                    minDateTime={minEndDateTime}
+                    onChange={setEnd}
+                  />
+                </>
+              );
+            })()}
           </div>
           <p className="discount-help">Theo giờ trên thiết bị của bạn. Các ưu đãi đang bật của cùng sản phẩm cần có thời gian riêng biệt.</p>
           <label>Trạng thái<select value={status} onChange={event => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')}><option value="ACTIVE">Bật theo lịch đã chọn</option><option value="INACTIVE">Tạm tắt</option></select></label></fieldset>

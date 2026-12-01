@@ -1575,10 +1575,12 @@ export const StoreDashboard: React.FC = () => {
                             <span className="store-orders-amount">
                               {Number(order.totalAmount || (order as any).total_amount || 0).toLocaleString()} ₫
                             </span>
-                            {isCancelled ? (
-                              <span className="text-zinc-600 dark:text-zinc-400">Đơn đã hủy · Không cần thanh toán</span>
-                            ) : paymentStatus === 'REFUND_PENDING' ? (
+                            {paymentStatus === 'REFUND_PENDING' ? (
                               <span className="text-rose-600 dark:text-rose-400">Đã nhận tiền · Chờ hoàn PayOS</span>
+                            ) : paymentStatus === 'REFUNDED' ? (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Đã hoàn tiền (PayOS)</span>
+                            ) : isCancelled ? (
+                              <span className="text-zinc-600 dark:text-zinc-400">Đơn đã hủy · Không cần thanh toán</span>
                             ) : paymentStatus === 'PAID' ? (
                               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
                                 <Check className="w-3 h-3" />
@@ -1671,7 +1673,7 @@ export const StoreDashboard: React.FC = () => {
                               onClick={() => handleUpdateStatus(order.id, 'COMPLETED')}
                               className="store-orders-action bg-[#237455] hover:bg-[#195a40] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
                             >
-                              Hoàn tất & cộng ví
+                              Hoàn tất đơn hàng
                             </motion.button>
                           )}
                           {orderStatus === 'COMPLETED' && (
@@ -2305,7 +2307,7 @@ export const StoreDashboard: React.FC = () => {
           READY_FOR_DELIVERY: { next: 'SHIPPING', label: 'Bắt đầu giao hàng' },
           SHIPPING: { next: 'DELIVERED', label: 'Ghi nhận Đã giao ✓' },
           OUT_FOR_DELIVERY: { next: 'DELIVERED', label: 'Ghi nhận Đã giao ✓' },
-          DELIVERED: { next: 'COMPLETED', label: 'Hoàn tất & cộng ví' },
+          DELIVERED: { next: 'COMPLETED', label: 'Hoàn tất đơn hàng' },
         };
         const nextAction = modalTransitions[liveStatus];
         return (

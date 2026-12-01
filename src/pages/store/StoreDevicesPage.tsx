@@ -6,6 +6,9 @@ import { createDeviceTelemetry, deviceRuntime } from '../../services/device-runt
 import { api, apiSessionMarker } from '../../services/api';
 import { createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, hasBleReceipt } from '../../services/device-connection';
 import { toast } from '../../context/ToastContext';
+import { StoreWalletTopup } from '../../components/store/StoreWalletTopup';
+import { walletService } from '../../services/wallet.service';
+import { suggestedTopup } from '../../services/store-wallet-policy';
 import { rentalsService } from '../../services/rentals.service';
 import { useAuth } from '../../context/AuthContext';
 import { deviceDashboardMetrics, formatMetric } from '../../services/dashboard-metrics';
@@ -423,6 +426,7 @@ const StoreDevicesWorkspace: React.FC = () => {
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   // 8.2 Store Cash Collection & Handover Wizard State
+  const [cashWalletShortfall, setCashWalletShortfall] = useState<number | null>(null);
   const [cashModalOpen, setCashModalOpen] = useState(false);
   const [cashStep, setCashStep] = useState<1 | 2 | 3>(1);
   const [cashRentalId, setCashRentalId] = useState('');
@@ -3731,12 +3735,21 @@ const StoreDevicesWorkspace: React.FC = () => {
                         const receiptDetail = collected?.receiptId
                           ? await rentalsService.getCashReceipt(storeId, collected.receiptId).catch(() => collected)
                           : collected;
+                        setCashWalletShortfall(null);
                         setCashReceipt(receiptDetail);
                         setCashStep(3);
                         toast.success('Đã thu tiền mặt & cập nhật ví thành công!');
                         void fetchData();
                       } catch (err: any) {
-                        toast.error(err?.response?.data?.message || 'Không thể xác nhận thu tiền mặt.');
+                        if (err?.response?.status === 409 && err?.response?.data?.errorCode === 'STORE_WALLET_INSUFFICIENT_BALANCE') {
+                          toast.error('Số dư ví cửa hàng không đủ để thanh toán gói thuê + tiền cọc nút cho khách. Vui lòng nạp thêm tiền vào ví.');
+                          setCashWalletShortfall(10000);
+                          try {
+                            const result = await walletService.getWallet();
+                            const total = Number(err?.response?.data?.data?.totalAmount ?? cashPreview.totalAmount);
+                            if (Number.isFinite(total) && total > 0) setCashWalletShortfall(suggestedTopup(total, result.data.balance));
+                          } catch { /* Keep minimum suggestion when balance is unavailable. */ }
+                        } else toast.error(err?.response?.data?.message || 'Không thể xác nhận thu tiền mặt.');
                       } finally {
                         setCashSubmitting(false);
                       }

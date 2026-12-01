@@ -7,6 +7,7 @@ import * as walletData from '../src/services/wallet-api-data.ts';
 import * as frontendWalletData from '../frontend/src/services/wallet-api-data.ts';
 import * as withdrawalsFlow from '../src/services/store-withdrawals.ts';
 import * as frontendWithdrawalsFlow from '../frontend/src/services/store-withdrawals.ts';
+import * as walletPolicy from '../src/services/store-wallet-policy.ts';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const liveResponse = { success: true, data: { walletId: '1', storeId: '1', balance: 15000000, frozenBalance: 0, bankName: 'Test Bank', bankAccountNumber: null, bankAccountNumberMasked: null, bankAccountHolder: 'TEST OWNER' } };
@@ -53,7 +54,7 @@ for (const data of [walletData, frontendWalletData]) {
 function service(prefix, overrides) {
   const code = ts.transpileModule(readFileSync(new URL(prefix + 'services/wallet.service.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const exports = {};
-  vm.runInNewContext(code, { exports, require: name => name === './api' ? { api: overrides } : name === './wallet-api-data' ? walletData : require(name) });
+  vm.runInNewContext(code, { exports, require: name => name === './api' ? { api: overrides } : name === './wallet-api-data' ? walletData : name === './store-wallet-policy' ? walletPolicy : require(name) });
   return exports.walletService;
 }
 function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accounts = [], post, storage = new Map(), role = 'STORE_OWNER', accountsFailure = false, storageFailure = false, history = [], detail } = {}) {
@@ -73,8 +74,10 @@ function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accoun
     getItem: key => storage.get(key) || null,
     setItem: (key, value) => { if (storageFailure) throw Error('storage blocked'); storage.set(key, value); },
     removeItem: key => storage.delete(key),
-  }, window: { setTimeout: () => 1, clearTimeout() {} }, require(name) {
+  }, URLSearchParams, window: { location: { search: '' }, setTimeout: () => 1, clearTimeout() {} }, require(name) {
     if (name === 'react') return react;
+    if (name.endsWith('/StoreWalletTopup')) return { StoreWalletTopup: 'topup' };
+    if (name.endsWith('/store-wallet-policy')) return walletPolicy;
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_, k) => `motion.${String(k)}` }), AnimatePresence: 'presence' };
     if (name === 'lucide-react') return new Proxy({}, { get: (_, k) => `icon.${String(k)}` });
@@ -108,6 +111,16 @@ function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accoun
 }
 
 for (const prefix of ['../src/', '../frontend/src/']) {
+  test(`${prefix}negative COD balances show the debt warning and disable new withdrawals`, async () => {
+    for (const [balance, warning] of [[-1, /Đang nợ hoa hồng COD/], [-80000, /Sắp chạm/], [-100000, /tạm khóa nhận đơn COD/]]) {
+      const app = walletScreen(prefix, { accounts: [verifiedAccount], wallet: { ...liveResponse.data, balance } });
+      await app.flush();
+      assert.match(app.text, warning);
+      assert.equal(app.nodes.find(node => node.type === 'button' && node.props.type === 'submit').props.disabled, true);
+      assert.equal(app.nodes.some(node => node.type === 'topup'), true);
+      app.unmount();
+    }
+  });
   test(`${prefix}withdrawal sends only supported DTO fields and the caller's stable key`, async () => {
     const calls = [];
     const api = service(prefix, { post: async (path, body, config) => { calls.push({ path, body, config }); return { data: { success: true, data: { withdrawalId: '1' } } }; } });
@@ -195,10 +208,11 @@ for (const prefix of ['../src/', '../frontend/src/']) {
     await blocked.flush(); await blocked.amount('50000'); await blocked.submit(); await blocked.flush();
     assert.equal(blocked.posts.length, 0); assert.match(blocked.text, /Chưa lưu được mã yêu cầu/); blocked.unmount();
   });
-  test(`${prefix}deprecated manager role cannot withdraw or claim owner banks while store owner can`, async () => {
-    const managerApp = walletScreen(prefix, { role: 'STORE_MANAGER' }); await managerApp.flush(); await managerApp.amount('50000');
-    assert.equal(managerApp.nodes.find(n => n.type === 'button' && n.props.type === 'submit').props.disabled, true);
-    await managerApp.submit(); await managerApp.flush(); assert.equal(managerApp.posts.length, 0);
+  test(`${prefix}manager can top up without withdrawing or claiming owner banks while store owner can withdraw`, async () => {
+    const managerApp = walletScreen(prefix, { role: 'STORE_MANAGER' }); await managerApp.flush();
+    assert.equal(managerApp.nodes.some(n => n.type === 'form'), false);
+    assert.equal(managerApp.nodes.some(n => n.type === 'topup'), true);
+    assert.equal(managerApp.posts.length, 0);
     assert.equal(managerApp.calls.some(call => call.startsWith('accounts:')), false);
     assert.equal(managerApp.nodes.some(n => n.type === 'a' && n.props.to === '/store/finance#store-bank-accounts'), false); managerApp.unmount();
 

@@ -29,6 +29,7 @@ const StoreDevicesPage = React.lazy(() => import('./pages/store/StoreDevicesPage
 const StoreDeviceTemplatesPage = React.lazy(() => import('./pages/store/StoreDeviceTemplatesPage').then((module) => ({ default: module.StoreDeviceTemplatesPage })));
 const StoreProductsPage = React.lazy(() => import('./pages/store/StoreProductsPage').then((module) => ({ default: module.StoreProductsPage })));
 const StoreCustomersPage = React.lazy(() => import('./pages/store/StoreCustomersPage').then((module) => ({ default: module.StoreCustomersPage })));
+const StoreWalletPage = React.lazy(() => import('./pages/store/StoreWalletPage').then(module => ({ default: module.StoreWalletPage })));
 const StoreRevenuePage = React.lazy(() => import('./pages/store/StoreRevenuePage').then((module) => ({ default: module.StoreRevenuePage })));
 const CustomerHomePage = React.lazy(() => import('./pages/customer/CustomerHomePage').then((module) => ({ default: module.CustomerHomePage })));
 const CustomerOrdersPage = React.lazy(() => import('./pages/customer/CustomerOrdersPage').then((module) => ({ default: module.CustomerOrdersPage })));
@@ -44,6 +45,7 @@ const BecomeStoreOwnerPage = React.lazy(() => import('./pages/customer/BecomeSto
 const StoreFinancePage = React.lazy(() => import('./pages/store/StoreFinancePage').then((module) => ({ default: module.StoreFinancePage })));
 const StoreServicePlansPage = React.lazy(() => import('./pages/store/StoreServicePlansPage').then(module => ({ default: module.StoreServicePlansPage })));
 const AdminPayoutsPage = React.lazy(() => import('./pages/admin/AdminPayoutsPage').then((module) => ({ default: module.AdminPayoutsPage })));
+const StoreRefundsPage = React.lazy(() => import('./pages/store/StoreRefundsPage').then(module => ({ default: module.StoreRefundsPage })));
 const AdminRefundsPage = React.lazy(() => import('./pages/admin/AdminRefundsPage').then((module) => ({ default: module.AdminRefundsPage })));
 const AdminIdentityPage = React.lazy(() => import('./pages/admin/AdminIdentityPage').then((module) => ({ default: module.AdminIdentityPage })));
 const AdminOtaPage = React.lazy(() => import('./pages/admin/AdminOtaPage').then((module) => ({ default: module.AdminOtaPage })));
@@ -179,6 +181,7 @@ export const App: React.FC = () => {
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/403" element={<ForbiddenPage />} />
 
+          <Route path="/store/wallet" element={<ProtectedRoute allowedRoles={['STORE_OWNER', 'STORE_MANAGER']}><AppShellLayout><>{user?.role === 'STORE_OWNER' ? <Navigate to={storeWalletRedirect(location.search)} replace /> : <StoreWalletPage />}</></AppShellLayout></ProtectedRoute>} />
           {/* Store Routes (Strictly STORE_OWNER after staff/driver deprecation) */}
           <Route
             element={
@@ -198,7 +201,7 @@ export const App: React.FC = () => {
             <Route path="/store/profile" element={<ProfilePage />} />
             <Route path="/store/cashflow" element={<CashflowPage key={user?.id} />} />
             <Route path="/store/analytics" element={<StoreRevenuePage />} />
-            <Route path="/store/wallet" element={<Navigate to={storeWalletRedirect(location.search)} replace />} />
+            <Route path="/store/refunds" element={<StoreRefundsPage />} />
             <Route path="/store/finance" element={<StoreFinancePage />} />
           </Route>
 

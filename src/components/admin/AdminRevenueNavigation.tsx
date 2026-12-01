@@ -6,7 +6,6 @@ import { BarChart3, ChevronDown, RotateCcw } from 'lucide-react';
 export const ADMIN_REVENUE_LINKS = [
   { to: '/admin/cashflow', label: 'Dòng tiền & đối soát', icon: BarChart3 },
   { to: '/admin/dashboard?section=ANALYTICS', label: 'Tổng quan doanh thu', icon: BarChart3 },
-  { to: '/admin/refunds', label: 'Hoàn tiền PayOS', icon: RotateCcw },
 ];
 
 export const AdminRevenueNavigation: React.FC<{

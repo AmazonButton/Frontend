@@ -44,6 +44,31 @@ function harness(user = { id: '10', role: 'STORE_OWNER', storeId: '9' }) {
 }
 const cancelledOrder = { id: '601', orderNumber: 'WEB-TEST-601', storeId: '9', status: 'CANCELLED', customerName: 'Test Recipient', customerPhone: '0900000000', deliveryAddress: 'Test destination', totalAmount: 2000 };
 
+test('confirmed PayOS payment reaches only the owner of its shop', () => {
+  const shopA = harness({ id: '10', role: 'STORE_OWNER', storeId: '9' });
+  const shopB = harness({ id: '20', role: 'STORE_OWNER', storeId: '19' });
+  const order = { ...cancelledOrder, status: 'CONFIRMED', paymentMethod: 'PAYOS', paymentStatus: 'PAID' };
+  shopA.socket.emit('ORDER_PAYMENT_CONFIRMED', { order });
+  shopB.socket.emit('ORDER_PAYMENT_CONFIRMED', { order });
+  assert.equal(shopA.state.notifications.length, 1);
+  assert.equal(shopA.state.notifications[0].type, 'ORDER_PAYMENT_CONFIRMED');
+  assert.match(shopA.state.notifications[0].title, /thanh toán PayOS/);
+  assert.equal(shopB.state.notifications.length, 0);
+  shopA.cleanup(); shopB.cleanup();
+});
+
+test('a paid cancelled order tells the correct shop to reconcile its refund', () => {
+  const shopA = harness({ id: '10', role: 'STORE_OWNER', storeId: '9' });
+  const shopB = harness({ id: '20', role: 'STORE_OWNER', storeId: '19' });
+  const order = { ...cancelledOrder, paymentMethod: 'PAYOS', paymentStatus: 'REFUND_PENDING' };
+  shopA.socket.emit('ORDER_CANCELLED', { order });
+  shopB.socket.emit('ORDER_CANCELLED', { order });
+  assert.match(shopA.state.notifications[0].title, /cần đối soát hoàn tiền/);
+  assert.match(shopA.state.notifications[0].itemsSummary, /Hoàn tiền đơn hủy/);
+  assert.equal(shopB.state.notifications.length, 0);
+  shopA.cleanup(); shopB.cleanup();
+});
+
 test('One customer buying from two stores produces a separate new-order alert for each owner', () => {
   const ownerA = harness({ id: '10', role: 'STORE_OWNER', storeId: '9' });
   const ownerB = harness({ id: '20', role: 'STORE_OWNER', storeId: '19' });

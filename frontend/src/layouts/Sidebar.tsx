@@ -56,14 +56,12 @@ const customerLinks: NavigationItem[] = [
 const adminLinks: NavigationItem[] = [
   { to: '/admin/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
   { to: '/admin/payouts', label: 'Chi trả ví cửa hàng', icon: Wallet },
-  { to: '/admin/refunds', label: 'Đối soát & Hoàn tiền', icon: RotateCcw },
   { to: '/admin/dashboard?section=STORES', label: 'Cửa hàng', icon: Store },
   { to: '/admin/dashboard?section=RENTALS', label: 'Gói thuê nút bấm', icon: Cpu },
   { to: '/admin/dashboard?section=DEVICES', label: 'Kho nút bấm', icon: Cpu },
   { to: '/admin/dashboard?section=WARRANTY', label: 'Bảo hành & Cập nhật OTA', icon: ShieldCheck },
   { to: '/admin/dashboard?section=RBAC', label: 'Tài khoản & phân quyền', icon: UserRound },
   { to: '/admin/dashboard?section=ANALYTICS', label: 'Báo cáo & doanh thu', icon: BarChart3 },
-  { to: '/admin/dashboard?section=NOTIFICATIONS', label: 'Cài đặt thông báo', icon: ShoppingBag },
   { to: '/admin/identity', label: 'Xác minh danh tính (eKYC)', icon: ShieldCheck },
   { to: '/admin/rental-activation', label: 'Kích hoạt hợp đồng thuê', icon: Cpu },
   { to: '/admin/profile', label: 'Tài khoản', icon: UserRound },
@@ -92,7 +90,7 @@ export const Sidebar: React.FC = () => {
   const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '');
   const isSystemStaff = user?.role === 'SYSTEM_STAFF';
   const isStoreOwner = user?.role === 'STORE_OWNER';
-  const links = isCustomer
+  const links = user?.role === 'STORE_MANAGER' ? [{ to: '/store/wallet', label: 'Ví cửa hàng', icon: Landmark }] : isCustomer
     ? customerLinks
     : isAdmin
       ? adminLinks
@@ -159,7 +157,7 @@ export const Sidebar: React.FC = () => {
     }}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold text-zinc-800 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
         <Menu size={20} className="shrink-0" />
-        <span className="min-w-0 break-words">{isAdmin && location.pathname === '/admin/refunds' ? 'Hoàn tiền PayOS' : isAdmin && location.pathname === '/admin/dashboard' && ['PLANS', 'RENTALS'].includes(new URLSearchParams(location.search).get('section') || '') ? 'Gói nút bấm' : !isCustomer && !isAdmin && ['/store/finance', '/store/service-plans'].includes(location.pathname) ? 'Gói & ngân hàng' : links.find((item) => isLinkActive(item.to))?.label || 'Menu điều hướng'}</span>
+        <span className="min-w-0 break-words">{isAdmin && location.pathname === '/admin/refunds' ? 'Hoàn tiền nền tảng' : isAdmin && location.pathname === '/admin/dashboard' && ['PLANS', 'RENTALS'].includes(new URLSearchParams(location.search).get('section') || '') ? 'Gói nút bấm' : !isCustomer && !isAdmin && ['/store/finance', '/store/service-plans'].includes(location.pathname) ? 'Gói & ngân hàng' : links.find((item) => isLinkActive(item.to))?.label || 'Menu điều hướng'}</span>
         <span className="ml-auto shrink-0 text-xs text-zinc-500">Menu</span>
       </summary>
       <nav aria-label="Điều hướng trên điện thoại" className="grid gap-1 px-3 pb-3 sm:grid-cols-2">

@@ -1,4 +1,4 @@
-# Rà soát độ chính xác tài chính của chủ cửa hàng
+ửa h# Rà soát độ chính xác tài chính của chủ cửa hàng
 
 Ngày kiểm tra: 30/11/2026. Phạm vi: frontend ở `src` và `frontend/src`. Không sửa backend, không tạo lệnh chuyển tiền hoặc thay đổi dữ liệu tài chính thực tế.
 

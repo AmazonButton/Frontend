@@ -11,6 +11,8 @@ import { useFooterMotion } from '../../components/common/useFooterMotion';
 import { toast } from '../../context/ToastContext';
 import { api } from '../../services/api';
 import { ForgotPasswordCard } from './ForgotPasswordPage';
+import { DeliveryAddressMap } from '../../components/orders/DeliveryAddressMap';
+import type { DeliveryLocation } from '../../services/delivery-location';
 import {
   Store,
   User,
@@ -175,6 +177,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [phone, setPhone] = useState('');
   const [storeName, setStoreName] = useState('');
   const [address, setAddress] = useState('');
+  const [storeLocation, setStoreLocation] = useState<DeliveryLocation | null>(null);
+  const [showStoreGpsMap, setShowStoreGpsMap] = useState(false);
   const [registerPassword, setRegisterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
@@ -191,6 +195,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     available: boolean;
     message: string;
   } | null>(null);
+  const [duplicatePhones, setDuplicatePhones] = useState<Record<string, boolean>>({});
 
   const [registerLoading, setRegisterLoading] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
@@ -257,6 +262,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
         if (token && user) {
           login(token, user, refreshToken);
+          if (isRegisterMode && role === 'STORE_OWNER' && storeLocation) {
+            try {
+              await api.patch('/stores/me', {
+                name: requestBody.storeName,
+                ...(address.trim() ? { address: address.trim() } : {}),
+                latitude: storeLocation.lat,
+                longitude: storeLocation.lng,
+              });
+            } catch {
+              // Store GPS can still be updated later in ProfilePage
+            }
+          }
           toast.success(
             res.data.message ||
               (mode === 'register'
@@ -430,6 +447,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       return;
     }
 
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!/^0\d{9}$/.test(cleanPhone)) {
+      setRegisterError('Số điện thoại phải bắt đầu bằng số 0 và có đúng 10 chữ số.');
+      return;
+    }
+    if (duplicatePhones[cleanPhone]) {
+      setRegisterError('Số điện thoại này đã được đăng ký trong hệ thống. Vui lòng nhập số điện thoại khác.');
+      return;
+    }
+
     const criteria = checkPasswordCriteria(registerPassword);
     if (!criteria.minLength || !criteria.hasLower || !criteria.hasUpper || !criteria.hasNumber) {
       setRegisterError('Mật khẩu chưa đáp ứng đủ tiêu chuẩn an toàn tối thiểu.');
@@ -480,6 +507,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             const userData = loginRes.data.user || loginRes.data.data?.user || res.data?.data?.user;
             if (token && userData) {
               login(token, userData, refreshToken);
+              if (role === 'STORE_OWNER' && storeLocation) {
+                try {
+                  await api.patch('/stores/me', {
+                    name: storeName.trim(),
+                    ...(address.trim() ? { address: address.trim() } : {}),
+                    latitude: storeLocation.lat,
+                    longitude: storeLocation.lng,
+                  });
+                } catch {
+                  // Non-blocking: store profile GPS can also be updated in ProfilePage
+                }
+              }
               setRegisteredData({
                 ...res.data,
                 accessToken: token,
@@ -502,7 +541,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         err.message ||
         'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin đã nhập.';
       if (typeof msg === 'string') {
-        if (msg.includes('(`phone`)') || msg.includes('phone')) {
+        if (
+          msg.includes('(`phone`)') ||
+          msg.includes('phone') ||
+          ((err.response?.status === 409 || msg.includes('trùng lặp')) &&
+            (!usernameStatus || usernameStatus.available) &&
+            (!emailStatus || emailStatus.available))
+        ) {
+          setDuplicatePhones((prev) => ({ ...prev, [cleanPhone]: true }));
           msg = 'Số điện thoại này đã được đăng ký trong hệ thống. Vui lòng nhập số điện thoại khác.';
         } else if (msg.includes('(`email`)') || msg.includes('email')) {
           msg = 'Email này đã được đăng ký. Vui lòng sử dụng email khác.';
@@ -1257,21 +1303,66 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                   id="regPhone"
                                   name="phone"
                                   required
+                                  maxLength={10}
+                                  inputMode="numeric"
+                                  pattern="0[0-9]{9}"
                                   value={phone}
-                                  onChange={(e) => setPhone(e.target.value)}
-                                  placeholder="VD: 0908xxxxxx"
-                                  className={`${cardInputClasses} pl-10 pr-3.5`}
+                                  onChange={(e) => {
+                                    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                    setPhone(digitsOnly);
+                                  }}
+                                  placeholder="VD: 0908xxxxxx (10 số)"
+                                  className={`${cardInputClasses} pl-10 pr-8`}
                                 />
+                                {phone.length > 0 && /^0\d{9}$/.test(phone) && !duplicatePhones[phone] && (
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                                )}
                               </div>
+                              {phone.length > 0 && (
+                                duplicatePhones[phone] ? (
+                                  <p className="text-[10px] mt-0.5 font-medium text-rose-600">
+                                    Số điện thoại này đã được đăng ký. Vui lòng nhập số khác.
+                                  </p>
+                                ) : !/^0\d{9}$/.test(phone) ? (
+                                  <p className="text-[10px] mt-0.5 font-medium text-amber-600">
+                                    {!phone.startsWith('0')
+                                      ? 'Số điện thoại phải bắt đầu bằng số 0'
+                                      : `Vui lòng nhập đủ 10 chữ số (${phone.length}/10)`}
+                                  </p>
+                                ) : (
+                                  <p className="text-[10px] mt-0.5 font-medium text-emerald-600">
+                                    Số điện thoại hợp lệ (10/10 số)
+                                  </p>
+                                )
+                              )}
                             </div>
                           </div>
 
-                          {/* Address (Chỉ hiển thị cho Chủ Cửa Hàng; Khách Hàng chọn địa chỉ trong Hồ Sơ / Đặt Hàng) */}
+                          {/* Address + GPS Map (Chỉ hiển thị cho Chủ Cửa Hàng; Khách Hàng chọn địa chỉ trong Hồ Sơ / Đặt Hàng) */}
                           {role === 'STORE_OWNER' && (
-                            <div>
-                              <label htmlFor="regAddress" className="block text-xs font-semibold text-slate-700 mb-1">
-                                Địa Chỉ Cửa Hàng / Kho Bãi
-                              </label>
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label htmlFor="regAddress" className="block text-xs font-semibold text-slate-700">
+                                  Địa Chỉ Cửa Hàng / Kho Bãi
+                                </label>
+                                <div className="flex items-center gap-2">
+                                  {storeLocation ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 tabular-nums">
+                                      <Check className="w-2.5 h-2.5" />
+                                      GPS: {storeLocation.lat.toFixed(4)}, {storeLocation.lng.toFixed(4)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400">Chưa ghim GPS</span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowStoreGpsMap((prev) => !prev)}
+                                    className="text-[11px] font-semibold text-[#0E6BA8] hover:underline cursor-pointer"
+                                  >
+                                    {showStoreGpsMap ? 'Ẩn bản đồ' : 'Ghim bản đồ GPS'}
+                                  </button>
+                                </div>
+                              </div>
                               <div className="relative">
                                 <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
@@ -1280,11 +1371,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                   name="address"
                                   required
                                   value={address}
-                                  onChange={(e) => setAddress(e.target.value)}
+                                  onChange={(e) => {
+                                    setAddress(e.target.value);
+                                    setStoreLocation(null);
+                                  }}
                                   placeholder="VD: 142 Nguyễn Thị Minh Khai, Quận 1, TP.HCM"
                                   className={`${cardInputClasses} pl-10 pr-3.5`}
                                 />
                               </div>
+                              {(showStoreGpsMap || address.trim().length >= 3) && (
+                                <div className="rounded-xl border border-slate-200/80 bg-white/95 p-2.5 shadow-xs">
+                                  <DeliveryAddressMap
+                                    address={address}
+                                    location={storeLocation}
+                                    onSelect={(selectedAddr, point) => {
+                                      if (selectedAddr) setAddress(selectedAddr);
+                                      if (point) setStoreLocation(point);
+                                    }}
+                                  />
+                                </div>
+                              )}
                             </div>
                           )}
 

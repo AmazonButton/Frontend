@@ -28,6 +28,9 @@ import { api } from '../../services/api';
 import { createStoreFinanceFlow, financeStoreId, type FinanceBankAccount } from '../../services/store-finance-flow';
 import { readPendingWithdrawal, withdrawalRecipient, withdrawalStatusLabel, type PendingWithdrawal } from '../../services/store-withdrawals';
 
+import { StoreWalletTopup } from '../../components/store/StoreWalletTopup';
+import { codDebtMessage, walletTransactionLabel } from '../../services/store-wallet-policy';
+
 const bankFlow = createStoreFinanceFlow(api);
 
 const formatVND = (value = 0) => `${Number(value).toLocaleString('vi-VN')} ₫`;
@@ -199,7 +202,7 @@ export const StoreWalletWorkspace: React.FC = () => {
         if (String(freshWallet.storeId) !== storeId) throw new Error('Thông tin ví không thuộc cửa hàng hiện tại.');
         setWallet(freshWallet);
         const available = freshWallet.availableBalance ?? freshWallet.balance;
-        if (!Number.isFinite(available) || withdrawAmount > available) throw new Error('Số dư khả dụng chưa đủ để rút số tiền này.');
+        if (!Number.isFinite(available) || withdrawAmount > available || freshWallet.balance <= 0) throw new Error('Số dư khả dụng chưa đủ để rút số tiền này.');
       }
       const request = previous || { key: 'wd_' + crypto.randomUUID(), amount: withdrawAmount, accountId: freshAccount ? String(freshAccount.id) : null, createdAt: Date.now() };
       // Persist before dispatch so a reload cannot lose an uncertain financial request.
@@ -386,6 +389,9 @@ export const StoreWalletWorkspace: React.FC = () => {
         </button>
       </div>
 
+      {['STORE_OWNER', 'STORE_MANAGER'].includes(user?.role || '') && <StoreWalletTopup onSuccess={() => void refresh(false)} />}
+      {wallet && codDebtMessage(wallet.balance) && <div role="alert" className={`rounded-xl border p-4 text-sm font-semibold ${wallet.balance <= -100000 ? 'border-red-300 bg-red-50 text-red-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{codDebtMessage(wallet.balance)}</div>}
+      {new URLSearchParams(window.location.search).has('topup') && <p role="status" className="text-sm text-zinc-500">{new URLSearchParams(window.location.search).get('topup') === 'cancel' ? 'Đã quay lại từ trang hủy nạp tiền. Kiểm tra số dư và lịch sử để biết kết quả thực tế.' : 'Đã quay lại từ PayOS. Số dư và lịch sử được tải lại; chỉ giao dịch đã xác nhận mới được cộng tiền.'}</p>}
       {/* ── Alerts ── */}
       {loadedAt && <p className="text-xs text-zinc-500 dark:text-zinc-400">Lần tải gần nhất: {new Date(loadedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}{!walletReady && ' · Chưa xác nhận lại số dư. Vui lòng tải lại trước khi rút tiền.'}</p>}
       <AnimatePresence>
@@ -489,7 +495,7 @@ export const StoreWalletWorkspace: React.FC = () => {
       </div>
 
       {/* ── Main Operations Grid ── */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      {canWithdraw && <div className="grid gap-6 lg:grid-cols-12">
         <section aria-labelledby="wallet-recipient-title" className="space-y-4 lg:col-span-5">
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <h2 id="wallet-recipient-title" className="flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-[#287DA8]" />Tài khoản nhận tiền đã xác minh</h2>
@@ -614,7 +620,7 @@ export const StoreWalletWorkspace: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={withdrawing || refreshing || !!storageError || !canWithdraw || (!pending && (!walletReady || canManageBanks && (!recipient || !!accountsError) || availableBalance == null || availableBalance < 50000))}
+                disabled={withdrawing || refreshing || !!storageError || !canWithdraw || (!pending && ((wallet?.balance ?? 0) <= 0 || !walletReady || canManageBanks && (!recipient || !!accountsError) || availableBalance == null || availableBalance < 50000))}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3 text-sm font-bold text-white shadow-md hover:bg-zinc-800 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-all cursor-pointer"
               >
                 {withdrawing ? (
@@ -640,6 +646,7 @@ export const StoreWalletWorkspace: React.FC = () => {
         </div>
       </div>
 
+      }
       {/* ── Bottom Section: History & Ledger Tabs ── */}
       <div className="rounded-2xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         {historyWarning && (
@@ -805,7 +812,7 @@ export const StoreWalletWorkspace: React.FC = () => {
                     </div>
                     <div>
                       <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {tx.description || tx.type || 'Giao dịch ví'}
+                        {walletTransactionLabel(tx.type) || tx.description || tx.type || 'Giao dịch ví'}
                       </div>
                       <div className="mt-0.5 text-[11px] text-zinc-400">
                         {new Date(tx.createdAt).toLocaleString('vi-VN')} ·{' '}
