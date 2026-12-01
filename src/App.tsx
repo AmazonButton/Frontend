@@ -15,6 +15,7 @@ import './pages/customer/customer-ui.css';
 // Route modules load only when their screen is opened. This keeps every page's
 // behaviour intact while avoiding the cost of dashboards, charts and forms on
 // the first visit to an unrelated screen.
+const CashflowPage = React.lazy(() => import('./pages/CashflowPage').then(module => ({ default: module.CashflowPage })));
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then((module) => ({ default: module.LandingPage })));
 const PublicInfoPage = React.lazy(() => import('./pages/PublicInfoPage').then((module) => ({ default: module.PublicInfoPage })));
 const LoginPage = React.lazy(() => import('./pages/auth/LoginPage').then((module) => ({ default: module.LoginPage })));
@@ -195,6 +196,7 @@ export const App: React.FC = () => {
             <Route path="/store/products" element={<StoreProductsPage />} />
             <Route path="/store/customers" element={<StoreCustomersPage />} />
             <Route path="/store/profile" element={<ProfilePage />} />
+            <Route path="/store/cashflow" element={<CashflowPage key={user?.id} />} />
             <Route path="/store/analytics" element={<StoreRevenuePage />} />
             <Route path="/store/wallet" element={<Navigate to={storeWalletRedirect(location.search)} replace />} />
             <Route path="/store/finance" element={<StoreFinancePage />} />
@@ -259,6 +261,7 @@ export const App: React.FC = () => {
             <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
+            <Route path="/admin/cashflow" element={<CashflowPage key={user?.id} />} />
             <Route path="/admin/refunds" element={<AdminRefundsPage />} />
             <Route path="/admin/identity" element={<AdminIdentityPage />} />
             <Route path="/admin/ota" element={<AdminOtaPage />} />

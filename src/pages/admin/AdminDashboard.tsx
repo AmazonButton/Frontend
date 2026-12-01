@@ -4,7 +4,7 @@ import './admin-ui.css';
 import { ADMIN_SECTIONS, adminActionLabel, adminEntityLabel, adminTriggerLabel } from './admin-presentation';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { apiSessionMarker } from '../../services/api';
-import { loadStoresSubscriptionOverview, type AdminStoreSubscriptionItem } from '../../services/admin-store-subscriptions';
+import { type AdminStoreSubscriptionItem } from '../../services/admin-store-subscriptions';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
@@ -518,34 +518,42 @@ export const AdminDashboard: React.FC = () => {
   const [storeSubs, setStoreSubs] = useState<AdminStoreSubscriptionItem[]>([]);
   const [storeSubsLoading, setStoreSubsLoading] = useState(false);
   const [storeSubsSearch, setStoreSubsSearch] = useState('');
-  const [storeSubsFilter, setStoreSubsFilter] = useState<'ALL' | 'SUBSCRIBED' | 'UNSUBSCRIBED' | 'EXEMPT'>('ALL');
+  const [storeSubsFilter, setStoreSubsFilter] = useState<'ALL' | 'SUBSCRIBED' | 'UNSUBSCRIBED'>('ALL');
   const [storesFilter, setStoresFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED' | 'PENDING'>('ALL');
   const [storesSearch, setStoresSearch] = useState('');
   const [storesPage, setStoresPage] = useState(1);
   const STORES_PER_PAGE = 15;
 
+  const [storeSubsPage, setStoreSubsPage] = useState(1);
+  const [storeSubsPages, setStoreSubsPages] = useState(1);
+  const [storeSubsError, setStoreSubsError] = useState(false);
+  const [storeSubsAsOf, setStoreSubsAsOf] = useState('');
+  const [storeSubsSummary, setStoreSubsSummary] = useState<any>(null);
+  const [debouncedSubsSearch, setDebouncedSubsSearch] = useState('');
+  useEffect(() => { const timer = window.setTimeout(() => { setDebouncedSubsSearch(storeSubsSearch); setStoreSubsPage(1); }, 300); return () => clearTimeout(timer); }, [storeSubsSearch]);
   const storeSubsRequestVersion = useRef(0);
-  const loadStoreSubscriptions = useCallback(async (storesList?: any[], forceRefresh = false) => {
-    const list = storesList || allStores;
-    if (!list || list.length === 0) return;
+  const loadStoreSubscriptions = useCallback(async (_storesList?: any[], forceRefresh = false) => {
+    const version = ++storeSubsRequestVersion.current;
+    const scope = apiSessionMarker();
+    const isCurrent = () => version === storeSubsRequestVersion.current && scope === apiSessionMarker();
     setStoreSubsLoading(true);
+    setStoreSubsError(false);
     try {
-      const version = ++storeSubsRequestVersion.current;
-      const scope = apiSessionMarker();
-      const items = await loadStoresSubscriptionOverview(api, list, 5, forceRefresh, scope);
-      if (version === storeSubsRequestVersion.current && scope === apiSessionMarker()) setStoreSubs(items);
-    } catch {
-      // silently handle
-    } finally {
-      setStoreSubsLoading(false);
-    }
-  }, [allStores]);
-
+      const response = await api.get('/admin/store-subscriptions/overview', { params: { page: storeSubsPage, pageSize: 10, search: debouncedSubsSearch, filter: storeSubsFilter, ...(forceRefresh ? { refresh: true } : {}) } });
+      if (!isCurrent()) return;
+      const body = response.data;
+      if (body?.success !== true || !Array.isArray(body.data?.items) || !body.data.summary || !body.pagination) throw new Error('Invalid subscription overview');
+      setStoreSubs(body.data.items.map((item: any) => ({ ...item, planName: item.subscription?.plan?.planName || '', planPrice: Number(item.subscription?.plan?.price ?? 0), startDate: item.subscription?.startDate ?? null, endDate: item.subscription?.endDate ?? null })));
+      setStoreSubsSummary(body.data.summary);
+      setStoreSubsPages(Math.max(1, Number(body.pagination.totalPages) || 1));
+      setStoreSubsAsOf(body.data.asOf || '');
+    } catch { if (isCurrent()) setStoreSubsError(true); }
+    finally { if (isCurrent()) setStoreSubsLoading(false); }
+  }, [storeSubsPage, debouncedSubsSearch, storeSubsFilter]);
   useEffect(() => {
-    if (allStores.length > 0 && plansSubTab === 'STORE_SUBSCRIPTIONS') {
-      void loadStoreSubscriptions(allStores);
-    }
-  }, [allStores, plansSubTab, loadStoreSubscriptions]);
+    if (activeTab === 'PLANS' && plansSubTab === 'STORE_SUBSCRIPTIONS') void loadStoreSubscriptions();
+    return () => { storeSubsRequestVersion.current++; };
+  }, [activeTab, plansSubTab, loadStoreSubscriptions]);
 
   useEffect(() => {
     if (activeTab !== 'STORES') return;
@@ -581,29 +589,8 @@ export const AdminDashboard: React.FC = () => {
     return () => { active = false; socket.off('STORE_UPDATED', refreshStores); socket.off('connect', refreshStores); window.removeEventListener('focus', refreshStores); document.removeEventListener('visibilitychange', refreshStores); window.clearInterval(timer); };
   }, [activeTab]);
 
-  const filteredStoreSubs = useMemo(() => {
-    return storeSubs.filter((item) => {
-      if (storeSubsFilter === 'SUBSCRIBED' && item.statusCategory !== 'SUBSCRIBED') return false;
-      if (storeSubsFilter === 'UNSUBSCRIBED' && item.statusCategory !== 'UNSUBSCRIBED') return false;
-      if (storeSubsFilter === 'EXEMPT' && item.statusCategory !== 'EXEMPT') return false;
-      if (storeSubsSearch.trim()) {
-        const q = storeSubsSearch.toLowerCase().trim();
-        const match =
-          item.storeName.toLowerCase().includes(q) ||
-          item.storeCode.toLowerCase().includes(q) ||
-          item.ownerName.toLowerCase().includes(q) ||
-          item.email.toLowerCase().includes(q) ||
-          item.phone.toLowerCase().includes(q);
-        if (!match) return false;
-      }
-      return true;
-    });
-  }, [storeSubs, storeSubsFilter, storeSubsSearch]);
-
-  const [storeSubsPage, setStoreSubsPage] = useState(1);
-  const storeSubsPages = Math.max(1, Math.ceil(filteredStoreSubs.length / 10));
-  const currentStoreSubsPage = Math.min(storeSubsPage, storeSubsPages);
-  useEffect(() => { setStoreSubsPage(1); }, [storeSubsFilter, storeSubsSearch]);
+  const filteredStoreSubs = storeSubs;
+  const currentStoreSubsPage = storeSubsPage;
 
   const filteredAllStores = useMemo(() => {
     return allStores.filter((s) => {
@@ -645,13 +632,7 @@ export const AdminDashboard: React.FC = () => {
     setStoresPage(1);
   }, [storesFilter, storesSearch]);
 
-  const storeSubsMetrics = useMemo(() => {
-    const total = storeSubs.length;
-    const subscribed = storeSubs.filter(s => s.statusCategory === 'SUBSCRIBED').length;
-    const exempt = storeSubs.filter(s => s.statusCategory === 'EXEMPT').length;
-    const unsubscribed = storeSubs.filter(s => s.statusCategory === 'UNSUBSCRIBED').length;
-    return { total, subscribed, exempt, unsubscribed };
-  }, [storeSubs]);
+  const storeSubsMetrics = { total: storeSubsSummary?.totalStores ?? '\u2014', subscribed: storeSubsSummary?.subscribedStores ?? '\u2014', paid: storeSubsSummary?.paidStores ?? '\u2014', trial: storeSubsSummary?.trialStores ?? '\u2014', unsubscribed: storeSubsSummary?.unsubscribedStores ?? '\u2014' };
 
   // =========================================================================
   // 4.2.1 RBAC User Management State
@@ -2030,7 +2011,7 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-zinc-500">
-                        Theo dõi trạng thái mua gói của các gian hàng. Cửa hàng hiện hữu được miễn trừ; các cửa hàng mới bắt buộc phải mua gói dịch vụ để đăng sản phẩm bán.
+                        Theo dõi gói dịch vụ, thời hạn và quyền đăng sản phẩm theo dữ liệu hệ thống.
                       </p>
                     </div>
                     <button
@@ -2053,13 +2034,13 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                     <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 dark:border-emerald-950/40 dark:bg-emerald-950/20">
                       <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">Đã mua gói trả phí</p>
-                      <p className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-200">{storeSubsMetrics.subscribed}</p>
+                      <p className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-200">{storeSubsMetrics.paid}</p>
                       <p className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">Gói đang còn hạn</p>
                     </div>
                     <div className="rounded-lg border border-sky-100 bg-sky-50/50 p-3 dark:border-sky-950/40 dark:bg-sky-950/20">
-                      <p className="text-[11px] font-medium text-sky-800 dark:text-sky-300">Cửa hàng hiện hữu</p>
-                      <p className="mt-1 text-lg font-bold text-sky-700 dark:text-sky-200">{storeSubsMetrics.exempt}</p>
-                      <p className="text-[10px] text-sky-600/80 dark:text-sky-400/80">Miễn trừ gói dịch vụ</p>
+                      <p className="text-[11px] font-medium text-sky-800 dark:text-sky-300">Gói dùng thử</p>
+                      <p className="mt-1 text-lg font-bold text-sky-700 dark:text-sky-200">{storeSubsMetrics.trial}</p>
+                      <p className="text-[10px] text-sky-600/80 dark:text-sky-400/80">Gói dùng thử còn hiệu lực</p>
                     </div>
                     <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-3 dark:border-amber-950/40 dark:bg-amber-950/20">
                       <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">Chưa mua gói</p>
@@ -2068,19 +2049,19 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
 
+                  {storeSubsAsOf && <p className="mt-3 text-xs text-zinc-500">{new Date(storeSubsAsOf).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
                   {/* Filter tabs & Search */}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {[
-                        { key: 'ALL', label: `Tất cả (${storeSubs.length})` },
-                        { key: 'SUBSCRIBED', label: `Đã mua gói (${storeSubsMetrics.subscribed})` },
+                        { key: 'ALL', label: `Tất cả (${storeSubsMetrics.total})` },
+                        { key: 'SUBSCRIBED', label: `Có gói hiệu lực (${storeSubsMetrics.subscribed})` },
                         { key: 'UNSUBSCRIBED', label: `Chưa mua gói (${storeSubsMetrics.unsubscribed})` },
-                        { key: 'EXEMPT', label: `Miễn trừ (${storeSubsMetrics.exempt})` },
                       ].map((tab) => (
                         <button
                           key={tab.key}
                           type="button"
-                          onClick={() => setStoreSubsFilter(tab.key as any)}
+                          onClick={() => { setStoreSubsFilter(tab.key as any); setStoreSubsPage(1); }}
                           className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                             storeSubsFilter === tab.key
                               ? 'bg-[#0E6BA8] text-white shadow-2xs'
@@ -2106,7 +2087,7 @@ export const AdminDashboard: React.FC = () => {
 
                 {/* Table */}
                 <div className="overflow-x-auto">
-                  {storeSubsLoading && storeSubs.length === 0 ? (
+                  {storeSubsError ? (<div role="alert" className="p-6 text-center text-rose-600">{'Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c d\u1eef li\u1ec7u.'} <button type="button" onClick={() => void loadStoreSubscriptions(undefined, true)} className="underline">{'Th\u1eed l\u1ea1i'}</button></div>) : storeSubsLoading ? (
                     <div className="py-12 text-center text-sm text-zinc-500">
                       Đang tải dữ liệu gói dịch vụ của các cửa hàng…
                     </div>
@@ -2126,7 +2107,7 @@ export const AdminDashboard: React.FC = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                        {filteredStoreSubs.slice((currentStoreSubsPage - 1) * 10, currentStoreSubsPage * 10).map((item) => (
+                        {filteredStoreSubs.map((item) => (
                           <tr key={item.storeId} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40">
                             <td className="px-4 py-3">
                               <p className="font-semibold text-zinc-900 dark:text-white">{item.storeName}</p>
@@ -2148,8 +2129,8 @@ export const AdminDashboard: React.FC = () => {
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-3"><p className="font-medium">{item.planName}</p>{item.subscription && <p className="text-xs text-zinc-400">{item.planPrice.toLocaleString('vi-VN')} VND</p>}</td>
-                            <td className="px-4 py-3">{item.subscription ? <div><p>{item.endDate && Number.isFinite(Date.parse(item.endDate)) ? Math.max(0, Math.ceil((Date.parse(item.endDate) - Date.now()) / 86400000)) + ' ng\u00e0y c\u00f2n l\u1ea1i' : '\u2014'}</p>{item.startDate && <p className="text-xs text-zinc-400">{new Date(item.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}{item.endDate && <p className="text-xs text-zinc-400">{new Date(item.endDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}</div> : item.isGrandfathered ? 'Mi\u1ec5n tr\u1eeb' : 'Ch\u01b0a \u0111\u0103ng k\u00fd'}</td>
+                            <td className="px-4 py-3"><p className="font-medium">{item.planName || 'Ch\u01b0a \u0111\u0103ng k\u00fd'}</p>{item.subscription?.isTrial && <span className="text-xs text-sky-600">{'D\u00f9ng th\u1eed'}</span>}{item.subscription && <p className="text-xs text-zinc-400">{item.planPrice.toLocaleString('vi-VN')} VND</p>}</td>
+                            <td className="px-4 py-3">{item.subscription ? <div><p>{item.subscription.isUpcoming ? 'Ch\u01b0a b\u1eaft \u0111\u1ea7u' : item.subscription.isExpired ? '\u0110\u00e3 h\u1ebft h\u1ea1n' : item.subscription.daysRemaining != null ? `C\u00f2n ${item.subscription.daysRemaining} ng\u00e0y` : '\u2014'}</p>{item.startDate && <p className="text-xs text-zinc-400">{'B\u1eaft \u0111\u1ea7u: '}{new Date(item.startDate).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}{item.endDate && <p className="text-xs text-zinc-400">{'H\u1ebft h\u1ea1n: '}{new Date(item.endDate).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}</div> : 'Ch\u01b0a \u0111\u0103ng k\u00fd'}</td>
                             <td className="px-4 py-3 whitespace-nowrap">
                               {item.canListProducts ? (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -2169,7 +2150,7 @@ export const AdminDashboard: React.FC = () => {
                     </table>
                   )}
                 </div>
-                {filteredStoreSubs.length > 0 && <nav aria-label="Subscription pages" className="flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 p-4 dark:border-zinc-800"><button type="button" aria-label={'Trang tr\u01b0\u1edbc'} disabled={currentStoreSubsPage === 1} onClick={() => setStoreSubsPage(currentStoreSubsPage - 1)} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"><ChevronLeft className="h-4 w-4" /><span>{'Tr\u01b0\u1edbc'}</span></button>{Array.from({ length: storeSubsPages }, (_, i) => i + 1).map(page => <button type="button" key={page} onClick={() => setStoreSubsPage(page)} aria-current={currentStoreSubsPage === page ? 'page' : undefined} className={`h-9 min-w-9 rounded-lg border px-3 text-sm font-semibold ${currentStoreSubsPage === page ? 'border-[#287DA8] bg-[#287DA8] text-white' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>{page}</button>)}<button type="button" aria-label="Trang sau" disabled={currentStoreSubsPage === storeSubsPages} onClick={() => setStoreSubsPage(currentStoreSubsPage + 1)} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"><span>Sau</span><ChevronRight className="h-4 w-4" /></button></nav>}
+                {!storeSubsError && !storeSubsLoading && storeSubsPages > 0 && <nav aria-label="Subscription pages" className="flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 p-4 dark:border-zinc-800"><button type="button" aria-label={'Trang tr\u01b0\u1edbc'} disabled={currentStoreSubsPage === 1} onClick={() => setStoreSubsPage(currentStoreSubsPage - 1)} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"><ChevronLeft className="h-4 w-4" /><span>{'Tr\u01b0\u1edbc'}</span></button>{Array.from({ length: storeSubsPages }, (_, i) => i + 1).map(page => <button type="button" key={page} onClick={() => setStoreSubsPage(page)} aria-current={currentStoreSubsPage === page ? 'page' : undefined} className={`h-9 min-w-9 rounded-lg border px-3 text-sm font-semibold ${currentStoreSubsPage === page ? 'border-[#287DA8] bg-[#287DA8] text-white' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>{page}</button>)}<button type="button" aria-label="Trang sau" disabled={currentStoreSubsPage === storeSubsPages} onClick={() => setStoreSubsPage(currentStoreSubsPage + 1)} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-3 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"><span>Sau</span><ChevronRight className="h-4 w-4" /></button></nav>}
               </section>
 
               </section>}
