@@ -707,6 +707,10 @@ export const CustomerOrdersPage: React.FC = () => {
     }
     setReorderSubmitting(true);
     try {
+      const rawAddrId = (reorderOrder as any).deliveryAddressId ?? (reorderOrder as any).addressId;
+      const rawLat = Number((reorderOrder as any).shippingLatitude ?? (reorderOrder as any).latitude);
+      const rawLng = Number((reorderOrder as any).shippingLongitude ?? (reorderOrder as any).longitude);
+      const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && (rawLat !== 0 || rawLng !== 0);
       const res = await api.post(
         '/storefront/orders',
         {
@@ -715,6 +719,8 @@ export const CustomerOrdersPage: React.FC = () => {
           customerName: reorderOrder.customerName || user?.fullName || 'Khách hàng',
           customerPhone: reorderOrder.customerPhone || user?.phone || '',
           deliveryAddress: reorderOrder.deliveryAddress || '',
+          ...(rawAddrId ? { addressId: Number(rawAddrId) || rawAddrId } : {}),
+          ...(hasCoords ? { latitude: rawLat, longitude: rawLng } : {}),
           paymentMethod: reorderPaymentMethod,
         },
         {
@@ -751,7 +757,14 @@ export const CustomerOrdersPage: React.FC = () => {
       }
       toast.success(`Đã đặt lại đơn hàng #${created.orderNumber} thành công!`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Không thể đặt lại đơn hàng lúc này.');
+      const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
+      if (errCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA') {
+        toast.error(err?.response?.data?.message || 'Địa chỉ giao hàng vượt quá bán kính phục vụ 5 km của cửa hàng.');
+      } else if (errCode === 'ADDRESS_COORDINATES_MISSING') {
+        toast.error(err?.response?.data?.message || 'Địa chỉ giao hàng chưa có tọa độ GPS (bắt buộc để kiểm tra bán kính 5 km).');
+      } else {
+        toast.error(err?.response?.data?.message || 'Không thể đặt lại đơn hàng lúc này.');
+      }
     } finally {
       setReorderSubmitting(false);
     }

@@ -24,6 +24,9 @@ interface CheckoutContact {
   customerPhone: string;
   deliveryAddress: string;
   paymentMethod: string;
+  addressId?: number | string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface MarketplacePlacedOrder {
@@ -61,6 +64,18 @@ export function extractStoreOrderError(error: any): { errorCode?: string; messag
     return {
       errorCode,
       message: serverMsg || 'Tài khoản của bạn hiện không thể đặt hàng tại cửa hàng này.',
+    };
+  }
+  if (errorCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA') {
+    return {
+      errorCode,
+      message: serverMsg || 'Địa chỉ giao hàng vượt quá bán kính phục vụ 5 km của cửa hàng.',
+    };
+  }
+  if (errorCode === 'ADDRESS_COORDINATES_MISSING') {
+    return {
+      errorCode,
+      message: serverMsg || 'Địa chỉ giao hàng chưa có tọa độ GPS (bắt buộc để kiểm tra bán kính 5 km). Vui lòng cập nhật tọa độ trong Sổ địa chỉ.',
     };
   }
   return {
