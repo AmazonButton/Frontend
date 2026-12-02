@@ -940,7 +940,7 @@ const StoreDevicesWorkspace: React.FC = () => {
     setDeviceErrors(prev => ({ ...prev, [deviceId]: '' }));
     setSimulatingDeviceId(deviceId);
     try {
-      const res = await api.post(`/devices/${deviceId}/simulate-press`, { eventType: 'DOUBLE_PRESS' });
+      const res = await api.post(`/devices/${deviceId}/simulate-press`, { pressType: 'DOUBLE_PRESS' });
       if (!res.data?.success) throw new Error(res.data?.message || 'Mô phỏng bấm nút thất bại');
       if (res.data.success) {
         setSimulationResult(res.data);

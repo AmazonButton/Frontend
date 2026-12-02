@@ -113,7 +113,7 @@ export const AdminOtaPage: React.FC = () => {
               value={version}
               onChange={(e) => setVersion(e.target.value)}
               placeholder="VD: 4.8.0-ESP32S3-OTA-TEST"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-[#0E6BA8]"
+              className="w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 px-3 py-2 text-sm focus:outline-none focus:border-[#0E6BA8]"
             />
           </div>
           <div>
@@ -122,7 +122,7 @@ export const AdminOtaPage: React.FC = () => {
               <select
                 value={targetScope}
                 onChange={(e) => setTargetScope(e.target.value as 'ALL' | 'DEVICE')}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:border-[#0E6BA8]"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white text-slate-900 focus:outline-none focus:border-[#0E6BA8]"
               >
                 <option value="ALL">Tất cả nút (ALL)</option>
                 <option value="DEVICE">Theo Device ID</option>
@@ -133,7 +133,7 @@ export const AdminOtaPage: React.FC = () => {
                   value={targetDeviceId}
                   onChange={(e) => setTargetDeviceId(e.target.value)}
                   placeholder="SOB-000054"
-                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase focus:outline-none focus:border-[#0E6BA8]"
+                  className="flex-1 rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 px-3 py-2 text-sm uppercase focus:outline-none focus:border-[#0E6BA8]"
                 />
               )}
             </div>
@@ -147,7 +147,7 @@ export const AdminOtaPage: React.FC = () => {
             value={binUrl}
             onChange={(e) => setBinUrl(e.target.value)}
             placeholder="https://.../TanTai_OTA_Test.ino.bin"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-[#0E6BA8]"
+            className="w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 px-3 py-2 text-sm focus:outline-none focus:border-[#0E6BA8]"
           />
         </div>
 
@@ -158,7 +158,7 @@ export const AdminOtaPage: React.FC = () => {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Mô tả thay đổi ở bản firmware này..."
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-[#0E6BA8]"
+            className="w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 px-3 py-2 text-sm focus:outline-none focus:border-[#0E6BA8]"
           />
         </div>
 

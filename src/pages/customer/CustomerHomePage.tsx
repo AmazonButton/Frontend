@@ -784,7 +784,7 @@ const CustomerHomeWorkspace: React.FC = () => {
     setDeviceErrors(prev => ({ ...prev, [deviceId]: '' }));
     setSimulatingDeviceId(deviceId);
     try {
-      const res = await api.post(`/devices/${deviceId}/simulate-press`, { eventType: 'DOUBLE_PRESS' });
+      const res = await api.post(`/devices/${deviceId}/simulate-press`, { pressType: 'DOUBLE_PRESS' });
       if (!res.data?.success) throw new Error(res.data?.message || 'Mô phỏng bấm nút thất bại');
       if (res.data.success) {
         fetchData();
@@ -798,7 +798,7 @@ const CustomerHomeWorkspace: React.FC = () => {
 
   const handleSimulateHold = async (deviceId: string) => {
     try {
-      await api.post(`/devices/${deviceId}/simulate-press`, { eventType: 'LONG_PRESS' });
+      await api.post(`/devices/${deviceId}/simulate-press`, { pressType: 'LONG_PRESS' });
     } catch (_e) {
       // simulate-hold is a dev test utility, errors are non-critical
     }

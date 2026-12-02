@@ -148,6 +148,17 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
         return;
       }
       setConfirmResult(res.data?.data || { status: 'RECEIVED' });
+      const storeLabel = inspectingItem.store?.name ? ` tại ${inspectingItem.store.name}` : '';
+      window.dispatchEvent(
+        new CustomEvent('smart-order:device-fault-popup', {
+          detail: {
+            deviceId: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
+            alertType: 'RETURN_RECEIPT_CONFIRMED',
+            buttonName: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
+            message: `Đã thu hồi nút${storeLabel} · Khấu trừ ${deductionPercent}% (Hoàn ${100 - deductionPercent}% tiền cọc).`,
+          },
+        }),
+      );
       toast.success(res.data?.message || 'Đã tiếp nhận nút trả & xếp hàng đợi hoàn cọc.');
       await loadReturns();
       if (onConfirmed) await onConfirmed();
