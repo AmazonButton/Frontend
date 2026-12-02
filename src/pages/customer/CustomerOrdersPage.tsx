@@ -1055,7 +1055,7 @@ export const CustomerOrdersPage: React.FC = () => {
                     </button>
                     {isStoreRejected && !isCod && (isPaid || isRefundPending) && (
                       <div className="mx-2 mb-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200 sm:mx-3">
-                        <p>Chúng tôi sẽ liên hệ để hoàn tiền. Vui lòng chú ý điện thoại trong thời gian tới, trong giờ hành chính, để được <strong>cửa hàng</strong> liên hệ hỗ trợ hoàn tiền.</p>
+                        <p>Đơn hàng đã thanh toán chuyển khoản bị cửa hàng từ chối tiếp nhận. Tiền hoàn sẽ được <strong>cửa hàng</strong> chi trả qua PayOS về tài khoản ngân hàng đã xác minh của bạn.</p>
                         <details className="mt-2">
                           <summary className="w-fit cursor-pointer font-bold underline underline-offset-2">Thông tin cửa hàng</summary>
                           <dl className="mt-2 space-y-1">

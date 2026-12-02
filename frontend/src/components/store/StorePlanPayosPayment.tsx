@@ -4,13 +4,13 @@ import { api } from '../../services/api';
 import { financeError } from '../../services/store-finance-flow';
 import { createStorePlanFlow, eligibleStorePayosPlan, storePlanCheckoutUrl, type StoreServicePlan } from '../../services/store-service-plans';
 import { getApiRetryUntil } from '../../services/request-backoff';
-import { BankError, bankButton } from '../common/BankingPrimitives';
+import { BankError, BankPaymentQr, BankCopy, bankButton } from '../common/BankingPrimitives';
 import { primaryButton } from '../../pages/operations/OperationPrimitives';
 import { subscriptionMoney } from '../../services/store-subscription-overview';
 import { notifyCatalogChanged } from '../../services/catalog-sync';
 
 const flow = createStorePlanFlow(api);
-type Payment = { planId: string; chargeId?: string; checkoutUrl?: string; amount?: number };
+type Payment = { planId: string; chargeId?: string; checkoutUrl?: string; amount?: number; qrCode?: string; orderCode?: string };
 export const StorePlanPayosPayment: React.FC<{
   scope: string; storeId: string | null; selected: StoreServicePlan | null; catalog: StoreServicePlan[];
   disabled: boolean; isWalletBusy: () => boolean; onOutstandingChange: (planId: string | null) => void; onConfirmed: () => void;
@@ -21,6 +21,7 @@ export const StorePlanPayosPayment: React.FC<{
   });
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [manualChecking, setManualChecking] = useState(false);
   const [error, setError] = useState('');
   const running = useRef(false);
   const alive = useRef(true);
@@ -32,9 +33,9 @@ export const StorePlanPayosPayment: React.FC<{
     try { if (value) sessionStorage.setItem(key, JSON.stringify(value)); else sessionStorage.removeItem(key); } catch { /* Memory fallback. */ }
   };
   useEffect(() => { onOutstandingChange(payment?.planId || null); }, [payment, onOutstandingChange]);
-  const check = useCallback(async () => {
+  const check = useCallback(async (manual = false) => {
     if (!payment?.chargeId || !storeId || running.current) return;
-    running.current = true; setBusy(true);
+    running.current = true; setBusy(true); setManualChecking(manual);
     try {
       const result = await flow.charge(storeId, payment.chargeId);
       if (!alive.current) return;
@@ -42,7 +43,7 @@ export const StorePlanPayosPayment: React.FC<{
       if (result.status === 'PAID' && !confirmed.current) { confirmed.current = true; save(null); notifyCatalogChanged(); confirmedCallback.current(); }
       else if (['CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED'].includes(result.status)) save(null);
     } catch (error) { if (alive.current) setError(financeError(error)); }
-    finally { running.current = false; if (alive.current) setBusy(false); }
+    finally { running.current = false; if (alive.current) { setBusy(false); setManualChecking(false); } }
   }, [payment?.chargeId, storeId]);
   useEffect(() => { if (payment?.chargeId) void check(); }, [check]);
   useEffect(() => {
@@ -82,16 +83,16 @@ export const StorePlanPayosPayment: React.FC<{
   const eligible = selected && eligibleStorePayosPlan(catalog, selected.planId);
   const checkoutUrl = (status === 'PENDING' || (!status && payment?.checkoutUrl)) && !error ? storePlanCheckoutUrl(payment?.checkoutUrl) : null;
   if (!eligible && !payment && status !== 'PAID') return null;
-  return <section className="rounded-2xl border border-sky-200 bg-sky-50/40 p-5 text-zinc-900 dark:border-sky-900 dark:bg-sky-950/20 dark:text-zinc-100" aria-label="Thanh toán gói dịch vụ qua PayOS">
-    <div className="flex items-center justify-between gap-2">
+  return <section className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3 text-zinc-900 dark:border-sky-900 dark:bg-sky-950/20 dark:text-zinc-100" aria-label="Thanh toán gói dịch vụ qua PayOS">
+    <div className={payment ? 'hidden' : 'flex items-center justify-between gap-2'}>
       <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">Thanh toán trực tiếp qua PayOS</h2>
       <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/60 dark:text-sky-300">Cổng thanh toán QR</span>
     </div>
-    <p className="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
+    <p className={payment ? 'hidden' : 'mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400'}>
       {eligible ? `${selected!.planName} · ${subscriptionMoney(selected!.price)} / ${selected!.durationDays} ngày. Hỗ trợ quét mã QR ngân hàng hoặc chuyển khoản trực tiếp.` : 'Theo dõi yêu cầu thanh toán gói duy trì gian hàng đã tạo.'}
     </p>
 
-    {selected && (
+    {selected && !payment && status !== 'PAID' && (
       <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-sky-200/60 bg-white/80 p-3.5 text-center dark:border-sky-800/60 dark:bg-zinc-900/80">
         <div>
           <span className="text-xs text-zinc-500 dark:text-zinc-400">Gói dịch vụ</span>
@@ -110,7 +111,7 @@ export const StorePlanPayosPayment: React.FC<{
 
     <div className="mt-3"><BankError message={error} /></div>
 
-    {busy && (
+    {busy && !payment && (
       <div className="mt-4 flex items-center gap-3 rounded-xl border border-sky-200 bg-white p-4 shadow-sm dark:border-sky-800 dark:bg-zinc-900">
         <Loader2 size={20} className="motion-safe:animate-spin text-[#287DA8]" />
         <div>
@@ -136,8 +137,8 @@ export const StorePlanPayosPayment: React.FC<{
       </p>
     )}
 
-    {payment?.chargeId && (
-      <div className="mt-4 rounded-xl border border-sky-100 bg-white/90 p-4 shadow-sm dark:border-sky-900/60 dark:bg-zinc-900/90">
+    {payment?.chargeId && status !== 'PAID' && (
+      <div className="rounded-xl border border-sky-100 bg-white/90 p-3 shadow-sm dark:border-sky-900/60 dark:bg-zinc-900/90">
         <div className="flex items-center justify-between text-xs text-zinc-500">
           <span className="font-mono">Mã khoản thu: #{payment.chargeId}</span>
           <span className="inline-flex items-center gap-1.5 font-medium text-sky-700 dark:text-sky-300">
@@ -148,10 +149,19 @@ export const StorePlanPayosPayment: React.FC<{
         <p className="mt-2 text-xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
           {subscriptionMoney(payment.amount || selected?.price || 0)}
         </p>
+        {payment.qrCode ? <div className="mt-3 grid items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="mx-auto rounded-2xl border-2 border-dashed border-sky-200 bg-white p-2 [&>div]:mt-0"><BankPaymentQr value={payment.qrCode} /></div>
+          <div className="space-y-3">
+          <p className="text-sm font-semibold">{selected?.planName || 'Thanh toán gói dịch vụ'}</p>
+          <p className="text-sm text-zinc-500">Mở ứng dụng ngân hàng hoặc ví để quét mã thanh toán</p>
+          {payment.orderCode && <p className="mt-2 text-xs">Mã thanh toán: <BankCopy value={payment.orderCode} label="mã thanh toán" /></p>}
+          <p role="status" className="mt-2 text-xs text-zinc-500">Tự động cập nhật khi hệ thống xác nhận thanh toán.</p>
+          </div>
+        </div> : <p role="alert" className="mt-3 text-sm text-amber-700">Hệ thống chưa cung cấp mã QR cho khoản thu này. Vui lòng mở trang thanh toán bên dưới để kiểm tra.</p>}
       </div>
     )}
 
-    <div className="mt-5 flex flex-wrap gap-2.5">
+    <div className="mt-3 flex flex-wrap gap-2">
       {!payment && eligible && status !== 'PAID' && (
         <button type="button" disabled={busy || disabled} className={`${primaryButton} min-h-11 text-sm`} onClick={start}>
           {busy && <Loader2 size={16} className="motion-safe:animate-spin" />}
@@ -165,8 +175,8 @@ export const StorePlanPayosPayment: React.FC<{
         </a>
       )}
       {payment?.chargeId && (
-        <button type="button" disabled={busy} className={bankButton} onClick={() => void check()}>
-          <RefreshCw size={16} className={busy ? 'motion-safe:animate-spin' : ''} />
+        <button type="button" disabled={busy} className={bankButton} onClick={() => void check(true)}>
+          <RefreshCw size={16} className={manualChecking ? 'motion-safe:animate-spin' : ''} />
           Kiểm tra thanh toán
         </button>
       )}

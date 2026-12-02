@@ -1,4 +1,4 @@
-import { isWholeNumber } from '../../utils/input-validation';
+import { formatVndInput, isWholeNumber, parseVndInput } from '../../utils/input-validation';
 import { loadCustomerOrderList as loadCompleteOrderList } from '../../services/customer-order-list';
 import { displayProductImage } from '../../data/productImages';
 // @refresh reset
@@ -1989,10 +1989,12 @@ export const StoreDashboard: React.FC = () => {
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Giá bán (₫)</label>
                       <input
-                        type="number"
-                        value={newProdPrice}
-                        onChange={(e) => setNewProdPrice(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none tabular-nums" min="0" step="1" title="Nhập giá bằng đồng, là số nguyên không âm"
+                        type="text"
+                        inputMode="numeric"
+                        value={formatVndInput(newProdPrice)}
+                        onChange={(e) => setNewProdPrice(Number(parseVndInput(e.target.value) || 0))}
+                        placeholder="VD: 20.000"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none tabular-nums" title="Nhập giá bằng đồng, là số nguyên không âm"
                       />
                     </div>
 
@@ -2609,7 +2611,7 @@ export const StoreDashboard: React.FC = () => {
                 </div>
                 {!['COD', 'CASH_ON_DELIVERY'].includes(String(rejectingOrder.paymentMethod || '').toUpperCase()) && String(rejectingOrder.paymentStatus || '').toUpperCase() === 'PAID' && (
                   <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
-                    Thông báo cho khách hàng đã chuyển khoản: “Chúng tôi sẽ liên hệ để hoàn tiền. Vui lòng chú ý điện thoại trong thời gian tới, trong giờ hành chính, để được liên hệ hỗ trợ hoàn tiền.”
+                    Đơn hàng đã thanh toán chuyển khoản: sau khi từ chối, khoản hoàn tiền sẽ chuyển sang mục Hoàn tiền đơn hủy (/store/refunds) để cửa hàng bấm Chi PayOS hoàn lại về tài khoản ngân hàng đã xác minh của khách hàng.
                   </p>
                 )}
               </div>

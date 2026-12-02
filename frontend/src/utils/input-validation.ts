@@ -15,3 +15,14 @@ export function isWebUrl(value: string): boolean {
     return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password;
   } catch { return false; }
 }
+
+/** Format numeric string as Vietnamese thousand-separated display (e.g. 30.000). */
+export function formatVndInput(value: string | number | null | undefined): string {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits ? Number(digits).toLocaleString('vi-VN') : '';
+}
+
+/** Strip non-digits so underlying state stays raw numeric string for API payloads. */
+export function parseVndInput(value: string): string {
+  return value.replace(/\D/g, '');
+}

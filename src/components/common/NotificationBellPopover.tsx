@@ -38,6 +38,7 @@ export interface AppNotification {
     | 'ORDER_PAYMENT_CONFIRMED'
     | 'ORDER_REFUNDED'
     | 'ORDER_REFUND_REQUIRED'
+    | 'RENTAL_BUTTON_ORDER'
     | 'SYSTEM'
     | 'DEVICES_ALLOCATED'
     | 'DEVICE_ASSIGNED'
@@ -713,6 +714,26 @@ export const NotificationBellPopover: React.FC = () => {
         setNotifications(prev => [required, ...prev.filter(n => n.id !== required.id)]);
       };
 
+      const handleStoreRentalOrder = (payload: any, isCashVisit = false) => {
+        const data = payload?.data || payload;
+        const targetStoreId = String(data?.storeId || data?.collectingStoreId || '');
+        if (!storeId || (targetStoreId && targetStoreId !== storeId)) return;
+        const rid = String(data?.rentalId || data?.id || data?.rentalCode || Date.now());
+        const rentalNotif: AppNotification = {
+          id: `RENTAL_BUTTON_ORDER:${rid}:${isCashVisit ? 'VISIT' : 'PAID'}`, type: 'RENTAL_BUTTON_ORDER', roleScope: 'STORE',
+          title: isCashVisit
+            ? `Khách đăng ký đến cửa hàng thuê nút #${data?.rentalCode || rid}`
+            : `Đơn đặt / cọc nút bấm mới #${data?.rentalCode || rid}`,
+          itemsSummary: isCashVisit
+            ? 'Khách sẽ đến quầy để thanh toán & nhận nút. Vào Đơn nút bấm trực tiếp để xử lý.'
+            : 'Khách hàng đã thanh toán đơn nút bấm. Vào Đơn nút bấm trực tiếp để kiểm tra & bàn giao.',
+          storeId, orderId: rid, totalAmount: data?.totalAmount ?? data?.amount,
+          isRead: false, timestamp: new Date().toISOString(),
+        };
+        setNotifications(prev => [rentalNotif, ...prev.filter(n => n.id !== rentalNotif.id)]);
+      };
+      const handleStoreRentalVisit = (payload: any) => handleStoreRentalOrder(payload, true);
+
       const handleDevicesAllocated = (payload: any) => {
         if (payload?.storeId && String(user.storeId) !== String(payload.storeId)) return;
 
@@ -761,6 +782,13 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('ORDER_PAYMENT_CONFIRMED', handleStorePaymentConfirmed);
       socket.on('ORDER_REFUNDED', handleStoreRefunded);
       socket.on('ORDER_REFUND_REQUIRED', handleStoreRefundRequired);
+      socket.on('RENTAL_PAID', handleStoreRentalOrder);
+      socket.on('RENTAL_PAYMENT_CONFIRMED', handleStoreRentalOrder);
+      socket.on('RENTAL_HANDOVER_REQUIRED', handleStoreRentalOrder);
+      socket.on('rental:paid', handleStoreRentalOrder);
+      socket.on('RENTAL_CREATED', handleStoreRentalVisit);
+      socket.on('RENTAL_CASH_VOUCHER_ISSUED', handleStoreRentalVisit);
+      socket.on('cash_voucher:issued', handleStoreRentalVisit);
       socket.on('order:refunded', handleStoreRefunded);
       socket.on('order:cancelled', handleStoreOrderCancelled);
       socket.on('DEVICES_ALLOCATED', handleDevicesAllocated);
@@ -776,6 +804,13 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('ORDER_PAYMENT_CONFIRMED', handleStorePaymentConfirmed);
         socket.off('ORDER_REFUNDED', handleStoreRefunded);
         socket.off('ORDER_REFUND_REQUIRED', handleStoreRefundRequired);
+        socket.off('RENTAL_PAID', handleStoreRentalOrder);
+        socket.off('RENTAL_PAYMENT_CONFIRMED', handleStoreRentalOrder);
+        socket.off('RENTAL_HANDOVER_REQUIRED', handleStoreRentalOrder);
+        socket.off('rental:paid', handleStoreRentalOrder);
+        socket.off('RENTAL_CREATED', handleStoreRentalVisit);
+        socket.off('RENTAL_CASH_VOUCHER_ISSUED', handleStoreRentalVisit);
+        socket.off('cash_voucher:issued', handleStoreRentalVisit);
         socket.off('order:refunded', handleStoreRefunded);
         socket.off('order:cancelled', handleStoreOrderCancelled);
         socket.off('DEVICES_ALLOCATED', handleDevicesAllocated);
@@ -919,7 +954,7 @@ export const NotificationBellPopover: React.FC = () => {
         const refundContactNotice = status === 'REJECTED' &&
           !['COD', 'CASH_ON_DELIVERY'].includes(String(payload.order?.paymentMethod || '').toUpperCase()) &&
           ['PAID', 'REFUND_PENDING'].includes(String(payload.order?.paymentStatus || '').toUpperCase())
-          ? 'Chúng tôi sẽ liên hệ để hoàn tiền. Vui lòng chú ý điện thoại trong thời gian tới, trong giờ hành chính, để được liên hệ hỗ trợ hoàn tiền.'
+          ? 'Đơn hàng đã thanh toán chuyển khoản bị từ chối. Tiền hoàn sẽ được cửa hàng chi trả qua PayOS về tài khoản ngân hàng đã xác minh của bạn.'
           : '';
         const rejectionMessage = refundContactNotice
           ? [payload.reason || payload.cancellationReason, refundContactNotice].filter(Boolean).join('\n')
@@ -1177,6 +1212,10 @@ export const NotificationBellPopover: React.FC = () => {
     }
 
     if (isStore) {
+      if (notif.type === 'RENTAL_BUTTON_ORDER') {
+        navigate('/store/button-orders');
+        return;
+      }
       if (notif.type === 'ORDER_REFUND_REQUIRED' || (['ORDER_REFUNDED', 'ORDER_CANCELLED'].includes(notif.type) && /hoàn tiền|đối soát/i.test(`${notif.title} ${notif.itemsSummary || ''}`))) {
         navigate('/store/refunds');
         return;

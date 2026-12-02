@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CheckCircle2, ChevronDown, CreditCard, ExternalLink, Info, Landmark, Loader2, Plus, RefreshCw, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import { getSocket } from '../../services/socket';
 import { financeError } from '../../services/store-finance-flow';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { bankDate, bankMoney, bankSessionExpired, createBankingFlow, customerBankCheckout, customerBankNeedsPolling, customerBankPayload, customerBankResumeAccount, type BankOption, type BankingPage, type CustomerBankAccount, type CustomerBankHistory, type CustomerBankSession, type CustomerBankStatus } from '../../services/banking-flow';
@@ -167,10 +168,17 @@ export const CustomerBankingWorkspace: React.FC = () => {
       await loadAccounts();
       if (alive.current) refresh(true);
     };
+    const onBankUpdated = async () => {
+      await loadAccounts();
+      await loadHistory();
+      if (alive.current) refresh(true);
+    };
+    const socket = getSocket();
     const timer = window.setInterval(refresh, 5000);
+    socket.on('BANK_VERIFICATION_UPDATED', onBankUpdated);
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('focus', onReturn);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
+    return () => { window.clearInterval(timer); socket.off('BANK_VERIFICATION_UPDATED', onBankUpdated); document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('focus', onReturn); };
   }, [selected, status, statusError, action, loadStatus]);
   useEffect(() => {
     const search = typeof window !== 'undefined' && window.location ? window.location.search || '' : '';

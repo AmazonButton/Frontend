@@ -25,6 +25,7 @@ const ResetPasswordPage = React.lazy(() => import('./pages/auth/ResetPasswordPag
 const VerifyEmailPage = React.lazy(() => import('./pages/auth/VerifyEmailPage').then((module) => ({ default: module.VerifyEmailPage })));
 const ForbiddenPage = React.lazy(() => import('./pages/auth/ForbiddenPage').then((module) => ({ default: module.ForbiddenPage })));
 const StoreDashboard = React.lazy(() => import('./pages/store/StoreDashboard').then((module) => ({ default: module.StoreDashboard })));
+const StoreButtonOrdersPage = React.lazy(() => import('./pages/store/StoreButtonOrdersPage').then((module) => ({ default: module.StoreButtonOrdersPage })));
 const StoreDevicesPage = React.lazy(() => import('./pages/store/StoreDevicesPage').then((module) => ({ default: module.StoreDevicesPage })));
 const StoreDeviceTemplatesPage = React.lazy(() => import('./pages/store/StoreDeviceTemplatesPage').then((module) => ({ default: module.StoreDeviceTemplatesPage })));
 const StoreProductsPage = React.lazy(() => import('./pages/store/StoreProductsPage').then((module) => ({ default: module.StoreProductsPage })));
@@ -193,6 +194,7 @@ export const App: React.FC = () => {
             <Route path="/store" element={<Navigate to="/store/dashboard" replace />} />
             <Route path="/store/dashboard" element={<StoreDashboard />} />
             <Route path="/store/devices" element={<StoreDevicesPage />} />
+            <Route path="/store/button-orders" element={<StoreButtonOrdersPage />} />
             <Route path="/store/rentals" element={<Navigate to="/store/service-plans" replace />} />
             <Route path="/store/service-plans" element={<StoreServicePlansPage />} />
             <Route path="/store/device-templates" element={<StoreDeviceTemplatesPage />} />

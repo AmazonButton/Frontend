@@ -1,4 +1,5 @@
 import { isVietnamPhone } from '../../utils/input-validation';
+import { readDeliveryLocation, type DeliveryLocation } from '../../services/delivery-location';
 // @refresh reset
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -30,6 +31,7 @@ import {
   Banknote,
   Zap,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { QRCodeSVG } from 'qrcode.react';
@@ -53,6 +55,26 @@ export const CustomerRentalsPage: React.FC = () => {
   // Data states
   const [packages, setPackages] = useState<RentalPackageItem[]>([]);
   const [myRentals, setMyRentals] = useState<CustomerRentalContract[]>([]);
+  const hiddenRentalsKey = `customer-hidden-cancelled-rentals:${user?.id || 'guest'}`;
+  const [hiddenRentalsRevision, setHiddenRentalsRevision] = useState(0);
+  const hiddenRentalIds = useMemo<string[]>(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(hiddenRentalsKey) || '[]');
+      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+    } catch { return []; }
+  }, [hiddenRentalsKey, hiddenRentalsRevision]);
+  const visibleRentals = myRentals.filter(contract => !(
+    String(contract.status || '').toUpperCase() === 'CANCELLED' &&
+    hiddenRentalIds.includes(String(contract.rentalId || contract.id))
+  ));
+  const hideCancelledRental = (contract: CustomerRentalContract) => {
+    if (String(contract.status || '').toUpperCase() !== 'CANCELLED') return;
+    if (!window.confirm('Ẩn hợp đồng đã hủy khỏi danh sách trên trình duyệt này? Dữ liệu thanh toán và hoàn tiền vẫn được giữ lại.')) return;
+    try {
+      localStorage.setItem(hiddenRentalsKey, JSON.stringify([...new Set([...hiddenRentalIds, String(contract.rentalId || contract.id)])]));
+      setHiddenRentalsRevision(value => value + 1);
+    } catch { toast.error('Không thể lưu thay đổi trên trình duyệt này.'); }
+  };
   const [isLoading, setIsLoading] = useState(true);
   const [isRentalsLoading, setIsRentalsLoading] = useState(true);
   const [packagesError, setPackagesError] = useState('');
@@ -63,24 +85,33 @@ export const CustomerRentalsPage: React.FC = () => {
   // Modal checkout state
   const [selectedPackage, setSelectedPackage] = useState<RentalPackageItem | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [monthsRented, setMonthsRented] = useState<number>(3);
+  const [monthsRented, setMonthsRented] = useState<number>(1);
   const [deliveryAddress, setDeliveryAddress] = useState((user as any)?.address || '');
   const [recipientName, setRecipientName] = useState(user?.fullName || '');
   const [recipientPhone, setRecipientPhone] = useState(user?.phone || '');
   const [note, setNote] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'CASH_STORE'>('CASH_STORE');
+  const [paymentMethod, setPaymentMethod] = useState<'PAYOS' | 'CASH_STORE'>('PAYOS');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Payment confirmation modal for pending contracts
   const [payingContract, setPayingContract] = useState<CustomerRentalContract | null>(null);
+  const [payosSession, setPayosSession] = useState<{ qrCode?: string; checkoutUrl?: string; amount?: number } | null>(null);
+  const [payosLoading, setPayosLoading] = useState(false);
+  const [payosError, setPayosError] = useState('');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   // 8.1 Cash Voucher & Store selection states
   const [storesList, setStoresList] = useState<any[]>([]);
   const [collectingStoreId, setCollectingStoreId] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState('');
+  const [rentalLocation, setRentalLocation] = useState<DeliveryLocation | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
   const [cashVoucherTarget, setCashVoucherTarget] = useState<CustomerRentalContract | null>(null);
   const [cashVoucherData, setCashVoucherData] = useState<any | null>(null);
   const [issuingVoucher, setIssuingVoucher] = useState(false);
+  const [cashVoucherError, setCashVoucherError] = useState('');
+  useEffect(() => { setCashVoucherError(''); }, [cashVoucherTarget?.rentalId, cashVoucherTarget?.id]);
 
   // 8.4 Rental Detail & Extension states
   const [detailContract, setDetailContract] = useState<any | null>(null);
@@ -131,6 +162,21 @@ export const CustomerRentalsPage: React.FC = () => {
         setCollectingStoreId(String(active[0].storeId || active[0].id));
       }
     }).catch(() => {});
+
+    if (user?.role === 'CUSTOMER') {
+      api.get('/customer-addresses').then((res) => {
+        const list = res.data?.data ?? res.data ?? [];
+        if (Array.isArray(list) && list.length > 0) {
+          setSavedAddresses(list);
+          const def = list.find((a: any) => a.isDefault || a.is_default) || list[0];
+          if (def) {
+            setSelectedSavedAddressId(String(def.id || def.addressId || def.customerAddressId || ''));
+            const pt = readDeliveryLocation(def.latitude ?? def.lat, def.longitude ?? def.lng);
+            if (pt) setRentalLocation(pt);
+          }
+        }
+      }).catch(() => {});
+    }
 
     const unsub = subscribeRentalChannelEvents({
       onRentalPackageCreated: (_data) => {
@@ -196,30 +242,86 @@ export const CustomerRentalsPage: React.FC = () => {
     } catch (_) {}
   };
 
+  const applySavedAddress = (addr: any) => {
+    if (!addr) return;
+    const text = addr.addressDetail || addr.fullAddress || [addr.streetAddress || addr.addressLine, addr.ward, addr.district, addr.city].filter(Boolean).join(', ') || addr.address_detail || '';
+    if (text) setDeliveryAddress(text);
+    setRecipientName(addr.recipientName || addr.recipient_name || user?.fullName || '');
+    setRecipientPhone(addr.phone || addr.recipientPhone || user?.phone || '');
+    const pt = readDeliveryLocation(addr.latitude ?? addr.lat, addr.longitude ?? addr.lng);
+    if (pt) setRentalLocation(pt);
+  };
+
   // Open checkout modal
   const handleOpenCheckout = (pkg: RentalPackageItem) => {
     setSelectedPackage(pkg);
-    setMonthsRented(3);
-    setDeliveryAddress((user as any)?.address || '');
-    setRecipientName(user?.fullName || '');
-    setRecipientPhone(user?.phone || '');
+    setMonthsRented(1);
+    const chosen = savedAddresses.find((a: any) => String(a.id || a.addressId || a.customerAddressId) === selectedSavedAddressId)
+      || savedAddresses.find((a: any) => a.isDefault || a.is_default)
+      || savedAddresses[0];
+    if (chosen) {
+      applySavedAddress(chosen);
+    } else {
+      setDeliveryAddress((user as any)?.address || '');
+      setRecipientName(user?.fullName || '');
+      setRecipientPhone(user?.phone || '');
+    }
     setNote('');
     setIsCheckoutOpen(true);
   };
+
+  const handleDetectGps = () => {
+    if (!navigator.geolocation) {
+      toast.error('Trình duyệt không hỗ trợ định vị GPS.');
+      return;
+    }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setRentalLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGpsLoading(false);
+        toast.success('Đã cập nhật vị trí GPS để xếp cửa hàng gần bạn nhất.');
+      },
+      () => {
+        setGpsLoading(false);
+        toast.error('Không lấy được vị trí GPS. Vui lòng cấp quyền vị trí hoặc chọn địa chỉ đã lưu.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const sortedStoresWithDistance = useMemo(() => {
+    const haversineKm = (a: DeliveryLocation, b: DeliveryLocation) => {
+      const toRad = (deg: number) => (deg * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    };
+    const mapped = storesList.map((st: any) => {
+      const coords = readDeliveryLocation(st.latitude ?? st.lat, st.longitude ?? st.lng);
+      const distanceKm = rentalLocation && coords ? haversineKm(rentalLocation, coords) : null;
+      return {
+        ...st,
+        distanceKm,
+      };
+    });
+    return mapped.sort((a, b) => {
+      if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
+      if (a.distanceKm != null) return -1;
+      if (b.distanceKm != null) return 1;
+      return 0;
+    });
+  }, [storesList, rentalLocation]);
 
   // Calculate pricing breakdown
   const pricingDetails = useMemo(() => {
     if (!selectedPackage) return { monthly: 0, deposit: 0, baseRent: 0, totalRent: 0, discount: 0, finalTotal: 0 };
     const monthly = Number(selectedPackage.monthlyPrice || selectedPackage.monthlyFee || 0);
-    const deposit = Number(selectedPackage.depositFee || 0);
-
-    let discountPercent = 0;
-    if (monthsRented >= 12) discountPercent = 0.15;
-    else if (monthsRented >= 6) discountPercent = 0.1;
-
-    const baseRent = monthly * monthsRented;
-    const discount = Math.round(baseRent * discountPercent);
-    const totalRent = baseRent - discount;
+    const deposit = Number(selectedPackage.depositFee ?? 200000);
+    const baseRent = monthly;
+    const discount = 0;
+    const totalRent = baseRent;
     const finalTotal = totalRent + deposit;
 
     return {
@@ -230,11 +332,62 @@ export const CustomerRentalsPage: React.FC = () => {
       totalRent,
       finalTotal,
     };
-  }, [selectedPackage, monthsRented]);
+  }, [selectedPackage]);
+
+  const openPayosForContract = useCallback(async (contract: CustomerRentalContract) => {
+    const rentalId = contract.rentalId || contract.id;
+    setPayosSession(null);
+    setPayosError('');
+    setPayingContract(contract);
+    if (!rentalId) return;
+    setPayosLoading(true);
+    try {
+      const payRes = await api.post(`/rentals/${encodeURIComponent(String(rentalId))}/payment-requests`, {
+        paymentMethod: 'PAYOS',
+      });
+      const payData = payRes.data?.data || payRes.data || {};
+      const qrCode = payData.qrCode || payData.qr_code || payData.payment?.qrCode;
+      const checkoutUrl = payData.checkoutUrl || payData.paymentUrl || payData.checkout_url || payData.payment?.checkoutUrl;
+      setPayosSession({
+        qrCode,
+        checkoutUrl,
+        amount: payData.amount ?? payData.payment?.amount ?? contract.totalRentAmount ?? pricingDetails.finalTotal,
+      });
+      if (!qrCode && !checkoutUrl) {
+        setPayosError(payRes.data?.message || 'Backend chưa trả về mã QR hoặc liên kết thanh toán PayOS cho hợp đồng thuê.');
+      }
+    } catch (payErr: any) {
+      setPayosSession(null);
+      setPayosError(payErr?.response?.data?.message || payErr?.message || 'Không thể khởi tạo thanh toán PayOS cho hợp đồng thuê.');
+    } finally {
+      setPayosLoading(false);
+    }
+  }, [pricingDetails.finalTotal]);
+
+  // Poll contract payment status while PayOS QR modal is open
+  useEffect(() => {
+    if (!payingContract) return;
+    const rid = String(payingContract.rentalId || payingContract.id || '');
+    if (!rid) return;
+    const check = async () => {
+      try {
+        const list = await rentalsService.getMyRentals();
+        const found = list.find(item => String(item.rentalId || item.id) === rid);
+        if (found && ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(found.status || '').toUpperCase())) {
+          setPayingContract(found);
+          void fetchData();
+          toast.success('Thanh toán thành công! Đã ghi nhận cọc nút.');
+        }
+      } catch {}
+    };
+    const timer = window.setInterval(check, 5000);
+    return () => window.clearInterval(timer);
+  }, [payingContract, fetchData]);
 
   // Submit rental contract
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!selectedPackage) return;
 
     if (!recipientName.trim()) {
@@ -280,20 +433,23 @@ export const CustomerRentalsPage: React.FC = () => {
         });
       } catch (_) {}
 
-      toast.success('Đăng ký thuê nút thành công! Hợp đồng đã được tạo.');
+      toast.success(paymentMethod === 'CASH_STORE'
+        ? 'Đã tạo hợp đồng thuê nút. Vui lòng đến cửa hàng để thanh toán tiền mặt và được hỗ trợ nhận nút.'
+        : 'Đăng ký thuê nút thành công! Hợp đồng đã được tạo.');
       setIsCheckoutOpen(false);
 
-      // If created contract returned and user chose CASH_STORE, open Cash Voucher modal
-      const createdContract = res?.data;
-      await fetchData();
+      // Only online payment opens a payment dialog after contract creation.
+      const rawCreated = res?.data?.rental ?? res?.data ?? (res as any)?.rental ?? res;
+      const createdContract = rawCreated && (rawCreated.rentalId || rawCreated.id || rawCreated.rentalCode) ? rawCreated : null;
+      void fetchData();
       setActiveTab('MY_RENTALS');
 
-      if (createdContract && paymentMethod === 'CASH_STORE') {
-        setCashVoucherTarget(createdContract);
-        setCashVoucherData(null);
+      if (createdContract && paymentMethod === 'PAYOS') {
+        void openPayosForContract(createdContract);
       }
     } catch (err: any) {
       toast.error(err.response?.data?.message || err.message || 'Không thể tạo hợp đồng thuê nút.');
+      void fetchData();
     } finally {
       setIsSubmitting(false);
     }
@@ -379,6 +535,8 @@ export const CustomerRentalsPage: React.FC = () => {
   // 8.1 Issue Cash Voucher QR at chosen Store
   const handleIssueCashVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (issuingVoucher) return;
+    setCashVoucherError('');
     if (!cashVoucherTarget || !collectingStoreId) {
       toast.error('Vui lòng chọn cửa hàng bạn muốn đến nộp tiền mặt.');
       return;
@@ -390,21 +548,27 @@ export const CustomerRentalsPage: React.FC = () => {
       if (!chargeId) {
         const payReq = await api.post(`/rentals/${encodeURIComponent(rentalId)}/payment-requests`, {}, {
           headers: { 'Idempotency-Key': typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `pr-${Date.now()}` },
-        }).catch(() => null);
-        chargeId = payReq?.data?.data?.chargeId || payReq?.data?.chargeId;
+        });
+        const payment = payReq?.data?.data || payReq?.data;
+        chargeId = payment?.chargeId || payment?.paymentTransactionId;
       }
       if (!chargeId) {
         const detail = await rentalsService.getRentalDetail(rentalId).catch(() => null);
         chargeId = detail?.chargeId || detail?.initialChargeId || detail?.payments?.[0]?.chargeId;
       }
+      if (!/^[1-9]\d*$/.test(String(chargeId || ''))) {
+        throw new Error('Chưa xác định được mã khoản thu của hợp đồng. Vui lòng tải lại hợp đồng hoặc liên hệ hỗ trợ.');
+      }
       const res = await rentalsService.issueCashVoucher(rentalId, {
-        chargeId: String(chargeId || rentalId),
+        chargeId: String(chargeId),
         collectingStoreId: String(collectingStoreId),
       });
       setCashVoucherData(res);
-      toast.success('Đã tạo phiếu nộp tiền mặt (QR Cash Voucher)!');
+      toast.success('Đã ghi nhận lựa chọn thanh toán tiền mặt tại cửa hàng. Vui lòng đến cửa hàng để nộp tiền.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể tạo phiếu nộp tiền mặt tại cửa hàng.');
+      const message = err?.response?.data?.message || err?.message || 'Không thể xác nhận thanh toán tại cửa hàng. Vui lòng thử lại.';
+      setCashVoucherError(Array.isArray(message) ? message.join('. ') : String(message));
+      toast.error(Array.isArray(message) ? message.join('. ') : String(message));
     } finally {
       setIssuingVoucher(false);
     }
@@ -571,11 +735,11 @@ export const CustomerRentalsPage: React.FC = () => {
             >
               <Clock3 className="w-4 h-4" />
               <span>Hợp Đồng Của Tôi</span>
-              {myRentals.length > 0 && (
+              {visibleRentals.length > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
                   activeTab === 'MY_RENTALS' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                 }`}>
-                  {myRentals.length}
+                  {visibleRentals.length}
                 </span>
               )}
             </button>
@@ -777,6 +941,10 @@ export const CustomerRentalsPage: React.FC = () => {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-4"
           >
+            {hiddenRentalIds.length > 0 && <div className="mb-3 flex justify-end"><button type="button" className="text-xs font-semibold text-[#0E6BA8] underline" onClick={() => {
+              try { localStorage.removeItem(hiddenRentalsKey); setHiddenRentalsRevision(value => value + 1); }
+              catch { toast.error('Không thể khôi phục danh sách trên trình duyệt này.'); }
+            }}>Hiện lại hợp đồng đã ẩn</button></div>}
             {isRentalsLoading ? (
               <div className="p-12 text-center text-slate-500 dark:text-zinc-400 space-y-2">
                 <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#0E6BA8]" />
@@ -789,7 +957,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500 dark:text-zinc-400">{rentalsError}</p>
                 <button type="button" onClick={handleRefresh} disabled={isRefreshing} className="mt-4 rounded-xl bg-[#0E6BA8] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thử lại</button>
               </div>
-            ) : myRentals.length === 0 ? (
+            ) : visibleRentals.length === 0 ? (
               <div className="p-12 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 space-y-4">
                 <div className="w-16 h-16 rounded-3xl bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 flex items-center justify-center mx-auto">
                   <Cpu className="w-8 h-8" />
@@ -813,7 +981,7 @@ export const CustomerRentalsPage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {myRentals.map((contract) => {
+                {visibleRentals.map((contract) => {
                   const statusUpper = String(contract.status || '').toUpperCase();
                   const isPending = statusUpper === 'PENDING_PAYMENT';
                   const isPendingHandover = statusUpper === 'PENDING_HANDOVER';
@@ -821,7 +989,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   const isPaid = statusUpper === 'PAID';
                   const isCancelled = statusUpper === 'CANCELLED';
                   const isExpired = statusUpper === 'EXPIRED';
-                  const canCancelBeforeHandover = isPending || isPendingHandover;
+                  const canCancelBeforeHandover = isPending;
                   const hasCustodyButtons =
                     isActive &&
                     Array.isArray(contract.buttons) &&
@@ -835,10 +1003,8 @@ export const CustomerRentalsPage: React.FC = () => {
                     ? 'ĐANG HOẠT ĐỘNG'
                     : isPending
                     ? 'CHỜ THANH TOÁN'
-                    : isPendingHandover
-                    ? 'Chờ bàn giao thiết bị'
-                    : isPaid
-                    ? 'ĐÃ THANH TOÁN'
+                    : isPendingHandover || isPaid
+                    ? 'ĐÃ CỌC NÚT · CHỜ BÀN GIAO'
                     : isCancelled
                     ? 'Đã hủy'
                     : isExpired
@@ -978,6 +1144,18 @@ export const CustomerRentalsPage: React.FC = () => {
                           <Layers className="w-3.5 h-3.5" />
                           <span>Chi tiết nút & hạn</span>
                         </button>
+                        {statusUpper === 'CANCELLED' && <button type="button" onClick={() => hideCancelledRental(contract)} title="Ẩn hợp đồng đã hủy" aria-label={`Ẩn hợp đồng đã hủy ${contract.rentalCode || contract.rentalId || contract.id}`} className="ml-auto flex items-center justify-center rounded-xl border border-rose-200 px-3 py-2 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"><Trash2 className="h-4 w-4" /></button>}
+
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => void openPayosForContract(contract)}
+                            className="py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>Thanh toán lại (PayOS / QR)</span>
+                          </button>
+                        )}
 
                         {canCancelBeforeHandover && (
                           <button
@@ -989,7 +1167,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             className="flex-1 min-w-[160px] py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
-                            <span>Hủy hợp đồng & hoàn cọc</span>
+                            <span>Hủy đăng ký</span>
                           </button>
                         )}
 
@@ -1043,7 +1221,7 @@ export const CustomerRentalsPage: React.FC = () => {
               initial={{ opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              className="relative z-10 flex w-full max-w-2xl max-h-[calc(100dvh-1rem)] flex-col overflow-hidden bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-4 sm:p-6"
+              className="relative z-10 flex w-full max-w-6xl max-h-[calc(100dvh-1rem)] flex-col overflow-hidden bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-4 sm:p-5"
             >
               {/* Header */}
               <div className="flex shrink-0 items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
@@ -1071,46 +1249,47 @@ export const CustomerRentalsPage: React.FC = () => {
 
               {/* Form */}
               <form onSubmit={handleSubmitOrder} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain py-4 pr-1">
-                {/* 1. Chọn thời hạn thuê */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-800 dark:text-zinc-200 mb-1.5 flex items-center justify-between">
-                    <span>Thời hạn hợp đồng thuê</span>
-                    <span className="text-[10px] text-[#0E6BA8] font-bold">
-                      {monthsRented >= 12 ? 'Giảm 15%' : monthsRented >= 6 ? 'Giảm 10%' : 'Chuẩn'}
-                    </span>
-                  </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[
-                      { m: 1, label: '1 tháng', desc: 'Linh hoạt' },
-                      { m: 3, label: '3 tháng', desc: 'Phổ biến' },
-                      { m: 6, label: '6 tháng', desc: '-10% phí' },
-                      { m: 12, label: '12 tháng', desc: '-15% phí' },
-                    ].map((item) => (
-                      <button
-                        key={item.m}
-                        type="button"
-                        onClick={() => setMonthsRented(item.m)}
-                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                          monthsRented === item.m
-                            ? 'border-[#0E6BA8] bg-[#0E6BA8]/10 text-[#0E6BA8] dark:border-[#38a5da] dark:text-[#38a5da] font-bold'
-                            : 'border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 hover:border-slate-300'
-                        }`}
-                      >
-                        <span className="block text-xs">{item.label}</span>
-                        <span className="block text-[10px] text-slate-400 dark:text-zinc-500 font-medium">
-                          {item.desc}
-                        </span>
-                      </button>
-                    ))}
+                <div className="grid min-h-0 flex-1 items-start gap-4 overflow-y-auto overscroll-contain py-3 pr-1 lg:grid-cols-2 lg:gap-x-6">
+                {/* 1. Thông tin nhận hàng */}
+                <div className="min-w-0 space-y-3 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-mono">
+                      ĐỊA CHỈ ĐẶT NÚT BẤM:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleDetectGps}
+                      disabled={gpsLoading}
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-[#0E6BA8] hover:bg-sky-100 disabled:opacity-50 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300 cursor-pointer"
+                    >
+                      <MapPin className="w-3 h-3" />
+                      <span>{gpsLoading ? 'Đang lấy GPS…' : rentalLocation ? 'Cập nhật GPS' : 'Lấy vị trí GPS'}</span>
+                    </button>
                   </div>
-                </div>
 
-                {/* 2. Thông tin nhận hàng */}
-                <div className="space-y-3 pt-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-mono">
-                    ĐỊA CHỈ GIAO NÚT BẤM VÀ LẮP ĐẶT:
-                  </p>
+                  {savedAddresses.length > 0 && (
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                        Chọn nhanh địa chỉ đã lưu
+                      </label>
+                      <select
+                        value={selectedSavedAddressId}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          setSelectedSavedAddressId(id);
+                          const found = savedAddresses.find((a: any) => String(a.id || a.addressId || a.customerAddressId) === id);
+                          if (found) applySavedAddress(found);
+                        }}
+                        className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white outline-none focus:border-[#0E6BA8]"
+                      >
+                        {savedAddresses.map((addr: any) => {
+                          const id = String(addr.id || addr.addressId || addr.customerAddressId || '');
+                          const label = addr.label || addr.title || addr.addressDetail || addr.fullAddress || [addr.streetAddress || addr.addressLine, addr.ward, addr.district].filter(Boolean).join(', ');
+                          return <option key={id} value={id}>{label}{(addr.isDefault || addr.is_default) ? ' (Mặc định)' : ''}</option>;
+                        })}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -1170,11 +1349,28 @@ export const CustomerRentalsPage: React.FC = () => {
                 </div>
 
                 {/* 3. Phương thức thanh toán */}
+                <div className="min-w-0 space-y-4 lg:border-l lg:border-slate-100 lg:pl-6 dark:lg:border-zinc-800">
                 <div className="space-y-2 pt-1">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-mono">
                     HÌNH THỨC THANH TOÁN:
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('PAYOS')}
+                      className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+                        paymentMethod === 'PAYOS'
+                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/10 text-slate-900 dark:text-white font-semibold'
+                          : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      <QrCode className="w-4 h-4 text-[#0E6BA8] shrink-0 mt-0.5" />
+                      <div>
+                        <span className="block text-xs font-bold">Thanh toán trước (PayOS / QR)</span>
+                        <span className="block text-[10px] text-slate-400">Thanh toán trên web, chọn cửa hàng rồi đến nhận nút</span>
+                      </div>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('CASH_STORE')}
@@ -1184,37 +1380,63 @@ export const CustomerRentalsPage: React.FC = () => {
                           : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
                       }`}
                     >
-                      <QrCode className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="block text-xs font-bold">Tiền mặt tại quầy</span>
-                        <span className="block text-[10px] text-slate-400">Xuất phiếu nộp tại cửa hàng</span>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('COD')}
-                      className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
-                        paymentMethod === 'COD'
-                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/10 text-slate-900 dark:text-white font-semibold'
-                          : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
-                      }`}
-                    >
                       <Banknote className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <div>
-                        <span className="block text-xs font-bold">Thanh toán khi nhận</span>
-                        <span className="block text-[10px] text-slate-400">Tiền mặt (COD) khi giao nút</span>
+                        <span className="block text-xs font-bold">Đến cửa hàng đăng ký &amp; thanh toán</span>
+                        <span className="block text-[10px] text-slate-400">Trả tiền tại quầy, cửa hàng thu tiền &amp; gán nút</span>
                       </div>
                     </button>
                   </div>
+                  {sortedStoresWithDistance.length > 0 && (
+                    <div className="pt-1 space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                        {paymentMethod === 'PAYOS' ? 'Chọn cửa hàng đến nhận nút *' : 'Chọn cửa hàng đến đăng ký & thanh toán *'}
+                      </label>
+                      <select
+                        value={collectingStoreId}
+                        onChange={(e) => setCollectingStoreId(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 outline-none focus:border-[#0E6BA8]"
+                      >
+                        {sortedStoresWithDistance.map((st: any, idx: number) => {
+                          const sid = String(st.storeId || st.id);
+                          const distText = st.distanceKm != null
+                            ? ` — Cách ${st.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km${idx === 0 ? ' (Gần nhất)' : ''}`
+                            : '';
+                          return (
+                            <option key={sid} value={sid}>
+                              {(st.name || st.storeName || `Cửa hàng #${sid}`) + distText}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {(() => {
+                        const chosenStore = sortedStoresWithDistance.find((st: any) => String(st.storeId || st.id) === String(collectingStoreId));
+                        if (!chosenStore) return null;
+                        return (
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                            {chosenStore.distanceKm != null ? (
+                              <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium ${chosenStore.distanceKm <= 5 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300'}`}>
+                                <MapPin className="w-3 h-3" />
+                                Cách vị trí của bạn {chosenStore.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-slate-400">
+                                <MapPin className="w-3 h-3" />
+                                Bấm “Lấy vị trí GPS” ở trên để xem khoảng cách gần / xa
+                              </span>
+                            )}
+                            {chosenStore.address && <span className="break-words">· {chosenStore.address}</span>}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
                 </div>
 
                 {/* 4. Tóm tắt chi phí thanh toán */}
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700/80 space-y-2 text-xs">
                   <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>
-                      Tiền thuê ({pricingDetails.monthly.toLocaleString('vi-VN')} ₫ x {monthsRented} tháng):
-                    </span>
+                    <span>Tiền gói thuê (30 ngày):</span>
                     <span>{pricingDetails.baseRent.toLocaleString('vi-VN')} ₫</span>
                   </div>
                   {pricingDetails.discount > 0 && (
@@ -1236,10 +1458,11 @@ export const CustomerRentalsPage: React.FC = () => {
                 </div>
 
                 {/* Submit button */}
+                </div>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="sticky bottom-0 z-10 mt-2 w-full shrink-0 py-3.5 px-6 rounded-2xl border-t border-slate-100 bg-[#0E6BA8] hover:bg-[#0c598c] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                  className="w-full shrink-0 py-3 px-6 rounded-2xl border-t border-slate-100 bg-[#0E6BA8] hover:bg-[#0c598c] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] lg:col-span-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -1297,16 +1520,41 @@ export const CustomerRentalsPage: React.FC = () => {
 
               {/* Rental payment availability */}
               <div className="p-4 rounded-2xl bg-gradient-to-b from-slate-50 to-slate-100 dark:from-zinc-800 dark:to-zinc-850 border border-slate-200 dark:border-zinc-700 space-y-3">
-                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/25 dark:text-amber-200">Thanh toán trực tuyến cho hợp đồng thuê chưa sẵn sàng. Vui lòng liên hệ hỗ trợ để nhận hướng dẫn; trạng thái chỉ thay đổi khi hệ thống xác nhận.</p>
+                {payosLoading ? (
+                  <div className="flex flex-col items-center justify-center py-6 gap-2 text-xs text-slate-500">
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#0E6BA8]" />
+                    <span>Đang tạo mã QR PayOS…</span>
+                  </div>
+                ) : payosSession?.qrCode ? (
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 dark:border-zinc-700">
+                    <QRCodeSVG value={payosSession.qrCode} size={200} />
+                    <p className="mt-2 text-xs text-slate-500">Quét mã QR bằng ứng dụng ngân hàng để thanh toán PayOS</p>
+                  </div>
+                ) : payosSession?.checkoutUrl ? (
+                  <p className="text-xs text-slate-600 dark:text-zinc-300">Nhấn nút bên dưới để mở cổng thanh toán PayOS.</p>
+                ) : (
+                  <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/25 dark:text-amber-200">{payosError || 'Thanh toán trực tuyến cho hợp đồng thuê chưa sẵn sàng. Vui lòng liên hệ hỗ trợ để nhận hướng dẫn; trạng thái chỉ thay đổi khi hệ thống xác nhận.'}</p>
+                )}
                 <div>
                   <p className="text-xs text-slate-500 dark:text-zinc-400">Số tiền thanh toán:</p>
                   <p className="text-xl font-bold text-[#0E6BA8] dark:text-[#38a5da]">
-                    {Number(payingContract.totalRentAmount || 0).toLocaleString('vi-VN')} ₫
+                    {Number(payosSession?.amount ?? payingContract.totalRentAmount ?? 0).toLocaleString('vi-VN')} ₫
                   </p>
                   <p className="text-[11px] font-mono text-slate-500 mt-1">
                     Nội dung: <strong>{payingContract.rentalCode}</strong>
                   </p>
                 </div>
+                {payosSession?.checkoutUrl && (
+                  <a
+                    href={payosSession.checkoutUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0E6BA8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0c598c]"
+                  >
+                    <span>Mở trang thanh toán PayOS</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -1340,7 +1588,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   className="w-full py-2.5 px-4 rounded-2xl border border-[#0E6BA8]/30 bg-sky-50 hover:bg-sky-100 text-[#0E6BA8] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <QrCode className="w-4 h-4" />
-                  <span>Đổi sang Nộp tiền mặt tại Cửa hàng (QR Cash Voucher)</span>
+                  <span>Thanh toán tiền mặt tại cửa hàng</span>
                 </button>
 
                 <button
@@ -1443,8 +1691,8 @@ export const CustomerRentalsPage: React.FC = () => {
           <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-emerald-600" />
-                <span>Phiếu nộp tiền mặt (Cash Voucher)</span>
+                <Banknote className="w-4 h-4 text-emerald-600" />
+                <span>Thanh toán tiền mặt tại cửa hàng</span>
               </h3>
               <button type="button" onClick={() => setCashVoucherTarget(null)} className="w-7 h-7 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
                 <X className="w-4 h-4" />
@@ -1454,10 +1702,10 @@ export const CustomerRentalsPage: React.FC = () => {
             {!cashVoucherData ? (
               <form onSubmit={handleIssueCashVoucher} className="space-y-4 text-xs">
                 <p className="text-slate-600 dark:text-zinc-300 leading-relaxed">
-                  Chọn cửa hàng bạn muốn đến nộp tiền mặt cho hợp đồng <strong>#{cashVoucherTarget.rentalCode}</strong>. Hệ thống sẽ tạo mã QR 1 lần để thu ngân cửa hàng quét và kích hoạt hợp đồng.
+                  Chọn cửa hàng bạn muốn đến thanh toán tiền mặt cho hợp đồng <strong>#{cashVoucherTarget.rentalCode}</strong>. Sau khi xác nhận lựa chọn, vui lòng đến cửa hàng nộp tiền để nhân viên xác nhận thanh toán và hỗ trợ nhận nút.
                 </p>
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300">
-                  Cửa hàng thu hộ (collectingStoreId):
+                  Cửa hàng thanh toán:
                   <select
                     required
                     value={collectingStoreId}
@@ -1472,6 +1720,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     ))}
                   </select>
                 </label>
+                {cashVoucherError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{cashVoucherError}</p>}
                 <div className="flex justify-end gap-2 pt-2">
                   <button type="button" onClick={() => setCashVoucherTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold">
                     Đóng
@@ -1482,12 +1731,13 @@ export const CustomerRentalsPage: React.FC = () => {
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     {issuingVoucher && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Tạo mã QR Cash Voucher</span>
+                    <span>Xác nhận thanh toán tại cửa hàng</span>
                   </button>
                 </div>
               </form>
             ) : (
               <div className="space-y-4 text-center text-xs">
+                <p className="text-slate-600 dark:text-zinc-300">Xuất trình phiếu này cho nhân viên khi nộp tiền mặt. Đây không phải mã chuyển khoản ngân hàng; khoản thanh toán chỉ được ghi nhận khi cửa hàng xác nhận đã thu tiền.</p>
                 <div className="mx-auto inline-flex p-3 rounded-2xl bg-white border border-slate-200 shadow-xs">
                   <QRCodeSVG
                     value={JSON.stringify({
@@ -1498,13 +1748,19 @@ export const CustomerRentalsPage: React.FC = () => {
                     size={168}
                   />
                 </div>
+                <button type="button" className="rounded-xl border border-emerald-200 px-4 py-2 font-semibold text-emerald-700" onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(JSON.stringify({ rentalId: cashVoucherData.rentalId, chargeId: cashVoucherData.chargeId, voucherToken: cashVoucherData.voucherToken }));
+                    toast.success('Đã sao chép phiếu. Chỉ cung cấp cho nhân viên cửa hàng bạn đến thanh toán.');
+                  } catch { toast.error('Không thể sao chép phiếu. Vui lòng xuất trình mã trên màn hình cho nhân viên.'); }
+                }}>Sao chép phiếu cho cửa hàng</button>
                 <div className="rounded-xl bg-slate-50 dark:bg-zinc-800/70 p-3 text-left space-y-1.5">
                   <p>Số tiền cần nộp: <strong className="text-emerald-600">{Number(cashVoucherData.amount || 0).toLocaleString('vi-VN')} ₫</strong></p>
-                  <p>Mã hợp đồng: <strong>#{cashVoucherData.rentalId}</strong> · Charge: <strong>#{cashVoucherData.chargeId}</strong></p>
-                  <p>Cửa hàng thu hộ: <strong>{storesList.find((s) => String(s.storeId || s.id) === String(cashVoucherData.collectingStoreId))?.name || `Store #${cashVoucherData.collectingStoreId}`}</strong></p>
+                  <p>Mã hợp đồng: <strong>#{cashVoucherData.rentalId}</strong> · Mã khoản thu: <strong>#{cashVoucherData.chargeId}</strong></p>
+                  <p>Cửa hàng thanh toán: <strong>{storesList.find((s) => String(s.storeId || s.id) === String(cashVoucherData.collectingStoreId))?.name || `Cửa hàng #${cashVoucherData.collectingStoreId}`}</strong></p>
                   <p>Hết hạn lúc: <strong>{cashVoucherData.expiresAt ? new Date(cashVoucherData.expiresAt).toLocaleString('vi-VN') : '—'}</strong></p>
                   <div className="pt-1">
-                    <span className="text-[10px] text-slate-400 block">Mã Token (đưa thu ngân nhập nếu không quét QR):</span>
+                    <span className="text-[10px] text-slate-400 block">Mã phiếu (đưa nhân viên nhập nếu không quét được mã):</span>
                     <code className="block break-all rounded bg-white dark:bg-zinc-900 p-1.5 text-[10px] font-mono border border-slate-200 dark:border-zinc-700 mt-0.5">
                       {cashVoucherData.voucherToken}
                     </code>

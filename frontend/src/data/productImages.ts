@@ -147,8 +147,14 @@ export const getProductImage = (key: string): string => {
   return PRODUCT_IMAGES[key]?.primaryUrl || '/assets/products/product-placeholder.svg';
 };
 
-// Replace only the known unavailable image, including older query variants.
-export function displayProductImage(source: string): string {
-  return /^https?:\/\/images\.unsplash\.com\/photo-1548839140-29a749e1bc4e(?:[?#]|$)/i.test(source)
-    ? '/assets/products/product-placeholder.svg' : source;
+// Replace only the known unavailable image, including older query variants,
+// and optimize Cloudinary /image/upload/ URLs for fast thumbnail loading.
+export function displayProductImage(source: string, width = 400): string {
+  if (/^https?:\/\/images\.unsplash\.com\/photo-1548839140-29a749e1bc4e(?:[?#]|$)/i.test(source)) {
+    return '/assets/products/product-placeholder.svg';
+  }
+  if (/^https?:\/\/res\.cloudinary\.com\/.+\/image\/upload\//i.test(source) && !/\/image\/upload\/[^/]*w_\d+/i.test(source)) {
+    return source.replace(/(\/image\/upload\/)/i, `$1w_${width},f_auto,q_auto/`);
+  }
+  return source;
 }

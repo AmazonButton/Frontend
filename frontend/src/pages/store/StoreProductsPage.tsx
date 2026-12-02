@@ -1,4 +1,4 @@
-import { isWholeNumber } from '../../utils/input-validation';
+import { formatVndInput, isWholeNumber, parseVndInput } from '../../utils/input-validation';
 import { ProductDiscountPanel } from '../../components/products/ProductDiscountPanel';
 import { DiscountPrice } from '../../components/products/DiscountPrice';
 import { useProductDiscounts } from '../../hooks/useProductDiscounts';
@@ -1500,11 +1500,13 @@ export const StoreProductsPage: React.FC = () => {
                         Đơn Giá Bán (VNĐ) *
                       </label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        value={price}
-                        onChange={(e) => setPrice(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
+                        value={formatVndInput(price)}
+                        onChange={(e) => setPrice(parseVndInput(e.target.value))}
+                        placeholder="VD: 20.000"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" title="Nhập số nguyên không âm, ví dụ: 20.000"
                       />
                     </div>
                     <div>
@@ -1746,11 +1748,13 @@ export const StoreProductsPage: React.FC = () => {
                         Đơn Giá Bán (VNĐ) *
                       </label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        value={editPrice}
-                        onChange={(e) => setEditPrice(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
+                        value={formatVndInput(editPrice)}
+                        onChange={(e) => setEditPrice(parseVndInput(e.target.value))}
+                        placeholder="VD: 20.000"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" title="Nhập số nguyên không âm, ví dụ: 20.000"
                       />
                     </div>
                     <div>

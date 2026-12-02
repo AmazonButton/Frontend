@@ -96,6 +96,12 @@ export const rentalsService = {
     };
     const res = await api.post('/rentals/order', payload);
     const contract = res?.data?.data || res?.data;
+    if (res.data?.success === false || !contract || !(contract.rentalId || contract.id) || !contract.status) {
+      throw new Error('Chưa xác nhận được hợp đồng mới từ hệ thống. Vui lòng kiểm tra danh sách hợp đồng trước khi đăng ký lại.');
+    }
+    if (['CANCELLED', 'TERMINATED'].includes(String(contract.status).toUpperCase())) {
+      throw new Error('Hệ thống trả về hợp đồng đã hủy thay vì hợp đồng mới chờ thanh toán. Chưa thể xác nhận đăng ký thành công; vui lòng tải lại danh sách và liên hệ hỗ trợ.');
+    }
 
     if (contract?.rentalCode) {
       try {

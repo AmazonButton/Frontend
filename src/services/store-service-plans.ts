@@ -146,7 +146,7 @@ export function createStorePlanFlow(api: PlanTransport) {
       if (!/^[1-9]\d*$/.test(String(result?.paymentTransactionId)) || typeof result?.amount !== 'number' || result.amount < 2000 || result.currency !== 'VND' || !storePlanCheckoutUrl(result.checkoutUrl)) {
         throw new Error('Hướng dẫn thanh toán gói từ server chưa hợp lệ. Vui lòng kiểm tra yêu cầu trước khi tạo lại.');
       }
-      return { chargeId: String(result.paymentTransactionId), checkoutUrl: storePlanCheckoutUrl(result.checkoutUrl)!, amount: result.amount as number };
+      return { chargeId: String(result.paymentTransactionId), checkoutUrl: storePlanCheckoutUrl(result.checkoutUrl)!, amount: result.amount as number, qrCode: typeof result.qrCode === 'string' ? result.qrCode : undefined, orderCode: result.orderCode != null ? String(result.orderCode) : undefined };
     },
     async charge(storeId: string, chargeId: string) {
       if (!/^[1-9]\d*$/.test(chargeId)) throw new Error('Mã khoản thu không hợp lệ.');

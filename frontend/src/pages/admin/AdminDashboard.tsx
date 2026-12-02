@@ -48,6 +48,12 @@ const modalDialogVariants: Variants = {
     transition: { duration: 0.13, ease: [0.23, 1, 0.32, 1] },
   },
 };
+
+const formatVndInput = (val: string | number) => {
+  const digits = String(val ?? '').replace(/\D/g, '');
+  return digits ? Number(digits).toLocaleString('vi-VN') : '';
+};
+const parseVndInput = (val: string) => val.replace(/\D/g, '');
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { api } from '../../services/api';
 import { rentalsService, RentalPackageItem } from '../../services/rentals.service';
@@ -375,7 +381,7 @@ export const AdminDashboard: React.FC = () => {
     description: '',
     buttonQuantity: '1',
     monthlyPrice: '30000',
-    depositFee: '100000',
+    depositFee: '200000',
   });
 
   const storePlanPages = Math.max(1, Math.ceil(subscriptionPlans.length / 10));
@@ -439,7 +445,7 @@ export const AdminDashboard: React.FC = () => {
         description: '',
         buttonQuantity: '1',
         monthlyPrice: '30000',
-        depositFee: '100000',
+        depositFee: '200000',
       });
       await loadRentalPackages();
     } catch (err: any) {
@@ -2001,7 +2007,7 @@ export const AdminDashboard: React.FC = () => {
                   <div><h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Tạo gói mới</h3><p className="mt-0.5 text-xs text-zinc-500">Gói mới sẽ ở trạng thái hoạt động sau khi tạo.</p></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói</label><input required value={newPlan.planCode} onChange={(e) => setNewPlan({ ...newPlan, planCode: e.target.value.toUpperCase() })} placeholder="VD: TRIAL-30" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói</label><input required value={newPlan.planName} onChange={(e) => setNewPlan({ ...newPlan, planName: e.target.value })} placeholder="VD: Dùng thử 30 ngày" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá (₫)</label><input required min="0" type="number" value={newPlan.price} onChange={(e) => setNewPlan({ ...newPlan, price: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Thời hạn</label><input required min="1" type="number" value={newPlan.durationDays} onChange={(e) => setNewPlan({ ...newPlan, durationDays: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá (₫)</label><input required type="text" inputMode="numeric" value={formatVndInput(newPlan.price)} onChange={(e) => setNewPlan({ ...newPlan, price: parseVndInput(e.target.value) })} placeholder="VD: 50.000" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Thời hạn (ngày)</label><input required min="1" type="number" value={newPlan.durationDays} onChange={(e) => setNewPlan({ ...newPlan, durationDays: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả</label><textarea rows={2} value={newPlan.description} onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })} className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <button disabled={planSaving} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"><Plus className="h-3.5 w-3.5" /> {planSaving ? 'Đang tạo…' : 'Tạo gói đang hoạt động'}</button>
                 </form>
@@ -2273,7 +2279,7 @@ export const AdminDashboard: React.FC = () => {
                       required
                       value={newRentalPackage.packageCode}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, packageCode: e.target.value.toUpperCase() })}
-                      placeholder="VD: PKG-KIT3, PKG-BASIC"
+                      placeholder="VD: PKG-30D, PKG-BASIC"
                       className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
@@ -2283,32 +2289,24 @@ export const AdminDashboard: React.FC = () => {
                       required
                       value={newRentalPackage.packageName}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, packageName: e.target.value })}
-                      placeholder="VD: Bộ Kit 3 Nút Bấm Thông Minh"
+                      placeholder="VD: Gói thuê nút 30 ngày"
                       className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá thuê / tháng (₫) *</label>
+                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá gói thuê / 30 ngày (₫) *</label>
                     <input
                       required
-                      min="0"
-                      type="number"
-                      value={newRentalPackage.monthlyPrice}
-                      onChange={(e) => setNewRentalPackage({ ...newRentalPackage, monthlyPrice: e.target.value })}
-                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
+                      type="text"
+                      inputMode="numeric"
+                      value={formatVndInput(newRentalPackage.monthlyPrice)}
+                      onChange={(e) => setNewRentalPackage({ ...newRentalPackage, monthlyPrice: parseVndInput(e.target.value) })}
+                      placeholder="VD: 15.000"
+                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc thiết bị (₫) *</label>
-                    <input
-                      required
-                      min="0"
-                      type="number"
-                      value={newRentalPackage.depositFee}
-                      onChange={(e) => setNewRentalPackage({ ...newRentalPackage, depositFee: e.target.value })}
-                      placeholder="Mặc định: 200000 (200.000 ₫ / nút, hoàn lại khi trả nút)"
-                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
-                    />
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
+                    <span className="font-semibold">Tiền cọc nút tách riêng:</span> Mặc định <strong>200.000 ₫ / nút</strong> (hoàn lại khi khách trả nút).
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả gói thuê</label>
@@ -2316,7 +2314,7 @@ export const AdminDashboard: React.FC = () => {
                       rows={2}
                       value={newRentalPackage.description}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, description: e.target.value })}
-                      placeholder="VD: Trọn bộ 3 nút bấm thông minh dành cho căn hộ..."
+                      placeholder="VD: Gói sử dụng nút bấm thông minh chu kỳ 30 ngày..."
                       className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
@@ -2712,8 +2710,8 @@ export const AdminDashboard: React.FC = () => {
           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả<textarea rows={3} maxLength={1000} value={rentalPackageEdit.description} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, description: e.target.value })} className="mt-1 w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Số nút *<input required type="number" min="1" step="1" value={rentalPackageEdit.buttonQuantity} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, buttonQuantity: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
-            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá/tháng (₫) *<input required type="number" min="0" step="1" value={rentalPackageEdit.monthlyPrice} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, monthlyPrice: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
-            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc (₫) *<input required type="number" min="0" step="1" value={rentalPackageEdit.depositFee} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, depositFee: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá / 30 ngày (₫) *<input required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.monthlyPrice)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, monthlyPrice: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc (₫) *<input required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.depositFee)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, depositFee: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
           </div>
           <div className="flex justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800"><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200">Hủy</button><button type="submit" disabled={rentalPackageSaving} className="rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#21698e] disabled:opacity-50">{rentalPackageSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div>
         </form>
