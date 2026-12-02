@@ -247,8 +247,24 @@ export function rememberBleReceipt(storage: Storage, user: any, raw: any) {
   const current = assertDeviceScope(raw, user);
   storage.setItem(`${connectionDraftKey(user)}:receipt:${current.deviceId}`, JSON.stringify({ deviceId: current.deviceId, buttonId: current.id, storeId: current.storeId, seenAt: new Date().toISOString() }));
 }
+function readBleReceipt(storage: Storage, user: any, raw: any) {
+  try {
+    const current = assertDeviceScope(raw, user);
+    const saved = JSON.parse(storage.getItem(`${connectionDraftKey(user)}:receipt:${current.deviceId}`) || 'null');
+    if (saved?.deviceId === current.deviceId && String(saved.storeId) === String(current.storeId) && String(saved.buttonId) === String(current.id)) {
+      return saved;
+    }
+  } catch {}
+  return null;
+}
 export function hasBleReceipt(storage: Storage, user: any, raw: any) {
-  try { const current = assertDeviceScope(raw, user); const saved = JSON.parse(storage.getItem(`${connectionDraftKey(user)}:receipt:${current.deviceId}`) || 'null'); return saved?.deviceId === current.deviceId && String(saved.storeId) === String(current.storeId) && String(saved.buttonId) === String(current.id); } catch { return false; }
+  return readBleReceipt(storage, user, raw) !== null;
+}
+export function bleReceiptSeenAt(storage: Storage, user: any, raw: any): number {
+  const saved = readBleReceipt(storage, user, raw);
+  if (!saved) return 0;
+  const timestamp = Date.parse(saved.seenAt || '');
+  return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : 1;
 }
 export function readDeviceCache(storage: Storage, user: any): any[] {
   try { const rows = JSON.parse(storage.getItem(`${connectionDraftKey(user)}:devices`) || '[]'); return Array.isArray(rows) ? rows.map(raw => assertDeviceScope(raw, user)) : []; } catch { return []; }

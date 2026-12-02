@@ -2,9 +2,10 @@ import React, { Suspense, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import { createDeviceTelemetry, deviceRuntime } from '../../services/device-runtime';
+import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { api, apiSessionMarker } from '../../services/api';
-import { createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, hasBleReceipt } from '../../services/device-connection';
+import { getApiRetryUntil } from '../../services/request-backoff';
+import { createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, hasBleReceipt, bleReceiptSeenAt } from '../../services/device-connection';
 import { toast } from '../../context/ToastContext';
 import { rentalsService } from '../../services/rentals.service';
 import { useAuth } from '../../context/AuthContext';
@@ -242,6 +243,53 @@ interface FleetStats {
   unconfigured: number;
 }
 
+/** Resolve semantic battery pill and text colors from remaining percentage (<20% critical, 20-49% low, >=50% healthy). */
+function getBatteryAppearance(batteryLevel?: number | null) {
+  const level =
+    typeof batteryLevel === 'number' && Number.isFinite(batteryLevel)
+      ? Math.max(0, Math.min(100, batteryLevel))
+      : null;
+
+  if (level === null) {
+    return {
+      label: '—',
+      statusLabel: 'Chưa có dữ liệu pin',
+      pillClass:
+        'border-zinc-200 bg-zinc-50 text-zinc-400 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-500',
+      iconClass: 'text-zinc-400 dark:text-zinc-500',
+      textClass: 'text-zinc-400 dark:text-zinc-500',
+    };
+  }
+  if (level < 20) {
+    return {
+      label: `${level}%`,
+      statusLabel: 'Pin yếu (<20%)',
+      pillClass:
+        'border-rose-200 bg-rose-50 text-rose-700 font-semibold dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-300',
+      iconClass: 'text-rose-600 dark:text-rose-400',
+      textClass: 'text-rose-600 dark:text-rose-400',
+    };
+  }
+  if (level < 50) {
+    return {
+      label: `${level}%`,
+      statusLabel: 'Pin trung bình',
+      pillClass:
+        'border-amber-200 bg-amber-50 text-amber-700 font-semibold dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-300',
+      iconClass: 'text-amber-600 dark:text-amber-400',
+      textClass: 'text-amber-600 dark:text-amber-400',
+    };
+  }
+  return {
+    label: `${level}%`,
+    statusLabel: 'Pin tốt',
+    pillClass:
+      'border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300',
+    iconClass: 'text-emerald-600 dark:text-emerald-400',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+  };
+}
+
 export const StoreDevicesPage: React.FC = () => {
   const { user } = useAuth();
   return <StoreDevicesWorkspace key={`${user?.id}:${user?.storeId}`} />;
@@ -262,7 +310,20 @@ const StoreDevicesWorkspace: React.FC = () => {
   }, []);
   const [devices, setDevices] = useState<Device[]>(() => { try { return readDeviceCache(sessionStorage, user); } catch { return []; } });
   const [products, setProducts] = useState<Product[]>([]);
-  const hasSeenBleDevice = (device: Device) => { try { return hasBleReceipt(localStorage, user, device); } catch { return false; } };
+  const getBleSortScore = (device: Device): number => {
+    try {
+      const seenAt = bleReceiptSeenAt(localStorage, user, device);
+      if (seenAt > 0) return seenAt;
+    } catch {}
+    return (device as any).bleConnected ? 1 : 0;
+  };
+  const hasSeenBleDevice = (device: Device) => {
+    try {
+      return hasBleReceipt(localStorage, user, device) || Boolean((device as any).bleConnected);
+    } catch {
+      return Boolean((device as any).bleConnected);
+    }
+  };
   const [devicesReady, setDevicesReady] = useState(devices.length > 0);
   const [devicePage, setDevicePage] = useState(1);
   const [devicePageSize] = useState(20);
@@ -621,58 +682,99 @@ const StoreDevicesWorkspace: React.FC = () => {
   const dataFailures = useRef(new Set<string>());
   useEffect(() => { deviceLoader.current = createDevicePageLoader(); return () => deviceLoader.current.dispose(); }, []);
 
-  const fetchData = async (attempt = 0, targetPage = devicePage) => {
+  const fetchData = async (attempt = 0, targetPage = typeof devicePage === 'number' ? devicePage : 1) => {
+    const loader = deviceLoader.current;
+    const scope = apiSessionMarker();
+    const revision = deviceRevision.current;
+    const valid = () => loader.valid() && apiSessionMarker() === scope;
+    const report = (key: string, failed: boolean) => {
+      if (!valid()) return;
+      if (failed) dataFailures.current.add(key);
+      else dataFailures.current.delete(key);
+      setLoadError(
+        dataFailures.current.size
+          ? 'Một phần dữ liệu hạm đội chưa tải được. Hệ thống sẽ tự thử lại.'
+          : null,
+      );
+    };
+
     const devParams: any = {
       page: targetPage,
-      pageSize: devicePageSize,
+      pageSize: typeof devicePageSize === 'number' ? devicePageSize : 20,
     };
-    if (searchQuery.trim()) devParams.search = searchQuery.trim();
-    if (statusFilter !== 'ALL') devParams.status = statusFilter;
+    const activeQuery = typeof searchQuery === 'string' ? searchQuery.trim() : '';
+    const activeStatus = typeof statusFilter === 'string' ? statusFilter : 'ALL';
+    if (activeQuery) devParams.search = activeQuery;
+    if (activeStatus !== 'ALL') devParams.status = activeStatus;
 
-    const results = await Promise.allSettled([
-        api.get('/devices', { params: devParams }),
-        api.get('/products', { params: { page: 1, pageSize: 20 } }),
-        api.get('/devices/fleet/stats'),
-    ]);
-    const [deviceResult, productResult, statsResult] = results;
-    const failedRequests = results.filter((result) => result.status === 'rejected');
-
-    if (deviceResult.status === 'fulfilled' && deviceResult.value.data?.success) {
-      const rawRows = Array.isArray(deviceResult.value.data.data) ? deviceResult.value.data.data : [];
-      const rows = deviceTelemetry.current.merge<Device>(
-        rawRows.flatMap((raw: any) => {
-          try {
-            return [assertDeviceScope(raw, user)];
-          } catch {
-            return [];
+    const jobs: Array<() => Promise<void>> = [
+      async () => {
+        try {
+          const res = await api.get('/devices', { params: devParams });
+          if (!res.data?.success || !Array.isArray(res.data.data)) {
+            throw new Error('Invalid devices');
           }
-        })
-      );
-      setDevices(rows);
-      setDevicesReady(true);
-      try { saveDeviceCache(sessionStorage, user, rows); } catch {}
-      if (deviceResult.value.data.pagination) {
-        setDeviceTotalItems(deviceResult.value.data.pagination.totalItems || 0);
-        setDeviceTotalPages(deviceResult.value.data.pagination.totalPages || 1);
-        setDevicePage(deviceResult.value.data.pagination.page || targetPage);
-      }
-    }
-    if (productResult.status === 'fulfilled' && productResult.value.data?.success) {
-      setProducts(productResult.value.data.data);
-    }
-    if (statsResult.status === 'fulfilled' && statsResult.value.data?.success) {
-      setFleetStats(statsResult.value.data.data);
-    }
+          if (!valid() || revision !== deviceRevision.current) return;
+          const rows = deviceTelemetry.current.merge<Device>(
+            res.data.data.flatMap((raw: any) => {
+              try {
+                return [assertDeviceScope(raw, user)];
+              } catch {
+                return [];
+              }
+            }),
+          );
+          setDevices(rows);
+          setDevicesReady(true);
+          try {
+            saveDeviceCache(sessionStorage, user, rows);
+          } catch {}
+          if (res.data.pagination) {
+            setDeviceTotalItems(res.data.pagination.totalItems || 0);
+            setDeviceTotalPages(res.data.pagination.totalPages || 1);
+            setDevicePage(res.data.pagination.page || targetPage);
+          }
+          report('devices', false);
+        } catch {
+          report('devices', true);
+        } finally {
+          if (valid()) setLoading(false);
+        }
+      },
+      async () => {
+        try {
+          const res = await api.get('/products', { params: { page: 1, pageSize: 20 } });
+          if (!res.data?.success || !Array.isArray(res.data.data)) {
+            throw new Error('Invalid products');
+          }
+          if (!valid()) return;
+          setProducts(res.data.data);
+          report('products', false);
+        } catch {
+          report('products', true);
+        }
+      },
+      async () => {
+        try {
+          const res = await api.get('/devices/fleet/stats');
+          if (!res.data?.success || !valid()) return;
+          if (typeof setFleetStats === 'function') {
+            setFleetStats(res.data.data);
+          }
+          report('stats', false);
+        } catch {
+          report('stats', true);
+        }
+      },
+    ];
 
-    if (failedRequests.length > 0) {
-      setLoadError('Một phần dữ liệu hạm đội chưa tải được. Hệ thống sẽ tự thử lại.');
-      if (attempt < 2) {
+    const done = loader.run(jobs);
+    done.then(() => {
+      if (valid() && dataFailures.current.size > 0 && attempt < 2 && typeof window !== 'undefined') {
         window.setTimeout(() => void fetchData(attempt + 1, targetPage), 1000 * (attempt + 1));
       }
-    } else {
-      setLoadError(null);
-    }
-    setLoading(false);
+    });
+    return done;
   };
 
   useEffect(() => {
@@ -680,15 +782,21 @@ const StoreDevicesWorkspace: React.FC = () => {
   }, [devicePage, statusFilter, searchQuery]);
 
   useEffect(() => {
+    deviceTelemetry.current.seed(devices);
     fetchData();
 
     if (user?.storeId) {
       subscribeToStore(user.storeId);
       const socket = getSocket();
 
-      const handleHeartbeat = (data: any) => {
-        deviceTelemetry.current.record(data);
-        setDevices(previous => deviceTelemetry.current.merge(previous));
+      const handleLiveSignal = (data: any) => {
+        const normalized = normalizeHardwareSignalPayload(data);
+        deviceTelemetry.current.record(normalized);
+        setDevices(previous => {
+          const next = deviceTelemetry.current.merge(previous);
+          try { saveDeviceCache(sessionStorage, user, next); } catch {}
+          return next;
+        });
       };
 
       const handleRefresh = () => {
@@ -696,37 +804,71 @@ const StoreDevicesWorkspace: React.FC = () => {
         void fetchData();
       };
 
+      const handleOrderActivity = (data: any) => {
+        const hardwareDeviceId = data?.deviceId || data?.order?.deviceId;
+        const fromHardware = Boolean(
+          data?.source === 'IOT_BUTTON' ||
+          data?.order?.orderSource === 'IOT_BUTTON' ||
+          data?.order?.source === 'IOT_BUTTON' ||
+          data?.battery !== undefined ||
+          data?.batteryLevel !== undefined
+        );
+        if (hardwareDeviceId && fromHardware) {
+          handleLiveSignal({ ...data, deviceId: hardwareDeviceId });
+        }
+        handleRefresh();
+      };
+
       const handleDevicesAllocated = (payload: any) => {
         if (user?.storeId && payload?.storeId && String(user.storeId) !== String(payload.storeId)) {
           return;
         }
-        fetchData();
+        handleRefresh();
         toast.success(
           payload.message || `Cửa hàng vừa nhận bàn giao ${payload.allocatedCount || ''} nút bấm mới vào kho!`,
           { title: '📦 Kho nút bấm cập nhật 🎉', duration: 7000 }
         );
       };
 
-      socket.on('DEVICE_HEARTBEAT', handleHeartbeat);
-      socket.on('device:online', handleRefresh);
-      socket.on('device:offline', handleRefresh);
-      socket.on('device:product_changed', handleRefresh);
-      socket.on('device:configured', handleRefresh);
-      socket.on('DEVICE_PROVISIONED', handleRefresh);
+      const refreshEvents = [
+        'connect',
+        'device:online',
+        'device:offline',
+        'device:product_changed',
+        'device:configured',
+        'device:wifi_changed',
+        'device:claimed',
+        'DEVICE_CLAIMED',
+        'DEVICE_CREATED',
+        'DEVICE_UPDATED',
+        'DEVICE_DELETED',
+        'DEVICE_PROVISIONED',
+        'device:deleted',
+        'WARRANTY_TICKET_UPDATED',
+      ] as const;
+
+      LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => socket.on(event, handleLiveSignal));
+      refreshEvents.forEach(event => socket.on(event, handleRefresh));
+      socket.on('ORDER_CREATED', handleOrderActivity);
+      socket.on('ORDER_CANCELLED', handleRefresh);
       window.addEventListener('sob_device_claimed_success', handleRefresh);
-      socket.on('device:deleted', handleRefresh);
       socket.on('DEVICES_ALLOCATED', handleDevicesAllocated);
       socket.on('devices:allocated', handleDevicesAllocated);
 
+      // Visible-tab fallback polling keeps running/active device status synced within 8s if a socket packet drops.
+      const pollInterval = window.setInterval(() => {
+        if (document.visibilityState === 'visible' && !getApiRetryUntil()) {
+          void fetchData();
+        }
+      }, 8000);
+
       return () => {
-        socket.off('DEVICE_HEARTBEAT', handleHeartbeat);
-        socket.off('device:online', handleRefresh);
-        socket.off('device:offline', handleRefresh);
-        socket.off('device:product_changed', handleRefresh);
-        socket.off('device:configured', handleRefresh);
-        socket.off('DEVICE_PROVISIONED', handleRefresh);
+        window.clearInterval(pollInterval);
+        LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => socket.off(event, handleLiveSignal));
+        refreshEvents.forEach(event => socket.off(event, handleRefresh));
+        socket.off('ORDER_CREATED', handleOrderActivity);
+        socket.off('ORDER_CANCELLED', handleRefresh);
         window.removeEventListener('sob_device_claimed_success', handleRefresh);
-        socket.off('device:deleted', handleRefresh);
         socket.off('DEVICES_ALLOCATED', handleDevicesAllocated);
         socket.off('devices:allocated', handleDevicesAllocated);
       };
@@ -1057,25 +1199,27 @@ const StoreDevicesWorkspace: React.FC = () => {
   // Filtered devices
   useDashboardRefresh(() => fetchData(), 'store-devices:' + user?.id + ':' + user?.storeId, true);
   const deviceMetrics = { ...deviceDashboardMetrics(devices), active: devices.filter(device => deviceRuntime(device, deviceNow).running).length };
-  const filteredDevices = devices.filter((device) => {
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      device.deviceId.toLowerCase().includes(q) ||
-      (device.customName && device.customName.toLowerCase().includes(q)) ||
-      (device.macAddress && device.macAddress.toLowerCase().includes(q)) ||
-      (device.location && device.location.toLowerCase().includes(q));
+  const filteredDevices = devices
+    .filter((device) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        device.deviceId.toLowerCase().includes(q) ||
+        (device.customName && device.customName.toLowerCase().includes(q)) ||
+        (device.macAddress && device.macAddress.toLowerCase().includes(q)) ||
+        (device.location && device.location.toLowerCase().includes(q));
 
-    const matchesStatus =
-      statusFilter === 'ALL' || device.status === statusFilter;
+      const matchesStatus =
+        statusFilter === 'ALL' || device.status === statusFilter;
 
-    const matchesProduct =
-      productFilter === 'ALL' ||
-      (device.productId && device.productId === productFilter) ||
-      (device.product && device.product.id === productFilter);
+      const matchesProduct =
+        productFilter === 'ALL' ||
+        (device.productId && device.productId === productFilter) ||
+        (device.product && device.product.id === productFilter);
 
-    return matchesSearch && matchesStatus && matchesProduct;
-  });
+      return matchesSearch && matchesStatus && matchesProduct;
+    })
+    .sort((a, b) => getBleSortScore(b) - getBleSortScore(a));
 
   return (
     <div className="w-full space-y-3.5 text-zinc-900 dark:text-zinc-100">
@@ -1412,7 +1556,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         />
                         <div>
                           <div className="flex items-center gap-1.5 font-mono text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-none">
-                            <span>{device.deviceId}</span>{hasSeenBleDevice(device) && <span className="ml-2 text-[10px] text-sky-700 dark:text-sky-300">Đã nhận diện BLE</span>}
+                            <span>{device.deviceId}</span>{hasSeenBleDevice(device) && <span className="ml-2 inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300">Đã nhận diện BLE</span>}
                             <button
                               type="button"
                               onClick={() => handleCopy(device.deviceId, device.id)}
@@ -1488,10 +1632,18 @@ const StoreDevicesWorkspace: React.FC = () => {
                     <td className="py-2.5 px-3.5 whitespace-nowrap">
                       <div className="flex items-center gap-3.5 text-xs font-mono text-zinc-500 dark:text-zinc-400">
                         {/* Battery */}
-                        <span className="flex items-center gap-1" title={`Dung lượng pin: ${device.batteryLevel}%`}>
-                          <Battery className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-                          <span>{device.batteryLevel}%</span>
-                        </span>
+                        {(() => {
+                          const batteryUi = getBatteryAppearance(device.batteryLevel);
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-mono transition-colors ${batteryUi.pillClass}`}
+                              title={`Dung lượng pin: ${batteryUi.label} · ${batteryUi.statusLabel}`}
+                            >
+                              <Battery className={`w-3.5 h-3.5 shrink-0 ${batteryUi.iconClass}`} strokeWidth={1.75} />
+                              <span>{batteryUi.label}</span>
+                            </span>
+                          );
+                        })()}
 
                         {/* Signal RSSI */}
                         <span className="flex items-center gap-1" title={`Cường độ Wi-Fi: ${device.wifiRSSI || -65} dBm`}>
@@ -2463,9 +2615,14 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <td className="py-2 text-slate-500">
                             {new Date(t.createdAt).toLocaleTimeString('vi-VN')}
                           </td>
-                          <td className="py-2 font-bold text-slate-900 dark:text-white">
-                            {t.batteryLevel}%
-                          </td>
+                          {(() => {
+                            const batteryUi = getBatteryAppearance(t.batteryLevel);
+                            return (
+                              <td className={`py-2 font-bold ${batteryUi.textClass}`}>
+                                {batteryUi.label}
+                              </td>
+                            );
+                          })()}
                           <td className="py-2 text-slate-600 dark:text-slate-300">
                             {t.voltageMv} mV
                           </td>

@@ -1154,8 +1154,8 @@ export const ShopPage: React.FC = () => {
             aria-pressed={onlyNearby}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
               onlyNearby
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-emerald-700 hover:ring-emerald-300'
+                ? 'bg-[#287DA8] text-white shadow-xs'
+                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-[#287DA8] hover:ring-sky-300'
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${onlyNearby ? 'bg-white' : 'bg-emerald-500'}`} />

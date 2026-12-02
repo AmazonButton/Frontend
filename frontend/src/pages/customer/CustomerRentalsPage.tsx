@@ -523,7 +523,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/admin/dashboard?section=RENTALS')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white transition-colors cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Quản lý / Thêm gói thuê</span>
@@ -743,7 +743,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       className={`w-full py-3 px-4 rounded-2xl font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
                         isHighlight
                           ? 'bg-[#0E6BA8] hover:bg-[#0c598c] text-white shadow-sm hover:scale-[0.99]'
-                          : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900'
+                          : 'border border-[#0E6BA8] bg-white hover:bg-[#0E6BA8] text-[#0E6BA8] hover:text-white dark:border-sky-700 dark:bg-zinc-900 dark:text-sky-300 dark:hover:bg-[#0E6BA8] dark:hover:text-white'
                       }`}
                     >
                       <Zap className="w-4 h-4" />
@@ -938,7 +938,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setPayingContract(contract)}
-                              className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                              className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                             >
                               <CreditCard className="w-3.5 h-3.5" />
                               <span>Thanh Toán QR ({Number(contract.totalRentAmount || 0).toLocaleString('vi-VN')} ₫)</span>
@@ -949,7 +949,7 @@ export const CustomerRentalsPage: React.FC = () => {
                                 setCashVoucherTarget(contract);
                                 setCashVoucherData(null);
                               }}
-                              className="py-2 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="py-2 px-3 rounded-xl border border-[#0E6BA8]/30 bg-sky-50 hover:bg-sky-100 text-[#0E6BA8] dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <QrCode className="w-3.5 h-3.5" />
                               <span>Nộp tiền mặt tại quầy</span>
@@ -1198,11 +1198,11 @@ export const CustomerRentalsPage: React.FC = () => {
                       onClick={() => setPaymentMethod('CASH_STORE')}
                       className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
                         paymentMethod === 'CASH_STORE'
-                          ? 'border-emerald-600 bg-emerald-500/10 text-slate-900 dark:text-white font-semibold'
+                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/10 text-slate-900 dark:text-white font-semibold'
                           : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
                       }`}
                     >
-                      <QrCode className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <QrCode className="w-4 h-4 text-[#0E6BA8] shrink-0 mt-0.5" />
                       <div>
                         <span className="block text-xs font-bold">Tiền mặt tại quầy</span>
                         <span className="block text-[10px] text-slate-400">Xuất QR Cash Voucher</span>
@@ -1332,7 +1332,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   type="button"
                   disabled={isProcessingPayment}
                   onClick={() => handleConfirmPayment(payingContract)}
-                  className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 px-4 rounded-2xl bg-[#0E6BA8] hover:bg-[#0c598c] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isProcessingPayment ? (
                     <>
@@ -1497,7 +1497,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={issuingVoucher || !collectingStoreId}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     {issuingVoucher && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                     <span>Tạo mã QR Cash Voucher</span>

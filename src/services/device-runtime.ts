@@ -2,6 +2,24 @@
 // A BLE connection or a successful Wi-Fi write is never an Internet heartbeat.
 export const DEVICE_HEARTBEAT_TTL_MS = 120_000;
 
+export const LIVE_HARDWARE_SIGNAL_EVENTS = [
+  'DEVICE_HEARTBEAT',
+  'BUTTON_PRESSING',
+  'BUTTON_RELEASED',
+  'DEVICE_FAULT_ALERT',
+  'DEVICE_TELEMETRY',
+  'device:telemetry',
+] as const;
+
+export function normalizeHardwareSignalPayload(payload: any, fallbackTime = new Date().toISOString()) {
+  if (!payload || !payload.deviceId) return payload;
+  const hasTimestamp =
+    payload.lastSeenAt !== undefined ||
+    payload.occurredAt !== undefined ||
+    payload.timestamp !== undefined;
+  return hasTimestamp ? payload : { ...payload, lastSeenAt: fallbackTime };
+}
+
 export function deviceRuntime(device: any, now = Date.now()) {
   const result = (label: string, hint: string, running = false, canOrder = false) => ({ label, hint, running, canOrder });
   if (device?.status === 'DISABLED') return result('Tạm ngưng', device.canOrderReason || 'Nút đang bị tạm ngưng trên hệ thống.');
@@ -19,9 +37,11 @@ export function deviceRuntime(device: any, now = Date.now()) {
     return result('Chưa thể đặt hàng', device.canOrderReason || 'Quyền đặt hàng hoặc hợp đồng của nút chưa sẵn sàng.');
   }
   if (device.canOrder !== true) return result('Chờ xác nhận', 'Chưa có xác nhận quyền đặt hàng từ máy chủ. Tải lại để kiểm tra.');
-  const seen = Date.parse(device.lastSeenAt || device.updatedAt || '');
-  const recentUtc = Number.isFinite(seen) && Math.abs(now - seen) < DEVICE_HEARTBEAT_TTL_MS;
-  const recentVnShift = Number.isFinite(seen) && Math.abs(now + 7 * 3_600_000 - seen) < DEVICE_HEARTBEAT_TTL_MS;
+  const seen = Date.parse(device.lastSeenAt || '');
+  const utcAge = now - seen;
+  const vnShiftAge = now + 7 * 3_600_000 - seen;
+  const recentUtc = Number.isFinite(seen) && utcAge >= 0 && utcAge < DEVICE_HEARTBEAT_TTL_MS;
+  const recentVnShift = Number.isFinite(seen) && vnShiftAge >= 0 && vnShiftAge < DEVICE_HEARTBEAT_TTL_MS;
   const recent = recentUtc || recentVnShift;
   if (!recent) return result('Chờ kết nối', 'Chưa nhận được tín hiệu Internet gần đây. Kiểm tra nguồn và Wi-Fi của nút.', false, true);
   return result('Đang hoạt động', '', true, true);
@@ -31,16 +51,29 @@ export function deviceRuntime(device: any, now = Date.now()) {
 // while retaining fresh server status, ownership and product configuration.
 export function createDeviceTelemetry() {
   const readings = new Map<string, any>();
+  const record = (payload: any, now = Date.now()) => {
+    const rawTime = payload?.lastSeenAt !== undefined
+      ? payload.lastSeenAt
+      : (payload?.occurredAt ?? payload?.timestamp);
+    const time = Date.parse(rawTime || '');
+    if (!payload?.deviceId || !Number.isFinite(time) || time > now) return;
+    const previous = readings.get(payload.deviceId);
+    if (previous && Date.parse(previous.lastSeenAt) >= time) return;
+    const normalizedTime = new Date(time).toISOString();
+    const reading: any = { lastSeenAt: typeof rawTime === 'string' && rawTime ? rawTime : normalizedTime };
+    const rawBattery = payload.batteryLevel ?? payload.battery;
+    if (typeof rawBattery === 'number' && Number.isFinite(rawBattery) && rawBattery >= 0 && rawBattery <= 100) reading.batteryLevel = rawBattery;
+    const rawRssi = payload.wifiRSSI ?? payload.wifiRssi ?? payload.rssi;
+    if (typeof rawRssi === 'number' && Number.isFinite(rawRssi)) reading.wifiRSSI = rawRssi;
+    readings.set(payload.deviceId, reading);
+  };
   return {
-    record(payload: any, now = Date.now()) {
-      const time = Date.parse(payload?.lastSeenAt || '');
-      if (!payload?.deviceId || !Number.isFinite(time) || time > now) return;
-      const previous = readings.get(payload.deviceId);
-      if (previous && Date.parse(previous.lastSeenAt) >= time) return;
-      const reading: any = { lastSeenAt: payload.lastSeenAt };
-      if (typeof payload.batteryLevel === 'number' && payload.batteryLevel >= 0 && payload.batteryLevel <= 100) reading.batteryLevel = payload.batteryLevel;
-      if (typeof payload.wifiRSSI === 'number' && Number.isFinite(payload.wifiRSSI)) reading.wifiRSSI = payload.wifiRSSI;
-      readings.set(payload.deviceId, reading);
+    record,
+    seed(rows: any[], now = Date.now()) {
+      if (!Array.isArray(rows)) return;
+      for (const row of rows) {
+        if (row?.deviceId && row?.lastSeenAt) record(row, now);
+      }
     },
     merge<T extends { deviceId: string; lastSeenAt?: string | null }>(rows: T[]): T[] {
       return rows.map(row => {

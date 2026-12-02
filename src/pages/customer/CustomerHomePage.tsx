@@ -2,7 +2,7 @@ import React, { Suspense, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { createDeviceTelemetry, deviceRuntime } from '../../services/device-runtime';
+import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { api, apiSessionMarker } from '../../services/api';
 import { connectBle, createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, readScopedDevice, saveCustomerDeviceConfig, sendBleWifi } from '../../services/device-connection';
 import { getApiRetryUntil } from '../../services/request-backoff';
@@ -109,7 +109,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
           aria-expanded={expanded}
           className={`device-settings absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center shadow-xs border transition-all z-10 ${
             expanded
-              ? 'bg-slate-900 border-slate-900 text-white'
+              ? 'bg-[#0E6BA8] border-[#0E6BA8] text-white'
               : 'bg-white/90 backdrop-blur-sm border-slate-200/80 text-slate-400 hover:text-slate-700 hover:border-slate-300'
           }`}
           title={expanded ? 'Đóng cài đặt' : 'Cài đặt thiết bị'}
@@ -523,6 +523,7 @@ const CustomerHomeWorkspace: React.FC = () => {
   const customerId = user?.customerProfileId || (user as any)?.customerProfile?.id;
 
   useEffect(() => {
+    deviceTelemetry.current.seed(devices);
     fetchData();
 
     if (customerId) {
@@ -535,6 +536,17 @@ const CustomerHomeWorkspace: React.FC = () => {
     const socket = getSocket();
 
     const handleOrderCreated = (data: any) => {
+      const hardwareDeviceId = data?.order?.deviceId || data?.deviceId;
+      const fromHardware = Boolean(
+        data?.source === 'IOT_BUTTON' ||
+        data?.order?.orderSource === 'IOT_BUTTON' ||
+        data?.order?.source === 'IOT_BUTTON' ||
+        data?.battery !== undefined ||
+        data?.batteryLevel !== undefined
+      );
+      if (hardwareDeviceId && fromHardware) {
+        handleDeviceHeartbeat({ ...data, deviceId: hardwareDeviceId });
+      }
       // 1. Phát âm thanh chuông Ting Ting thông báo
       playOrderChime(true);
 
@@ -582,11 +594,16 @@ const CustomerHomeWorkspace: React.FC = () => {
     };
 
     const handleDeviceHeartbeat = (data: any) => {
-      deviceTelemetry.current.record(data);
-      setDevices(previous => deviceTelemetry.current.merge(previous));
+      deviceTelemetry.current.record(normalizeHardwareSignalPayload(data));
+      setDevices(previous => {
+        const next = deviceTelemetry.current.merge(previous);
+        try { saveDeviceCache(sessionStorage, user, next); } catch {}
+        return next;
+      });
     };
 
     const handleButtonPressing = (data: any) => {
+      handleDeviceHeartbeat(data);
       setIsPressing(true);
       setPressingDeviceId(data.deviceId);
       setTimeout(() => {
@@ -595,7 +612,8 @@ const CustomerHomeWorkspace: React.FC = () => {
       }, 2500);
     };
 
-    const handleButtonReleased = () => {
+    const handleButtonReleased = (data?: any) => {
+      if (data?.deviceId) handleDeviceHeartbeat(data);
       setIsPressing(false);
       setPressingDeviceId(null);
     };
@@ -624,8 +642,12 @@ const CustomerHomeWorkspace: React.FC = () => {
       if (raw) { try { const saved = assertDeviceScope(raw, user); setDevices(previous => { const next = upsertScopedDevice(previous, saved, user); try { saveDeviceCache(sessionStorage, user, next); } catch {} return next; }); setHomeDevicesReady(true); } catch {} }
       void fetchData();
     };
+    const handleSocketReconnect = () => {
+      if (document.visibilityState === 'visible' && !getApiRetryUntil()) void fetchData(true);
+    };
     window.addEventListener('sob_device_claimed_success', handleDeviceClaimed);
 
+    socket.on('connect', handleSocketReconnect);
     socket.on('ORDER_CREATED', handleOrderCreated);
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
     socket.on('ORDER_CONFIRMED', handleOrderUpdated);
@@ -637,18 +659,25 @@ const CustomerHomeWorkspace: React.FC = () => {
     socket.on('order:status_changed', handleOrderUpdated);
     socket.on('order:updated', handleOrderUpdated);
     socket.on('ORDER_CANCELLED', handleOrderCancelled);
-    socket.on('DEVICE_HEARTBEAT', handleDeviceHeartbeat);
+    LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => {
+      if (event !== 'BUTTON_PRESSING' && event !== 'BUTTON_RELEASED') {
+        socket.on(event, handleDeviceHeartbeat);
+      }
+    });
     socket.on('BUTTON_PRESSING', handleButtonPressing);
     socket.on('BUTTON_RELEASED', handleButtonReleased);
     socket.on('ORDER_DUPLICATE_THROTTLED', handleOrderThrottled);
+    socket.on('device:online', handleDeviceClaimed);
+    socket.on('device:offline', handleDeviceClaimed);
     socket.on('device:claimed', handleDeviceClaimed);
+    socket.on('DEVICE_UPDATED', handleDeviceClaimed);
     socket.on('device:wifi_changed', handleDeviceClaimed);
     socket.on('DEVICE_PROVISIONED', handleDeviceClaimed);
     socket.on('device:product_changed', handleDeviceClaimed);
     socket.on('device:configured', handleDeviceClaimed);
     socket.on('device:deleted', handleDeviceClaimed);
 
-    // Continuous 4s background polling ensures real-time parity even if WebSocket drops
+    // Background polling ensures real-time parity even if WebSocket drops
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && !getApiRetryUntil()) void fetchData(true);
     }, 15000);
@@ -656,6 +685,7 @@ const CustomerHomeWorkspace: React.FC = () => {
     return () => {
       clearInterval(pollInterval);
       window.removeEventListener('sob_device_claimed_success', handleDeviceClaimed);
+      socket.off('connect', handleSocketReconnect);
       socket.off('ORDER_CREATED', handleOrderCreated);
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
       socket.off('ORDER_CONFIRMED', handleOrderUpdated);
@@ -667,11 +697,18 @@ const CustomerHomeWorkspace: React.FC = () => {
       socket.off('order:status_changed', handleOrderUpdated);
       socket.off('order:updated', handleOrderUpdated);
       socket.off('ORDER_CANCELLED', handleOrderCancelled);
-      socket.off('DEVICE_HEARTBEAT', handleDeviceHeartbeat);
+      LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => {
+        if (event !== 'BUTTON_PRESSING' && event !== 'BUTTON_RELEASED') {
+          socket.off(event, handleDeviceHeartbeat);
+        }
+      });
       socket.off('BUTTON_PRESSING', handleButtonPressing);
       socket.off('BUTTON_RELEASED', handleButtonReleased);
       socket.off('ORDER_DUPLICATE_THROTTLED', handleOrderThrottled);
+      socket.off('device:online', handleDeviceClaimed);
+      socket.off('device:offline', handleDeviceClaimed);
       socket.off('device:claimed', handleDeviceClaimed);
+      socket.off('DEVICE_UPDATED', handleDeviceClaimed);
       socket.off('device:wifi_changed', handleDeviceClaimed);
       socket.off('DEVICE_PROVISIONED', handleDeviceClaimed);
       socket.off('device:product_changed', handleDeviceClaimed);

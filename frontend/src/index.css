@@ -648,14 +648,16 @@
 .customer-banking :is([class*="border-zinc"], [class*="border-sky"]) { border-color: #e2e8f0; }
 .customer-banking :is([class*="bg-zinc-50"], [class*="bg-sky-50"]) { background-color: #f8fafc; }
 .customer-banking li + li { border-color: #e2e8f0; }
-.customer-banking li > div:last-child { margin-left: auto; justify-content: flex-end; }
 .customer-banking :is(button, a) { box-shadow: none; transition-property: color, background-color, border-color; transition-duration: 150ms; }
 .customer-banking button[class*="bg-white"] { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px; }
-.customer-banking :is(button, a)[class*="bg-[#287DA8]"] { background: #0f172a; color: #fff; }
-.customer-banking :is(button, a)[class*="bg-[#287DA8]"]:hover { background: #1e293b; }
-.customer-banking button:hover:not(:disabled):not([class*="bg-[#287DA8]"]) { background: #f8fafc; }
+.customer-banking :is(button, a)[class*="bg-[#287DA8]"],
+.customer-banking :is(button, a)[class*="bg-[#0E6BA8]"] { background: #0E6BA8; color: #fff; border-color: #0E6BA8; }
+.customer-banking :is(button, a)[class*="bg-[#287DA8]"]:hover:not(:disabled),
+.customer-banking :is(button, a)[class*="bg-[#0E6BA8]"]:hover:not(:disabled) { background: #0B5586; border-color: #0B5586; }
+.customer-banking button:hover:not(:disabled):not([class*="bg-[#287DA8]"]):not([class*="bg-[#0E6BA8]"]) { background: #f8fafc; }
 .customer-banking :is(input:not([type="checkbox"]), select) { border-color: #cbd5e1; background: #fff; color: #0f172a; }
-.customer-banking svg { width: 16px; height: 16px; stroke-width: 1.75; flex-shrink: 0; }
+.customer-banking :is(button, a) svg { width: 16px; height: 16px; stroke-width: 1.75; flex-shrink: 0; }
+.customer-banking [role="img"] svg { width: auto; height: auto; }
 .customer-banking td { vertical-align: middle; }
 .customer-banking span[class*="rounded-md"][class*="text-xs"] { font-weight: 600; white-space: nowrap; }
 .customer-banking thead { background: #f8fafc; color: #475569; }

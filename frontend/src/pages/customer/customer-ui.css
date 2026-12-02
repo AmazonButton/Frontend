@@ -110,7 +110,7 @@
 .customer-rentals .rental-package > button { min-height: 44px; margin-top: 24px; border-radius: 6px; background: #0E6BA8; color: white; box-shadow: none; }
 
 /* Orders: a ledger with status filters, not a KPI dashboard. */
-.customer-orders { max-width: 1240px; padding: 12px 8px 28px; }
+.customer-orders { max-width: 1024px; padding: 12px 8px 28px; }
 .customer-orders .orders-summary { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 20px; padding: 14px 0; border-top: 1px solid var(--customer-line); border-bottom: 1px solid var(--customer-line); }
 .customer-orders .orders-summary-item { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .customer-orders .orders-summary-item > div > div:first-child { display: flex; align-items: baseline; gap: 8px; }
