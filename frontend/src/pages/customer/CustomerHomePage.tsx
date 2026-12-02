@@ -2208,32 +2208,66 @@ const CustomerHomeWorkspace: React.FC = () => {
                   className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                 >
                   {(() => {
-                    const storeMap = new Map<string, string>();
-                    if (configModalDevice.storeId) {
-                      storeMap.set(
-                        String(configModalDevice.storeId),
-                        (configModalDevice as any).storeName || (configModalDevice as any).store?.name || `Cửa hàng #${configModalDevice.storeId}`,
-                      );
-                    }
+                    const selectedAddr = customerAddresses.find(
+                      (a: any) => String(a.addressId || a.id) === String(configAddressId),
+                    ) || customerAddresses.find((a: any) => a.isDefault) || customerAddresses[0];
+                    const aLat = Number(selectedAddr?.latitude ?? selectedAddr?.lat);
+                    const aLng = Number(selectedAddr?.longitude ?? selectedAddr?.lng);
+                    const hasAddrCoords = Number.isFinite(aLat) && Number.isFinite(aLng) && (aLat !== 0 || aLng !== 0);
+
+                    const storeMeta = new Map<string, { name: string; lat?: number; lng?: number }>();
                     for (const st of availableStores) {
                       const sid = String(st?.storeId || st?.id || '');
                       if (!sid) continue;
                       const stName = st.storeName || st.name || '';
                       if (/E2E |AUDIT STORE|TEST STORE/i.test(stName)) continue;
-                      if (!storeMap.has(sid)) {
-                        storeMap.set(sid, stName || `Cửa hàng #${sid}`);
-                      }
+                      const sLat = Number(st?.latitude);
+                      const sLng = Number(st?.longitude);
+                      storeMeta.set(sid, {
+                        name: stName || `Cửa hàng #${sid}`,
+                        ...(Number.isFinite(sLat) && Number.isFinite(sLng) ? { lat: sLat, lng: sLng } : {}),
+                      });
                     }
                     for (const p of availableProducts) {
                       if (!p.storeId) continue;
                       const sid = String(p.storeId);
-                      if (!storeMap.has(sid)) {
-                        storeMap.set(sid, (p as any).store?.name || (p as any).storeName || `Cửa hàng #${sid}`);
+                      if (!storeMeta.has(sid)) {
+                        const sLat = Number((p as any).store?.latitude);
+                        const sLng = Number((p as any).store?.longitude);
+                        storeMeta.set(sid, {
+                          name: (p as any).store?.name || (p as any).storeName || `Cửa hàng #${sid}`,
+                          ...(Number.isFinite(sLat) && Number.isFinite(sLng) ? { lat: sLat, lng: sLng } : {}),
+                        });
                       }
                     }
-                    return Array.from(storeMap.entries()).map(([sid, sname]) => (
-                      <option key={sid} value={sid}>
-                        {sname}
+
+                    const options: Array<{ sid: string; label: string }> = [];
+                    for (const [sid, meta] of storeMeta.entries()) {
+                      if (hasAddrCoords) {
+                        if (!Number.isFinite(meta.lat) || !Number.isFinite(meta.lng)) continue;
+                        const dist = evaluateStoreDistance({ lat: aLat, lng: aLng }, { lat: meta.lat!, lng: meta.lng! });
+                        if (!dist.isNearby) continue;
+                        options.push({
+                          sid,
+                          label: dist.distanceKm != null ? `${meta.name} (${dist.distanceKm.toFixed(1)} km)` : meta.name,
+                        });
+                      } else {
+                        options.push({ sid, label: meta.name });
+                      }
+                    }
+
+                    if (options.length === 0) {
+                      return (
+                        <option value="" disabled>
+                          {hasAddrCoords
+                            ? 'Không có cửa hàng nào trong bán kính 5 km'
+                            : 'Chưa có cửa hàng khả dụng'}
+                        </option>
+                      );
+                    }
+                    return options.map((opt) => (
+                      <option key={opt.sid} value={opt.sid}>
+                        {opt.label}
                       </option>
                     ));
                   })()}
