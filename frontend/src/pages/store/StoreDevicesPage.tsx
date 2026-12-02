@@ -2,7 +2,7 @@ import React, { Suspense, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
+import { createDeviceTelemetry, deviceRuntime, evaluateDeviceInactivity, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { api, apiSessionMarker } from '../../services/api';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, hasBleReceipt, bleReceiptSeenAt } from '../../services/device-connection';
@@ -314,7 +314,7 @@ const StoreDevicesWorkspace: React.FC = () => {
     try {
       const seenAt = bleReceiptSeenAt(localStorage, user, device);
       if (seenAt > 0) return seenAt;
-    } catch {}
+    } catch { }
     return (device as any).bleConnected ? 1 : 0;
   };
   const hasSeenBleDevice = (device: Device) => {
@@ -728,7 +728,7 @@ const StoreDevicesWorkspace: React.FC = () => {
           setDevicesReady(true);
           try {
             saveDeviceCache(sessionStorage, user, rows);
-          } catch {}
+          } catch { }
           if (res.data.pagination) {
             setDeviceTotalItems(res.data.pagination.totalItems || 0);
             setDeviceTotalPages(res.data.pagination.totalPages || 1);
@@ -794,7 +794,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         deviceTelemetry.current.record(normalized);
         setDevices(previous => {
           const next = deviceTelemetry.current.merge(previous);
-          try { saveDeviceCache(sessionStorage, user, next); } catch {}
+          try { saveDeviceCache(sessionStorage, user, next); } catch { }
           return next;
         });
       };
@@ -1399,16 +1399,14 @@ const StoreDevicesWorkspace: React.FC = () => {
               Cảnh Báo Pin
             </span>
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                deviceMetrics.lowBattery > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
-              }`}
+              className={`w-1.5 h-1.5 rounded-full ${deviceMetrics.lowBattery > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
+                }`}
             ></span>
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span
-              className={`text-xl font-bold font-mono ${
-                deviceMetrics.lowBattery > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-900 dark:text-zinc-100'
-              }`}
+              className={`text-xl font-bold font-mono ${deviceMetrics.lowBattery > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-900 dark:text-zinc-100'
+                }`}
             >
               {formatMetric(!devicesReady ? null : (deviceMetrics.batteryReadings ? deviceMetrics.lowBattery : null))}
             </span>
@@ -1422,9 +1420,8 @@ const StoreDevicesWorkspace: React.FC = () => {
           </span>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span
-              className={`text-xl font-bold font-mono ${
-                deviceMetrics.unconfigured > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-900 dark:text-zinc-100'
-              }`}
+              className={`text-xl font-bold font-mono ${deviceMetrics.unconfigured > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-900 dark:text-zinc-100'
+                }`}
             >
               {formatMetric(!devicesReady ? null : (deviceMetrics.unconfigured))}
             </span>
@@ -1490,6 +1487,43 @@ const StoreDevicesWorkspace: React.FC = () => {
       </div>
 
       {/* ── High-Density Hardware Terminal Table ── */}
+      {(() => {
+        if (!devicesReady || loading) return null;
+        const inactiveAlerts = devices
+          .map((d) => ({ device: d, health: evaluateDeviceInactivity(d, deviceNow) }))
+          .filter(({ health }) => health.staleHeartbeat || health.prolongedInactive);
+        if (inactiveAlerts.length === 0) return null;
+        const hasStale = inactiveAlerts.some(({ health }) => health.staleHeartbeat);
+        const preview = inactiveAlerts
+          .slice(0, 3)
+          .map(({ device: d, health }) => `${d.deviceId} (${health.summary})`)
+          .join(', ');
+        return (
+          <div
+            role="status"
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${hasStale
+                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200'
+                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200'
+              }`}
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                <strong>Cần kiểm tra hoạt động ({inactiveAlerts.length} nút):</strong>{' '}
+                {preview}
+                {inactiveAlerts.length > 3 ? ` và ${inactiveAlerts.length - 3} nút khác` : ''} — vượt ngưỡng 2 phút mất nhịp tim hoặc 24 giờ không hoạt động.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void fetchData()}
+              className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+            >
+              Kiểm tra lại
+            </button>
+          </div>
+        );
+      })()}
       {loadError && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <span>{loadError}</span>
@@ -1517,279 +1551,276 @@ const StoreDevicesWorkspace: React.FC = () => {
         ) : (
           <>
             <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/40 text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
-                <th className="py-2 px-3.5 font-semibold">Thiết Bị (Hardware ID)</th>
-                <th className="py-2 px-3.5 font-semibold">Trạng Thái</th>
-                <th className="py-2 px-3.5 font-semibold">Sản Phẩm Ánh Xạ</th>
-                <th className="py-2 px-3.5 font-semibold">Viễn Trắc (Telemetry)</th>
-                <th className="py-2 px-3.5 font-semibold text-right">Thao Tác</th>
-              </tr>
-            </thead>
-            <motion.tbody
-              variants={tableContainerVariants}
-              initial="hidden"
-              animate="show"
-              className="divide-y divide-zinc-100 dark:divide-zinc-800/60 text-xs"
-            >
-              {filteredDevices.map((device, index) => {
-                const runtime = deviceRuntime(device, deviceNow);
+              <thead>
+                <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/40 text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                  <th className="py-2 px-3.5 font-semibold">Thiết Bị (Hardware ID)</th>
+                  <th className="py-2 px-3.5 font-semibold">Trạng Thái</th>
+                  <th className="py-2 px-3.5 font-semibold">Sản Phẩm Ánh Xạ</th>
+                  <th className="py-2 px-3.5 font-semibold">Viễn Trắc (Telemetry)</th>
+                  <th className="py-2 px-3.5 font-semibold text-right">Thao Tác</th>
+                </tr>
+              </thead>
+              <motion.tbody
+                variants={tableContainerVariants}
+                initial="hidden"
+                animate="show"
+                className="divide-y divide-zinc-100 dark:divide-zinc-800/60 text-xs"
+              >
+                {filteredDevices.map((device, index) => {
+                  const runtime = deviceRuntime(device, deviceNow);
 
-                const assignedProduct =
-                  device.product || device.configuration?.product;
+                  const assignedProduct =
+                    device.product || device.configuration?.product;
 
-                const isNearBottom = index >= filteredDevices.length - 2 && filteredDevices.length > 2;
+                  const isNearBottom = index >= filteredDevices.length - 2 && filteredDevices.length > 2;
 
-                return (
-                  <motion.tr
-                    key={device.deviceId || device.id}
-                    variants={tableRowVariants}
-                    className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 transition-colors group"
-                  >
-                    {/* Device ID & Name */}
-                    <td className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            runtime.running ? 'bg-emerald-500' : device.status === 'DISABLED' ? 'bg-rose-500' : 'bg-zinc-400'
-                          }`}
-                        />
-                        <div>
-                          <div className="flex items-center gap-1.5 font-mono text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-none">
-                            <span>{device.deviceId}</span>{hasSeenBleDevice(device) && <span className="ml-2 inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300">Đã nhận diện BLE</span>}
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(device.deviceId, device.id)}
-                              className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
-                              title="Sao chép Device ID"
-                            >
-                              {copiedId === device.id ? (
-                                <Check className="w-3 h-3 text-emerald-500" />
-                              ) : (
-                                <Copy className="w-3 h-3" />
-                              )}
-                            </button>
-                          </div>
-                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 truncate max-w-[220px]">
-                            {device.customName || 'Smart Order Button'}
-                            {device.location ? ` · ${device.location}` : ''}
+                  return (
+                    <motion.tr
+                      key={device.deviceId || device.id}
+                      variants={tableRowVariants}
+                      className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 transition-colors group"
+                    >
+                      {/* Device ID & Name */}
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${runtime.running ? 'bg-emerald-500' : device.status === 'DISABLED' ? 'bg-rose-500' : 'bg-zinc-400'
+                              }`}
+                          />
+                          <div>
+                            <div className="flex items-center gap-1.5 font-mono text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-none">
+                              <span>{device.deviceId}</span>{hasSeenBleDevice(device) && <span className="ml-2 inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300">Đã nhận diện BLE</span>}
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(device.deviceId, device.id)}
+                                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
+                                title="Sao chép Device ID"
+                              >
+                                {copiedId === device.id ? (
+                                  <Check className="w-3 h-3 text-emerald-500" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 truncate max-w-[220px]">
+                              {device.customName || 'Smart Order Button'}
+                              {device.location ? ` · ${device.location}` : ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Status with Tiny Solid Dot */}
-                    <td className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            runtime.running ? 'bg-emerald-500' : device.status === 'DISABLED' ? 'bg-rose-500' : 'bg-zinc-400'
-                          }`}
-                        />
-                        <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-                          {runtime.label}
-                        </span>
-                      </div>
-                      {(device as any).customerChildLock && (
-                        <div className="mt-1">
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900" title="Khách hàng đang bật Khóa trẻ em (customerChildLock)">
-                            👶 Khách bật khóa trẻ em
+                      {/* Status with Tiny Solid Dot */}
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${runtime.running ? 'bg-emerald-500' : device.status === 'DISABLED' ? 'bg-rose-500' : 'bg-zinc-400'
+                              }`}
+                          />
+                          <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                            {runtime.label}
                           </span>
                         </div>
-                      )}
-                      {runtime.hint && <p className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-zinc-500">{runtime.hint}</p>}
-                      {deviceErrors[device.deviceId] && <p role="alert" className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-amber-700 dark:text-amber-300">{deviceErrors[device.deviceId]}</p>}
-                    </td>
-
-                    {/* Mapped SKU */}
-                    <td className="py-2.5 px-3.5">
-                      {assignedProduct ? (
-                        <div>
-                          <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate max-w-[200px]">
-                            {assignedProduct.name}
-                          </div>
-                          <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
-                            SKU: {assignedProduct.sku} · {device.configuration?.defaultQuantity || 1} {assignedProduct.unit || 'món'}
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAssigningDevice(device);
-                            setSelectedProductId('');
-                            setAssignCustomName(device.customName || '');
-                          }}
-                          className="text-[11px] font-medium text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 inline-flex items-center gap-1 transition-colors"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Gán SKU</span>
-                        </button>
-                      )}
-                    </td>
-
-                    {/* Horizontal Minimalist Telemetry */}
-                    <td className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-3.5 text-xs font-mono text-zinc-500 dark:text-zinc-400">
-                        {/* Battery */}
-                        {(() => {
-                          const batteryUi = getBatteryAppearance(device.batteryLevel);
-                          return (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-mono transition-colors ${batteryUi.pillClass}`}
-                              title={`Dung lượng pin: ${batteryUi.label} · ${batteryUi.statusLabel}`}
-                            >
-                              <Battery className={`w-3.5 h-3.5 shrink-0 ${batteryUi.iconClass}`} strokeWidth={1.75} />
-                              <span>{batteryUi.label}</span>
+                        {(device as any).customerChildLock && (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900" title="Khách hàng đang bật Khóa trẻ em (customerChildLock)">
+                              👶 Khách bật khóa trẻ em
                             </span>
-                          );
-                        })()}
+                          </div>
+                        )}
+                        {runtime.hint && <p className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-zinc-500">{runtime.hint}</p>}
+                        {deviceErrors[device.deviceId] && <p role="alert" className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-amber-700 dark:text-amber-300">{deviceErrors[device.deviceId]}</p>}
+                      </td>
 
-                        {/* Signal RSSI */}
-                        <span className="flex items-center gap-1" title={`Cường độ Wi-Fi: ${device.wifiRSSI || -65} dBm`}>
-                          <Wifi className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-                          <span>{device.wifiRSSI || -65} dBm</span>
-                        </span>
-
-                        {/* Expiry */}
-                        <span className="flex items-center gap-1 text-[11px]" title={`Thời hạn: ${device.expiresAt ? new Date(device.expiresAt).toLocaleDateString('vi-VN') : '1 Năm'}`}>
-                          <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-                          <span>{device.expiresAt ? new Date(device.expiresAt).toLocaleDateString('vi-VN') : '1 Năm'}</span>
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Actions Architecture */}
-                    <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* Subtle Minimalist Primary Action (Test Ping) - reveals on row hover */}
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.94 }}
-                          onClick={() => handleSimulatePress(device.deviceId)}
-                          disabled={simulatingDeviceId === device.deviceId || !runtime.canOrder}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium flex items-center gap-1 shadow-2xs"
-                          title={runtime.canOrder ? "Mô phỏng đặt hàng trên web; không kiểm tra kết nối phần cứng" : runtime.hint}
-                        >
-                          {simulatingDeviceId === device.deviceId ? (
-                            <RefreshCw className="w-3 h-3 animate-spin text-zinc-500" strokeWidth={1.5} />
-                          ) : (
-                            <Play className="w-3 h-3 text-zinc-500" strokeWidth={1.5} />
-                          )}
-                          <span>Test Ping</span>
-                        </motion.button>
-
-                        {/* Context Menu Dropdown */}
-                        <div className="relative">
+                      {/* Mapped SKU */}
+                      <td className="py-2.5 px-3.5">
+                        {assignedProduct ? (
+                          <div>
+                            <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate max-w-[200px]">
+                              {assignedProduct.name}
+                            </div>
+                            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
+                              SKU: {assignedProduct.sku} · {device.configuration?.defaultQuantity || 1} {assignedProduct.unit || 'món'}
+                            </div>
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenMenuId(openMenuId === device.id ? null : device.id);
+                            onClick={() => {
+                              setAssigningDevice(device);
+                              setSelectedProductId('');
+                              setAssignCustomName(device.customName || '');
                             }}
-                            className="p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-300 dark:text-zinc-600 group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors"
-                            title="Thao tác"
+                            className="text-[11px] font-medium text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 inline-flex items-center gap-1 transition-colors"
                           >
-                            <MoreHorizontal className="w-4 h-4" strokeWidth={1.5} />
+                            <Plus className="w-3 h-3" />
+                            <span>Gán SKU</span>
                           </button>
+                        )}
+                      </td>
 
-                          <AnimatePresence>
-                            {openMenuId === device.id && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.95, y: isNearBottom ? 4 : -4 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.95, y: isNearBottom ? 4 : -4 }}
-                                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                                style={{ transformOrigin: isNearBottom ? 'bottom right' : 'top right' }}
-                                onClick={(e) => e.stopPropagation()}
-                                className={`absolute right-0 ${
-                                  isNearBottom ? 'bottom-full mb-1' : 'top-full mt-1'
-                                } w-48 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl py-1 z-30 text-xs text-zinc-700 dark:text-zinc-300 text-left divide-y divide-zinc-100 dark:divide-zinc-800`}
+                      {/* Horizontal Minimalist Telemetry */}
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-3.5 text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                          {/* Battery */}
+                          {(() => {
+                            const batteryUi = getBatteryAppearance(device.batteryLevel);
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-mono transition-colors ${batteryUi.pillClass}`}
+                                title={`Dung lượng pin: ${batteryUi.label} · ${batteryUi.statusLabel}`}
                               >
-                              <div className="py-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleOpenEditModal(device);
-                                    setOpenMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                <Battery className={`w-3.5 h-3.5 shrink-0 ${batteryUi.iconClass}`} strokeWidth={1.75} />
+                                <span>{batteryUi.label}</span>
+                              </span>
+                            );
+                          })()}
+
+                          {/* Signal RSSI */}
+                          <span className="flex items-center gap-1" title={`Cường độ Wi-Fi: ${device.wifiRSSI || -65} dBm`}>
+                            <Wifi className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
+                            <span>{device.wifiRSSI || -65} dBm</span>
+                          </span>
+
+                          {/* Expiry */}
+                          <span className="flex items-center gap-1 text-[11px]" title={`Thời hạn: ${device.expiresAt ? new Date(device.expiresAt).toLocaleDateString('vi-VN') : '1 Năm'}`}>
+                            <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
+                            <span>{device.expiresAt ? new Date(device.expiresAt).toLocaleDateString('vi-VN') : '1 Năm'}</span>
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Actions Architecture */}
+                      <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Subtle Minimalist Primary Action (Test Ping) - reveals on row hover */}
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() => handleSimulatePress(device.deviceId)}
+                            disabled={simulatingDeviceId === device.deviceId || !runtime.canOrder}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium flex items-center gap-1 shadow-2xs"
+                            title={runtime.canOrder ? "Mô phỏng đặt hàng trên web; không kiểm tra kết nối phần cứng" : runtime.hint}
+                          >
+                            {simulatingDeviceId === device.deviceId ? (
+                              <RefreshCw className="w-3 h-3 animate-spin text-zinc-500" strokeWidth={1.5} />
+                            ) : (
+                              <Play className="w-3 h-3 text-zinc-500" strokeWidth={1.5} />
+                            )}
+                            <span>Test Ping</span>
+                          </motion.button>
+
+                          {/* Context Menu Dropdown */}
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuId(openMenuId === device.id ? null : device.id);
+                              }}
+                              className="p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-300 dark:text-zinc-600 group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors"
+                              title="Thao tác"
+                            >
+                              <MoreHorizontal className="w-4 h-4" strokeWidth={1.5} />
+                            </button>
+
+                            <AnimatePresence>
+                              {openMenuId === device.id && (
+                                <motion.div
+                                  initial={{ opacity: 0, scale: 0.95, y: isNearBottom ? 4 : -4 }}
+                                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                                  exit={{ opacity: 0, scale: 0.95, y: isNearBottom ? 4 : -4 }}
+                                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                                  style={{ transformOrigin: isNearBottom ? 'bottom right' : 'top right' }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className={`absolute right-0 ${isNearBottom ? 'bottom-full mb-1' : 'top-full mt-1'
+                                    } w-48 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl py-1 z-30 text-xs text-zinc-700 dark:text-zinc-300 text-left divide-y divide-zinc-100 dark:divide-zinc-800`}
                                 >
-                                  <Edit3 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
-                                  <span>Chỉnh sửa thông tin</span>
-                                </button>
+                                  <div className="py-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        handleOpenEditModal(device);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                                      <span>Chỉnh sửa thông tin</span>
+                                    </button>
 
-                              </div>
+                                  </div>
 
-                              <div className="py-0.5">
+                                  <div className="py-0.5">
 
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleToggleStatus(device);
-                                    setOpenMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-                                >
-                                  <Power className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
-                                  <span>{device.status === 'ACTIVE' ? 'Tạm dừng nút' : 'Kích hoạt lại'}</span>
-                                </button>
-                              </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        handleToggleStatus(device);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                    >
+                                      <Power className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                                      <span>{device.status === 'ACTIVE' ? 'Tạm dừng nút' : 'Kích hoạt lại'}</span>
+                                    </button>
+                                  </div>
 
-                              <div className="py-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDeletingDevice(device);
-                                    setOpenMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-1.5 text-left hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                                  <span>Xóa thiết bị</span>
-                                </button>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    </div>
-                  </td>
-                </motion.tr>
-              );
-            })}
-          </motion.tbody>
-          </table>
-          {deviceTotalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
-              <div>
-                Hiển thị {(devicePage - 1) * devicePageSize + 1} - {Math.min(devicePage * devicePageSize, deviceTotalItems)} trên tổng số {deviceTotalItems} thiết bị
+                                  <div className="py-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setDeletingDevice(device);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                      <span>Xóa thiết bị</span>
+                                    </button>
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  );
+                })}
+              </motion.tbody>
+            </table>
+            {deviceTotalPages > 1 && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+                <div>
+                  Hiển thị {(devicePage - 1) * devicePageSize + 1} - {Math.min(devicePage * devicePageSize, deviceTotalItems)} trên tổng số {deviceTotalItems} thiết bị
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDevicePage((prev) => Math.max(1, prev - 1))}
+                    disabled={devicePage <= 1}
+                    className="px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    Trước
+                  </button>
+                  <span className="px-2 py-1 font-medium text-zinc-700 dark:text-zinc-300">
+                    Trang {devicePage} / {deviceTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDevicePage((prev) => Math.min(deviceTotalPages, prev + 1))}
+                    disabled={devicePage >= deviceTotalPages}
+                    className="px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    Sau
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setDevicePage((prev) => Math.max(1, prev - 1))}
-                  disabled={devicePage <= 1}
-                  className="px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                  Trước
-                </button>
-                <span className="px-2 py-1 font-medium text-zinc-700 dark:text-zinc-300">
-                  Trang {devicePage} / {deviceTotalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setDevicePage((prev) => Math.min(deviceTotalPages, prev + 1))}
-                  disabled={devicePage >= deviceTotalPages}
-                  className="px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                  Sau
-                </button>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+            )}
+          </>
+        )}
       </div>
 
       {/* ========================================================================= */}
@@ -1821,489 +1852,487 @@ const StoreDevicesWorkspace: React.FC = () => {
               >
                 {/* Wizard Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Thêm & Cấu Hình Nút Bấm
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Cấu hình thiết bị phần cứng qua Mã Số PIN hoặc Mã QR
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setShowWizard(false);
-                  setFoundDeviceForConfig(null);
-                  setWizardError(null);
-                  setStoreCameraActive(false);
-                }}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      Thêm & Cấu Hình Nút Bấm
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Cấu hình thiết bị phần cứng qua Mã Số PIN hoặc Mã QR
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowWizard(false);
+                      setFoundDeviceForConfig(null);
+                      setWizardError(null);
+                      setStoreCameraActive(false);
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
 
-            {/* Mode Switcher Tabs */}
-            <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setWizardMode('PAIR_EXISTING');
-                  setWizardError(null);
-                }}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  wizardMode === 'PAIR_EXISTING'
-                    ? 'bg-white dark:bg-slate-800 text-[#287DA8] shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Hash className="w-4 h-4" />
-                <span>Cấu Hình Nút Có Sẵn (Mã 6 số / QR)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setWizardMode('CREATE_NEW');
-                  setWizardError(null);
-                }}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  wizardMode === 'CREATE_NEW'
-                    ? 'bg-white dark:bg-slate-800 text-[#287DA8] shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tạo Mới & Sinh Tem QR</span>
-              </button>
-            </div>
+                {/* Mode Switcher Tabs */}
+                <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWizardMode('PAIR_EXISTING');
+                      setWizardError(null);
+                    }}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${wizardMode === 'PAIR_EXISTING'
+                      ? 'bg-white dark:bg-slate-800 text-[#287DA8] shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                  >
+                    <Hash className="w-4 h-4" />
+                    <span>Cấu Hình Nút Có Sẵn (Mã 6 số / QR)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWizardMode('CREATE_NEW');
+                      setWizardError(null);
+                    }}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${wizardMode === 'CREATE_NEW'
+                      ? 'bg-white dark:bg-slate-800 text-[#287DA8] shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Tạo Mới & Sinh Tem QR</span>
+                  </button>
+                </div>
 
-            {wizardError && (
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{wizardError}</span>
-              </div>
-            )}
+                {wizardError && (
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{wizardError}</span>
+                  </div>
+                )}
 
-            {/* MODE 1: PAIR / CONFIGURE EXISTING DEVICE */}
-            {wizardMode === 'PAIR_EXISTING' && (
-              <div className="space-y-4">
-                {!foundDeviceForConfig ? (
+                {/* MODE 1: PAIR / CONFIGURE EXISTING DEVICE */}
+                {wizardMode === 'PAIR_EXISTING' && (
                   <div className="space-y-4">
-                    <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl text-xs text-blue-900 dark:text-blue-300 flex items-start gap-2.5">
-                      <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5">
-                        <span className="font-bold">Quy trình ghép nối phía Cửa hàng:</span>
-                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
-                          Chủ cửa hàng chỉ cần ghép mã nút & gán sản phẩm từ kho. <strong>Tuyệt đối không cần kết nối Wi-Fi cửa hàng</strong> — Người dùng khi đem nút về nhà sẽ tự bấm kết nối vào Wi-Fi gia đình của họ.
-                        </p>
-                      </div>
-                    </div>
+                    {!foundDeviceForConfig ? (
+                      <div className="space-y-4">
+                        <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl text-xs text-blue-900 dark:text-blue-300 flex items-start gap-2.5">
+                          <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <span className="font-bold">Quy trình ghép nối phía Cửa hàng:</span>
+                            <p className="text-[11px] text-blue-700 dark:text-blue-300">
+                              Chủ cửa hàng chỉ cần ghép mã nút & gán sản phẩm từ kho. <strong>Tuyệt đối không cần kết nối Wi-Fi cửa hàng</strong> — Người dùng khi đem nút về nhà sẽ tự bấm kết nối vào Wi-Fi gia đình của họ.
+                            </p>
+                          </div>
+                        </div>
 
-                    {!storeCameraActive ? (
-                      <div className="space-y-3">
+                        {!storeCameraActive ? (
+                          <div className="space-y-3">
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                Mã số PIN 6 số hoặc Mã Thiết Bị:
+                              </label>
+                              <input
+                                type="text"
+                                value={quickCodeInput}
+                                onChange={(e) => {
+                                  setQuickCodeInput(e.target.value);
+                                  setWizardError(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleStoreLookupCode();
+                                }}
+                                placeholder="Ví dụ: 882910 hoặc BTN-8829-WTR"
+                                className="w-full px-4 py-3 text-sm font-mono font-bold tracking-wider rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 font-medium"
+                              />
+                            </div>
+
+                            {/* Quick pills */}
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500">
+                              <span>Mã mẫu:</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuickCodeInput('882910');
+                                  handleStoreLookupCode('882910');
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300 font-semibold"
+                              >
+                                882910
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuickCodeInput('BTN-8829-WTR');
+                                  handleStoreLookupCode('BTN-8829-WTR');
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300 font-semibold"
+                              >
+                                BTN-8829-WTR
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuickCodeInput('SOB-000001');
+                                  handleStoreLookupCode('SOB-000001');
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300 font-semibold"
+                              >
+                                SOB-000001
+                              </button>
+                            </div>
+
+                            <div className="flex gap-2 pt-2">
+                              <button
+                                type="button"
+                                onClick={() => setStoreCameraActive(true)}
+                                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <Camera className="w-4 h-4 text-[#287DA8]" />
+                                <span>Quét Camera QR</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleStoreLookupCode()}
+                                disabled={wizardLoading || !quickCodeInput.trim()}
+                                className="flex-1 py-2.5 rounded-xl bg-[#287DA8] hover:bg-[#206588] disabled:opacity-50 text-white font-bold text-xs shadow-[0_2px_8px_rgba(40,125,168,0.25)] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                              >
+                                {wizardLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <span>TÌM THIẾT BỊ NÀY</span>}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <React.Suspense fallback={
+                              <div className="w-full max-w-[280px] aspect-square mx-auto rounded-2xl bg-slate-950 flex flex-col items-center justify-center gap-2 text-slate-300" role="status">
+                                <RefreshCw className="w-6 h-6 animate-spin text-sky-400" />
+                                <span className="text-xs font-medium">Đang tải trình quét Camera...</span>
+                              </div>
+                            }>
+                              <QrCameraScanner
+                                onScanSuccess={(txt) => {
+                                  setQuickCodeInput(txt);
+                                  handleStoreLookupCode(txt);
+                                }}
+                              />
+                            </React.Suspense>
+                            <button
+                              type="button"
+                              onClick={() => setStoreCameraActive(false)}
+                              className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300"
+                            >
+                              Chuyển về nhập mã số thủ công
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      /* Device Found -> Map Product & Save */
+                      <div className="space-y-4">
+                        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs space-y-1.5">
+                          <div className="flex justify-between items-center font-bold text-emerald-700 dark:text-emerald-400">
+                            <span className="flex items-center gap-1.5">
+                              <CheckCircle2 className="w-4 h-4" />
+                              Đã tìm thấy thiết bị
+                            </span>
+                            <span className="font-mono">{foundDeviceForConfig.deviceId}</span>
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-300">
+                            Mã PIN: <strong className="font-mono text-sky-600">{foundDeviceForConfig.pairingCode || 'Không có'}</strong> • Pin: {foundDeviceForConfig.batteryLevel ?? 95}% • Sóng: {foundDeviceForConfig.wifiRSSI ?? -55} dBm
+                          </p>
+                        </div>
+
                         <div>
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            Mã số PIN 6 số hoặc Mã Thiết Bị:
+                            Sản phẩm gán cho nút này *
+                          </label>
+                          <select
+                            value={quickConfigProductId}
+                            onChange={(e) => setQuickConfigProductId(e.target.value)}
+                            className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
+                          >
+                            <option value="">-- Chọn sản phẩm trong kho cửa hàng --</option>
+                            {products.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} — {p.price.toLocaleString()} ₫ / {p.unit} (SKU: {p.sku})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Tên gọi thiết bị (Hiển thị cho khách hàng & quản lý):
                           </label>
                           <input
                             type="text"
-                            value={quickCodeInput}
-                            onChange={(e) => {
-                              setQuickCodeInput(e.target.value);
-                              setWizardError(null);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleStoreLookupCode();
-                            }}
-                            placeholder="Ví dụ: 882910 hoặc BTN-8829-WTR"
-                            className="w-full px-4 py-3 text-sm font-mono font-bold tracking-wider rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 font-medium"
+                            value={quickConfigCustomName}
+                            onChange={(e) => setQuickConfigCustomName(e.target.value)}
+                            placeholder="VD: Nút Nước Lavie Bếp, Nút Gas..."
+                            className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
                           />
                         </div>
 
-                        {/* Quick pills */}
-                        <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500">
-                          <span>Mã mẫu:</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuickCodeInput('882910');
-                              handleStoreLookupCode('882910');
-                            }}
-                            className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300 font-semibold"
-                          >
-                            882910
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuickCodeInput('BTN-8829-WTR');
-                              handleStoreLookupCode('BTN-8829-WTR');
-                            }}
-                            className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300 font-semibold"
-                          >
-                            BTN-8829-WTR
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuickCodeInput('SOB-000001');
-                              handleStoreLookupCode('SOB-000001');
-                            }}
-                            className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300 font-semibold"
-                          >
-                            SOB-000001
-                          </button>
-                        </div>
-
-                        <div className="flex gap-2 pt-2">
-                          <button
-                            type="button"
-                            onClick={() => setStoreCameraActive(true)}
-                            className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            <Camera className="w-4 h-4 text-[#287DA8]" />
-                            <span>Quét Camera QR</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStoreLookupCode()}
-                            disabled={wizardLoading || !quickCodeInput.trim()}
-                            className="flex-1 py-2.5 rounded-xl bg-[#287DA8] hover:bg-[#206588] disabled:opacity-50 text-white font-bold text-xs shadow-[0_2px_8px_rgba(40,125,168,0.25)] flex items-center justify-center gap-2 cursor-pointer transition-all"
-                          >
-                            {wizardLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <span>TÌM THIẾT BỊ NÀY</span>}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <React.Suspense fallback={
-                          <div className="w-full max-w-[280px] aspect-square mx-auto rounded-2xl bg-slate-950 flex flex-col items-center justify-center gap-2 text-slate-300" role="status">
-                            <RefreshCw className="w-6 h-6 animate-spin text-sky-400" />
-                            <span className="text-xs font-medium">Đang tải trình quét Camera...</span>
-                          </div>
-                        }>
-                          <QrCameraScanner
-                            onScanSuccess={(txt) => {
-                              setQuickCodeInput(txt);
-                              handleStoreLookupCode(txt);
-                            }}
-                          />
-                        </React.Suspense>
-                        <button
-                          type="button"
-                          onClick={() => setStoreCameraActive(false)}
-                          className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300"
-                        >
-                          Chuyển về nhập mã số thủ công
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  /* Device Found -> Map Product & Save */
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs space-y-1.5">
-                      <div className="flex justify-between items-center font-bold text-emerald-700 dark:text-emerald-400">
-                        <span className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4" />
-                          Đã tìm thấy thiết bị
-                        </span>
-                        <span className="font-mono">{foundDeviceForConfig.deviceId}</span>
-                      </div>
-                      <p className="text-slate-600 dark:text-slate-300">
-                        Mã PIN: <strong className="font-mono text-sky-600">{foundDeviceForConfig.pairingCode || 'Không có'}</strong> • Pin: {foundDeviceForConfig.batteryLevel ?? 95}% • Sóng: {foundDeviceForConfig.wifiRSSI ?? -55} dBm
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Sản phẩm gán cho nút này *
-                      </label>
-                      <select
-                        value={quickConfigProductId}
-                        onChange={(e) => setQuickConfigProductId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
-                      >
-                        <option value="">-- Chọn sản phẩm trong kho cửa hàng --</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} — {p.price.toLocaleString()} ₫ / {p.unit} (SKU: {p.sku})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Tên gọi thiết bị (Hiển thị cho khách hàng & quản lý):
-                      </label>
-                      <input
-                        type="text"
-                        value={quickConfigCustomName}
-                        onChange={(e) => setQuickConfigCustomName(e.target.value)}
-                        placeholder="VD: Nút Nước Lavie Bếp, Nút Gas..."
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Số lượng mỗi lần bấm:
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={20}
-                          value={quickConfigQuantity}
-                          onChange={(e) => setQuickConfigQuantity(parseInt(e.target.value, 10) || 1)}
-                          className="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Vị trí (Tuỳ chọn):
-                        </label>
-                        <input
-                          type="text"
-                          value={quickConfigLocation}
-                          onChange={(e) => setQuickConfigLocation(e.target.value)}
-                          placeholder="VD: Bếp ăn, Phòng khách"
-                          className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFoundDeviceForConfig(null);
-                          setWizardError(null);
-                        }}
-                        className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
-                      >
-                        Đổi mã khác
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleStoreConfigureByCode}
-                        disabled={wizardLoading || !quickConfigProductId}
-                        className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2"
-                      >
-                        {wizardLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <span>LƯU CẤU HÌNH CHO NÚT NÀY</span>}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* MODE 2: CREATE NEW HARDWARE PROFILE FOR PRINTING STICKERS */}
-            {wizardMode === 'CREATE_NEW' && (
-              <div className="space-y-4">
-                {wizardStep === 1 && (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Tên gợi nhớ cho nút bấm *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="VD: Nút Nước Lavie Bếp Ăn, Nút Gas Kho B..."
-                        value={wizardForm.customName}
-                        onChange={(e) => setWizardForm({ ...wizardForm, customName: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Sản phẩm gán đặt hàng mỗi lần bấm *
-                      </label>
-                      <select
-                        value={wizardForm.productId}
-                        onChange={(e) => setWizardForm({ ...wizardForm, productId: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
-                      >
-                        <option value="">-- Chọn sản phẩm trong kho cửa hàng --</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} — {p.price.toLocaleString()} ₫ / {p.unit} (SKU: {p.sku})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Số lượng mỗi lần bấm
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={wizardForm.defaultQuantity}
-                          onChange={(e) =>
-                            setWizardForm({
-                              ...wizardForm,
-                              defaultQuantity: parseInt(e.target.value, 10) || 1,
-                            })
-                          }
-                          className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          Vị trí lắp đặt (Tùy chọn)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="VD: Bếp ăn, Phòng khách, Kho"
-                          value={wizardForm.location}
-                          onChange={(e) => setWizardForm({ ...wizardForm, location: e.target.value })}
-                          className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Collapsible Advanced Options */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => setShowTechOptions(!showTechOptions)}
-                        className="text-[11px] font-bold text-slate-500 hover:text-sky-600 flex items-center gap-1.5 transition-colors"
-                      >
-                        <span>{showTechOptions ? '▼ Thu gọn tùy chọn kỹ thuật' : '⚙️ Tùy chọn kỹ thuật nâng cao (Chỉ khi cần)'}</span>
-                      </button>
-
-                      {showTechOptions && (
-                        <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                              Mã Device ID (Để trống hệ thống tự sinh SOB-XXXXXX)
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              Số lượng mỗi lần bấm:
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={20}
+                              value={quickConfigQuantity}
+                              onChange={(e) => setQuickConfigQuantity(parseInt(e.target.value, 10) || 1)}
+                              className="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              Vị trí (Tuỳ chọn):
                             </label>
                             <input
                               type="text"
-                              placeholder="Tự động sinh (VD: SOB-000009)"
-                              value={wizardForm.deviceId}
+                              value={quickConfigLocation}
+                              onChange={(e) => setQuickConfigLocation(e.target.value)}
+                              placeholder="VD: Bếp ăn, Phòng khách"
+                              className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex gap-2 pt-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFoundDeviceForConfig(null);
+                              setWizardError(null);
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
+                          >
+                            Đổi mã khác
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleStoreConfigureByCode}
+                            disabled={wizardLoading || !quickConfigProductId}
+                            className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2"
+                          >
+                            {wizardLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <span>LƯU CẤU HÌNH CHO NÚT NÀY</span>}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* MODE 2: CREATE NEW HARDWARE PROFILE FOR PRINTING STICKERS */}
+                {wizardMode === 'CREATE_NEW' && (
+                  <div className="space-y-4">
+                    {wizardStep === 1 && (
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Tên gợi nhớ cho nút bấm *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="VD: Nút Nước Lavie Bếp Ăn, Nút Gas Kho B..."
+                            value={wizardForm.customName}
+                            onChange={(e) => setWizardForm({ ...wizardForm, customName: e.target.value })}
+                            className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Sản phẩm gán đặt hàng mỗi lần bấm *
+                          </label>
+                          <select
+                            value={wizardForm.productId}
+                            onChange={(e) => setWizardForm({ ...wizardForm, productId: e.target.value })}
+                            className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
+                          >
+                            <option value="">-- Chọn sản phẩm trong kho cửa hàng --</option>
+                            {products.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} — {p.price.toLocaleString()} ₫ / {p.unit} (SKU: {p.sku})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              Số lượng mỗi lần bấm
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={10}
+                              value={wizardForm.defaultQuantity}
                               onChange={(e) =>
-                                setWizardForm({ ...wizardForm, deviceId: e.target.value.toUpperCase() })
+                                setWizardForm({
+                                  ...wizardForm,
+                                  defaultQuantity: parseInt(e.target.value, 10) || 1,
+                                })
                               }
-                              className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                              className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono"
                             />
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                                Địa chỉ MAC (Tùy chọn)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="VD: 24:6F:28:AB:CD:01"
-                                value={wizardForm.macAddress}
-                                onChange={(e) =>
-                                  setWizardForm({ ...wizardForm, macAddress: e.target.value.toUpperCase() })
-                                }
-                                className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                                Mã Claim Code (In trên tem)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="Tự sinh (VD: CLAIM-749201)"
-                                value={wizardForm.claimCode}
-                                onChange={(e) =>
-                                  setWizardForm({ ...wizardForm, claimCode: e.target.value.toUpperCase() })
-                                }
-                                className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                              />
-                            </div>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              Vị trí lắp đặt (Tùy chọn)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="VD: Bếp ăn, Phòng khách, Kho"
+                              value={wizardForm.location}
+                              onChange={(e) => setWizardForm({ ...wizardForm, location: e.target.value })}
+                              className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                            />
                           </div>
                         </div>
-                      )}
-                    </div>
 
-                    <div className="flex justify-end pt-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!wizardForm.customName) {
-                            setWizardError('Vui lòng nhập tên cho nút bấm');
-                            return;
-                          }
-                          setWizardError(null);
-                          setWizardStep(2);
-                        }}
-                        className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#287DA8] hover:bg-[#206588] text-white shadow-[0_2px_8px_rgba(40,125,168,0.25)] flex items-center space-x-1.5 cursor-pointer transition-all"
-                      >
-                        <span>Tiếp tục xác nhận</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
+                        {/* Collapsible Advanced Options */}
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setShowTechOptions(!showTechOptions)}
+                            className="text-[11px] font-bold text-slate-500 hover:text-sky-600 flex items-center gap-1.5 transition-colors"
+                          >
+                            <span>{showTechOptions ? '▼ Thu gọn tùy chọn kỹ thuật' : '⚙️ Tùy chọn kỹ thuật nâng cao (Chỉ khi cần)'}</span>
+                          </button>
+
+                          {showTechOptions && (
+                            <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                              <div>
+                                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                  Mã Device ID (Để trống hệ thống tự sinh SOB-XXXXXX)
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="Tự động sinh (VD: SOB-000009)"
+                                  value={wizardForm.deviceId}
+                                  onChange={(e) =>
+                                    setWizardForm({ ...wizardForm, deviceId: e.target.value.toUpperCase() })
+                                  }
+                                  className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                    Địa chỉ MAC (Tùy chọn)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="VD: 24:6F:28:AB:CD:01"
+                                    value={wizardForm.macAddress}
+                                    onChange={(e) =>
+                                      setWizardForm({ ...wizardForm, macAddress: e.target.value.toUpperCase() })
+                                    }
+                                    className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                    Mã Claim Code (In trên tem)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="Tự sinh (VD: CLAIM-749201)"
+                                    value={wizardForm.claimCode}
+                                    onChange={(e) =>
+                                      setWizardForm({ ...wizardForm, claimCode: e.target.value.toUpperCase() })
+                                    }
+                                    className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex justify-end pt-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!wizardForm.customName) {
+                                setWizardError('Vui lòng nhập tên cho nút bấm');
+                                return;
+                              }
+                              setWizardError(null);
+                              setWizardStep(2);
+                            }}
+                            className="px-5 py-2.5 text-xs font-bold rounded-xl bg-[#287DA8] hover:bg-[#206588] text-white shadow-[0_2px_8px_rgba(40,125,168,0.25)] flex items-center space-x-1.5 cursor-pointer transition-all"
+                          >
+                            <span>Tiếp tục xác nhận</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {wizardStep === 2 && (
+                      <div className="space-y-4">
+                        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                          <div className="flex justify-between py-1.5 border-b border-slate-200/50 dark:border-slate-800">
+                            <span className="text-slate-500">Tên Nút Bấm:</span>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {wizardForm.customName || 'Smart Order Button'}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-between py-1.5 border-b border-slate-200/50 dark:border-slate-800">
+                            <span className="text-slate-500">Sản Phẩm Đặt:</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                              {products.find((p) => p.id === wizardForm.productId)?.name || 'Chưa chọn'}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-between py-1.5 border-b border-slate-200/50 dark:border-slate-800">
+                            <span className="text-slate-500">Mã Device ID:</span>
+                            <span className="tabular-nums font-bold text-[#287DA8]">
+                              {wizardForm.deviceId || '(Tự động sinh)'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setWizardStep(1)}
+                            className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                          >
+                            Quay lại
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={wizardLoading}
+                            onClick={handleWizardSubmit}
+                            className="px-6 py-2.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center space-x-1.5"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>{wizardLoading ? 'Đang tạo...' : 'HOÀN TẤT & SINH TEM QR'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
-
-                {wizardStep === 2 && (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                      <div className="flex justify-between py-1.5 border-b border-slate-200/50 dark:border-slate-800">
-                        <span className="text-slate-500">Tên Nút Bấm:</span>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {wizardForm.customName || 'Smart Order Button'}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between py-1.5 border-b border-slate-200/50 dark:border-slate-800">
-                        <span className="text-slate-500">Sản Phẩm Đặt:</span>
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                          {products.find((p) => p.id === wizardForm.productId)?.name || 'Chưa chọn'}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between py-1.5 border-b border-slate-200/50 dark:border-slate-800">
-                        <span className="text-slate-500">Mã Device ID:</span>
-                        <span className="tabular-nums font-bold text-[#287DA8]">
-                          {wizardForm.deviceId || '(Tự động sinh)'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(1)}
-                        className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                      >
-                        Quay lại
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={wizardLoading}
-                        onClick={handleWizardSubmit}
-                        className="px-6 py-2.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center space-x-1.5"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{wizardLoading ? 'Đang tạo...' : 'HOÀN TẤT & SINH TEM QR'}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </motion.div>
-        </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* 2. QUICK ASSIGN / CHANGE PRODUCT MODAL                                    */}
@@ -2328,116 +2357,116 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
-              <div className="flex items-center space-x-2">
-                <Tag className="w-5 h-5 text-[#287DA8]" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Đổi Ánh Xạ Sản Phẩm / SKU
-                </h3>
-              </div>
-              <button
-                onClick={() => setAssigningDevice(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Thiết bị: <strong className="tabular-nums font-bold text-[#287DA8]">{assigningDevice.deviceId}</strong> ({assigningDevice.customName || 'Không tên'}).
-              Khi đổi sản phẩm, lần bấm tiếp theo sẽ đặt sản phẩm mới ngay tức thì.
-            </p>
-
-            <form onSubmit={handleAssignSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Chọn Sản Phẩm Mới Trong Kho *
-                </label>
-                <div className="relative mb-2">
-                  <input
-                    type="text"
-                    placeholder="Tìm kiếm sản phẩm theo tên, SKU trên toàn kho..."
-                    value={modalProductSearch}
-                    onChange={(e) => {
-                      const query = e.target.value;
-                      setModalProductSearch(query);
-                      fetchModalProducts(query, 1, false);
-                    }}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] transition-all"
-                  />
-                  {modalProductLoading && (
-                    <span className="absolute right-3 top-2 text-[11px] text-[#287DA8] font-medium animate-pulse">
-                      Đang tìm...
-                    </span>
-                  )}
-                </div>
-                <select
-                  required
-                  value={selectedProductId}
-                  onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-xs rounded-lg bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
-                >
-                  <option value="">-- Chọn sản phẩm --</option>
-                  {(modalProductList.length > 0 ? modalProductList : products).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} — {p.price.toLocaleString()} ₫ ({p.sku})
-                    </option>
-                  ))}
-                </select>
-                {modalProductHasNext && (
+                  <div className="flex items-center space-x-2">
+                    <Tag className="w-5 h-5 text-[#287DA8]" />
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Đổi Ánh Xạ Sản Phẩm / SKU
+                    </h3>
+                  </div>
                   <button
-                    type="button"
-                    disabled={modalProductLoading}
-                    onClick={() => fetchModalProducts(modalProductSearch, modalProductPage + 1, true)}
-                    className="mt-1.5 text-xs text-[#287DA8] hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    onClick={() => setAssigningDevice(null)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
                   >
-                    {modalProductLoading ? 'Đang tải thêm...' : '+ Tải thêm sản phẩm (Trang tiếp theo)'}
+                    <X className="w-5 h-5" />
                   </button>
-                )}
-              </div>
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Tên Gợi Nhớ Nút (Tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  placeholder="VD: Nút Gas Bếp Chính"
-                  value={assignCustomName}
-                  onChange={(e) => setAssignCustomName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-xs rounded-lg bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
-                />
-              </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Thiết bị: <strong className="tabular-nums font-bold text-[#287DA8]">{assigningDevice.deviceId}</strong> ({assigningDevice.customName || 'Không tên'}).
+                  Khi đổi sản phẩm, lần bấm tiếp theo sẽ đặt sản phẩm mới ngay tức thì.
+                </p>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAssigningDevice(null)}
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
+                <form onSubmit={handleAssignSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Chọn Sản Phẩm Mới Trong Kho *
+                    </label>
+                    <div className="relative mb-2">
+                      <input
+                        type="text"
+                        placeholder="Tìm kiếm sản phẩm theo tên, SKU trên toàn kho..."
+                        value={modalProductSearch}
+                        onChange={(e) => {
+                          const query = e.target.value;
+                          setModalProductSearch(query);
+                          fetchModalProducts(query, 1, false);
+                        }}
+                        className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] transition-all"
+                      />
+                      {modalProductLoading && (
+                        <span className="absolute right-3 top-2 text-[11px] text-[#287DA8] font-medium animate-pulse">
+                          Đang tìm...
+                        </span>
+                      )}
+                    </div>
+                    <select
+                      required
+                      value={selectedProductId}
+                      onChange={(e) => setSelectedProductId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-xs rounded-lg bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
+                    >
+                      <option value="">-- Chọn sản phẩm --</option>
+                      {(modalProductList.length > 0 ? modalProductList : products).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} — {p.price.toLocaleString()} ₫ ({p.sku})
+                        </option>
+                      ))}
+                    </select>
+                    {modalProductHasNext && (
+                      <button
+                        type="button"
+                        disabled={modalProductLoading}
+                        onClick={() => fetchModalProducts(modalProductSearch, modalProductPage + 1, true)}
+                        className="mt-1.5 text-xs text-[#287DA8] hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                      >
+                        {modalProductLoading ? 'Đang tải thêm...' : '+ Tải thêm sản phẩm (Trang tiếp theo)'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Tên Gợi Nhớ Nút (Tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: Nút Gas Bếp Chính"
+                      value={assignCustomName}
+                      onChange={(e) => setAssignCustomName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-xs rounded-lg bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAssigningDevice(null)}
+                      className="px-4 py-2 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={assignLoading}
+                      className="rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white px-5 py-2 text-sm font-semibold shadow-[0_2px_8px_rgba(40,125,168,0.25)] hover:shadow-[0_4px_12px_rgba(40,125,168,0.35)] transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                    >
+                      {assignLoading ? 'Đang lưu...' : 'Lưu Ánh Xạ Mới'}
+                    </button>
+                  </div>
+                </form>
+                <DeviceProductRemoval
+                  key={assigningDevice.id || assigningDevice.deviceId}
+                  device={assigningDevice}
+                  role={String(user?.role || '')}
                   disabled={assignLoading}
-                  className="rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white px-5 py-2 text-sm font-semibold shadow-[0_2px_8px_rgba(40,125,168,0.25)] hover:shadow-[0_4px_12px_rgba(40,125,168,0.35)] transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-                >
-                  {assignLoading ? 'Đang lưu...' : 'Lưu Ánh Xạ Mới'}
-                </button>
-              </div>
-            </form>
-            <DeviceProductRemoval
-              key={assigningDevice.id || assigningDevice.deviceId}
-              device={assigningDevice}
-              role={String(user?.role || '')}
-              disabled={assignLoading}
-              onRemoved={async () => { await fetchData(); setAssigningDevice(null); }}
-            />
-          </motion.div>
-        </div>
+                  onRemoved={async () => { await fetchData(); setAssigningDevice(null); }}
+                />
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* 3. SECURE QR CODE PAIRING MODAL                                           */}
@@ -2462,70 +2491,70 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4 text-center max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/5">
-              <div className="flex items-center space-x-2">
-                <QrCode className="w-5 h-5 text-[#287DA8]" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Tem QR Ghép Nối Thiết Bị
-                </h3>
-              </div>
-              <button
-                onClick={() => setQrModalDevice(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                  <div className="flex items-center space-x-2">
+                    <QrCode className="w-5 h-5 text-[#287DA8]" />
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Tem QR Ghép Nối Thiết Bị
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setQrModalDevice(null)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Printable Sticker Preview (Section 9 Official Label Spec) */}
+                <div className="p-5 rounded-2xl bg-white text-slate-900 border-2 border-slate-900 shadow-lg inline-block mx-auto w-64 text-center font-sans">
+                  <div className="text-xs font-black tracking-wider text-slate-900 mb-1 uppercase border-b pb-1.5 border-slate-200">
+                    SMART ORDER BUTTON
+                  </div>
+
+                  <div className="py-1 text-xs text-slate-600 font-medium">
+                    Device
+                    <p className="text-base tabular-nums font-black text-slate-950 tracking-tight">{qrModalDevice.deviceId}</p>
+                  </div>
+
+                  <div className="p-2 bg-white rounded-xl border border-slate-100 shadow-inner inline-block my-1.5">
+                    <QRCodeSVG
+                      value={qrModalDevice.qrPayload || `SOBPAIR://setup?device=${qrModalDevice.deviceId}&token=${qrModalDevice.pairingToken || 'DEMO'}&v=1`}
+                      size={160}
+                      level="H"
+                    />
+                  </div>
+
+                  <div className="space-y-0.5 mt-1">
+                    <p className="text-xs font-bold text-slate-900">Scan to Setup</p>
+                    <p className="text-[10px] text-slate-500 italic mt-1">Do not remove this label.</p>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Payload: <span className="tabular-nums text-[10px] break-all">{qrModalDevice.qrPayload}</span>
+                </p>
+
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button
+                    onClick={() => window.print()}
+                    className="px-4 py-2 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-[0_2px_8px_rgba(40,125,168,0.25)] hover:shadow-[0_4px_12px_rgba(40,125,168,0.35)] transition-all cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>In Tem Dán Hộp</span>
+                  </button>
+                  <button
+                    onClick={() => setQrModalDevice(null)}
+                    className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </motion.div>
             </div>
-
-            {/* Printable Sticker Preview (Section 9 Official Label Spec) */}
-            <div className="p-5 rounded-2xl bg-white text-slate-900 border-2 border-slate-900 shadow-lg inline-block mx-auto w-64 text-center font-sans">
-              <div className="text-xs font-black tracking-wider text-slate-900 mb-1 uppercase border-b pb-1.5 border-slate-200">
-                SMART ORDER BUTTON
-              </div>
-
-              <div className="py-1 text-xs text-slate-600 font-medium">
-                Device
-                <p className="text-base tabular-nums font-black text-slate-950 tracking-tight">{qrModalDevice.deviceId}</p>
-              </div>
-
-              <div className="p-2 bg-white rounded-xl border border-slate-100 shadow-inner inline-block my-1.5">
-                <QRCodeSVG
-                  value={qrModalDevice.qrPayload || `SOBPAIR://setup?device=${qrModalDevice.deviceId}&token=${qrModalDevice.pairingToken || 'DEMO'}&v=1`}
-                  size={160}
-                  level="H"
-                />
-              </div>
-
-              <div className="space-y-0.5 mt-1">
-                <p className="text-xs font-bold text-slate-900">Scan to Setup</p>
-                <p className="text-[10px] text-slate-500 italic mt-1">Do not remove this label.</p>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Payload: <span className="tabular-nums text-[10px] break-all">{qrModalDevice.qrPayload}</span>
-            </p>
-
-            <div className="flex items-center justify-center gap-2 pt-2">
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-[0_2px_8px_rgba(40,125,168,0.25)] hover:shadow-[0_4px_12px_rgba(40,125,168,0.35)] transition-all cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>In Tem Dán Hộp</span>
-              </button>
-              <button
-                onClick={() => setQrModalDevice(null)}
-                className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </motion.div>
-        </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* 4. TELEMETRY & AUDIT LOGS MODAL                                           */}
@@ -2550,143 +2579,141 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-[#287DA8]" />
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Thông Số Telemetry & Nhật Ký Kiểm Toán
-                  </h3>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Activity className="w-5 h-5 text-[#287DA8]" />
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                        Thông Số Telemetry & Nhật Ký Kiểm Toán
+                      </h3>
+                    </div>
+                    <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                      Device: {inspectDevice.deviceId} ({inspectDevice.customName || 'Smart Button'})
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setInspectDevice(null)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-                  Device: {inspectDevice.deviceId} ({inspectDevice.customName || 'Smart Button'})
-                </p>
-              </div>
-              <button
-                onClick={() => setInspectDevice(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {/* Tabs */}
-            <div className="flex border-b border-slate-200 dark:border-white/10 text-xs font-bold">
-              <button
-                onClick={() => setActiveTab('telemetry')}
-                className={`pb-2.5 px-4 transition-colors cursor-pointer ${
-                  activeTab === 'telemetry'
-                    ? 'border-b-2 border-[#287DA8] text-[#287DA8]'
-                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-                }`}
-              >
-                Lịch Sử Telemetry Phần Cứng ({telemetries.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('audit')}
-                className={`pb-2.5 px-4 transition-colors cursor-pointer ${
-                  activeTab === 'audit'
-                    ? 'border-b-2 border-[#287DA8] text-[#287DA8]'
-                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-                }`}
-              >
-                Nhật Ký Đổi Cấu Hình (Audit Logs) ({auditLogs.length})
-              </button>
-            </div>
+                {/* Tabs */}
+                <div className="flex border-b border-slate-200 dark:border-white/10 text-xs font-bold">
+                  <button
+                    onClick={() => setActiveTab('telemetry')}
+                    className={`pb-2.5 px-4 transition-colors cursor-pointer ${activeTab === 'telemetry'
+                      ? 'border-b-2 border-[#287DA8] text-[#287DA8]'
+                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                  >
+                    Lịch Sử Telemetry Phần Cứng ({telemetries.length})
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('audit')}
+                    className={`pb-2.5 px-4 transition-colors cursor-pointer ${activeTab === 'audit'
+                      ? 'border-b-2 border-[#287DA8] text-[#287DA8]'
+                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                  >
+                    Nhật Ký Đổi Cấu Hình (Audit Logs) ({auditLogs.length})
+                  </button>
+                </div>
 
-            {/* Tab 1: Telemetry */}
-            {activeTab === 'telemetry' && (
-              <div className="max-h-72 overflow-y-auto space-y-2 tabular-nums text-xs">
-                {telemetries.length === 0 ? (
-                  <p className="text-slate-400 py-6 text-center">Chưa có bản tin telemetry nào được gửi.</p>
-                ) : (
-                  <table className="w-full text-left">
-                    <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-100 dark:border-white/5">
-                      <tr>
-                        <th className="py-2">Thời gian</th>
-                        <th className="py-2">Pin %</th>
-                        <th className="py-2">Điện áp</th>
-                        <th className="py-2">Wi-Fi RSSI</th>
-                        <th className="py-2">Boot Reason</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                      {telemetries.map((t) => (
-                        <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                          <td className="py-2 text-slate-500">
-                            {new Date(t.createdAt).toLocaleTimeString('vi-VN')}
-                          </td>
-                          {(() => {
-                            const batteryUi = getBatteryAppearance(t.batteryLevel);
-                            return (
-                              <td className={`py-2 font-bold ${batteryUi.textClass}`}>
-                                {batteryUi.label}
+                {/* Tab 1: Telemetry */}
+                {activeTab === 'telemetry' && (
+                  <div className="max-h-72 overflow-y-auto space-y-2 tabular-nums text-xs">
+                    {telemetries.length === 0 ? (
+                      <p className="text-slate-400 py-6 text-center">Chưa có bản tin telemetry nào được gửi.</p>
+                    ) : (
+                      <table className="w-full text-left">
+                        <thead className="text-[10px] uppercase text-slate-400 border-b border-slate-100 dark:border-white/5">
+                          <tr>
+                            <th className="py-2">Thời gian</th>
+                            <th className="py-2">Pin %</th>
+                            <th className="py-2">Điện áp</th>
+                            <th className="py-2">Wi-Fi RSSI</th>
+                            <th className="py-2">Boot Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                          {telemetries.map((t) => (
+                            <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                              <td className="py-2 text-slate-500">
+                                {new Date(t.createdAt).toLocaleTimeString('vi-VN')}
                               </td>
-                            );
-                          })()}
-                          <td className="py-2 text-slate-600 dark:text-slate-300">
-                            {t.voltageMv} mV
-                          </td>
-                          <td className="py-2 text-[#287DA8] font-semibold">
-                            {t.wifiRSSI} dBm
-                          </td>
-                          <td className="py-2 text-slate-500">{t.bootReason}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
-
-            {/* Tab 2: Audit Logs */}
-            {activeTab === 'audit' && (
-              <div className="max-h-72 overflow-y-auto space-y-2 text-xs">
-                {auditLogs.length === 0 ? (
-                  <p className="text-slate-400 py-6 text-center">Chưa có nhật ký thay đổi cấu hình nào.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {auditLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/5 space-y-1"
-                      >
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="tabular-nums font-bold text-[#287DA8]">{log.action}</span>
-                          <span className="text-slate-400 font-mono">
-                            {new Date(log.createdAt).toLocaleString('vi-VN')}
-                          </span>
-                        </div>
-                        {log.oldValues && (
-                          <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono truncate">
-                            Cũ: {log.oldValues}
-                          </p>
-                        )}
-                        {log.newValues && (
-                          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono truncate">
-                            Mới: {log.newValues}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                              {(() => {
+                                const batteryUi = getBatteryAppearance(t.batteryLevel);
+                                return (
+                                  <td className={`py-2 font-bold ${batteryUi.textClass}`}>
+                                    {batteryUi.label}
+                                  </td>
+                                );
+                              })()}
+                              <td className="py-2 text-slate-600 dark:text-slate-300">
+                                {t.voltageMv} mV
+                              </td>
+                              <td className="py-2 text-[#287DA8] font-semibold">
+                                {t.wifiRSSI} dBm
+                              </td>
+                              <td className="py-2 text-slate-500">{t.bootReason}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 )}
-              </div>
-            )}
 
-            <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-white/5">
-              <button
-                onClick={() => setInspectDevice(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold"
-              >
-                Đóng
-              </button>
+                {/* Tab 2: Audit Logs */}
+                {activeTab === 'audit' && (
+                  <div className="max-h-72 overflow-y-auto space-y-2 text-xs">
+                    {auditLogs.length === 0 ? (
+                      <p className="text-slate-400 py-6 text-center">Chưa có nhật ký thay đổi cấu hình nào.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {auditLogs.map((log) => (
+                          <div
+                            key={log.id}
+                            className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/5 space-y-1"
+                          >
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="tabular-nums font-bold text-[#287DA8]">{log.action}</span>
+                              <span className="text-slate-400 font-mono">
+                                {new Date(log.createdAt).toLocaleString('vi-VN')}
+                              </span>
+                            </div>
+                            {log.oldValues && (
+                              <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono truncate">
+                                Cũ: {log.oldValues}
+                              </p>
+                            )}
+                            {log.newValues && (
+                              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono truncate">
+                                Mới: {log.newValues}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-white/5">
+                  <button
+                    onClick={() => setInspectDevice(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </motion.div>
             </div>
-          </motion.div>
-        </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* 5. BULK CSV IMPORT MODAL                                                  */}
@@ -2711,113 +2738,113 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
-              <div className="flex items-center space-x-2">
-                <FileSpreadsheet className="w-5 h-5 text-emerald-500" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Nhập Thiết Bị Hàng Loạt Qua CSV
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowBulkModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Định dạng CSV hỗ trợ: <code className="text-[#287DA8] font-semibold tabular-nums">deviceId,serialNumber,macAddress,customName,productSku</code>.
-              Hệ thống sẽ kiểm tra trùng Device ID, trùng MAC và gán SKU tự động.
-            </p>
-
-            <div>
-              <textarea
-                rows={5}
-                value={csvText}
-                onChange={(e) => setCsvText(e.target.value)}
-                className="w-full p-3 tabular-nums text-xs rounded-xl bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
-              />
-              <button
-                type="button"
-                onClick={handleParseCsv}
-                className="mt-2 px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Search className="w-3.5 h-3.5 text-[#287DA8]" />
-                <span>Phân Tích & Kiểm Tra Tính Hợp Lệ</span>
-              </button>
-            </div>
-
-            {bulkErrors.length > 0 && (
-              <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold space-y-1 max-h-32 overflow-y-auto">
-                {bulkErrors.map((err, idx) => (
-                  <p key={`${err}-${idx}`} className="flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-                    <span>{err}</span>
-                  </p>
-                ))}
-              </div>
-            )}
-
-            {bulkSuccessMsg && (
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-semibold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{bulkSuccessMsg}</span>
-              </div>
-            )}
-
-            {bulkPreview.length > 0 && (
-              <div>
-                <div className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Xem trước dữ liệu ({bulkPreview.length} dòng):
+                  <div className="flex items-center space-x-2">
+                    <FileSpreadsheet className="w-5 h-5 text-emerald-500" />
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Nhập Thiết Bị Hàng Loạt Qua CSV
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setShowBulkModal(false)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-white/10 rounded-xl">
-                  <table className="w-full text-left text-[11px] tabular-nums">
-                    <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 border-b border-slate-200 dark:border-white/10">
-                      <tr>
-                        <th className="p-2">Device ID</th>
-                        <th className="p-2">MAC</th>
-                        <th className="p-2">Tên</th>
-                        <th className="p-2">Product SKU</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                      {bulkPreview.map((r, i) => (
-                        <tr key={r.deviceId || `bulk-row-${i}`}>
-                          <td className="p-2 font-bold text-slate-900 dark:text-white">{r.deviceId}</td>
-                          <td className="p-2 text-slate-500">{r.macAddress || '-'}</td>
-                          <td className="p-2 text-slate-700 dark:text-slate-300">{r.customName || '-'}</td>
-                          <td className="p-2 text-[#287DA8] font-semibold">{r.productSku || '-'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/5">
-              <button
-                type="button"
-                onClick={() => setShowBulkModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={bulkLoading || bulkPreview.length === 0}
-                onClick={handleExecuteBulk}
-                className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-md shadow-emerald-500/20"
-              >
-                {bulkLoading ? 'Đang nhập...' : `Xác Nhận Nhập ${bulkPreview.length} Nút Bấm`}
-              </button>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Định dạng CSV hỗ trợ: <code className="text-[#287DA8] font-semibold tabular-nums">deviceId,serialNumber,macAddress,customName,productSku</code>.
+                  Hệ thống sẽ kiểm tra trùng Device ID, trùng MAC và gán SKU tự động.
+                </p>
+
+                <div>
+                  <textarea
+                    rows={5}
+                    value={csvText}
+                    onChange={(e) => setCsvText(e.target.value)}
+                    className="w-full p-3 tabular-nums text-xs rounded-xl bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleParseCsv}
+                    className="mt-2 px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Search className="w-3.5 h-3.5 text-[#287DA8]" />
+                    <span>Phân Tích & Kiểm Tra Tính Hợp Lệ</span>
+                  </button>
+                </div>
+
+                {bulkErrors.length > 0 && (
+                  <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold space-y-1 max-h-32 overflow-y-auto">
+                    {bulkErrors.map((err, idx) => (
+                      <p key={`${err}-${idx}`} className="flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                        <span>{err}</span>
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {bulkSuccessMsg && (
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-semibold flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{bulkSuccessMsg}</span>
+                  </div>
+                )}
+
+                {bulkPreview.length > 0 && (
+                  <div>
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Xem trước dữ liệu ({bulkPreview.length} dòng):
+                    </div>
+                    <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-white/10 rounded-xl">
+                      <table className="w-full text-left text-[11px] tabular-nums">
+                        <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 border-b border-slate-200 dark:border-white/10">
+                          <tr>
+                            <th className="p-2">Device ID</th>
+                            <th className="p-2">MAC</th>
+                            <th className="p-2">Tên</th>
+                            <th className="p-2">Product SKU</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                          {bulkPreview.map((r, i) => (
+                            <tr key={r.deviceId || `bulk-row-${i}`}>
+                              <td className="p-2 font-bold text-slate-900 dark:text-white">{r.deviceId}</td>
+                              <td className="p-2 text-slate-500">{r.macAddress || '-'}</td>
+                              <td className="p-2 text-slate-700 dark:text-slate-300">{r.customName || '-'}</td>
+                              <td className="p-2 text-[#287DA8] font-semibold">{r.productSku || '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/5">
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkModal(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkLoading || bulkPreview.length === 0}
+                    onClick={handleExecuteBulk}
+                    className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-md shadow-emerald-500/20"
+                  >
+                    {bulkLoading ? 'Đang nhập...' : `Xác Nhận Nhập ${bulkPreview.length} Nút Bấm`}
+                  </button>
+                </div>
+              </motion.div>
             </div>
-          </motion.div>
-        </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
       {/* ========================================================================= */}
       {/* CRUD: 1. CREATE DEVICE MODAL                                              */}
       {/* ========================================================================= */}
@@ -3089,12 +3116,12 @@ const StoreDevicesWorkspace: React.FC = () => {
                     </button>
                   </div>
                 </form>
-          </motion.div>
-        </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* CRUD: 2. EDIT DEVICE MODAL                                                */}
@@ -3119,195 +3146,195 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#287DA8]/10 text-[#287DA8] flex items-center justify-center border border-[#287DA8]/20">
-                  <Edit3 className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                      Chỉnh Sửa Nút Bấm
-                    </h2>
-                    <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold tabular-nums">
-                      {editingDevice.deviceId}
-                    </span>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#287DA8]/10 text-[#287DA8] flex items-center justify-center border border-[#287DA8]/20">
+                      <Edit3 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                          Chỉnh Sửa Nút Bấm
+                        </h2>
+                        <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold tabular-nums">
+                          {editingDevice.deviceId}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Cập nhật thông tin cấu hình và sản phẩm gán tức thời
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Cập nhật thông tin cấu hình và sản phẩm gán tức thời
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setEditingDevice(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {editError && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{editError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleEditDeviceSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Tên Nút Bấm Hiển Thị *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.customName}
-                    onChange={(e) => setEditForm({ ...editForm, customName: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('customName') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
-                    placeholder="VD: Nút Nước Bếp"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Trạng Thái Hoạt Động
-                  </label>
-                  <select
-                    value={editForm.status}
-                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('status') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                  <button
+                    onClick={() => setEditingDevice(null)}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   >
-                    <option value="ACTIVE">Đã kích hoạt</option>
-                    <option value="DISABLED">Tạm Dừng (DISABLED)</option>
-                    <option value="UNCLAIMED">Chưa Kích Hoạt (UNCLAIMED)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Product Mapping & Quantity */}
-              <div className="p-3.5 rounded-2xl bg-[#287DA8]/5 dark:bg-[#287DA8]/10 border border-[#287DA8]/20 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#287DA8]">
-                  <Tag className="w-3.5 h-3.5" />
-                  <span>Sản Phẩm Đang Ánh Xạ</span>
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                      Chọn sản phẩm gán mới
-                    </label>
-                    <select
-                      value={editForm.productId}
-                      onChange={(e) => setEditForm({ ...editForm, productId: e.target.value })}
-                      className={`w-full px-3 py-2 pr-10 truncate text-xs rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('productId') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                {editError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                    <span>{editError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleEditDeviceSubmit} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Tên Nút Bấm Hiển Thị *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editForm.customName}
+                        onChange={(e) => setEditForm({ ...editForm, customName: e.target.value })}
+                        className={`w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('customName') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                        placeholder="VD: Nút Nước Bếp"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Trạng Thái Hoạt Động
+                      </label>
+                      <select
+                        value={editForm.status}
+                        onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                        className={`w-full px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('status') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                      >
+                        <option value="ACTIVE">Đã kích hoạt</option>
+                        <option value="DISABLED">Tạm Dừng (DISABLED)</option>
+                        <option value="UNCLAIMED">Chưa Kích Hoạt (UNCLAIMED)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Product Mapping & Quantity */}
+                  <div className="p-3.5 rounded-2xl bg-[#287DA8]/5 dark:bg-[#287DA8]/10 border border-[#287DA8]/20 space-y-3">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#287DA8]">
+                      <Tag className="w-3.5 h-3.5" />
+                      <span>Sản Phẩm Đang Ánh Xạ</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Chọn sản phẩm gán mới
+                        </label>
+                        <select
+                          value={editForm.productId}
+                          onChange={(e) => setEditForm({ ...editForm, productId: e.target.value })}
+                          className={`w-full px-3 py-2 pr-10 truncate text-xs rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('productId') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                        >
+                          <option value="">-- Không gán sản phẩm --</option>
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} - {p.price.toLocaleString()} ₫ ({p.unit})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                          Số lượng mặc định
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={editForm.defaultQuantity}
+                          onChange={(e) =>
+                            setEditForm({ ...editForm, defaultQuantity: Number(e.target.value) || 1 })
+                          }
+                          className={`w-full px-3 py-2 text-xs tabular-nums font-bold rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 text-center transition-all ${editMissingFields.includes('defaultQuantity') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Vị Trí Lắp Đặt
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.location}
+                        onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+                        className={`w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('location') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                        placeholder="VD: Phòng Bếp Tầng 2"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Mô Tả / Ghi Chú
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.description}
+                        onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
+                        placeholder="Ghi chú..."
+                      />
+                    </div>
+                  </div>
+
+                  {/* Battery & Expiration Configuration */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-slate-800">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Dung Lượng Pin Hiện Tại (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={editForm.batteryLevel}
+                        onChange={(e) => setEditForm({ ...editForm, batteryLevel: Number(e.target.value) })}
+                        className={`w-full px-3 py-2 text-xs tabular-nums font-bold rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 text-center transition-all ${editMissingFields.includes('batteryLevel') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Thời Hạn Sử Dụng / Bảo Hành
+                      </label>
+                      <input
+                        type="date"
+                        value={editForm.expiresAt}
+                        onChange={(e) => setEditForm({ ...editForm, expiresAt: e.target.value })}
+                        className={`w-full px-3 py-2 text-xs tabular-nums rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('expiresAt') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setEditingDevice(null)}
+                      className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                     >
-                      <option value="">-- Không gán sản phẩm --</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} - {p.price.toLocaleString()} ₫ ({p.unit})
-                        </option>
-                      ))}
-                    </select>
+                      Hủy Bỏ
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={editLoading}
+                      className="rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white px-5 py-2 text-sm font-semibold shadow-[0_2px_8px_rgba(40,125,168,0.25)] hover:shadow-[0_4px_12px_rgba(40,125,168,0.35)] transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center cursor-pointer"
+                    >
+                      {editLoading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                    </button>
                   </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                      Số lượng mặc định
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={editForm.defaultQuantity}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, defaultQuantity: Number(e.target.value) || 1 })
-                      }
-                      className={`w-full px-3 py-2 text-xs tabular-nums font-bold rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 text-center transition-all ${editMissingFields.includes('defaultQuantity') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Vị Trí Lắp Đặt
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.location}
-                    onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('location') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
-                    placeholder="VD: Phòng Bếp Tầng 2"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Mô Tả / Ghi Chú
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.description}
-                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
-                    placeholder="Ghi chú..."
-                  />
-                </div>
-              </div>
-
-              {/* Battery & Expiration Configuration */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-slate-800">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Dung Lượng Pin Hiện Tại (%)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={editForm.batteryLevel}
-                    onChange={(e) => setEditForm({ ...editForm, batteryLevel: Number(e.target.value) })}
-                    className={`w-full px-3 py-2 text-xs tabular-nums font-bold rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 text-center transition-all ${editMissingFields.includes('batteryLevel') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Thời Hạn Sử Dụng / Bảo Hành
-                  </label>
-                  <input
-                    type="date"
-                    value={editForm.expiresAt}
-                    onChange={(e) => setEditForm({ ...editForm, expiresAt: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs tabular-nums rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('expiresAt') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setEditingDevice(null)}
-                  className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                >
-                  Hủy Bỏ
-                </button>
-                <button
-                  type="submit"
-                  disabled={editLoading}
-                  className="rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white px-5 py-2 text-sm font-semibold shadow-[0_2px_8px_rgba(40,125,168,0.25)] hover:shadow-[0_4px_12px_rgba(40,125,168,0.35)] transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center cursor-pointer"
-                >
-                  {editLoading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        </div>
+                </form>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* CRUD: 3. DELETE DEVICE CONFIRMATION MODAL                                 */}
@@ -3332,77 +3359,77 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-500/30 space-y-4 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center border border-rose-500/20 flex-shrink-0">
-                <AlertTriangle className="w-5 h-5 text-rose-500" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Xác Nhận Xóa Nút Bấm
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Hành động này sẽ gỡ nút khỏi hệ thống cửa hàng
-                </p>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Mã Thiết Bị:</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {deletingDevice.deviceId}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Tên Hiển Thị:</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {deletingDevice.customName || 'Chưa đặt tên'}
-                </span>
-              </div>
-              {deletingDevice.location && (
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Vị Trí:</span>
-                  <span className="text-slate-800 dark:text-slate-200">
-                    {deletingDevice.location}
-                  </span>
+                  <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center border border-rose-500/20 flex-shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-rose-500" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Xác Nhận Xóa Nút Bấm
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Hành động này sẽ gỡ nút khỏi hệ thống cửa hàng
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
-              <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              <span><strong>Lưu ý:</strong> Lịch sử các đơn hàng trước đây từng đặt qua nút bấm này vẫn được bảo toàn 100% trong báo cáo doanh thu.</span>
-            </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5 space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Mã Thiết Bị:</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                      {deletingDevice.deviceId}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Tên Hiển Thị:</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {deletingDevice.customName || 'Chưa đặt tên'}
+                    </span>
+                  </div>
+                  {deletingDevice.location && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Vị Trí:</span>
+                      <span className="text-slate-800 dark:text-slate-200">
+                        {deletingDevice.location}
+                      </span>
+                    </div>
+                  )}
+                </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeletingDevice(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700"
-              >
-                Hủy Bỏ
-              </button>
-              <button
-                type="button"
-                disabled={deleteLoading}
-                onClick={handleDeleteDeviceSubmit}
-                className="px-5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold shadow-md shadow-rose-500/25 flex items-center space-x-1.5"
-              >
-                {deleteLoading ? (
-                  <span>Đang xóa...</span>
-                ) : (
-                  <>
-                    <Trash2 className="w-4 h-4" />
-                    <span>Xác Nhận Xóa Vĩnh Viễn</span>
-                  </>
-                )}
-              </button>
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
+                  <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <span><strong>Lưu ý:</strong> Lịch sử các đơn hàng trước đây từng đặt qua nút bấm này vẫn được bảo toàn 100% trong báo cáo doanh thu.</span>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeletingDevice(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Hủy Bỏ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteLoading}
+                    onClick={handleDeleteDeviceSubmit}
+                    className="px-5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold shadow-md shadow-rose-500/25 flex items-center space-x-1.5"
+                  >
+                    {deleteLoading ? (
+                      <span>Đang xóa...</span>
+                    ) : (
+                      <>
+                        <Trash2 className="w-4 h-4" />
+                        <span>Xác Nhận Xóa Vĩnh Viễn</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </motion.div>
             </div>
-          </motion.div>
-        </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* SIMULATION RESULT MODAL (REAL-TIME ORDER CREATED VIA BUTTON EVENT)       */}
@@ -3427,72 +3454,72 @@ const StoreDevicesWorkspace: React.FC = () => {
                 className="relative z-10 bg-white dark:bg-[#0F172A] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-indigo-500/30 space-y-4 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center border border-indigo-500/20">
-                  <Play className="w-5 h-5 text-indigo-500" />
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center border border-indigo-500/20">
+                      <Play className="w-5 h-5 text-indigo-500" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                        Mô Phỏng Nhấn Nút Thành Công
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Sự kiện gửi qua server và tạo đơn tự động tức thì
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSimulationResult(null)}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Mô Phỏng Nhấn Nút Thành Công
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Sự kiện gửi qua server và tạo đơn tự động tức thì
-                  </p>
+
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{simulationResult.message || 'Đơn hàng mới đã được khởi tạo!'}</span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t border-emerald-500/10">
+                    <span className="text-slate-500">Mã Đơn Hàng:</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                      #{simulationResult.order?.orderNumber || simulationResult.order?.id?.slice(0, 8)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Sản Phẩm:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {simulationResult.order?.items?.[0]?.product?.name || 'Sản phẩm đã gán'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Số Lượng:</span>
+                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                      x{simulationResult.order?.items?.[0]?.quantity || 1}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Tổng Tiền:</span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {(simulationResult.order?.totalAmount || 0).toLocaleString()} ₫
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <button
-                onClick={() => setSimulationResult(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2 text-xs">
-              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{simulationResult.message || 'Đơn hàng mới đã được khởi tạo!'}</span>
-              </div>
-              <div className="flex justify-between pt-1 border-t border-emerald-500/10">
-                <span className="text-slate-500">Mã Đơn Hàng:</span>
-                <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  #{simulationResult.order?.orderNumber || simulationResult.order?.id?.slice(0, 8)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Sản Phẩm:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  {simulationResult.order?.items?.[0]?.product?.name || 'Sản phẩm đã gán'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Số Lượng:</span>
-                <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                  x{simulationResult.order?.items?.[0]?.quantity || 1}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Tổng Tiền:</span>
-                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  {(simulationResult.order?.totalAmount || 0).toLocaleString()} ₫
-                </span>
-              </div>
+                <div className="flex justify-end pt-2">
+                  <button
+                    onClick={() => setSimulationResult(null)}
+                    className="px-5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold shadow-md shadow-indigo-500/25"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </motion.div>
             </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                onClick={() => setSimulationResult(null)}
-                className="px-5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold shadow-md shadow-indigo-500/25"
-              >
-                Đóng
-              </button>
-            </div>
-          </motion.div>
-        </div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
-    </AnimatePresence>,
-    document.body
-  )}
 
       {/* ========================================================================= */}
       {/* SMARTSUPPLY BEHAVIOR DESIGNER MODAL                                      */}
@@ -3550,11 +3577,10 @@ const StoreDevicesWorkspace: React.FC = () => {
                     return (
                       <div
                         key={g.key}
-                        className={`p-3.5 rounded-xl border transition-all ${
-                          isMenuOpen
-                            ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-xs'
-                            : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/30'
-                        }`}
+                        className={`p-3.5 rounded-xl border transition-all ${isMenuOpen
+                          ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-xs'
+                          : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/30'
+                          }`}
                       >
                         {/* Gesture Header */}
                         <div className="flex items-center justify-between mb-2">
@@ -3578,11 +3604,10 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setOpenGestureMenu(isMenuOpen ? null : g.menuKey)}
-                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
-                            isMenuOpen
-                              ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 bg-white dark:bg-zinc-900'
-                              : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
-                          }`}
+                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${isMenuOpen
+                            ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 bg-white dark:bg-zinc-900'
+                            : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
+                            }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 border ${currentAction.iconClass}`}>
@@ -3600,9 +3625,8 @@ const StoreDevicesWorkspace: React.FC = () => {
                             </div>
                           </div>
                           <ChevronDown
-                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                              isMenuOpen ? 'rotate-180 text-[#0E6BA8]' : ''
-                            }`}
+                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isMenuOpen ? 'rotate-180 text-[#0E6BA8]' : ''
+                              }`}
                           />
                         </button>
 
@@ -3630,11 +3654,10 @@ const StoreDevicesWorkspace: React.FC = () => {
                                         setBehaviorForm({ ...behaviorForm, [g.key]: optKey });
                                         setOpenGestureMenu(null);
                                       }}
-                                      className={`w-full flex items-center justify-between gap-2.5 p-2 rounded-lg text-left transition-all cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-white dark:bg-zinc-900 shadow-xs border border-slate-200/80 dark:border-zinc-700'
-                                          : 'hover:bg-white/60 dark:hover:bg-zinc-800/60'
-                                      }`}
+                                      className={`w-full flex items-center justify-between gap-2.5 p-2 rounded-lg text-left transition-all cursor-pointer ${isSelected
+                                        ? 'bg-white dark:bg-zinc-900 shadow-xs border border-slate-200/80 dark:border-zinc-700'
+                                        : 'hover:bg-white/60 dark:hover:bg-zinc-800/60'
+                                        }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0">
                                         <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 border ${opt.iconClass}`}>
@@ -3643,11 +3666,10 @@ const StoreDevicesWorkspace: React.FC = () => {
                                         <div className="min-w-0">
                                           <div className="flex items-center gap-1.5">
                                             <span
-                                              className={`text-xs truncate ${
-                                                isSelected
-                                                  ? 'font-semibold text-slate-900 dark:text-white'
-                                                  : 'font-medium text-slate-700 dark:text-zinc-300'
-                                              }`}
+                                              className={`text-xs truncate ${isSelected
+                                                ? 'font-semibold text-slate-900 dark:text-white'
+                                                : 'font-medium text-slate-700 dark:text-zinc-300'
+                                                }`}
                                             >
                                               {opt.label}
                                             </span>
@@ -3720,7 +3742,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         isOpen={showAirPodsModal}
         onClose={() => setShowAirPodsModal(false)}
         availableProducts={products}
-        onDeviceBound={saved => { deviceRevision.current++; setDevices(previous => { const next = upsertScopedDevice(previous, saved, user); try { saveDeviceCache(sessionStorage, user, next); } catch {} return next; }); setDevicesReady(true); void fetchData(); }}
+        onDeviceBound={saved => { deviceRevision.current++; setDevices(previous => { const next = upsertScopedDevice(previous, saved, user); try { saveDeviceCache(sessionStorage, user, next); } catch { } return next; }); setDevicesReady(true); void fetchData(); }}
       /></Suspense>}
 
       {/* 8.2 Modal Thu tiền mặt & Bàn giao Nút tại Quầy (Store Cash Collection & Handover Wizard) */}
@@ -3878,7 +3900,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       try {
                         const maybeJson = JSON.parse(parsedToken);
                         if (maybeJson?.voucherToken) parsedToken = String(maybeJson.voucherToken);
-                      } catch {}
+                      } catch { }
                       setCashSubmitting(true);
                       try {
                         const payload = cashHandoverMode === 'IMMEDIATE'

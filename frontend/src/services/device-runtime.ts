@@ -1,6 +1,124 @@
 // Activation, ownership and order permission remain server controlled.
 // A BLE connection or a successful Wi-Fi write is never an Internet heartbeat.
 export const DEVICE_HEARTBEAT_TTL_MS = 120_000;
+export const DEVICE_PROLONGED_INACTIVE_MS = 24 * 60 * 60 * 1000;
+
+export function formatInactiveAge(ms: number): string {
+  const safeMs = Math.max(0, ms);
+  const mins = Math.floor(safeMs / 60_000);
+  if (mins < 1) return 'vừa xong';
+  if (mins < 60) return `${mins} phút`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} giờ`;
+  return `${Math.floor(hours / 24)} ngày`;
+}
+
+export interface DeviceInactivityReport {
+  eligible: boolean;
+  staleHeartbeat: boolean;
+  prolongedInactive: boolean;
+  lowBattery: boolean;
+  batteryLevel: number | null;
+  inactiveMs: number | null;
+  summary: string | null;
+}
+
+export function evaluateDeviceInactivity(device: any, now = Date.now()): DeviceInactivityReport {
+  const rawBat = device?.batteryLevel ?? device?.battery;
+  const batteryLevel =
+    typeof rawBat === 'number' && Number.isFinite(rawBat)
+      ? Math.max(0, Math.min(100, rawBat))
+      : null;
+  const hasMappedProduct = Boolean(
+    device?.productId ||
+      device?.product?.id ||
+      device?.configuration?.productId ||
+      device?.products?.length ||
+      device?.buttonProducts?.length,
+  );
+  const expiry = device?.rental?.effectiveExpiresAt;
+  const expired = Boolean(expiry && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) <= now);
+  const eligible = Boolean(
+    device?.status === 'ACTIVE' &&
+      device?.customerId &&
+      device.customerId !== 'null' &&
+      device?.storeId &&
+      hasMappedProduct &&
+      device?.customerChildLock !== true &&
+      device?.canOrder !== false &&
+      device?.inventoryState !== 'RETURN_IN_TRANSIT' &&
+      !expired &&
+      (!device?.rentalStatus || device.rentalStatus === 'ACTIVE'),
+  );
+
+  if (!eligible) {
+    return {
+      eligible: false,
+      staleHeartbeat: false,
+      prolongedInactive: false,
+      lowBattery: false,
+      batteryLevel,
+      inactiveMs: null,
+      summary: null,
+    };
+  }
+
+  const seen = Date.parse(device?.lastSeenAt || '');
+  const utcAge = now - seen;
+  const vnShiftAge = now + 7 * 3_600_000 - seen;
+  const effectiveSeenAge = Number.isFinite(seen)
+    ? (vnShiftAge >= 0 && vnShiftAge < utcAge ? vnShiftAge : utcAge)
+    : NaN;
+
+  if (Number.isFinite(effectiveSeenAge) && effectiveSeenAge >= DEVICE_HEARTBEAT_TTL_MS) {
+    return {
+      eligible: true,
+      staleHeartbeat: true,
+      prolongedInactive: effectiveSeenAge >= DEVICE_PROLONGED_INACTIVE_MS,
+      lowBattery: batteryLevel !== null && batteryLevel <= 20,
+      batteryLevel,
+      inactiveMs: effectiveSeenAge,
+      summary: `Mất tín hiệu ${formatInactiveAge(effectiveSeenAge)}`,
+    };
+  }
+
+  const recentHeartbeat =
+    Number.isFinite(effectiveSeenAge) &&
+    effectiveSeenAge >= 0 &&
+    effectiveSeenAge < DEVICE_HEARTBEAT_TTL_MS;
+
+  if (!recentHeartbeat) {
+    const anchor = Date.parse(
+      device?.installedAt ||
+        device?.rental?.startDate ||
+        device?.updatedAt ||
+        device?.createdAt ||
+        '',
+    );
+    const anchorAge = now - anchor;
+    if (Number.isFinite(anchorAge) && anchorAge >= DEVICE_PROLONGED_INACTIVE_MS) {
+      return {
+        eligible: true,
+        staleHeartbeat: false,
+        prolongedInactive: true,
+        lowBattery: batteryLevel !== null && batteryLevel <= 20,
+        batteryLevel,
+        inactiveMs: anchorAge,
+        summary: `Không hoạt động ${formatInactiveAge(anchorAge)}`,
+      };
+    }
+  }
+
+  return {
+    eligible: true,
+    staleHeartbeat: false,
+    prolongedInactive: false,
+    lowBattery: batteryLevel !== null && batteryLevel <= 20,
+    batteryLevel,
+    inactiveMs: null,
+    summary: null,
+  };
+}
 
 export const LIVE_HARDWARE_SIGNAL_EVENTS = [
   'DEVICE_HEARTBEAT',
@@ -43,7 +161,16 @@ export function deviceRuntime(device: any, now = Date.now()) {
   const recentUtc = Number.isFinite(seen) && utcAge >= 0 && utcAge < DEVICE_HEARTBEAT_TTL_MS;
   const recentVnShift = Number.isFinite(seen) && vnShiftAge >= 0 && vnShiftAge < DEVICE_HEARTBEAT_TTL_MS;
   const recent = recentUtc || recentVnShift;
-  if (!recent) return result('Chờ kết nối', 'Chưa nhận được tín hiệu Internet gần đây. Kiểm tra nguồn và Wi-Fi của nút.', false, true);
+  if (!recent) {
+    const health = evaluateDeviceInactivity(device, now);
+    if (health.staleHeartbeat && health.summary) {
+      return result('Chờ kết nối', `${health.summary} (quá ngưỡng 2 phút). Kiểm tra nguồn pin và Wi-Fi của nút.`, false, true);
+    }
+    if (health.prolongedInactive && health.summary) {
+      return result('Chờ kết nối', `${health.summary} (quá ngưỡng 24 giờ). Kiểm tra nguồn pin và Wi-Fi của nút.`, false, true);
+    }
+    return result('Chờ kết nối', 'Chưa nhận được tín hiệu Internet gần đây. Kiểm tra nguồn và Wi-Fi của nút.', false, true);
+  }
   return result('Đang hoạt động', '', true, true);
 }
 

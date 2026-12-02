@@ -13,8 +13,10 @@ import {
   Truck,
   CheckCircle2,
   AlertCircle,
+  WifiOff,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { evaluateDeviceInactivity } from '../../services/device-runtime';
 import { getSocket, subscribeToStore, subscribeToCustomer } from '../../services/socket';
 import { useAuth } from '../../context/AuthContext';
 import { useSound } from '../../context/OrderSoundContext';
@@ -47,9 +49,14 @@ export interface AppNotification {
     | 'DELIVERY_INELIGIBLE'
     | 'RENTAL_EXPIRED'
     | 'RENTAL_RETURN_REQUESTED'
-    | 'DEPOSIT_REFUND_APPROVED';
+    | 'DEPOSIT_REFUND_APPROVED'
+    | 'DEVICE_OFFLINE'
+    | 'DEVICE_INACTIVE'
+    | 'LOW_BATTERY'
+    | 'DEVICE_FAULT_ALERT';
   roleScope: 'CUSTOMER' | 'STORE' | 'ADMIN';
   title: string;
+  deviceId?: string;
   orderNumber?: string;
   orderId?: string;
   productName?: string;
@@ -188,6 +195,57 @@ export const NotificationBellPopover: React.FC = () => {
     const fetchRoleNotifications = async () => {
       try {
         const realNotifs: AppNotification[] = [];
+        let inspectedDevices = false;
+        const activeDeviceAlertIds = new Set<string>();
+
+        const appendDeviceHealthNotifs = (devicesData: any[], scope: 'STORE' | 'CUSTOMER') => {
+          inspectedDevices = true;
+          if (!Array.isArray(devicesData) || devicesData.length === 0) return;
+          const now = Date.now();
+          let pushedCount = 0;
+          for (const d of devicesData) {
+            if (!d?.deviceId) continue;
+            const health = evaluateDeviceInactivity(d, now);
+            if (!health.eligible) continue;
+            const labelName = d.customName || d.buttonName || d.deviceId;
+
+            if ((health.staleHeartbeat || health.prolongedInactive) && pushedCount < 6) {
+              const id = `notif_dev_inactive_${d.deviceId}`;
+              activeDeviceAlertIds.add(id);
+              pushedCount++;
+              realNotifs.push({
+                id,
+                type: health.staleHeartbeat ? 'DEVICE_OFFLINE' : 'DEVICE_INACTIVE',
+                roleScope: scope,
+                deviceId: d.deviceId,
+                title: health.staleHeartbeat
+                  ? `Mất tín hiệu nút: ${labelName}`
+                  : `Nút không hoạt động: ${labelName}`,
+                itemsSummary: `${health.summary || 'Chưa có tín hiệu mới'} · Mã nút: ${d.deviceId} — Vui lòng kiểm tra nguồn pin hoặc mạng Wi-Fi.`,
+                status: health.staleHeartbeat ? 'OFFLINE' : 'INACTIVE_24H',
+                isRead: false,
+                timestamp: d.lastSeenAt || d.updatedAt || d.createdAt || new Date().toISOString(),
+              });
+            }
+
+            if (health.lowBattery && health.batteryLevel !== null && pushedCount < 8) {
+              const id = `notif_dev_lowbat_${d.deviceId}`;
+              activeDeviceAlertIds.add(id);
+              pushedCount++;
+              realNotifs.push({
+                id,
+                type: 'LOW_BATTERY',
+                roleScope: scope,
+                deviceId: d.deviceId,
+                title: `Pin yếu (${health.batteryLevel}%): ${labelName}`,
+                itemsSummary: `Mã nút: ${d.deviceId} chỉ còn ${health.batteryLevel}% pin (≤ 20%). Cần sạc hoặc đổi bảo hành 1-1.`,
+                status: 'LOW_BATTERY',
+                isRead: false,
+                timestamp: d.updatedAt || d.createdAt || new Date().toISOString(),
+              });
+            }
+          }
+        };
 
         // ========================================================
         // 1. ADMIN SCOPE: Stores pending & Withdrawals pending ONLY
@@ -344,6 +402,9 @@ export const NotificationBellPopover: React.FC = () => {
                         timestamp: recentAllocated[0].updatedAt || recentAllocated[0].createdAt || new Date().toISOString(),
                       });
                     }
+                    appendDeviceHealthNotifs(devicesData, 'STORE');
+                  } else if (Array.isArray(devicesData)) {
+                    inspectedDevices = true;
                   }
                 }
               }
@@ -352,16 +413,34 @@ export const NotificationBellPopover: React.FC = () => {
         }
 
         // ========================================================
-        // 3. CUSTOMER SCOPE: Only personal orders of this customer
+        // 3. CUSTOMER SCOPE: Personal orders & owned IoT buttons
         // ========================================================
         else if (isCustomer) {
+          const custTasks: Promise<{ source: string; res: any }>[] = [];
           if (isSourceEligible('orders')) {
-            const results = await Promise.allSettled([
-              api.get('/orders', { params: { pageSize: 15, page: 1 } }).then(res => ({ source: 'orders', res }))
-            ]);
-            if (results[0].status === 'fulfilled') {
-              const { source, res } = results[0].value;
+            custTasks.push(
+              api.get('/orders', { params: { pageSize: 15, page: 1 } }).then(res => ({ source: 'orders', res })),
+            );
+          }
+          if (isSourceEligible('devices')) {
+            custTasks.push(
+              api.get('/devices', { params: { pageSize: 20, page: 1 } }).then(res => ({ source: 'devices', res })),
+            );
+          }
+          if (custTasks.length > 0) {
+            const results = await Promise.allSettled(custTasks);
+            for (const item of results) {
+              if (item.status !== 'fulfilled') continue;
+              const { source, res } = item.value;
               lastFetchedMapRef.current.set(`${identityKey}:${source}`, Date.now());
+
+              if (source === 'devices') {
+                const devicesData = res.data?.data || res.data || [];
+                if (Array.isArray(devicesData)) {
+                  appendDeviceHealthNotifs(devicesData, 'CUSTOMER');
+                }
+                continue;
+              }
               const ordersData = res.data?.data || res.data || [];
 
               if (Array.isArray(ordersData)) {
@@ -448,21 +527,37 @@ export const NotificationBellPopover: React.FC = () => {
           }
         }
 
-        if (isMounted && inFlightKeyRef.current === identityKey && realNotifs.length > 0) {
+        if (isMounted && inFlightKeyRef.current === identityKey && (realNotifs.length > 0 || inspectedDevices)) {
           setNotifications((prev) => {
+            const prunedPrev = inspectedDevices
+              ? prev.filter(
+                  (existing) =>
+                    !(
+                      ['DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY'].includes(existing.type) &&
+                      existing.id.startsWith('notif_dev_') &&
+                      !activeDeviceAlertIds.has(existing.id)
+                    ),
+                )
+              : prev;
             const dbStateById = new Map(
               realNotifs
                 .filter((n) => n.dbNotificationId)
                 .map((n) => [n.id, n.isRead]),
             );
-            const updatedPrev = prev.map((existing) =>
+            const updatedPrev = prunedPrev.map((existing) =>
               dbStateById.has(existing.id)
                 ? { ...existing, isRead: Boolean(dbStateById.get(existing.id)) }
                 : existing,
             );
             const existingIds = new Set(updatedPrev.map((n) => n.id));
             const newToAdd = realNotifs.filter((n) => !existingIds.has(n.id));
-            if (newToAdd.length === 0 && updatedPrev.every((n, i) => n === prev[i])) return prev;
+            if (
+              newToAdd.length === 0 &&
+              updatedPrev.length === prev.length &&
+              updatedPrev.every((n, i) => n === prev[i])
+            ) {
+              return prev;
+            }
             return [...newToAdd, ...updatedPrev].sort(
               (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
             );
@@ -562,6 +657,69 @@ export const NotificationBellPopover: React.FC = () => {
       return fallback;
     };
     const notifDuration = typeof ORDER_NOTIFICATION_DURATION !== 'undefined' ? ORDER_NOTIFICATION_DURATION : 5000;
+
+    const handleDeviceFaultAlert = (payload: any) => {
+      const deviceId = String(payload?.deviceId || payload?.id || '').trim();
+      if (!deviceId) return;
+      if (isStore && storeId && payload?.storeId && String(payload.storeId) !== storeId) return;
+      const alertType = String(payload?.alertType || payload?.type || 'HARDWARE_FAULT').toUpperCase();
+      const labelName = payload?.buttonName || payload?.customName || deviceId;
+      const scope: AppNotification['roleScope'] = isAdmin ? 'ADMIN' : isStore ? 'STORE' : 'CUSTOMER';
+      const dedupeId = `notif_fault_${deviceId}_${alertType}`;
+      const title =
+        alertType === 'BUTTON_STUCK'
+          ? `Cảnh báo kẹt nút bấm: ${labelName}`
+          : alertType === 'CHILD_SPAM_DETECTED'
+          ? `Phát hiện bấm liên tục: ${labelName}`
+          : alertType === 'LOW_BATTERY'
+          ? `Cảnh báo pin yếu: ${labelName}`
+          : `Sự cố phần cứng nút: ${labelName}`;
+      const summary =
+        payload?.message ||
+        (alertType === 'BUTTON_STUCK'
+          ? `Nút ${deviceId} bị kẹt cơ học quá lâu. Vui lòng kiểm tra mặt nút bấm.`
+          : alertType === 'CHILD_SPAM_DETECTED'
+          ? `Nút ${deviceId} vừa bị bấm liên tiếp bất thường và đã kích hoạt khóa chống bấm nhầm.`
+          : `Nút ${deviceId} phát cảnh báo ${alertType}. Kiểm tra kết nối hoặc gửi bảo hành 1-1.`);
+
+      const newNotif: AppNotification = {
+        id: dedupeId,
+        type: 'DEVICE_FAULT_ALERT',
+        roleScope: scope,
+        deviceId,
+        title,
+        itemsSummary: summary,
+        status: alertType,
+        isRead: false,
+        timestamp: payload?.occurredAt || payload?.timestamp || new Date().toISOString(),
+      };
+      setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== dedupeId)]);
+      toast.warning(summary, { title, duration: 7000 });
+    };
+
+    const handleDeviceOffline = (payload: any) => {
+      const deviceId = String(payload?.deviceId || payload?.id || '').trim();
+      if (!deviceId) return;
+      if (isStore && storeId && payload?.storeId && String(payload.storeId) !== storeId) return;
+      const labelName = payload?.buttonName || payload?.customName || deviceId;
+      const scope: AppNotification['roleScope'] = isAdmin ? 'ADMIN' : isStore ? 'STORE' : 'CUSTOMER';
+      const id = `notif_dev_inactive_${deviceId}`;
+      const title = `Mất tín hiệu nút: ${labelName}`;
+      const summary = `Nút ${deviceId} vừa ngắt kết nối trực tuyến. Vui lòng kiểm tra nguồn pin hoặc Wi-Fi 2.4GHz.`;
+      const newNotif: AppNotification = {
+        id,
+        type: 'DEVICE_OFFLINE',
+        roleScope: scope,
+        deviceId,
+        title,
+        itemsSummary: summary,
+        status: 'OFFLINE',
+        isRead: false,
+        timestamp: new Date().toISOString(),
+      };
+      setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== id)]);
+      toast.warning(summary, { title, duration: 6500 });
+    };
 
     // ========================================================
     // A. STORE STAFF & OWNER SOCKET LISTENERS
@@ -700,6 +858,8 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('order:cancelled', handleStoreOrderCancelled);
       socket.on('DEVICES_ALLOCATED', handleDevicesAllocated);
       socket.on('devices:allocated', handleDevicesAllocated);
+      socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+      socket.on('device:offline', handleDeviceOffline);
 
       return () => {
         try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
@@ -711,6 +871,8 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('order:cancelled', handleStoreOrderCancelled);
         socket.off('DEVICES_ALLOCATED', handleDevicesAllocated);
         socket.off('devices:allocated', handleDevicesAllocated);
+        socket.off('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+        socket.off('device:offline', handleDeviceOffline);
       };
     }
 
@@ -882,6 +1044,8 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('order:cancelled', handleCancelled);
       socket.on('ORDER_REFUNDED', handleCustomerRefunded);
       socket.on('order:refunded', handleCustomerRefunded);
+      socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+      socket.on('device:offline', handleDeviceOffline);
 
       return () => {
         try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
@@ -894,6 +1058,8 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('order:cancelled', handleCancelled);
         socket.off('ORDER_REFUNDED', handleCustomerRefunded);
         socket.off('order:refunded', handleCustomerRefunded);
+        socket.off('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+        socket.off('device:offline', handleDeviceOffline);
       };
     }
 
@@ -973,6 +1139,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('withdrawal:requested', handleWithdrawalRequested);
       socket.on('ORDER_REFUNDED', handleAdminRefundSettled);
       socket.on('order:refunded', handleAdminRefundSettled);
+      socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
 
       return () => {
         try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
@@ -982,6 +1149,7 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('withdrawal:requested', handleWithdrawalRequested);
         socket.off('ORDER_REFUNDED', handleAdminRefundSettled);
         socket.off('order:refunded', handleAdminRefundSettled);
+        socket.off('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
       };
     }
   }, [playOrderChime, playCancelChime, announceStoreOrder, user, storeId, isAdmin, isStore, isCustomer]);
@@ -1076,7 +1244,7 @@ export const NotificationBellPopover: React.FC = () => {
         navigate('/store/service-plans');
         return;
       }
-      if (notif.type === 'DEVICES_ALLOCATED') {
+      if (['DEVICES_ALLOCATED', 'DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY', 'DEVICE_FAULT_ALERT'].includes(notif.type)) {
         navigate('/store/devices');
         return;
       }
@@ -1094,7 +1262,7 @@ export const NotificationBellPopover: React.FC = () => {
         navigate(`/customer/rentals${rId ? `?id=${encodeURIComponent(rId)}` : ''}`);
         return;
       }
-      if (['ORDER_REJECTED_STORE_INACTIVE', 'DELIVERY_INELIGIBLE'].includes(notif.type)) {
+      if (['ORDER_REJECTED_STORE_INACTIVE', 'DELIVERY_INELIGIBLE', 'DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY', 'DEVICE_FAULT_ALERT'].includes(notif.type)) {
         navigate('/customer/home');
         return;
       }
@@ -1224,6 +1392,8 @@ export const NotificationBellPopover: React.FC = () => {
                   const isStorePending = notif.type === 'STORE_PENDING';
                   const isWithdPending = notif.type === 'WITHDRAWAL_PENDING';
                   const isDevice = notif.type === 'DEVICES_ALLOCATED' || notif.type === 'DEVICE_ASSIGNED';
+                  const isDeviceHealthAlert = ['DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY', 'DEVICE_FAULT_ALERT'].includes(notif.type);
+                  const isDeviceOffline = notif.type === 'DEVICE_OFFLINE' || notif.type === 'DEVICE_FAULT_ALERT';
                   const isNewOrder = notif.type === 'ORDER_CREATED';
                   const isDelivered = notif.type === 'ORDER_DELIVERED';
                   const isCancel = notif.type === 'ORDER_CANCELLED';
@@ -1241,7 +1411,9 @@ export const NotificationBellPopover: React.FC = () => {
                       {/* Left Icon */}
                       <div
                         className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                          isStorePending || isStoreAlert
+                          isDeviceOffline
+                            ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
+                            : isDeviceHealthAlert || isStorePending || isStoreAlert
                             ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
                             : isWithdPending
                             ? 'bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400'
@@ -1256,7 +1428,9 @@ export const NotificationBellPopover: React.FC = () => {
                             : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
-                        {isStoreAlert ? (
+                        {notif.type === 'DEVICE_OFFLINE' ? (
+                          <WifiOff className="w-3.5 h-3.5" />
+                        ) : isDeviceHealthAlert || isStoreAlert ? (
                           <AlertCircle className="w-3.5 h-3.5" />
                         ) : isStorePending ? (
                           <Store className="w-3.5 h-3.5" />
@@ -1288,7 +1462,7 @@ export const NotificationBellPopover: React.FC = () => {
                         </div>
 
                         {/* Row 2: Subtitle / Product info */}
-                        <div className={`text-xs text-slate-700 dark:text-zinc-300 font-medium mt-0.5 ${notif.dbNotificationId ? 'whitespace-normal break-words line-clamp-2' : 'truncate'}`}>
+                        <div className={`text-xs text-slate-700 dark:text-zinc-300 font-medium mt-0.5 ${notif.dbNotificationId || isDeviceHealthAlert ? 'whitespace-normal break-words line-clamp-2' : 'truncate'}`}>
                           <span>{notif.itemsSummary || notif.productName || (isStorePending ? 'Chờ phê duyệt' : 'Nhu yếu phẩm')}</span>
                           {!notif.itemsSummary && notif.quantity && notif.quantity > 1 ? ` (${notif.quantity}x)` : ''}
                           {notif.totalAmount !== undefined && (
@@ -1312,6 +1486,8 @@ export const NotificationBellPopover: React.FC = () => {
                             <span className="text-amber-600 dark:text-amber-400 font-medium">Bấm để xem hồ sơ và phê duyệt đại lý →</span>
                           ) : isWithdPending ? (
                             <span className="text-sky-600 dark:text-sky-400 font-medium">Bấm để xem và xử lý lệnh chi tiền →</span>
+                          ) : isDeviceHealthAlert ? (
+                            <span className="text-amber-600 dark:text-amber-400 font-medium">Bấm để kiểm tra kết nối & pin nút bấm →</span>
                           ) : isDevice ? (
                             <span className="text-[#0E6BA8] dark:text-sky-400 font-medium">Bấm để quản lý kho thiết bị →</span>
                           ) : isCancel ? (
