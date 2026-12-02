@@ -1002,22 +1002,45 @@ export const CustomerOrdersPage: React.FC = () => {
                       {isExpanded && (
                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                           <div className="mx-2 sm:mx-3 mb-4 rounded-xl bg-slate-50/90 border border-slate-200/80 p-4 sm:p-5 dark:bg-zinc-800/50 dark:border-zinc-700 space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                              <div className="md:col-span-7 rounded-xl border border-slate-200/80 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 space-y-3">
-                                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-zinc-800">
-                                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Sản phẩm đã đặt</p>
-                                  <span className="text-[11px] font-medium text-slate-400">{order.items.length} mặt hàng</span>
+                            {isCancelled && (
+                              <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${
+                                isStoreRejected
+                                  ? 'border-rose-200 bg-rose-50/90 dark:border-rose-900/60 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                                  : 'border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200'
+                              }`}>
+                                <div className="flex items-center gap-1.5 font-bold">
+                                  <CircleAlert className={`w-4 h-4 shrink-0 ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`} />
+                                  <span>{isStoreRejected ? 'Chủ cửa hàng từ chối tiếp nhận đơn' : 'Đơn hàng đã được hủy'}</span>
                                 </div>
-                                <div className="space-y-2.5">
-                                  {order.items.map((item, itemIdx) => (
-                                    <div
-                                      key={item.id || (item as any).orderItemId || `${item.productId || 'item'}-${itemIdx}`}
-                                      className="flex items-baseline justify-between gap-4 text-xs"
-                                    >
-                                      <span className="text-slate-700 dark:text-zinc-200 font-medium">{item.quantity}× {item.productName}</span>
-                                      <span className="font-semibold tabular-nums text-slate-900 dark:text-zinc-100 shrink-0">{formatPrice(item.totalPrice)}</span>
-                                    </div>
-                                  ))}
+                                {rejectionReason ? (
+                                  <p className="text-[11.5px] leading-relaxed">
+                                    <strong className="text-rose-800 dark:text-rose-300">Lý do:</strong> {rejectionReason}
+                                  </p>
+                                ) : (
+                                  <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
+                                    Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                              <div className="md:col-span-7 rounded-xl border border-slate-200/80 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 flex flex-col justify-between gap-3 h-full">
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-zinc-800">
+                                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Sản phẩm đã đặt</p>
+                                    <span className="text-[11px] font-medium text-slate-400">{order.items.length} mặt hàng</span>
+                                  </div>
+                                  <div className="space-y-2.5">
+                                    {order.items.map((item, itemIdx) => (
+                                      <div
+                                        key={item.id || (item as any).orderItemId || `${item.productId || 'item'}-${itemIdx}`}
+                                        className="flex items-baseline justify-between gap-4 text-xs"
+                                      >
+                                        <span className="text-slate-700 dark:text-zinc-200 font-medium">{item.quantity}× {item.productName}</span>
+                                        <span className="font-semibold tabular-nums text-slate-900 dark:text-zinc-100 shrink-0">{formatPrice(item.totalPrice)}</span>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
                                 <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2.5">
                                   <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-zinc-400">
@@ -1041,32 +1064,11 @@ export const CustomerOrdersPage: React.FC = () => {
                                 </div>
                               </div>
 
-                              <div className="md:col-span-5 space-y-3 text-xs">
-                                <div className="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+                              <div className="md:col-span-5 text-xs h-full">
+                                <div className="h-full rounded-xl border border-slate-200/80 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
                                   <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 mb-2.5">Thông tin giao nhận</p>
                                   <ShippingContact order={order} />
                                 </div>
-                                {isCancelled && (
-                                  <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${
-                                    isStoreRejected
-                                      ? 'border-rose-200 bg-rose-50/90 dark:border-rose-900/60 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
-                                      : 'border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200'
-                                  }`}>
-                                    <div className="flex items-center gap-1.5 font-bold">
-                                      <CircleAlert className={`w-4 h-4 shrink-0 ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`} />
-                                      <span>{isStoreRejected ? 'Chủ cửa hàng từ chối tiếp nhận đơn' : 'Đơn hàng đã được hủy'}</span>
-                                    </div>
-                                    {rejectionReason ? (
-                                      <p className="text-[11.5px] leading-relaxed">
-                                        <strong className="text-rose-800 dark:text-rose-300">Lý do:</strong> {rejectionReason}
-                                      </p>
-                                    ) : (
-                                      <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
-                                        Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.
-                                      </p>
-                                    )}
-                                  </div>
-                                )}
                               </div>
                             </div>
                             {isRefundPending && (
