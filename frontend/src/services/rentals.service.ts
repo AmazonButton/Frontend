@@ -1,6 +1,6 @@
 import { api } from './api';
+import { rentalOrderPayload } from './rental-store-sync';
 import {
-  publishRentalPurchased,
   publishRentalPackageCreated,
 } from './rental-notifications';
 
@@ -20,6 +20,8 @@ export interface RentalPackageItem {
 }
 
 export interface CreateRentalOrderDto {
+  pickupStoreId?: string;
+  paymentMethod?: 'PAYOS' | 'CASH_STORE';
   packageId: string | number;
   monthsRented: number;
   deliveryAddress?: string;
@@ -33,6 +35,20 @@ export interface CreateRentalOrderDto {
 }
 
 export interface CustomerRentalContract {
+  paymentMethod?: 'PAYOS' | 'CASH_STORE';
+  paymentStatus?: string;
+  chargeId?: string;
+  chargeStatus?: string;
+  rentFeeAmount?: number;
+  totalPayableAmount?: number;
+  pickupStoreId?: string;
+  collectingStoreId?: string;
+  fulfillmentStoreId?: string;
+  pickupStore?: { storeId: string; name: string; code?: string; phone?: string; address?: string };
+  recipientName?: string;
+  recipientPhone?: string;
+  deliveryAddress?: string;
+  note?: string;
   id?: string | number;
   rentalId: string | number;
   rentalCode: string;
@@ -89,11 +105,7 @@ export const rentalsService = {
    * Khách hàng đăng ký gói thuê nút mới (tuân thủ nguyên bản backend CreateRentalOrderDto)
    */
   async createRentalOrder(data: CreateRentalOrderDto): Promise<any> {
-    // Backend CreateRentalOrderDto chỉ chấp nhận { packageId, monthsRented }
-    const payload = {
-      packageId: Number(data.packageId) || data.packageId,
-      monthsRented: Number(data.monthsRented) || 1,
-    };
+    const payload = rentalOrderPayload(data);
     const res = await api.post('/rentals/order', payload);
     const contract = res?.data?.data || res?.data;
     if (res.data?.success === false || !contract || !(contract.rentalId || contract.id) || !contract.status) {
@@ -102,40 +114,11 @@ export const rentalsService = {
     if (['CANCELLED', 'TERMINATED'].includes(String(contract.status).toUpperCase())) {
       throw new Error('Hệ thống trả về hợp đồng đã hủy thay vì hợp đồng mới chờ thanh toán. Chưa thể xác nhận đăng ký thành công; vui lòng tải lại danh sách và liên hệ hỗ trợ.');
     }
-
-    if (contract?.rentalCode) {
-      try {
-        const code = contract.rentalCode;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(
-            `smart_order_rental_shipping_${code}`,
-            JSON.stringify({
-              deliveryAddress: data.deliveryAddress,
-              recipientName: data.recipientName,
-              recipientPhone: data.recipientPhone,
-              note: data.note,
-            })
-          );
-        }
-      } catch (_) {}
+    if (String(contract.fulfillmentStoreId ?? contract.pickupStoreId ?? '') !== payload.pickupStoreId || contract.paymentMethod !== payload.paymentMethod) {
+      throw new Error('Hợp đồng trả về chưa khớp cửa hàng hoặc cách thanh toán đã chọn. Vui lòng kiểm tra danh sách hợp đồng, không đăng ký thêm yêu cầu trùng.');
     }
 
-    // Thông báo realtime đến role chủ cửa hàng (Store Owner / Manager)
-    try {
-      publishRentalPurchased({
-        rentalCode: contract?.rentalCode || `RNT-${Date.now()}`,
-        customerName: data.recipientName || 'Khách hàng',
-        customerPhone: data.recipientPhone,
-        deliveryAddress: data.deliveryAddress,
-        packageName: data.packageName || 'Gói thuê nút IoT',
-        buttonQuantity: data.buttonQuantity || 1,
-        monthsRented: Number(data.monthsRented) || 1,
-        totalAmount: Number(contract?.totalRentAmount || data.totalAmount || 0),
-        depositAmount: Number(contract?.depositAmount || data.depositFee || 0),
-        timestamp: new Date().toISOString(),
-      });
-    } catch (_) {}
-
+    // Notifications and contact snapshots are persisted by the backend.
     return res.data;
   },
 
@@ -191,6 +174,7 @@ export const rentalsService = {
     const res = await api.post(`/rentals/${encodeURIComponent(String(id))}/cancel`, {
       ...(reason && reason.trim() ? { reason: reason.trim() } : {}),
     });
+    if (res.data?.success === false) throw new Error(res.data?.message || 'Hệ thống chưa xác nhận hủy hợp đồng.');
     return res.data;
   },
 
