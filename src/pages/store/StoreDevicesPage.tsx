@@ -1,4 +1,5 @@
 import React, { Suspense, useRef, useState, useEffect } from 'react';
+import { isWholeNumber } from '../../utils/input-validation';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -497,6 +498,18 @@ const StoreDevicesWorkspace: React.FC = () => {
 
   const handleCreateDeviceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!createForm.deviceId.trim() || !createForm.serialNumber.trim() || !createForm.customName.trim()) {
+      setCreateError('Vui lòng nhập mã thiết bị, số sê-ri và tên nút, không chỉ nhập khoảng trắng.');
+      return;
+    }
+    if (!isWholeNumber(createForm.defaultQuantity, 1) || Number(createForm.defaultQuantity) > 99 || !isWholeNumber(createForm.batteryLevel) || Number(createForm.batteryLevel) > 100) {
+      setCreateError('Số lượng mặc định phải là số nguyên từ 1 đến 99; mức pin phải là số nguyên từ 0 đến 100%.');
+      return;
+    }
+    if (createForm.macAddress.trim() && !/^(?:[0-9a-f]{2}([:-]))(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}$/i.test(createForm.macAddress.trim())) {
+      setCreateError('Địa chỉ MAC không hợp lệ. Ví dụ: AA:BB:CC:DD:EE:FF.');
+      return;
+    }
     setCreateLoading(true);
     setCreateError(null);
     try {
@@ -553,9 +566,9 @@ const StoreDevicesWorkspace: React.FC = () => {
       !editForm.customName.trim() && 'customName',
       !editForm.status && 'status',
       !editForm.productId && 'productId',
-      (!Number.isInteger(Number(editForm.defaultQuantity)) || Number(editForm.defaultQuantity) < 1) && 'defaultQuantity',
+      (!isWholeNumber(editForm.defaultQuantity, 1) || Number(editForm.defaultQuantity) > 99) && 'defaultQuantity',
       !editForm.location.trim() && 'location',
-      (String(editForm.batteryLevel).trim() === '' || Number(editForm.batteryLevel) < 0 || Number(editForm.batteryLevel) > 100) && 'batteryLevel',
+      (!isWholeNumber(editForm.batteryLevel) || Number(editForm.batteryLevel) > 100) && 'batteryLevel',
       !editForm.expiresAt && 'expiresAt',
     ].filter(Boolean) as string[];
 
@@ -912,6 +925,10 @@ const StoreDevicesWorkspace: React.FC = () => {
 
   // Cấu hình / Gán sản phẩm cho thiết bị qua mã số mà không cần MAC
   const handleStoreConfigureByCode = async () => {
+    if (!isWholeNumber(quickConfigQuantity, 1) || Number(quickConfigQuantity) > 20) {
+      setWizardError('Số lượng mỗi lần bấm phải là số nguyên từ 1 đến 20.');
+      return;
+    }
     if (!foundDeviceForConfig) return;
     if (!quickConfigProductId) {
       setWizardError('Vui lòng chọn một sản phẩm từ kho cửa hàng để gán cho nút');
@@ -943,6 +960,10 @@ const StoreDevicesWorkspace: React.FC = () => {
 
   // Handle Setup Wizard Completion
   const handleWizardSubmit = async () => {
+    if (!wizardForm.customName.trim() || !isWholeNumber(wizardForm.defaultQuantity, 1) || Number(wizardForm.defaultQuantity) > 10) {
+      setWizardError('Vui lòng nhập tên nút và số lượng mỗi lần bấm là số nguyên từ 1 đến 10.');
+      return;
+    }
     setWizardLoading(true);
     setWizardError(null);
 

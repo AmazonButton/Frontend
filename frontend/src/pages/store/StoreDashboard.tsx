@@ -1,3 +1,4 @@
+import { isWholeNumber } from '../../utils/input-validation';
 import { loadCustomerOrderList as loadCompleteOrderList } from '../../services/customer-order-list';
 import { displayProductImage } from '../../data/productImages';
 // @refresh reset
@@ -878,6 +879,10 @@ export const StoreDashboard: React.FC = () => {
 
   // Add new store product
   const handleAddNewProduct = () => {
+    if (!isWholeNumber(newProdPrice) || !isWholeNumber(newProdStock)) {
+      toast.error('Giá sản phẩm và tồn kho phải là số nguyên không âm.');
+      return;
+    }
     if (!newProdName.trim()) {
       alert('Vui lòng nhập tên sản phẩm');
       return;
@@ -1627,6 +1632,7 @@ export const StoreDashboard: React.FC = () => {
                             </div>
                           )}
                           {orderStatus === 'CONFIRMED' && (
+                            <div className="flex flex-wrap items-center gap-1.5 justify-end">
                             <motion.button
                               type="button"
                               whileTap={{ scale: 0.96 }}
@@ -1635,6 +1641,17 @@ export const StoreDashboard: React.FC = () => {
                             >
                               Chuẩn bị
                             </motion.button>
+                            {String(order.paymentStatus || '').toUpperCase() === 'PAID' && !['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase()) && (
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.96 }}
+                                onClick={() => handleOpenRejectModal(order)}
+                                className="store-orders-action border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 font-semibold rounded-md transition-colors cursor-pointer"
+                              >
+                                Không tiếp nhận
+                              </motion.button>
+                            )}
+                            </div>
                           )}
                           {orderStatus === 'PREPARING' && (
                             <motion.button
@@ -1975,7 +1992,7 @@ export const StoreDashboard: React.FC = () => {
                         type="number"
                         value={newProdPrice}
                         onChange={(e) => setNewProdPrice(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none tabular-nums"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none tabular-nums" min="0" step="1" title="Nhập giá bằng đồng, là số nguyên không âm"
                       />
                     </div>
 
@@ -1986,7 +2003,7 @@ export const StoreDashboard: React.FC = () => {
                         min="0"
                         value={newProdStock}
                         onChange={(e) => setNewProdStock(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none tabular-nums font-semibold"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none tabular-nums font-semibold" step="1" title="Nhập số lượng tồn kho là số nguyên không âm"
                       />
                     </div>
 
@@ -2299,6 +2316,21 @@ export const StoreDashboard: React.FC = () => {
 
       {inspectedOrder && (() => {
         const liveStatus = String(inspectedOrder.orderStatus || inspectedOrder.status || '');
+        const statusLabels: Record<string, string> = {
+          PENDING: 'Chờ xác nhận',
+          CONFIRMED: 'Đã tiếp nhận',
+          PREPARING: 'Đang chuẩn bị',
+          READY_FOR_DELIVERY: 'Sẵn sàng giao',
+          SHIPPING: 'Đang giao',
+          OUT_FOR_DELIVERY: 'Đang giao',
+          DELIVERED: 'Đã giao · Chờ hoàn tất',
+          COMPLETED: 'Đã giao',
+          CANCELLED: 'Đã hủy',
+          REJECTED: 'Cửa hàng từ chối nhận đơn',
+          DELIVERY_FAILED: 'Giao hàng thất bại',
+        };
+        const liveStatusLabel = statusLabels[liveStatus] || 'Đang cập nhật';
+        const openedStatusLabel = statusLabels[openedStatusSnapshot || ''] || 'Đang cập nhật';
         const isStaleStatus = Boolean(openedStatusSnapshot && liveStatus && liveStatus !== openedStatusSnapshot);
         const modalTransitions: Record<string, { next: string; label: string } | undefined> = {
           PENDING: { next: 'CONFIRMED', label: 'Tiếp nhận đơn' },
@@ -2323,7 +2355,7 @@ export const StoreDashboard: React.FC = () => {
                     Chi tiết đơn hàng #{inspectedOrder.orderNumber}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                    Trạng thái hiện tại: <strong className="text-slate-800 dark:text-zinc-200">{liveStatus}</strong>
+                    Trạng thái hiện tại: <strong className="text-slate-800 dark:text-zinc-200">{liveStatusLabel}</strong>
                   </p>
                 </div>
                 <button
@@ -2343,7 +2375,7 @@ export const StoreDashboard: React.FC = () => {
                     <div>
                       <p className="font-bold">Trạng thái đơn hàng vừa thay đổi theo thời gian thực</p>
                       <p className="mt-0.5">
-                        Đơn đã chuyển từ <strong>{openedStatusSnapshot}</strong> ➔ <strong>{liveStatus}</strong> (do khách hàng hủy hoặc đồng bộ từ thiết bị khác). Các nút thao tác cũ đã được khóa để tránh thao tác nhầm.
+                        Đơn đã chuyển từ <strong>{openedStatusLabel}</strong> sang <strong>{liveStatusLabel}</strong>. Các nút thao tác theo trạng thái cũ đã được tạm khóa để tránh thao tác nhầm.
                       </p>
                     </div>
                   </div>
@@ -2353,7 +2385,7 @@ export const StoreDashboard: React.FC = () => {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-[11px] font-semibold text-white"
                   >
                     <RefreshCw className="w-3 h-3" />
-                    Cập nhật sang trạng thái mới ({liveStatus})
+                    Cập nhật trạng thái mới ({liveStatusLabel})
                   </button>
                 </div>
               )}
@@ -2389,7 +2421,7 @@ export const StoreDashboard: React.FC = () => {
                 >
                   Đóng
                 </button>
-                {liveStatus === 'PENDING' && (
+                {(liveStatus === 'PENDING' || (liveStatus === 'CONFIRMED' && String(inspectedOrder.paymentStatus || '').toUpperCase() === 'PAID' && !['COD', 'CASH_ON_DELIVERY'].includes(String(inspectedOrder.paymentMethod || '').toUpperCase()))) && (
                   <button
                     type="button"
                     disabled={isStaleStatus || Boolean(pendingStatusUpdates[inspectedOrder.id])}
@@ -2400,7 +2432,7 @@ export const StoreDashboard: React.FC = () => {
                     }}
                     className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
                   >
-                    Từ chối tiếp nhận
+                    Không tiếp nhận
                   </button>
                 )}
                 {nextAction && (
@@ -2575,6 +2607,11 @@ export const StoreDashboard: React.FC = () => {
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
                   <span>Khách hàng sẽ nhận được thông báo thời gian thực và thấy lý do từ chối này trên màn hình đơn hàng.</span>
                 </div>
+                {!['COD', 'CASH_ON_DELIVERY'].includes(String(rejectingOrder.paymentMethod || '').toUpperCase()) && String(rejectingOrder.paymentStatus || '').toUpperCase() === 'PAID' && (
+                  <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
+                    Thông báo cho khách hàng đã chuyển khoản: “Chúng tôi sẽ liên hệ để hoàn tiền. Vui lòng chú ý điện thoại trong thời gian tới, trong giờ hành chính, để được liên hệ hỗ trợ hoàn tiền.”
+                  </p>
+                )}
               </div>
             </div>
 

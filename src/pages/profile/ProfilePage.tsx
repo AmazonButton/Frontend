@@ -1,3 +1,4 @@
+import { isVietnamPhone } from '../../utils/input-validation';
 import '../admin/admin-ui.css';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -495,6 +496,14 @@ export const ProfilePage: React.FC = () => {
   // Save profile changes
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!fullName.trim() || (isStoreOwner && !storeName.trim())) {
+      setErrorToast('Vui lòng nhập họ tên và tên cửa hàng (nếu có), không chỉ nhập khoảng trắng.');
+      return;
+    }
+    if (!isVietnamPhone(isStoreOwner ? storePhone : phone)) {
+      setErrorToast('Số điện thoại không hợp lệ. Ví dụ: 0912345678 hoặc +84912345678.');
+      return;
+    }
     setIsSaving(true);
     setErrorToast(null);
 
@@ -662,6 +671,10 @@ export const ProfilePage: React.FC = () => {
     e.preventDefault();
     if (!addrForm.addressDetail.trim() || !addrForm.recipientName.trim() || !addrForm.phone.trim()) {
       setErrorToast('Vui lòng nhập đầy đủ tên người nhận, số điện thoại và địa chỉ.');
+      return;
+    }
+    if (!isVietnamPhone(addrForm.phone)) {
+      setErrorToast('Số điện thoại người nhận không hợp lệ. Ví dụ: 0912345678 hoặc +84912345678.');
       return;
     }
     setAddrSaving(true);
@@ -1378,7 +1391,7 @@ export const ProfilePage: React.FC = () => {
                           value={storePhone}
                           onChange={(e) => setStorePhone(e.target.value)}
                           placeholder="0908xxxxxx"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all tabular-nums"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all tabular-nums" inputMode="tel"
                         />
                       </div>
                     </div>
@@ -1497,7 +1510,7 @@ export const ProfilePage: React.FC = () => {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="0908xxxxxx"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all tabular-nums"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all tabular-nums" inputMode="tel"
                         />
                       </div>
                     </div>
@@ -2411,7 +2424,7 @@ export const ProfilePage: React.FC = () => {
                   required
                   value={addrForm.phone}
                   onChange={(e) => setAddrForm(f => ({ ...f, phone: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" type="tel" inputMode="tel" placeholder="Ví dụ: 0912345678 hoặc +84912345678"
                 />
               </label>
             </div>

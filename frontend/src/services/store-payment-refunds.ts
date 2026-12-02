@@ -2,6 +2,7 @@ import { api } from './api';
 import type { PaymentRefundObligation } from './admin-payment-refunds';
 
 export interface StoreRefund extends PaymentRefundObligation {
+  storeId?: string | number;
   canPayout: boolean;
   blockedReasonMessage?: string;
   fundingSource: 'PLATFORM_ESCROW' | 'STORE_WALLET';
@@ -21,8 +22,8 @@ function detail(response: any, id: string): StoreRefund {
 }
 const base = '/store/payment-refunds/obligations';
 export const storePaymentRefunds = {
-  async list(page: number) {
-    const value = body(await api.get(base, { params: { page, pageSize: 20 } }));
+  async list(page: number, status?: string) {
+    const value = body(await api.get(base, { params: status ? { page, pageSize: 20, status } : { page, pageSize: 20 } }));
     if (!Array.isArray(value?.data)) throw new Error('Danh sách hoàn tiền chưa hợp lệ.');
     return { items: value.data as StoreRefund[], total: Number(value.pagination?.totalItems ?? value.pagination?.total ?? value.total ?? value.data.length) };
   },

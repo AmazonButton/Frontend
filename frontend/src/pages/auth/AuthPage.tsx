@@ -568,7 +568,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   // Common input classes styled cleanly for the card
   const cardInputClasses =
-    'w-full bg-[#f8fafc]/90 border border-slate-200/90 rounded-xl py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/20 outline-none transition-all shadow-2xs';
+    'auth-card-input w-full bg-[#f8fafc]/90 border border-slate-200/90 rounded-xl py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/20 outline-none transition-all shadow-2xs';
 
   return (
     <div

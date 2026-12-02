@@ -1,3 +1,4 @@
+import { isWholeNumber } from '../../utils/input-validation';
 import { ProductDiscountPanel } from '../../components/products/ProductDiscountPanel';
 import { DiscountPrice } from '../../components/products/DiscountPrice';
 import { useProductDiscounts } from '../../hooks/useProductDiscounts';
@@ -502,14 +503,14 @@ export const StoreProductsPage: React.FC = () => {
     }
 
     const numPrice = Number(price);
-    if (isNaN(numPrice) || numPrice < 0) {
-      toast.error('Vui lòng nhập đơn giá hợp lệ (không được để trống hoặc âm).');
+    if (!isWholeNumber(price)) {
+      toast.error('Đơn giá phải là số nguyên không âm, không được bỏ trống. Ví dụ: 2000.');
       return;
     }
 
     const numStock = Number(stock);
-    if (isNaN(numStock) || numStock < 0) {
-      toast.error('Vui lòng nhập số lượng tồn kho hợp lệ (không được âm).');
+    if (!isWholeNumber(stock)) {
+      toast.error('Tồn kho phải là số nguyên không âm, không được bỏ trống. Ví dụ: 10.');
       return;
     }
 
@@ -620,14 +621,14 @@ export const StoreProductsPage: React.FC = () => {
     }
 
     const numPrice = parseFloat(editPrice);
-    if (isNaN(numPrice) || numPrice < 0) {
-      toast.error('Vui lòng nhập đơn giá hợp lệ (không được âm).');
+    if (!isWholeNumber(editPrice)) {
+      toast.error('Đơn giá phải là số nguyên không âm, không được bỏ trống. Ví dụ: 2000.');
       return;
     }
 
     const numStock = parseInt(editStock, 10);
-    if (isNaN(numStock) || numStock < 0) {
-      toast.error('Vui lòng nhập số lượng tồn kho hợp lệ (không được âm).');
+    if (!isWholeNumber(editStock)) {
+      toast.error('Tồn kho phải là số nguyên không âm, không được bỏ trống. Ví dụ: 10.');
       return;
     }
 
@@ -720,8 +721,8 @@ export const StoreProductsPage: React.FC = () => {
 
   const handlePriceUpdate = async (productId: string) => {
     const nextPrice = Number(editingPrice);
-    if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
-      alert('Vui lòng nhập giá lớn hơn 0');
+    if (!isWholeNumber(editingPrice, 1)) {
+      alert('Vui lòng nhập giá là số nguyên lớn hơn 0, ví dụ: 2000.');
       return;
     }
 
@@ -1503,7 +1504,7 @@ export const StoreProductsPage: React.FC = () => {
                         required
                         value={price}
                         onChange={(e) => setPrice(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
                       />
                     </div>
                     <div>
@@ -1515,7 +1516,7 @@ export const StoreProductsPage: React.FC = () => {
                         required
                         value={stock}
                         onChange={(e) => setStock(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
                       />
                     </div>
                   </div>
@@ -1749,7 +1750,7 @@ export const StoreProductsPage: React.FC = () => {
                         required
                         value={editPrice}
                         onChange={(e) => setEditPrice(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
                       />
                     </div>
                     <div>
@@ -1761,7 +1762,7 @@ export const StoreProductsPage: React.FC = () => {
                         required
                         value={editStock}
                         onChange={(e) => setEditStock(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
                       />
                     </div>
                   </div>

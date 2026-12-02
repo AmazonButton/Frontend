@@ -1,3 +1,4 @@
+import { isWebUrl } from '../../utils/input-validation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Cpu, RefreshCw, Send, Trash2, UploadCloud } from 'lucide-react';
 import { api } from '../../services/api';
@@ -43,6 +44,10 @@ export const AdminOtaPage: React.FC = () => {
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isWebUrl(binUrl)) {
+      toast.error('Vui lòng nhập đường dẫn tệp cập nhật hợp lệ, bắt đầu bằng http:// hoặc https://.');
+      return;
+    }
     if (!version.trim() || !binUrl.trim()) {
       toast.error('Vui lòng nhập phiên bản và URL file .bin');
       return;

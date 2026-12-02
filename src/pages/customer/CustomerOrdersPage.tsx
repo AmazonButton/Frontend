@@ -1,6 +1,6 @@
 import { loadCustomerOrderList } from '../../services/customer-order-list';
 // @refresh reset
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -27,6 +27,7 @@ import {
 import { api } from '../../services/api';
 import { mediaService } from '../../services/media.service';
 import { paymentsService } from '../../services/payments.service';
+import { createBankingFlow } from '../../services/banking-flow';
 import { toast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSound } from '../../context/OrderSoundContext';
@@ -72,6 +73,9 @@ export const CustomerOrdersPage: React.FC = () => {
   const { playOrderChime } = useSound();
   const { user } = useAuth();
   const location = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.key]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
@@ -85,6 +89,31 @@ export const CustomerOrdersPage: React.FC = () => {
     } catch {}
     return [];
   });
+  const [hasVerifiedBankAccount, setHasVerifiedBankAccount] = useState<boolean | null>(null);
+  const hasPendingRefund = orders.some(order => String(order.paymentStatus || '').toUpperCase() === 'REFUND_PENDING');
+  useEffect(() => {
+    setHasVerifiedBankAccount(null);
+    if (!user?.id || !hasPendingRefund) return;
+    let active = true;
+    let sequence = 0;
+    const checkBankAccounts = async () => {
+      const request = ++sequence;
+      try {
+        const accounts = await createBankingFlow(api).customerAccounts();
+        if (active && request === sequence) {
+          setHasVerifiedBankAccount(accounts.some(account => account.verificationStatus === 'VERIFIED'));
+        }
+      } catch {
+        // Do not ask the customer to update an account whose status is unknown.
+      }
+    };
+    void checkBankAccounts();
+    window.addEventListener('focus', checkBankAccounts);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', checkBankAccounts);
+    };
+  }, [user?.id, hasPendingRefund]);
   const [isLoading, setIsLoading] = useState(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -379,8 +408,8 @@ export const CustomerOrdersPage: React.FC = () => {
             if (oId === targetId) {
               return {
                 ...o,
-                status: 'CANCELLED',
-                orderStatus: 'CANCELLED',
+                status: String(incoming?.orderStatus || incoming?.status || '').toUpperCase() === 'REJECTED' ? 'REJECTED' : 'CANCELLED',
+                orderStatus: String(incoming?.orderStatus || incoming?.status || '').toUpperCase() === 'REJECTED' ? 'REJECTED' : 'CANCELLED',
                 cancellationReason: reason || o.cancellationReason,
                 cancelReason: reason || o.cancelReason,
                 failureNote: reason || o.failureNote,
@@ -993,7 +1022,7 @@ export const CustomerOrdersPage: React.FC = () => {
                             )}
                           </div>
                           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400 truncate">{itemSummary}{order.items.length > 2 ? ` và ${order.items.length - 2} sản phẩm khác` : ''}</p>
-                          {isCancelled && rejectionReason && (
+                          {isCancelled && !isStoreRejected && rejectionReason && (
                             <p className={`mt-1 whitespace-pre-wrap break-words text-xs font-medium ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-zinc-300'}`}>
                               {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Khách hàng hủy: '}
                               <span className={`font-normal ${isStoreRejected ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-zinc-400'}`}>{rejectionReason}</span>
@@ -1003,7 +1032,7 @@ export const CustomerOrdersPage: React.FC = () => {
                         </div>
                         <div className="order-total shrink-0 flex items-center gap-2 sm:gap-3">
                           <div className="text-right">
-                            <p className="text-sm font-bold text-slate-900 tabular-nums dark:text-white">{formatPrice(order.totalAmount)}</p>
+                            <p className="text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap dark:text-white">{formatPrice(order.totalAmount)}</p>
                             <p className={`mt-1 text-[10px] ${isRefundPending ? 'text-amber-600 font-medium' : isRefunded ? 'text-emerald-600 font-medium' : isUnpaid ? 'text-amber-600 font-medium' : 'text-slate-400'}`}>
                               {isRefundPending
                                 ? 'Đơn đã hủy · Chờ hoàn tiền (12–24h)'
@@ -1024,12 +1053,25 @@ export const CustomerOrdersPage: React.FC = () => {
                         </div>
                       </div>
                     </button>
+                    {isStoreRejected && !isCod && (isPaid || isRefundPending) && (
+                      <div className="mx-2 mb-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200 sm:mx-3">
+                        <p>Chúng tôi sẽ liên hệ để hoàn tiền. Vui lòng chú ý điện thoại trong thời gian tới, trong giờ hành chính, để được <strong>cửa hàng</strong> liên hệ hỗ trợ hoàn tiền.</p>
+                        <details className="mt-2">
+                          <summary className="w-fit cursor-pointer font-bold underline underline-offset-2">Thông tin cửa hàng</summary>
+                          <dl className="mt-2 space-y-1">
+                            <div><dt className="inline font-semibold">Cửa hàng: </dt><dd className="inline">{(order as any).store?.name || (order as any).storeName || 'Chưa có thông tin'}</dd></div>
+                            <div><dt className="inline font-semibold">Số điện thoại: </dt><dd className="inline">{(order as any).store?.phone ? <a className="font-semibold underline" href={`tel:${(order as any).store.phone}`}>{(order as any).store.phone}</a> : 'Chưa có thông tin'}</dd></div>
+                            <div><dt className="inline font-semibold">Địa chỉ: </dt><dd className="inline">{(order as any).store?.address || 'Chưa có thông tin'}</dd></div>
+                          </dl>
+                        </details>
+                      </div>
+                    )}
                     <AnimatePresence initial={false}>
                       {isExpanded && (
                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                           <div className="mx-2 sm:mx-3 mb-4 rounded-xl bg-slate-50/80 border border-slate-100 p-4 dark:bg-zinc-800/50 dark:border-zinc-700">
-                            <div className="grid md:grid-cols-[1fr_auto] gap-5">
-                              <div>
+                            <div className="grid gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-6">
+                              <div className="min-w-0">
                                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Sản phẩm</p>
                                 <div className="mt-2.5 space-y-2">
                                   {order.items.map((item, itemIdx) => (
@@ -1037,13 +1079,12 @@ export const CustomerOrdersPage: React.FC = () => {
                                       key={item.id || (item as any).orderItemId || `${item.productId || 'item'}-${itemIdx}`}
                                       className="flex justify-between gap-4 text-xs"
                                     >
-                                      <span className="text-slate-600 dark:text-zinc-300">{item.quantity}× {item.productName}</span>
-                                      <span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-100">{formatPrice(item.totalPrice)}</span>
+                                      <span className="min-w-0 break-words text-slate-600 dark:text-zinc-300">{item.quantity}× {item.productName}</span>
                                     </div>
                                   ))}
                                 </div>
                               </div>
-                              <div className="md:w-64 space-y-3 text-xs">
+                              <div className="min-w-0 space-y-3 text-xs">
                                 <ShippingContact order={order} />
                                 {isCancelled && (
                                   <div className={`p-3 rounded-xl border text-xs space-y-1 ${
@@ -1084,12 +1125,12 @@ export const CustomerOrdersPage: React.FC = () => {
                                 </div>
                               </div>
                             </div>
-                            {isRefundPending && (
+                            {isRefundPending && hasVerifiedBankAccount === false && (
                               <div className="mt-3 p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 flex flex-col md:flex-row md:items-center justify-between gap-3">
                                 <div className="min-w-0 flex-1 text-xs text-sky-900 dark:text-sky-200">
-                                  <p className="font-semibold">Tiến độ hoàn tiền (REFUND_PENDING)</p>
+                                  <p className="font-semibold">Đang chờ hoàn tiền</p>
                                   <p className="text-[11px] text-sky-700 dark:text-sky-300 mt-0.5 leading-relaxed">
-                                    Đơn đã thanh toán trước khi hủy. Vui lòng cập nhật tài khoản ngân hàng chính chủ để hệ thống chi trả qua PayOS Payout.
+                                    Đơn đã thanh toán trước khi hủy. Vui lòng thêm và xác minh tài khoản ngân hàng chính chủ để nhận tiền hoàn.
                                   </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1119,12 +1160,12 @@ export const CustomerOrdersPage: React.FC = () => {
                                 <div className="min-w-0 flex-1">
                                   <p className="font-semibold">Đã hoàn tiền thành công về tài khoản</p>
                                   <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
-                                    Giao dịch chi hoàn qua PayOS Payout đã được đối soát hoàn tất.
+                                    Giao dịch hoàn tiền đã được đối soát hoàn tất.
                                   </p>
                                 </div>
                               </div>
                             )}
-                            <div className="mt-4 pt-3 border-t border-slate-200/70 flex justify-between text-sm font-bold text-slate-900 dark:border-zinc-700 dark:text-white"><span>Tổng thanh toán</span><span className="tabular-nums">{formatPrice(order.totalAmount)}</span></div>
+                            <div className="mt-4 pt-3 border-t border-slate-200/70 flex justify-between gap-3 text-sm font-bold text-slate-900 dark:border-zinc-700 dark:text-white"><span>Tổng thanh toán</span><span className="shrink-0 whitespace-nowrap tabular-nums">{formatPrice(order.totalAmount)}</span></div>
                             {(canCancel || canPayNow || canSwitchToPayos) && (
                               <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-zinc-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">

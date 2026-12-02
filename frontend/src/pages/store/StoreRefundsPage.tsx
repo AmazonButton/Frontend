@@ -16,6 +16,7 @@ export function StoreRefundsPage() {
 function StoreRefundWorkspace() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<'READY_FOR_PAYOUT' | 'REFUNDED' | 'PENDING_RECIPIENT_VERIFICATION' | ''>('READY_FOR_PAYOUT');
   const [items, setItems] = useState<StoreRefund[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState('');
@@ -33,17 +34,18 @@ function StoreRefundWorkspace() {
   const sequence = useRef(0);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; sequence.current++; }; }, []);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (silent = false) => {
     if (lock.current) return;
     const ticket = ++sequence.current;
-    setLoading(true); setError('');
+    if (!silent) setLoading(true);
+    setError('');
     try {
-      const [list, detail] = await Promise.all([storePaymentRefunds.list(page), selected ? storePaymentRefunds.get(selected) : Promise.resolve(null)]);
+      const [list, detail] = await Promise.all([storePaymentRefunds.list(page, statusFilter || undefined), selected ? storePaymentRefunds.get(selected) : Promise.resolve(null)]);
       if (!alive.current || ticket !== sequence.current) return;
       setItems(list.items); setTotal(list.total); setItem(detail);
     } catch (err: any) { if (alive.current && ticket === sequence.current) { setError(err?.response?.data?.message || err.message); setItem(null); } }
     finally { if (alive.current && ticket === sequence.current) setLoading(false); }
-  }, [page, selected]);
+  }, [page, selected, statusFilter]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const orderId = item?.orderId;
@@ -52,7 +54,7 @@ function StoreRefundWorkspace() {
     storePaymentRefunds.getOrder(orderId).then(data => { if (mounted) setDetailOrder(data); }).catch(() => { if (mounted) setDetailOrder(null); });
     return () => { mounted = false; };
   }, [item?.orderId]);
-  useDashboardRefresh(refresh, `store-refunds:${user?.id}:${user?.storeId}`);
+  useDashboardRefresh(() => refresh(true), `store-refunds:${user?.id}:${user?.storeId}`);
   async function act(payout: boolean) {
     if (lock.current || !item || payout && item.canPayout !== true) return;
     lock.current = true; sequence.current++; setBusy(true); setError(''); setNotice('');
@@ -92,6 +94,25 @@ function StoreRefundWorkspace() {
   }
   return <main className="mx-auto max-w-[1500px] space-y-5 p-4 text-zinc-900 dark:text-zinc-100">
     <header className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Hoàn tiền đơn hủy</h1><p className="mt-2 text-sm text-zinc-500">Hoàn tiền về tài khoản khách đã được đối soát theo giao dịch gốc.</p></div><button className={button} disabled={loading || busy} onClick={() => void refresh()}>Tải lại</button></header>
+    <div role="tablist" aria-label="Lọc trạng thái hoàn tiền" className="flex flex-wrap gap-2">
+      {([
+        { key: '', label: 'Tất cả' },
+        { key: 'READY_FOR_PAYOUT', label: 'Chờ hoàn tiền' },
+        { key: 'REFUNDED', label: 'Đã hoàn tiền' },
+        { key: 'PENDING_RECIPIENT_VERIFICATION', label: 'Chờ đối soát' },
+      ] as const).map(tab => (
+        <button
+          key={tab.key || 'ALL'}
+          role="tab"
+          aria-selected={statusFilter === tab.key}
+          disabled={loading || busy}
+          onClick={() => { setStatusFilter(tab.key); setPage(1); }}
+          className={`min-h-9 rounded-xl px-4 py-1.5 text-sm font-semibold transition-colors disabled:opacity-40 ${statusFilter === tab.key ? 'bg-[#287DA8] text-white shadow-sm' : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800'}`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-sky-50 p-4 text-sm text-sky-800">{notice}</p>}
     <section aria-busy={loading} className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
@@ -115,7 +136,7 @@ function StoreRefundWorkspace() {
       </table></div>
       {!items.length && !loading && !error && <p className="p-8 text-center text-sm text-zinc-500">Chưa có khoản hoàn tiền.</p>}
     </section>
-    <nav className="flex items-center justify-between"><button className={button} disabled={page <= 1 || loading || busy} onClick={() => setPage(value => value - 1)}>Trang trước</button><span className="text-sm">Trang {page} · {total} khoản hoàn</span><button className={button} disabled={page * 20 >= total || loading || busy} onClick={() => setPage(value => value + 1)}>Trang sau</button></nav>
+    <nav className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-5 py-3.5 text-sm shadow-sm dark:border-zinc-700 dark:bg-zinc-900"><span className="text-zinc-600 dark:text-zinc-300">Trang <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{page}</strong> / {Math.max(1, Math.ceil(total / 20))} · {total} khoản hoàn</span><div className="flex items-center gap-2"><button className={button} disabled={page <= 1 || loading || busy} onClick={() => setPage(value => Math.max(1, value - 1))}>Trang trước</button><button className={button} disabled={page >= Math.max(1, Math.ceil(total / 20)) || loading || busy} onClick={() => setPage(value => value + 1)}>Trang sau</button></div></nav>
     {selected && createPortal(<div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-3 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget && !busy) { setSelected(''); setItem(null); } }}>
       <section role="dialog" aria-modal="true" aria-label={`Chi tiết đối soát hoàn tiền #${selected}`} className="flex max-h-[calc(100vh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100" onKeyDown={event => { if (event.key === 'Escape' && !busy) { setSelected(''); setItem(null); } }}>
         <header className="flex shrink-0 items-center justify-between gap-4 px-6 py-5"><h2 className="text-lg font-bold sm:text-xl">Chi tiết đối soát hoàn tiền #{selected}</h2><button type="button" className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Đóng chi tiết" onClick={() => { if (!busy) { setSelected(''); setItem(null); } }}>✕</button></header>

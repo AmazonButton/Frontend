@@ -1,3 +1,4 @@
+import { isVietnamPhone } from '../../utils/input-validation';
 // @refresh reset
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -235,6 +236,15 @@ export const CustomerRentalsPage: React.FC = () => {
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPackage) return;
+
+    if (!recipientName.trim()) {
+      toast.error('Vui lòng nhập họ tên người nhận, không chỉ nhập khoảng trắng.');
+      return;
+    }
+    if (!isVietnamPhone(recipientPhone)) {
+      toast.error('Số điện thoại người nhận không hợp lệ. Ví dụ: 0912345678 hoặc +84912345678.');
+      return;
+    }
 
     if (!deliveryAddress.trim()) {
       toast.error('Vui lòng nhập địa chỉ nhận nút bấm.');
@@ -1126,7 +1136,7 @@ export const CustomerRentalsPage: React.FC = () => {
                         value={recipientPhone}
                         onChange={(e) => setRecipientPhone(e.target.value)}
                         placeholder="VD: 0901234567"
-                        className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white outline-none focus:border-[#0E6BA8]"
+                        className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white outline-none focus:border-[#0E6BA8]" inputMode="tel"
                       />
                     </div>
                   </div>

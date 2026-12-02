@@ -1,3 +1,4 @@
+import { isWholeNumber, isWebUrl, isVietnamPhone } from '../../utils/input-validation';
 import { getSocket } from '../../services/socket';
 import { EditStorePlanModal } from '../../components/admin/EditStorePlanModal';
 import './admin-ui.css';
@@ -417,8 +418,8 @@ export const AdminDashboard: React.FC = () => {
     const btnQty = Number(newRentalPackage.buttonQuantity);
     const mPrice = Number(newRentalPackage.monthlyPrice);
     const dFee = Number(newRentalPackage.depositFee);
-    if (btnQty < 1 || mPrice < 0 || dFee < 0) {
-      toast.warning('Số lượng nút bấm và giá tiền phải hợp lệ (>= 0).');
+    if (!isWholeNumber(newRentalPackage.buttonQuantity, 1) || !isWholeNumber(newRentalPackage.monthlyPrice) || !isWholeNumber(newRentalPackage.depositFee)) {
+      toast.warning('Số nút phải là số nguyên từ 1. Giá thuê và tiền cọc phải là số nguyên không âm, không được bỏ trống.');
       return;
     }
     setRentalPackageSaving(true);
@@ -952,6 +953,10 @@ export const AdminDashboard: React.FC = () => {
 
   const handleSaveEditStore = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editStoreForm.phone.trim() && !isVietnamPhone(editStoreForm.phone)) {
+      toast.warning('Số điện thoại cửa hàng không hợp lệ. Ví dụ: 02812345678 hoặc 0912345678.');
+      return;
+    }
     if (!editingStore) return;
     const storeId = String(editingStore.id || editingStore.storeId);
     setSavingStore(true);
@@ -1008,9 +1013,9 @@ export const AdminDashboard: React.FC = () => {
       description: newPlan.description.trim() || undefined,
       price: Number(newPlan.price),
       durationDays: Number(newPlan.durationDays),
-      maxProducts: Number(newPlan.maxProducts),
+      maxProducts: Number(newPlan.maxProducts) || 999999,
     };
-    if (!payload.planCode || !payload.planName || payload.price < 0 || payload.durationDays < 1 || payload.maxProducts < 1) {
+    if (!payload.planCode || !payload.planName || !isWholeNumber(newPlan.price) || !isWholeNumber(newPlan.durationDays, 1) || !isWholeNumber(newPlan.maxProducts, 1)) {
       toast.warning('Vui lòng nhập mã, tên, thời hạn và giới hạn sản phẩm hợp lệ.');
       return;
     }
@@ -1147,6 +1152,14 @@ export const AdminDashboard: React.FC = () => {
   // Add Product to Master Catalog
   const handleAddProduct = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newProductForm.name.trim() || !isWholeNumber(newProductForm.price) || !isWholeNumber(newProductForm.stock) || !isWholeNumber(newProductForm.minStockAlert)) {
+      toast.warning('Vui lòng nhập tên sản phẩm. Giá, tồn kho và mức cảnh báo phải là số nguyên không âm.');
+      return;
+    }
+    if (newProductForm.imageUrl.trim() && !isWebUrl(newProductForm.imageUrl)) {
+      toast.warning('Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https:// và có tên miền hợp lệ.');
+      return;
+    }
     const newProd: StoreCatalogItem = {
       id: `prod-custom-${Date.now()}`,
       sku: `PROD-${Date.now().toString().slice(-6)}`,
@@ -1976,7 +1989,7 @@ export const AdminDashboard: React.FC = () => {
                   {plansLoading ? <div className="p-8 text-center text-sm text-zinc-500">Đang tải gói dịch vụ…</div> : subscriptionPlans.length === 0 ? <div className="p-8 text-center text-sm text-zinc-500">Chưa có gói nào. Tạo gói đầu tiên ở biểu mẫu bên phải.</div> : <div className="divide-y divide-zinc-100 dark:divide-zinc-800">{subscriptionPlans.slice((currentStorePlanPage - 1) * 10, currentStorePlanPage * 10).map((plan) => {
                     const planId = String(plan.planId || plan.id || '');
                     return <div key={planId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{plan.planName}</p><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${plan.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'}`}>{plan.isActive ? 'ĐANG HOẠT ĐỘNG' : 'TẠM DỪNG'}</span></div><p className="mt-1 text-xs text-zinc-500">{plan.planCode} · {Number(plan.price || 0).toLocaleString('vi-VN')} ₫ · {plan.durationDays} ngày · tối đa {plan.maxProducts} sản phẩm</p>{plan.description && <p className="mt-1 text-xs text-zinc-500">{plan.description}</p>}</div>
+                      <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{plan.planName}</p><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${plan.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'}`}>{plan.isActive ? 'ĐANG HOẠT ĐỘNG' : 'TẠM DỪNG'}</span></div><p className="mt-1 text-xs text-zinc-500">{plan.planCode} · {Number(plan.price || 0).toLocaleString('vi-VN')} ₫ · {plan.durationDays} ngày</p>{plan.description && <p className="mt-1 text-xs text-zinc-500">{plan.description}</p>}</div>
                       <div className="flex shrink-0 flex-wrap items-center gap-2"><button type="button" onClick={() => setEditingPlan(plan)} className="min-h-9 rounded-lg border border-sky-200 px-3 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300">Chỉnh sửa</button>
                       <button type="button" onClick={() => handlePlanActiveChange(plan)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${plan.isActive ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>{plan.isActive ? 'Tạm dừng' : 'Kích hoạt'}</button></div>
                     </div>;
@@ -1989,7 +2002,6 @@ export const AdminDashboard: React.FC = () => {
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói</label><input required value={newPlan.planCode} onChange={(e) => setNewPlan({ ...newPlan, planCode: e.target.value.toUpperCase() })} placeholder="VD: TRIAL-30" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói</label><input required value={newPlan.planName} onChange={(e) => setNewPlan({ ...newPlan, planName: e.target.value })} placeholder="VD: Dùng thử 30 ngày" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá (₫)</label><input required min="0" type="number" value={newPlan.price} onChange={(e) => setNewPlan({ ...newPlan, price: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Thời hạn</label><input required min="1" type="number" value={newPlan.durationDays} onChange={(e) => setNewPlan({ ...newPlan, durationDays: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div></div>
-                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giới hạn sản phẩm</label><input required min="1" type="number" value={newPlan.maxProducts} onChange={(e) => setNewPlan({ ...newPlan, maxProducts: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả</label><textarea rows={2} value={newPlan.description} onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })} className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <button disabled={planSaving} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"><Plus className="h-3.5 w-3.5" /> {planSaving ? 'Đang tạo…' : 'Tạo gói đang hoạt động'}</button>
                 </form>
@@ -2275,29 +2287,16 @@ export const AdminDashboard: React.FC = () => {
                       className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Số lượng nút *</label>
-                      <input
-                        required
-                        min="1"
-                        type="number"
-                        value={newRentalPackage.buttonQuantity}
-                        onChange={(e) => setNewRentalPackage({ ...newRentalPackage, buttonQuantity: e.target.value })}
-                        className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá thuê / tháng (₫) *</label>
-                      <input
-                        required
-                        min="0"
-                        type="number"
-                        value={newRentalPackage.monthlyPrice}
-                        onChange={(e) => setNewRentalPackage({ ...newRentalPackage, monthlyPrice: e.target.value })}
-                        className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
-                      />
-                    </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá thuê / tháng (₫) *</label>
+                    <input
+                      required
+                      min="0"
+                      type="number"
+                      value={newRentalPackage.monthlyPrice}
+                      onChange={(e) => setNewRentalPackage({ ...newRentalPackage, monthlyPrice: e.target.value })}
+                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc thiết bị (₫) *</label>
@@ -2307,7 +2306,7 @@ export const AdminDashboard: React.FC = () => {
                       type="number"
                       value={newRentalPackage.depositFee}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, depositFee: e.target.value })}
-                      placeholder="VD: 300000 (Hoàn lại khi trả nút)"
+                      placeholder="Mặc định: 200000 (200.000 ₫ / nút, hoàn lại khi trả nút)"
                       className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
@@ -2654,7 +2653,7 @@ export const AdminDashboard: React.FC = () => {
                         required
                         value={newProductForm.price}
                         onChange={(e) => setNewProductForm({ ...newProductForm, price: Number(e.target.value) })}
-                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800  focus:outline-none focus:border-zinc-900"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800  focus:outline-none focus:border-zinc-900" min="0" step="1"
                       />
                     </div>
                     <div>
@@ -2872,7 +2871,7 @@ export const AdminDashboard: React.FC = () => {
                 <input
                   value={editStoreForm.phone}
                   onChange={(e) => setEditStoreForm(f => ({ ...f, phone: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950" type="tel" inputMode="tel" placeholder="Ví dụ: 02812345678 hoặc 0912345678"
                 />
               </label>
               <label className="block font-semibold text-zinc-700 dark:text-zinc-300">

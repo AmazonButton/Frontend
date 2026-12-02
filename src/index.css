@@ -4,6 +4,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep browser autofill aligned with the light authentication card. */
+.auth-card-input { color-scheme: light; }
+.auth-card-input:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: #1e293b;
+  caret-color: #1e293b;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), inset 0 0 0 1000px #f8fafc;
+}
+.auth-card-input:is(:autofill, :-webkit-autofill):focus {
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), inset 0 0 0 1000px #fff;
+}
+
 @layer base {
   :root {
     --color-primary: #2563eb;
@@ -640,19 +651,20 @@
 
 /* Scoped to the customer banking workspace; shared banking screens retain their styles. */
 .customer-banking { color-scheme: light; }
-.customer-banking > section { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 20px; box-shadow: none; }
+.customer-banking > section { border: 1px solid #dce9f0; border-radius: 12px; background: #fff; padding: 20px; box-shadow: none; }
 .customer-banking > section:first-of-type { border: 0; border-radius: 0; background: transparent; padding: 0; }
-.customer-banking .customer-banking-stat { border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; padding: 16px 20px; box-shadow: none; }
+.customer-banking .customer-banking-stat { border: 1px solid #dce9f0; border-radius: 10px; background: linear-gradient(180deg, #fff 0%, #f7fbfd 100%); padding: 16px 20px; box-shadow: none; }
 .customer-banking :is(h1, h2, h3, dd) { color: #0f172a; }
 .customer-banking :is([class*="text-zinc-500"], [class*="text-zinc-400"], [class*="text-zinc-600"]) { color: #475569; }
-.customer-banking :is([class*="border-zinc"], [class*="border-sky"]) { border-color: #e2e8f0; }
-.customer-banking :is([class*="bg-zinc-50"], [class*="bg-sky-50"]) { background-color: #f8fafc; }
+.customer-banking :is([class*="border-zinc"], [class*="border-sky"]) { border-color: #dce9f0; }
+.customer-banking [class*="bg-zinc-50"] { background-color: #f8fafc; }
+.customer-banking [class*="bg-sky-50"] { background-color: #eaf4f9; }
 .customer-banking li + li { border-color: #e2e8f0; }
 .customer-banking li > div:last-child { margin-left: auto; justify-content: flex-end; }
 .customer-banking :is(button, a) { box-shadow: none; transition-property: color, background-color, border-color; transition-duration: 150ms; }
 .customer-banking button[class*="bg-white"] { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px; }
-.customer-banking :is(button, a)[class*="bg-[#287DA8]"] { background: #0f172a; color: #fff; }
-.customer-banking :is(button, a)[class*="bg-[#287DA8]"]:hover { background: #1e293b; }
+.customer-banking :is(button, a)[class*="bg-[#287DA8]"] { background: #287da8; color: #fff; }
+.customer-banking :is(button, a)[class*="bg-[#287DA8]"]:hover { background: #206588; }
 .customer-banking button:hover:not(:disabled):not([class*="bg-[#287DA8]"]) { background: #f8fafc; }
 .customer-banking :is(input:not([type="checkbox"]), select) { border-color: #cbd5e1; background: #fff; color: #0f172a; }
 .customer-banking svg { width: 16px; height: 16px; stroke-width: 1.75; flex-shrink: 0; }

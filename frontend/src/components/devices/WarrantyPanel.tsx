@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isWholeNumber } from '../../utils/input-validation';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, AlertTriangle, RefreshCw, Lock, CheckCircle2, XCircle, Plus, Wrench, BellRing, BatteryWarning, ArrowRight } from 'lucide-react';
 import { api } from '../../services/api';
@@ -281,6 +282,10 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanId = deviceIdInput.trim().toUpperCase();
+    if (!isWholeNumber(depositAmount) || !Number.isFinite(deductionPercent) || deductionPercent < activeGroup.deductionMin || deductionPercent > activeGroup.deductionMax) {
+      toast.warning(`Tiền cọc phải là số nguyên không âm; tỷ lệ khấu trừ phải từ ${activeGroup.deductionMin}% đến ${activeGroup.deductionMax}%.`);
+      return;
+    }
     if (!cleanId) {
       toast.warning('Vui lòng nhập hoặc chọn mã nút bấm (VD: SOB-000003).');
       return;

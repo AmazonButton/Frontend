@@ -37,6 +37,7 @@ export interface AppNotification {
     | 'ORDER_DELIVERED'
     | 'ORDER_PAYMENT_CONFIRMED'
     | 'ORDER_REFUNDED'
+    | 'ORDER_REFUND_REQUIRED'
     | 'SYSTEM'
     | 'DEVICES_ALLOCATED'
     | 'DEVICE_ASSIGNED'
@@ -699,6 +700,19 @@ export const NotificationBellPopover: React.FC = () => {
         setNotifications(prev => [refunded, ...prev.filter(n => n.id !== refunded.id)]);
       };
 
+      const handleStoreRefundRequired = (payload: any) => {
+        const data = payload?.data || payload;
+        if (!storeId || String(data?.storeId || data?.order?.storeId || '') !== storeId || !data?.orderId) return;
+        const required: AppNotification = {
+          id: `ORDER_REFUND_REQUIRED:${data.orderId}:${data.obligationId || ''}`, type: 'ORDER_REFUND_REQUIRED', roleScope: 'STORE',
+          title: `Cần hoàn tiền đơn #${data.orderCode || data.orderId}`,
+          itemsSummary: 'Đơn hàng đã thanh toán bị hủy. Vào Hoàn tiền đơn hủy để chi PayOS hoàn tiền cho khách.',
+          storeId, orderId: String(data.orderId), totalAmount: data.refundAmount,
+          isRead: false, timestamp: new Date().toISOString(),
+        };
+        setNotifications(prev => [required, ...prev.filter(n => n.id !== required.id)]);
+      };
+
       const handleDevicesAllocated = (payload: any) => {
         if (payload?.storeId && String(user.storeId) !== String(payload.storeId)) return;
 
@@ -736,6 +750,7 @@ export const NotificationBellPopover: React.FC = () => {
         else if (type === 'ORDER_CANCELLED') handleStoreOrderCancelled(payload);
         else if (type === 'ORDER_PAYMENT_CHANGED' || type === 'ORDER_PAYMENT_CONFIRMED') handleStorePaymentConfirmed(payload);
         else if (type === 'ORDER_REFUNDED') handleStoreRefunded(payload);
+        else if (type === 'ORDER_REFUND_REQUIRED') handleStoreRefundRequired(payload);
         else handleStoreStatus(payload);
       };
       window.addEventListener(ORDER_EVENT, handleLocalEvent);
@@ -745,6 +760,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('ORDER_CANCELLED', handleStoreOrderCancelled);
       socket.on('ORDER_PAYMENT_CONFIRMED', handleStorePaymentConfirmed);
       socket.on('ORDER_REFUNDED', handleStoreRefunded);
+      socket.on('ORDER_REFUND_REQUIRED', handleStoreRefundRequired);
       socket.on('order:refunded', handleStoreRefunded);
       socket.on('order:cancelled', handleStoreOrderCancelled);
       socket.on('DEVICES_ALLOCATED', handleDevicesAllocated);
@@ -759,6 +775,7 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('ORDER_CANCELLED', handleStoreOrderCancelled);
         socket.off('ORDER_PAYMENT_CONFIRMED', handleStorePaymentConfirmed);
         socket.off('ORDER_REFUNDED', handleStoreRefunded);
+        socket.off('ORDER_REFUND_REQUIRED', handleStoreRefundRequired);
         socket.off('order:refunded', handleStoreRefunded);
         socket.off('order:cancelled', handleStoreOrderCancelled);
         socket.off('DEVICES_ALLOCATED', handleDevicesAllocated);
@@ -899,6 +916,15 @@ export const NotificationBellPopover: React.FC = () => {
         if (!acceptOrderEvent(type, payload)) return;
         if (type === 'ORDER_CANCELLED') playCancelChime();
 
+        const refundContactNotice = status === 'REJECTED' &&
+          !['COD', 'CASH_ON_DELIVERY'].includes(String(payload.order?.paymentMethod || '').toUpperCase()) &&
+          ['PAID', 'REFUND_PENDING'].includes(String(payload.order?.paymentStatus || '').toUpperCase())
+          ? 'Chúng tôi sẽ liên hệ để hoàn tiền. Vui lòng chú ý điện thoại trong thời gian tới, trong giờ hành chính, để được liên hệ hỗ trợ hoàn tiền.'
+          : '';
+        const rejectionMessage = refundContactNotice
+          ? [payload.reason || payload.cancellationReason, refundContactNotice].filter(Boolean).join('\n')
+          : payload.reason || payload.cancellationReason;
+
         const newNotif: AppNotification = {
           id: orderEventKey(type, payload),
           type,
@@ -913,14 +939,14 @@ export const NotificationBellPopover: React.FC = () => {
           customerName: payload.customerName || payload.order?.customerName,
           customerPhone: payload.customerPhone || payload.order?.customerPhone,
           deliveryAddress: payload.deliveryAddress || payload.order?.deliveryAddress,
-          reason: payload.reason || payload.cancellationReason,
+          reason: rejectionMessage,
           status,
           isRead: false,
           timestamp: new Date().toISOString(),
         };
 
         setNotifications((prev) => [newNotif, ...prev.filter((notification) => notification.id !== newNotif.id)]);
-        toast.info(resolveNotificationMessage(payload, title), { title, duration: notifDuration });
+        toast.info(refundContactNotice ? rejectionMessage : resolveNotificationMessage(payload, title), { title, duration: notifDuration });
       };
 
       const handleCancelled = (payload: any) => handleCustomerOrderStatus(normalizeOrderEvent(payload, 'ORDER_CANCELLED'));
@@ -1151,7 +1177,7 @@ export const NotificationBellPopover: React.FC = () => {
     }
 
     if (isStore) {
-      if (['ORDER_REFUNDED', 'ORDER_CANCELLED'].includes(notif.type) && /hoàn tiền|đối soát/i.test(`${notif.title} ${notif.itemsSummary || ''}`)) {
+      if (notif.type === 'ORDER_REFUND_REQUIRED' || (['ORDER_REFUNDED', 'ORDER_CANCELLED'].includes(notif.type) && /hoàn tiền|đối soát/i.test(`${notif.title} ${notif.itemsSummary || ''}`))) {
         navigate('/store/refunds');
         return;
       }

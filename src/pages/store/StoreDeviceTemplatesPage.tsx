@@ -1,3 +1,4 @@
+import { isWholeNumber } from '../../utils/input-validation';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -142,6 +143,10 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
 
   const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!templateForm.name.trim()) {
+      setModalError('Vui lòng nhập tên mẫu cấu hình, không chỉ nhập khoảng trắng.');
+      return;
+    }
     setModalLoading(true);
     setModalError(null);
 
@@ -189,6 +194,14 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
 
   const handleExecuteDeploy = async () => {
     if (!deployingTemplate) return;
+    if (deployMode === 'range' && (!rangePrefix.trim() || !isWholeNumber(rangeStart, 1) || !isWholeNumber(rangeEnd, 1) || Number(rangeEnd) < Number(rangeStart))) {
+      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng nhập tiền tố mã nút và dải số nguyên từ 1; số kết thúc phải lớn hơn hoặc bằng số bắt đầu.' });
+      return;
+    }
+    if (deployMode !== 'range' && !selectedDeviceIds.length) {
+      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng chọn ít nhất một thiết bị để triển khai.' });
+      return;
+    }
     setDeployLoading(true);
     setDeployResult(null);
 
