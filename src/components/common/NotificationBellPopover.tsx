@@ -130,6 +130,13 @@ export const NotificationBellPopover: React.FC = () => {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const seenOrderEvents = useRef(new Set<string>());
+  const [urgentPopup, setUrgentPopup] = useState<AppNotification | null>(null);
+  const shownPopupIds = useRef(new Set<string>());
+  const triggerUrgentPopup = (notif: AppNotification) => {
+    if (shownPopupIds.current.has(notif.id)) return;
+    shownPopupIds.current.add(notif.id);
+    setUrgentPopup(notif);
+  };
   const acceptOrderEvent = (type: string, payload: any) => {
     const key = orderEventKey(type, payload);
     if (seenOrderEvents.current.has(key)) return false;
@@ -695,6 +702,7 @@ export const NotificationBellPopover: React.FC = () => {
       };
       setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== dedupeId)]);
       toast.warning(summary, { title, duration: 7000 });
+      triggerUrgentPopup(newNotif);
     };
 
     const handleDeviceOffline = (payload: any) => {
@@ -1034,7 +1042,25 @@ export const NotificationBellPopover: React.FC = () => {
         else if (type === 'ORDER_REFUNDED') handleCustomerRefunded(payload);
         else handleCustomerOrderStatus(payload);
       };
+      const handleLocalPopupEvent = (event: Event) => {
+        const detail = (event as CustomEvent)?.detail;
+        if (detail) handleDeviceFaultAlert(detail);
+      };
+      const handleWarrantySocket = (payload: any) => {
+        const deviceId = String(payload?.deviceId || payload?.button?.deviceId || '').trim();
+        if (!deviceId) return;
+        handleDeviceFaultAlert({
+          deviceId,
+          alertType: payload?.faultCode || 'HARDWARE_FAULT',
+          buttonName: payload?.button?.customName || deviceId,
+          storeId: payload?.storeId,
+          message:
+            payload?.inspectionNote ||
+            `Phiếu bảo hành #${payload?.ticketCode || payload?.id || ''} cho nút ${deviceId} vừa được cập nhật (${payload?.status || 'PENDING'}).`,
+        });
+      };
       window.addEventListener(ORDER_EVENT, handleLocalEvent);
+      window.addEventListener('smart-order:device-fault-popup', handleLocalPopupEvent);
 
       socket.on('ORDER_CREATED', handleCustomerOrderCreated);
       socket.on('order:created', handleCustomerOrderCreated);
@@ -1045,11 +1071,14 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('ORDER_REFUNDED', handleCustomerRefunded);
       socket.on('order:refunded', handleCustomerRefunded);
       socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+      socket.on('WARRANTY_TICKET_CREATED', handleWarrantySocket);
+      socket.on('WARRANTY_TICKET_UPDATED', handleWarrantySocket);
       socket.on('device:offline', handleDeviceOffline);
 
       return () => {
         try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
         window.removeEventListener(ORDER_EVENT, handleLocalEvent);
+        window.removeEventListener('smart-order:device-fault-popup', handleLocalPopupEvent);
         socket.off('ORDER_CREATED', handleCustomerOrderCreated);
         socket.off('order:created', handleCustomerOrderCreated);
         socket.off('ORDER_STATUS_CHANGED', handleCustomerOrderStatus);
@@ -1059,6 +1088,8 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('ORDER_REFUNDED', handleCustomerRefunded);
         socket.off('order:refunded', handleCustomerRefunded);
         socket.off('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+        socket.off('WARRANTY_TICKET_CREATED', handleWarrantySocket);
+        socket.off('WARRANTY_TICKET_UPDATED', handleWarrantySocket);
         socket.off('device:offline', handleDeviceOffline);
       };
     }
@@ -1536,6 +1567,52 @@ export const NotificationBellPopover: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {urgentPopup && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-800/70 shadow-2xl overflow-hidden">
+            <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3.5 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <span className="text-sm font-bold">{urgentPopup.title}</span>
+              </div>
+              {urgentPopup.deviceId && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20">
+                  {urgentPopup.deviceId}
+                </span>
+              )}
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-sm text-slate-700 dark:text-zinc-200 leading-relaxed">
+                {urgentPopup.itemsSummary || 'Thiết bị của bạn cần được kiểm tra hoặc thu hồi bảo hành.'}
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifications((prev) => prev.map((n) => (n.id === urgentPopup.id ? { ...n, isRead: true } : n)));
+                    setUrgentPopup(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Đã hiểu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifications((prev) => prev.map((n) => (n.id === urgentPopup.id ? { ...n, isRead: true } : n)));
+                    setUrgentPopup(null);
+                    navigate(isAdmin ? '/admin/dashboard' : isStore ? '/store/devices' : '/customer');
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0E6BA8] text-white hover:bg-[#0B5585] shadow-xs cursor-pointer"
+                >
+                  Kiểm tra thiết bị
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
