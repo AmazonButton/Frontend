@@ -413,6 +413,7 @@ const CustomerHomeWorkspace: React.FC = () => {
   const [configSuccessMsg, setConfigSuccessMsg] = useState<string | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
+  const [availableStores, setAvailableStores] = useState<any[]>([]);
   const { discounts, now: discountNow } = useProductDiscounts([
     ...devices.map(device => device.configuration?.productId || device.productId || device.configuration?.product?.id || device.product?.id || ''),
     ...availableProducts.map(product => product.id),
@@ -1008,6 +1009,26 @@ const CustomerHomeWorkspace: React.FC = () => {
     setConfigSuccessMsg(null);
     setConfigError(null);
   };
+
+  // Load active stores list when device config modal opens so store switching shows all stores
+  useEffect(() => {
+    if (!configModalDevice) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await api.get('/stores', { params: { pageSize: 50 } });
+        const rows = res.data?.data?.items || res.data?.data || [];
+        if (active && Array.isArray(rows)) {
+          setAvailableStores(rows.filter((s: any) => !s?.status || s.status === 'ACTIVE'));
+        }
+      } catch {
+        // Fallback to stores derived from availableProducts
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [configModalDevice]);
 
   const handleSaveConfig = async () => {
     if (!configModalDevice) return;
@@ -2164,12 +2185,25 @@ const CustomerHomeWorkspace: React.FC = () => {
                 </label>
                 <select
                   value={configStoreId || String(configModalDevice.storeId || '')}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const nextStoreId = e.target.value;
                     setConfigStoreId(nextStoreId);
                     setConfigError(null);
-                    const firstProd = availableProducts.find((p) => String(p.storeId) === String(nextStoreId));
-                    setConfigProductId(firstProd ? String(firstProd.id) : '');
+                    let storeProds = availableProducts.filter((p) => String(p.storeId) === String(nextStoreId));
+                    if (storeProds.length === 0 && nextStoreId) {
+                      try {
+                        const res = await api.get('/products', { params: { storeId: nextStoreId, pageSize: 50 } });
+                        const fetched = res.data?.data?.items || res.data?.data || [];
+                        if (Array.isArray(fetched) && fetched.length > 0) {
+                          setAvailableProducts((prev) => {
+                            const existingIds = new Set(prev.map((p) => String(p.id)));
+                            return [...prev, ...fetched.filter((p: any) => !existingIds.has(String(p.id)))];
+                          });
+                          storeProds = fetched;
+                        }
+                      } catch {}
+                    }
+                    setConfigProductId(storeProds[0] ? String(storeProds[0].id) : '');
                   }}
                   className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                 >
@@ -2180,6 +2214,15 @@ const CustomerHomeWorkspace: React.FC = () => {
                         String(configModalDevice.storeId),
                         (configModalDevice as any).storeName || (configModalDevice as any).store?.name || `Cửa hàng #${configModalDevice.storeId}`,
                       );
+                    }
+                    for (const st of availableStores) {
+                      const sid = String(st?.storeId || st?.id || '');
+                      if (!sid) continue;
+                      const stName = st.storeName || st.name || '';
+                      if (/E2E |AUDIT STORE|TEST STORE/i.test(stName)) continue;
+                      if (!storeMap.has(sid)) {
+                        storeMap.set(sid, stName || `Cửa hàng #${sid}`);
+                      }
                     }
                     for (const p of availableProducts) {
                       if (!p.storeId) continue;
@@ -2195,6 +2238,26 @@ const CustomerHomeWorkspace: React.FC = () => {
                     ));
                   })()}
                 </select>
+                {(() => {
+                  const activeSid = String(configStoreId || configModalDevice.storeId || '');
+                  const targetStore = availableStores.find((s: any) => String(s?.storeId || s?.id) === activeSid);
+                  const selectedAddr = customerAddresses.find(
+                    (a: any) => String(a.addressId || a.id) === String(configAddressId),
+                  );
+                  if (!targetStore || !selectedAddr) return null;
+                  const sLat = Number(targetStore.latitude);
+                  const sLng = Number(targetStore.longitude);
+                  const aLat = Number(selectedAddr.latitude ?? selectedAddr.lat);
+                  const aLng = Number(selectedAddr.longitude ?? selectedAddr.lng);
+                  if (!Number.isFinite(sLat) || !Number.isFinite(sLng) || !Number.isFinite(aLat) || !Number.isFinite(aLng)) return null;
+                  const dist = evaluateStoreDistance({ lat: aLat, lng: aLng }, { lat: sLat, lng: sLng });
+                  if (dist.isNearby || dist.distanceKm == null) return null;
+                  return (
+                    <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-md px-2.5 py-1.5">
+                      Cửa hàng này cách địa chỉ đã chọn {dist.distanceKm.toFixed(1)} km (vượt bán kính 5 km khi bấm nút).
+                    </p>
+                  );
+                })()}
               </div>
 
               {/* 3 & 4. Sản phẩm và Số lượng trên cùng 1 hàng ngang */}
