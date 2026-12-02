@@ -2,7 +2,7 @@ import React, { Suspense, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
+import { createDeviceTelemetry, deviceRuntime, evaluateDeviceInactivity, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { api, apiSessionMarker } from '../../services/api';
 import { connectBle, createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, readScopedDevice, saveCustomerDeviceConfig, sendBleWifi } from '../../services/device-connection';
 import { getApiRetryUntil } from '../../services/request-backoff';
@@ -1465,6 +1465,44 @@ const CustomerHomeWorkspace: React.FC = () => {
             </div>
           </motion.div>
         ) : (
+          <>
+            {(() => {
+              const attentionDevices = devices
+                .map((d) => ({ dev: d, health: evaluateDeviceInactivity(d, deviceNow) }))
+                .filter(({ health }) => health.staleHeartbeat || health.prolongedInactive || health.lowBattery);
+              if (attentionDevices.length === 0) return null;
+              const hasOffline = attentionDevices.some(({ health }) => health.staleHeartbeat);
+              const preview = attentionDevices
+                .slice(0, 2)
+                .map(({ dev: d, health }) => `${d.customName || d.deviceId} (${health.summary || `Pin ${health.batteryLevel}%`})`)
+                .join(' · ');
+              return (
+                <div
+                  role="status"
+                  className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                    hasOffline
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span className="leading-5">
+                      <strong>Kiểm tra hoạt động ({attentionDevices.length} nút):</strong>{' '}
+                      {preview}
+                      {attentionDevices.length > 2 ? ` (+${attentionDevices.length - 2} nút khác)` : ''} — quá 2 phút mất tín hiệu, 24 giờ không hoạt động hoặc pin ≤ 20%.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void fetchData()}
+                    className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+                  >
+                    Kiểm tra lại
+                  </button>
+                </div>
+              );
+            })()}
           <div className="devices-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
             {devices.map((dev) => {
               const cfg = dev.configuration;
@@ -1539,6 +1577,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               );
             })}
           </div>
+          </>
         )}
       </motion.div>
 
