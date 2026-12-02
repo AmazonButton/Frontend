@@ -224,16 +224,26 @@ export async function saveDeviceProduct(client: any, id: string, productId: stri
   if (String(saved.storeId) !== String(before.storeId) || mapped.length !== 1 || mapped[0] !== productId || Number(saved.products?.[0]?.quantity) !== 1) throw new Error('Yêu cầu đã gửi nhưng chưa xác nhận được sản phẩm đã lưu. Hãy kiểm tra lại thiết bị trước khi gửi tiếp.');
   return saved;
 }
-export async function saveCustomerDeviceConfig(client: any, id: string, productId: string, quantity: number, name: string, user: any, canContinue = () => true) {
-  if (user?.role !== 'CUSTOMER' || !Number.isSafeInteger(quantity) || quantity < 1 || !/^[1-9]\d*$/.test(productId)) throw new Error('Cấu hình nút hoặc số lượng chưa hợp lệ.');
+export async function saveCustomerDeviceConfig(client: any, id: string, productId: string, quantity: number, name: string, user: any, canContinue = () => true, targetStoreId?: string, targetAddressId?: string) {
+  if (user?.role !== 'CUSTOMER' || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99 || !/^[1-9]\d*$/.test(productId)) throw new Error('Cấu hình nút hoặc số lượng (1-99) chưa hợp lệ.');
+  if (name.trim().length > 100) throw new Error('Tên vị trí nút bấm tối đa 100 ký tự.');
+  if (targetAddressId && !/^[1-9]\d*$/.test(String(targetAddressId))) throw new Error('Địa chỉ giao hàng được chọn chưa hợp lệ.');
   const before = await readScopedDevice(client, id, user);
+  const expectedStoreId = targetStoreId ? String(targetStoreId) : String(before.storeId || '');
   const product = deviceData(await client.get(`/products/${encodeURIComponent(productId)}`));
-  if (String(product.productId || product.id) !== productId || String(product.storeId || '') !== String(before.storeId) || product.status !== 'ACTIVE') throw new Error('Chỉ chọn sản phẩm đang bán trong cửa hàng của nút.');
+  if (String(product.productId || product.id) !== productId || String(product.storeId || '') !== expectedStoreId || product.status !== 'ACTIVE') throw new Error('Chỉ chọn sản phẩm đang bán trong cửa hàng đã chọn.');
   if (!canContinue()) throw new Error('Trang hoặc tài khoản đã thay đổi; chưa gửi cấu hình nút.');
-  deviceData(await client.put(`/devices/${encodeURIComponent(id)}/customer-config`, { buttonName: name.trim(), productId, quantity }));
+  const payload: Record<string, any> = { buttonName: name.trim(), productId, quantity };
+  if (targetStoreId && String(targetStoreId) !== String(before.storeId || '')) {
+    payload.storeId = targetStoreId;
+  }
+  if (targetAddressId) {
+    payload.addressId = targetAddressId;
+  }
+  deviceData(await client.put(`/devices/${encodeURIComponent(id)}/customer-config`, payload));
   const saved = await readScopedDevice(client, id, user);
   const ids = deviceProductIds(saved);
-  if (String(saved.storeId) !== String(before.storeId) || ids.length !== 1 || ids[0] !== productId || Number(saved.products?.[0]?.quantity) !== quantity) throw new Error('Yêu cầu đã gửi nhưng cấu hình đọc lại chưa khớp. Hãy tải lại nút trước khi gửi thêm.');
+  if (String(saved.storeId) !== expectedStoreId || ids.length !== 1 || ids[0] !== productId || Number(saved.products?.[0]?.quantity) !== quantity) throw new Error('Yêu cầu đã gửi nhưng cấu hình đọc lại chưa khớp. Hãy tải lại nút trước khi gửi thêm.');
   return saved;
 }
 export function connectionDraftKey(user: any) { return `sob_device_connection:${user?.id || ''}:${user?.role || ''}:${user?.storeId || user?.customerProfileId || ''}`; }

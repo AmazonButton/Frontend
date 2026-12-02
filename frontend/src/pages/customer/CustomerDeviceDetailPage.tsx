@@ -217,7 +217,12 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const battery = device?.batteryLevel ?? device?.telemetry?.batteryLevel ?? null;
   const rssi = device?.telemetry?.wifiRssi ?? device?.wifiRSSI ?? device?.rssi ?? null;
   const unitPrice = Number(device?.product?.price || device?.deployedTemplate?.productPrice || 0);
-  const qty = Number(device?.defaultQuantity || 1);
+  const qty = Number(
+    device?.products?.[0]?.quantity ??
+    device?.configuration?.defaultQuantity ??
+    device?.defaultQuantity ??
+    1,
+  );
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -404,7 +409,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             </div>
             <div className="flex items-start gap-2">
               <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-              <span>Địa chỉ giao mặc định: {device?.deliveryAddress || 'Sử dụng địa chỉ mặc định trong hồ sơ'}</span>
+              <span>Địa chỉ giao hàng: {device?.deliveryAddress || device?.address?.addressDetail || device?.address?.fullAddress || 'Sử dụng địa chỉ mặc định trong hồ sơ'}</span>
             </div>
           </div>
 
