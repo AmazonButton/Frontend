@@ -81,7 +81,7 @@ const detailColumns: Record<string, Field[]> = {
   withdrawals: [['createdAt', 'Yêu cầu lúc'], ['requestedAmount', 'Yêu cầu rút'], ['transferredAmount', 'Đã chuyển'], ['bankAccountMasked', 'Tài khoản nhận'], ['status', 'Trạng thái'], ['processedAt', 'Xử lý lúc'], ['failureReason', 'Lý do lỗi'], ['refundedToWallet', 'Đã trả về ví']],
   'store-cash': [['createdAt', 'Thời gian'], ['voucherCode', 'Phiếu thu'], ['rentalId', 'Hợp đồng'], ['collectorName', 'Người thu'], ['offsetAmount', 'Tiền đối trừ'], ['reconciliationStatus', 'Đối soát']],
   orders: [['orderCode', 'Mã đơn'], ['storeName', 'Cửa hàng'], ['totalAmount', 'Giá trị'], ['paymentMethod', 'Thanh toán'], ['paymentStatus', 'Trạng thái tiền'], ['orderStatus', 'Trạng thái đơn']],
-  wallets: [['storeId', 'Cửa hàng'], ['type', 'Loại'], ['amount', 'Số tiền'], ['balanceBefore', 'Số dư trước'], ['balanceAfter', 'Số dư sau'], ['referenceId', 'Tham chiếu']],
+  wallets: [['storeName', 'Cửa hàng'], ['balance', 'Số dư khả dụng'], ['frozenBalance', 'Đang tạm giữ'], ['ledgerSum', 'Tổng sổ cái'], ['discrepancy', 'Chênh lệch']],
   deposits: [['rentalCode', 'Hợp đồng'], ['amount', 'Số tiền'], ['status', 'Trạng thái'], ['createdAt', 'Thời gian']],
   payouts: [['referenceId', 'Tham chiếu'], ['requestedAmount', 'Yêu cầu'], ['transferredAmount', 'Đã chuyển'], ['status', 'Trạng thái'], ['processedAt', 'Xử lý lúc']],
   overpayments: [['referenceId', 'Tham chiếu'], ['amount', 'Số tiền'], ['status', 'Trạng thái'], ['createdAt', 'Thời gian']],

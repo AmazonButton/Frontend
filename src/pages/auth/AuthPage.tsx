@@ -213,6 +213,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [googleError, setGoogleError] = useState<string | null>(null);
   const googleRequestInFlight = useRef(false);
   const { scriptLoadedSuccessfully } = useGoogleOAuth();
+  const rawMobileRedirect = new URLSearchParams(location.search).get('mobile_redirect')?.trim() || '';
+  const safeMobileRedirect = rawMobileRedirect.startsWith('smartorder://') ? rawMobileRedirect : '';
 
   const handleGoogleSuccess = async (tokenResponse: any) => {
     if (googleRequestInFlight.current) return;
@@ -221,6 +223,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       setGoogleLoading(true);
       setGoogleError(null);
       if (!tokenResponse?.access_token) throw new Error('Google chưa trả về mã xác thực. Vui lòng đăng nhập lại.');
+
+      if (safeMobileRedirect) {
+        const sep = safeMobileRedirect.includes('?') ? '&' : '?';
+        window.location.href = `${safeMobileRedirect}${sep}token=${encodeURIComponent(tokenResponse.access_token)}`;
+        return;
+      }
 
       const isRegisterMode = mode === 'register';
       const requestBody: any = {
