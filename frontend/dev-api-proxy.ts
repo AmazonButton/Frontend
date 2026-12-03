@@ -2,7 +2,7 @@ import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import type { ProxyOptions } from 'vite';
 
-export function createDevApiProxy(target: string): ProxyOptions {
+export function createDevApiProxy(target: string, timeouts: { proxyTimeout?: number; timeout?: number } = {}): ProxyOptions {
   return {
     target,
     changeOrigin: true,
@@ -10,8 +10,8 @@ export function createDevApiProxy(target: string): ProxyOptions {
     // Dev requests are infrequent: don't reuse an upstream socket that a
     // remote load balancer may have closed while the tab was idle.
     agent: target.startsWith('https:') ? new HttpsAgent({ keepAlive: false }) : new HttpAgent({ keepAlive: false }),
-    proxyTimeout: 20000,
-    timeout: 25000,
+    proxyTimeout: timeouts.proxyTimeout ?? 20000,
+    timeout: timeouts.timeout ?? 25000,
     configure(proxy) {
       proxy.on('error', (_error, _request, response) => {
         if (!response || !('writeHead' in response) || response.headersSent || response.writableEnded) return;

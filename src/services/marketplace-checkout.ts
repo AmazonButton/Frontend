@@ -70,13 +70,13 @@ export function extractStoreOrderError(error: any): { errorCode?: string; messag
   if (errorCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA') {
     return {
       errorCode,
-      message: serverMsg || 'Địa chỉ giao hàng vượt quá bán kính phục vụ 5 km của cửa hàng.',
+      message: 'Chưa tạo được đơn vì máy chủ vẫn giới hạn khoảng cách giao hàng. Vui lòng liên hệ cửa hàng để được hỗ trợ.',
     };
   }
   if (errorCode === 'ADDRESS_COORDINATES_MISSING') {
     return {
       errorCode,
-      message: serverMsg || 'Địa chỉ giao hàng chưa có tọa độ GPS (bắt buộc để kiểm tra bán kính 5 km). Vui lòng cập nhật tọa độ trong Sổ địa chỉ.',
+      message: serverMsg || 'Máy chủ yêu cầu vị trí giao hàng. Vui lòng ghim vị trí hoặc cập nhật tọa độ trong Sổ địa chỉ.',
     };
   }
   return {

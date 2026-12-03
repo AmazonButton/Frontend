@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
 import { getGoogleLoginError, getGooglePopupError } from '../src/services/google-auth-errors.ts';
+import { resolvePostLoginRedirect } from '../src/utils/authority.ts';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -12,7 +13,7 @@ const source = readFileSync(new URL('../src/pages/auth/AuthPage.tsx', import.met
 const ast = ts.createSourceFile('AuthPage.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const callbacks = {};
 const visit = (node) => {
-  if (ts.isVariableDeclaration(node) && ['handleGoogleSuccess', 'handleGoogleClick'].includes(node.name.getText(ast))) callbacks[node.name.getText(ast)] = node.initializer.getText(ast);
+  if (ts.isVariableDeclaration(node) && ['handleGoogleSuccess', 'handleGoogleClick', 'googleAuthAction'].includes(node.name.getText(ast))) callbacks[node.name.getText(ast)] = node.initializer.getText(ast);
   if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useGoogleLogin') {
     for (const property of node.arguments[0].properties) if (property.name?.getText(ast) === 'onNonOAuthError') callbacks.popupError = property.initializer.getText(ast);
   }
@@ -30,14 +31,15 @@ const evaluate = (callback, context) => vm.runInNewContext(ts.transpileModule(`(
   compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
 }).outputText, context);
 
-function harness({ backendError, scriptReady = true, popupThrows = false, beforeResponse } = {}) {
-  const state = { loading: false, error: null, logins: [], navigations: [], requests: [], popupCalls: 0 };
+function harness({ backendError, scriptReady = true, popupThrows = false, beforeResponse, mode = 'login', role = 'CUSTOMER', profileError } = {}) {
+  const state = { loading: false, error: null, logins: [], navigations: [], requests: [], popupCalls: 0, profileRequests: 0 };
   const context = {
-    mode: 'login', role: 'CUSTOMER', phone: '', address: '', storeName: '', scriptLoadedSuccessfully: scriptReady,
+    mode, role, phone: '', address: '', storeName: '', storeLocation: null, scriptLoadedSuccessfully: scriptReady,
+    resolvePostLoginRedirect, locationState: null,
     googleRequestInFlight: { current: false },
     getGoogleLoginError, getGooglePopupError,
     setGoogleLoading: (value) => { state.loading = value; }, setGoogleError: (value) => { state.error = value; },
-    axios: { get: async () => ({ data: { email: 'test@example.com', name: 'Test Recipient' } }) },
+    axios: { get: async () => { state.profileRequests++; if (profileError) throw profileError; return { data: { email: 'test@example.com', name: 'Test Recipient', picture: 'https://example.invalid/avatar.png' } }; } },
     api: { post: async (path, payload) => {
       state.requests.push({ path, payload });
       if (beforeResponse) await beforeResponse;
@@ -56,9 +58,72 @@ test('A Google access token uses the existing authenticated API contract and sto
   assert.equal(app.state.requests[0].path, '/auth/google-login');
   assert.equal(app.state.requests[0].payload.token, 'test-google-access-token');
   assert.equal(app.state.requests[0].payload.email, undefined);
+  assert.equal(app.state.requests[0].payload.fullName, undefined);
+  assert.equal(app.state.profileRequests, 0);
   assert.equal(app.state.logins[0][0], 'test-app-session');
   assert.equal(app.state.navigations[0], '/shop');
   assert.equal(app.state.loading, false);
+});
+
+test('Login reaches the backend immediately even if browser userinfo would fail', async () => {
+  let release;
+  const beforeResponse = new Promise(resolve => { release = resolve; });
+  const app = harness({ beforeResponse, profileError: new Error('Browser profile request unavailable') });
+  const pending = app.success({ access_token: 'test-google-access-token' });
+  assert.equal(app.state.requests.length, 1);
+  assert.equal(app.state.profileRequests, 0);
+  assert.equal(app.state.logins.length, 0);
+  assert.equal(app.state.loading, true);
+  release(); await pending;
+  assert.equal(app.state.logins.length, 1);
+});
+
+test('Google registration still includes profile and store details', async () => {
+  const app = harness({ mode: 'register', role: 'STORE_OWNER' });
+  await app.success({ access_token: 'test-google-access-token' });
+  assert.equal(app.state.profileRequests, 1);
+  assert.equal(app.state.requests[0].payload.fullName, 'Test Recipient');
+  assert.equal(app.state.requests[0].payload.avatarUrl, 'https://example.invalid/avatar.png');
+  assert.equal(app.state.requests[0].payload.role, 'STORE_OWNER');
+  assert.equal(app.state.requests[0].payload.storeName, 'Cửa Hàng Test Recipient');
+});
+
+test('Customer Google registration sends the selected role and signs in after server confirmation', async () => {
+  const app = harness({ mode: 'register', role: 'CUSTOMER' });
+  await app.success({ access_token: 'test-google-access-token' });
+  assert.equal(app.state.requests[0].payload.role, 'CUSTOMER');
+  assert.equal(app.state.requests[0].payload.storeName, undefined);
+  assert.equal(app.state.logins.length, 1);
+  assert.equal(app.state.navigations[0], '/shop');
+});
+
+test('A Google registration profile error leaves the form retryable without creating an account', async () => {
+  const app = harness({ mode: 'register', profileError: new Error('Test profile unavailable') });
+  await app.success({ access_token: 'test-google-access-token' });
+  assert.equal(app.state.requests.length, 0);
+  assert.equal(app.state.logins.length, 0);
+  assert.equal(app.state.loading, false);
+  assert.equal(app.context.googleRequestInFlight.current, false);
+  assert.equal(app.state.error, 'Test profile unavailable');
+});
+
+test('Google action displays registration text, disables during submission and exposes errors', () => {
+  const compiled = ts.transpileModule(`const action = ${callbacks.googleAuthAction}; action;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const render = values => renderToStaticMarkup(vm.runInNewContext(compiled, {
+    require, exports: {}, Loader2: 'span', AlertCircle: 'span',
+    mode: 'register', googleLoading: false, registerLoading: false, loginLoading: false,
+    googleError: null, handleGoogleClick() {}, ...values,
+  }));
+  const ready = render({});
+  assert.match(ready, /Đăng ký bằng Google/);
+  assert.doesNotMatch(ready, /Đăng nhập nhanh bằng Google/);
+  assert.match(ready, /type="button"/);
+  assert.match(render({ registerLoading: true }), /disabled=""/);
+  assert.match(render({ googleLoading: true }), /Đang đăng ký bằng Google/);
+  assert.match(render({ googleError: 'Test Google registration error' }), /role="alert"/);
 });
 
 test('Google login never sends an inherited application JWT or tries to refresh the previous session', async () => {

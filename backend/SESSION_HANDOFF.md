@@ -3417,3 +3417,11 @@ When starting a new conversation, prompt the agent with:
    - Verification status: `tsc`, build and test suites were NOT run in this session (shell blocked). Re-run `npx tsc --noEmit`, `npm run build`, and the penny/bank/payout suites before relying on this.
    - Ops note: VietQR lookup 401/403 is a configuration issue (`VIETQR_CLIENT_ID`/`VIETQR_API_KEY` must be keys from my.vietqr.io, not PayOS keys).
 
+
+
+### 2026-12-03 - Store bank payment confirmation separated from ownership verification
+- Changes: Detail endpoint returns paymentStatus/paymentReceivedAmount from authenticated PayOS PAID evidence bound to the stored order, even when later receipt/ownership/refund processing throws. Pending/expired/failed sessions with no recorded receipt can query the provider. DTO exposes paymentOrderCode for exact return recovery.
+- UI: Store finance displays a payment-success dialog and notice independently of ownership/refund outcomes, hides payment instructions after confirmed receipt, restores the exact returned PayOS order without sessionStorage, retries reads, and checks history pages. URL status=success alone never confirms payment. Updated src and frontend/src mirrors; backend and Backend-latest implementations updated.
+- Verification: Six focused tests passed via node --experimental-strip-types --test --test-name-pattern 'confirmed store payment|PayOS success URL|PayOS return restores|PayOS return retries|authenticated paid' tests/store-finance-flow.test.mjs tests/store-bank-payment-confirmation.test.mjs. Backend tests use isolated VM/provider stubs, no real payments or database mutations.
+- Verification: Frontend npm.cmd run build passed. Broader pre-existing UI tests failed due to stale harness/component expectations (including react-dom and bank-transfer); store harness now supports portals. Backend npx.cmd tsc --noEmit --incremental false failed on unrelated device/analytics typings; no errors reported in changed bank verification service.
+- Remaining: Not deployed. No production transfer, browser end-to-end check, migration, refund dispatch, or live database verification performed. Production provider/database/configuration availability still determines when confirmation can be displayed. Deploy frontend and backend together and validate a controlled end-to-end payment before claiming live reliability.

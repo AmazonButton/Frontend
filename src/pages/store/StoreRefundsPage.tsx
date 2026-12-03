@@ -32,6 +32,7 @@ function StoreRefundWorkspace() {
   const lock = useRef(false);
   const sequence = useRef(0);
   const alive = useRef(true);
+  const completingRefund = useRef('');
   useEffect(() => { alive.current = true; return () => { alive.current = false; sequence.current++; }; }, []);
   const refresh = useCallback(async (silent = false) => {
     if (lock.current) return;
@@ -47,10 +48,22 @@ function StoreRefundWorkspace() {
   }, [page, selected, statusFilter]);
   useEffect(() => { void refresh(); }, [refresh]);
   useDashboardRefresh(() => refresh(true), `store-refunds:${user?.id}:${user?.storeId}`);
+  useEffect(() => {
+    // Presentation only: navigate after the existing API reports terminal success.
+    // Previously completed refunds remain available for inspection in the dialog.
+    if (!selected || completingRefund.current !== selected || !item
+      || String(item.obligationId) !== selected || item.status !== 'REFUNDED') return;
+    completingRefund.current = '';
+    setSelected(''); setItem(null); setConfirm(false); setNote('');
+    setInsufficient(false); setUncertain(false);
+    setStatusFilter('REFUNDED'); setPage(1);
+    setNotice(`Hoàn tiền cho khách thành công. Khoản hoàn #${selected} đã hoàn tất.`);
+  }, [item, selected]);
   async function act(payout: boolean) {
     if (lock.current || !item || payout && item.canPayout !== true) return;
     lock.current = true; sequence.current++; setBusy(true); setError(''); setNotice('');
     const id = String(item.obligationId);
+    completingRefund.current = item.status === 'REFUNDED' ? '' : id;
     const pendingKey = `store-refund:${user?.id}:${user?.storeId}:${id}`;
     try {
       if (payout) {
@@ -115,7 +128,7 @@ function StoreRefundWorkspace() {
           const ready = !completed && row.canPayout === true;
           const statusLabel = completed ? 'Đã hoàn tất' : ready ? 'Sẵn sàng chi trả' : refundStatus(row.status);
           const StatusIcon = completed || ready ? CheckCircle2 : Clock3;
-          const openDetail = (startConfirm = false) => { if (selected === String(row.obligationId)) { void refresh(); } else { setSelected(String(row.obligationId)); setItem(null); } setConfirm(startConfirm); setInsufficient(false); setUncertain(false); setNote(''); setNotice(''); };
+          const openDetail = (startConfirm = false) => { completingRefund.current = row.status === 'REFUNDED' ? '' : String(row.obligationId); if (selected === String(row.obligationId)) { void refresh(); } else { setSelected(String(row.obligationId)); setItem(null); } setConfirm(startConfirm); setInsufficient(false); setUncertain(false); setNote(''); setNotice(''); };
           return <tr key={row.obligationId} className={`border-b border-zinc-200/80 align-top transition-colors last:border-0 hover:bg-slate-50/70 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${selected === String(row.obligationId) ? 'bg-sky-50/40 dark:bg-sky-950/20' : ''}`}>
             <td className="px-5 py-5"><p className="font-bold">#{row.obligationId}</p><span className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-200 px-2 py-1 text-xs font-medium dark:border-zinc-700"><ShoppingBag size={13} />Hoàn tiền đơn hàng</span><p className="mt-2 text-xs text-slate-500">{refundDate(row.createdAt)}</p></td>
             <td className="px-5 py-5"><span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-zinc-100 px-2 py-1 text-xs font-semibold dark:bg-zinc-800"><ReceiptText size={13} />{row.order?.orderCode || row.orderId || '—'}</span><p className="mt-2 text-xs text-slate-500">Thu: {refundDate(row.receipt?.receivedAt)}</p><p className="mt-1 text-xs text-slate-500">Biên lai {row.receiptId || row.receipt?.receiptId ? `#${row.receiptId || row.receipt?.receiptId}` : '—'}</p></td>

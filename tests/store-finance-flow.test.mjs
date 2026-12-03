@@ -46,8 +46,10 @@ function harness({ user = owner, api: overrides = {}, storage = new Map(), hash 
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
+    URLSearchParams,
     require(name) {
       if (name === 'react') return react;
+      if (name === 'react-dom') return { createPortal: node => node };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_, key) => `motion.${String(key)}` }), AnimatePresence: 'presence', useReducedMotion: () => true };
       if (name === 'lucide-react') return new Proxy({}, { get: (_, key) => `icon.${String(key)}` });
@@ -109,6 +111,90 @@ test('bank name lookup waits for typing to stop and sends only the final bank/ac
   assert.equal(lookups[0].body.accountNumber, '00123456'); assert.equal(lookups[0].body.bankBin, '970422');
   assert.match(h.text, /TEST OWNER/); assert.equal(h.calls.some(call => call.path.endsWith('/verification')), false);
   await h.lookupTimers(); assert.equal(h.calls.filter(call => call.path.endsWith('/lookup')).length, 1); h.unmount();
+});
+
+test('bank lookup clears an old quota error during retry and displays the fresh server result', async () => {
+  let attempts = 0;
+  const result = deferred();
+  const h = harness({ hash: '#store-bank-accounts', api: { post: async path => {
+    assert.ok(path.endsWith('/lookup'));
+    if (++attempts === 1) throw { response: { status: 400, data: { message: 'Free API Key. Limit exceed. Please contact us(https://casso.vn) to get production Api Key.' } } };
+    return result.promise;
+  } } });
+  await h.flush(); await h.click('Thêm tài khoản');
+  await h.change('select', '970422'); await h.change('input', '00123456');
+  await h.submit();
+  assert.match(h.text, /vượt hạn mức/);
+  assert.doesNotMatch(h.text, /Free API Key|casso\.vn/);
+  assert.ok(h.find('button', 'Tra cứu lại'));
+  const retry = h.submit(); await h.flush();
+  assert.doesNotMatch(h.text, /vượt hạn mức/);
+  assert.ok(h.find('button', 'Đang tra cứu').props.disabled);
+  result.resolve(ok({ bankBin: '970422', bankName: 'Test Bank', accountNumberMasked: '******3456', accountName: 'UPDATED OWNER' }));
+  await retry;
+  assert.match(h.text, /Tra cứu thành công/);
+  assert.match(h.text, /UPDATED OWNER/);
+  assert.doesNotMatch(h.text, /vượt hạn mức/);
+  assert.equal(h.find('button', 'Tạo yêu cầu xác minh').props.disabled, true);
+  assert.equal(attempts, 2);
+  assert.equal(h.calls.some(c => c.path.endsWith('/verification')), false);
+  h.unmount();
+});
+
+test('confirmed store payment shows success while ownership is still pending or failed', async () => {
+  for (const status of ['PENDING', 'FAILED']) {
+    const detail = { ...receipt, storeId: '12', status, actualAmount: null, paymentStatus: 'PAID', paymentReceivedAmount: 2000,
+      ...(status === 'FAILED' ? { failureReason: 'SENDER_ACCOUNT_UNVERIFIABLE', refundStatus: 'PENDING_MANUAL_REFUND' } : {}) };
+    const h = harness({ hash: '#store-bank-accounts', storage: new Map([[finance.financeVerificationKey('7', '12'), JSON.stringify(receipt)]]), api: {
+      get: async path => path === '/bank-account-verifications/21' ? ok(detail) : path === '/store/subscriptions/current' ? ok(null) : ok([account]),
+    } });
+    await h.flush();
+    assert.match(h.text, /Chuyển tiền thành công/);
+    assert.match(h.text, /Bạn không cần chuyển tiền lại/);
+    assert.doesNotMatch(h.text, /Tài khoản đã được xác minh chính chủ/);
+    assert.equal(h.nodes.some(n => n.type === 'a' && String(n.props.href).includes('payos.vn')), false);
+    await h.click('Đóng'); await h.tick();
+    assert.equal(h.nodes.some(n => n.type === 'h3' && n.props.children === 'Chuyển tiền thành công'), false);
+    h.unmount();
+  }
+});
+
+test('PayOS success URL alone cannot confirm store payment', async () => {
+  const h = harness({ search: '?status=success', storage: new Map([[finance.financeVerificationKey('7', '12'), JSON.stringify(receipt)]]) });
+  await h.flush();
+  assert.doesNotMatch(h.text, /Chuyển tiền thành công/);
+  h.unmount();
+});
+
+test('PayOS return restores confirmed payment without tab storage using its exact order', async () => {
+  const detail = { ...receipt, storeId: '12', paymentOrderCode: '901', status: 'FAILED', actualAmount: 2000, refundStatus: 'PENDING_MANUAL_REFUND' };
+  const h = harness({ search: '?status=success&orderCode=901', api: { get: async path => {
+    if (path === '/bank-account-verifications/21') return ok(detail);
+    if (path.endsWith('/bank-account-verifications')) return { data: { success: true, data: [detail], pagination: { page: 1, pageSize: 10, total: 1 } } };
+    return path === '/store/subscriptions/current' ? ok(null) : ok([account]);
+  } } });
+  await h.flush();
+  assert.match(h.text, /Chuyển tiền thành công/);
+  assert.equal(h.calls.some(call => call.method !== 'get'), false);
+  h.unmount();
+});
+
+test('PayOS return retries a failed read and never uses another order as success', async () => {
+  let matching = false, reads = 0;
+  const detail = { ...receipt, storeId: '12', paymentOrderCode: '901', status: 'PENDING', actualAmount: null, paymentStatus: 'PAID', paymentReceivedAmount: 2000 };
+  const h = harness({ search: '?status=success&orderCode=901', api: { get: async path => {
+    if (path === '/bank-account-verifications/21') { if (++reads === 1) throw Error('temporary network error'); return ok(detail); }
+    if (path.endsWith('/bank-account-verifications')) return { data: { success: true, data: [{ ...detail, paymentOrderCode: matching ? '901' : '902' }], pagination: { page: 1, pageSize: 10, total: 1 } } };
+    return path === '/store/subscriptions/current' ? ok(null) : ok([account]);
+  } } });
+  await h.flush();
+  assert.doesNotMatch(h.text, /Chuyển tiền thành công/);
+  matching = true; await h.tick();
+  assert.doesNotMatch(h.text, /Chuyển tiền thành công/);
+  await h.tick();
+  assert.match(h.text, /Chuyển tiền thành công/);
+  assert.equal(h.calls.some(call => call.method !== 'get'), false);
+  h.unmount();
 });
 
 test('manual lookup cancels the automatic duplicate; closing or leaving cancels the pending timer', async () => {

@@ -1326,7 +1326,7 @@ export const ProfilePage: React.FC = () => {
               )}
 
               {/* Form Input Grid */}
-              <form onSubmit={handleSaveProfile} aria-busy={isCustomer ? isSaving : undefined} className={isCustomer ? 'account-contact-card space-y-5' : 'space-y-5'}>
+              <form onSubmit={handleSaveProfile} aria-busy={isCustomer ? isSaving : undefined} className={isCustomer ? 'app-form-controls account-contact-card space-y-5' : 'app-form-controls space-y-5'}>
                 {isCustomer && <div className="profile-section-heading"><h2>Thông tin liên hệ</h2></div>}
                 {isStoreOwner ? (
                   /* ================= B2B STORE OWNER FORM ================= */
@@ -1808,7 +1808,7 @@ export const ProfilePage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white">Sổ địa chỉ nhận hàng ({customerAddresses.length})</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Địa chỉ có tọa độ GPS hợp lệ giúp nút bấm IoT và đơn /shop kiểm tra nhanh bán kính 5 km.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Ghim vị trí giúp cửa hàng tìm địa chỉ giao hàng và tìm điểm thuê nút trong bán kính 5 km. Đơn mua hàng thông thường không giới hạn khoảng cách.</p>
                 </div>
                 <button
                   type="button"

@@ -46,6 +46,8 @@ export default defineConfig(({ mode }) => {
         'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
       },
       proxy: {
+        // Password recovery can wait for HTTPS mail delivery and SMTP fallback.
+        '/api/v1/auth/forgot-password': createDevApiProxy(backendUrl, { proxyTimeout: 45000, timeout: 50000 }),
         '/api': createDevApiProxy(backendUrl),
         '/socket.io': {
           target: backendUrl,
@@ -61,6 +63,7 @@ export default defineConfig(({ mode }) => {
         'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
       },
       proxy: {
+        '/api/v1/auth/forgot-password': createDevApiProxy(backendUrl, { proxyTimeout: 45000, timeout: 50000 }),
         '/api': createDevApiProxy(backendUrl),
         '/socket.io': {
           target: backendUrl,

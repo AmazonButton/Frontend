@@ -24,7 +24,9 @@ for (const prefix of ['../', '../frontend/']) {
       const target = `http://127.0.0.1:${upstream.address().port}`;
       const options = exports.createDevApiProxy(target);
       assert.equal(options.agent.keepAlive, false); assert.equal(options.proxyTimeout, 20000);
-      vite = await createViteServer({ configFile: false, logLevel: 'silent', appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, proxy: { '/api': options } } });
+      const recoveryOptions = exports.createDevApiProxy(target, { proxyTimeout: 45000, timeout: 50000 });
+      assert.equal(recoveryOptions.proxyTimeout, 45000); assert.equal(recoveryOptions.timeout, 50000);
+      vite = await createViteServer({ configFile: false, logLevel: 'silent', appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, proxy: { '/api/v1/auth/forgot-password': recoveryOptions, '/api': options } } });
       server = createHttpServer(vite.middlewares); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
       const origin = `http://127.0.0.1:${server.address().port}`;
       for (const path of ['/api/v1/orders', '/api/v1/admin/stores/pending?pageSize=10&page=1']) {
@@ -35,6 +37,9 @@ for (const prefix of ['../', '../frontend/']) {
       const beforePost = calls.length;
       const mutation = await fetch(origin + '/api/v1/orders', { method: 'POST', body: '{}' });
       assert.equal(mutation.status, 502); await mutation.body.cancel(); assert.equal(calls.length, beforePost + 1);
+      const beforeRecovery = calls.length;
+      const recovery = await fetch(origin + '/api/v1/auth/forgot-password', { method: 'POST', body: '{}' });
+      assert.equal(recovery.status, 502); await recovery.body.cancel(); assert.equal(calls.length, beforeRecovery + 1);
       reset = false;
       const recovered = await fetch(origin + '/api/v1/orders'); assert.equal(recovered.status, 200); assert.equal((await recovered.json()).success, true);
     } finally {

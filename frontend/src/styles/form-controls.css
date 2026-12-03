@@ -1,0 +1,85 @@
+/* Opt-in controls: keep native widgets and browser autofill in the app theme. */
+.app-form-controls {
+  color-scheme: light;
+  --field-surface: #ffffff;
+  --field-text: #0f172a;
+  --field-placeholder: #94a3b8;
+  --field-border: #cbd5e1;
+  --field-muted-surface: #f8fafc;
+  --field-muted-text: #64748b;
+  --field-accent: #0e6ba8;
+  --field-ring: rgb(14 107 168 / 18%);
+  --field-selection: #eaf4f9;
+}
+
+.dark .app-form-controls {
+  color-scheme: dark;
+  --field-surface: #131722;
+  --field-text: #f1f5f9;
+  --field-placeholder: #94a3b8;
+  --field-border: #334155;
+  --field-muted-surface: #1e293b;
+  --field-muted-text: #a6b5c8;
+  --field-accent: #7dd3fc;
+  --field-ring: rgb(125 211 252 / 20%);
+  --field-selection: #1c3043;
+}
+
+.app-form-controls :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), textarea, select) {
+  --control-fill: var(--field-surface);
+  --control-text: var(--field-text);
+  color-scheme: inherit;
+  background-color: var(--control-fill);
+  color: var(--control-text);
+  caret-color: var(--control-text);
+  border-color: var(--field-border);
+}
+
+.app-form-controls :is(input, textarea)::placeholder { color: var(--field-placeholder); opacity: 1; }
+.app-form-controls :is(input, textarea, select):is(:disabled, [readonly]) {
+  --control-fill: var(--field-muted-surface);
+  --control-text: var(--field-muted-text);
+  background-color: var(--control-fill);
+  color: var(--control-text);
+  -webkit-text-fill-color: var(--control-text);
+  opacity: 1;
+}
+
+.app-form-controls :is(input, textarea, select):focus-visible {
+  border-color: var(--field-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--field-ring);
+}
+.app-form-controls :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: #e11d48;
+}
+.app-form-controls :is(input, textarea, select)[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px rgb(225 29 72 / 18%);
+}
+
+.app-form-controls :is(input, textarea, select):is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--control-text);
+  caret-color: var(--control-text);
+  box-shadow: inset 0 0 0 1000px var(--control-fill);
+}
+.app-form-controls :is(input, textarea, select):is(:autofill, :-webkit-autofill):focus-visible {
+  box-shadow: 0 0 0 3px var(--field-ring), inset 0 0 0 1000px var(--control-fill);
+}
+.app-form-controls :is(input, textarea, select)[aria-invalid="true"]:is(:autofill, :-webkit-autofill):focus-visible {
+  box-shadow: 0 0 0 3px rgb(225 29 72 / 18%), inset 0 0 0 1000px var(--control-fill);
+}
+.app-form-controls :is(input[type="radio"], input[type="checkbox"]) {
+  color-scheme: inherit;
+  accent-color: var(--field-accent);
+}
+
+/* Checkout surfaces use the same palette as the account form. */
+.customer-checkout { background-color: var(--field-surface); color: var(--field-text); border-color: var(--field-border); }
+.customer-checkout .checkout-payment-panel { background-color: var(--field-muted-surface); border-color: var(--field-border); }
+.customer-checkout .checkout-payment-option { background-color: var(--field-surface); border-color: var(--field-border); }
+.customer-checkout .checkout-payment-option:has(input:checked) { background-color: var(--field-selection); border-color: var(--field-accent); }
+.customer-checkout .checkout-payment-option:hover { border-color: var(--field-accent); }
+.customer-checkout :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--field-text); }
+.customer-checkout :is(.text-slate-600, .text-slate-500) { color: var(--field-muted-text); }
+.dark .customer-checkout :is(.bg-white, .bg-slate-50, [class*="bg-slate-50/"]) { background-color: var(--field-muted-surface); }
+.dark .customer-checkout :is(.border-slate-100, .border-slate-200) { border-color: var(--field-border); }

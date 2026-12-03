@@ -120,12 +120,6 @@ export const ShopPage: React.FC = () => {
   const [isManualAddress, setIsManualAddress] = useState<boolean>(false);
   const [showAddressModal, setShowAddressModal] = useState<boolean>(false);
   const [confirmAddressOpen, setConfirmAddressOpen] = useState<boolean>(false);
-  const [deliveryQuote, setDeliveryQuote] = useState<{
-    status: 'idle' | 'loading' | 'eligible' | 'out_of_range' | 'missing_coords' | 'unavailable';
-    distanceKm?: number;
-    maxDistanceKm?: number;
-    message?: string;
-  }>({ status: 'idle' });
   const [storeDistances, setStoreDistances] = useState<Record<string, StoreDistanceInfo>>({});
   const [onlyNearby, setOnlyNearby] = useState(false);
   const [coordMissingPrompt, setCoordMissingPrompt] = useState(false);
@@ -496,126 +490,6 @@ export const ShopPage: React.FC = () => {
   const total = selectedCart.reduce((sum, line) => sum + salePrice(line.product) * line.quantity, 0);
   const savings = subtotal - total;
   const selectedStore = selectedCart[0]?.product.storeId;
-
-  useEffect(() => {
-    if (!checkoutOpen || !selectedStore) {
-      setDeliveryQuote({ status: 'idle' });
-      return;
-    }
-    const addrText = form.deliveryAddress.trim();
-    const effectiveLocation = deliveryLocation || (() => {
-      const sa = savedAddresses.find(
-        (a) => String(a.addressId || a.id || a.customerAddressId) === String(selectedSavedAddressId)
-      );
-      if (sa?.latitude != null && sa?.longitude != null) {
-        return { lat: Number(sa.latitude), lng: Number(sa.longitude) };
-      }
-      return null;
-    })();
-
-    if (!effectiveLocation && addrText.length < 6) {
-      setDeliveryQuote({ status: 'idle' });
-      return;
-    }
-
-    if (!effectiveLocation) {
-      setDeliveryQuote({
-        status: 'missing_coords',
-        message: 'Địa chỉ chưa có tọa độ GPS (bắt buộc để tính bán kính 5 km)',
-      });
-      return;
-    }
-
-    let active = true;
-    const timer = window.setTimeout(async () => {
-      if (!active) return;
-      setDeliveryQuote((prev) => ({ ...prev, status: 'loading' }));
-
-      try {
-        // 1. Resolve store coordinates
-        let storeCoords: { lat: number; lng: number } | null = null;
-        try {
-          const storeRes = await api.get('/stores', { params: { limit: 50 } });
-          const storeList = storeRes.data?.data?.items || storeRes.data?.data || [];
-          const matched = storeList.find(
-            (s: any) => String(s.storeId || s.id) === String(selectedStore)
-          );
-          if (matched?.latitude != null && matched?.longitude != null) {
-            storeCoords = { lat: Number(matched.latitude), lng: Number(matched.longitude) };
-          }
-        } catch {
-          // fallback: try finding from product object
-        }
-
-        if (!active) return;
-
-        if (!storeCoords) {
-          // Store doesn't have GPS in DB yet: allow graceful acceptance
-          setDeliveryQuote({
-            status: 'eligible',
-            distanceKm: undefined,
-            maxDistanceKm: 5,
-            message: 'Cửa hàng đang xử lý theo bán kính khu vực.',
-          });
-          return;
-        }
-
-        // 2. Calculate distance via Goong Distance Matrix (or Haversine fallback)
-        let distanceKm: number | null = null;
-        const key = import.meta.env.VITE_GOONG_API_KEY?.trim();
-        if (key) {
-          try {
-            const url = `https://rsapi.goong.io/DistanceMatrix?origins=${storeCoords.lat},${storeCoords.lng}&destinations=${effectiveLocation.lat},${effectiveLocation.lng}&vehicle=bike&api_key=${key}`;
-            const matrixRes = await fetch(url, { signal: AbortSignal.timeout(5000) });
-            if (matrixRes.ok) {
-              const matrixData = await matrixRes.json();
-              const elem = matrixData.rows?.[0]?.elements?.[0];
-              if (elem && elem.status === 'OK' && typeof elem.distance?.value === 'number') {
-                distanceKm = Math.round((elem.distance.value / 1000) * 10) / 10;
-              }
-            }
-          } catch {
-            // fallback to Haversine below
-          }
-        }
-
-        if (distanceKm === null) {
-          // Haversine Great Circle distance
-          const R = 6371;
-          const dLat = ((effectiveLocation.lat - storeCoords.lat) * Math.PI) / 180;
-          const dLon = ((effectiveLocation.lng - storeCoords.lng) * Math.PI) / 180;
-          const a =
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos((storeCoords.lat * Math.PI) / 180) *
-              Math.cos((effectiveLocation.lat * Math.PI) / 180) *
-              Math.sin(dLon / 2) *
-              Math.sin(dLon / 2);
-          distanceKm = Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
-        }
-
-        if (!active) return;
-
-        const maxDistanceKm = 5;
-        const eligible = distanceKm <= maxDistanceKm;
-        setDeliveryQuote({
-          status: eligible ? 'eligible' : 'out_of_range',
-          distanceKm,
-          maxDistanceKm,
-          message: eligible
-            ? undefined
-            : `Khoảng cách giao hàng là ${distanceKm.toFixed(1)} km, vượt quá bán kính giao hàng 5 km của cửa hàng.`,
-        });
-      } catch {
-        if (!active) return;
-        setDeliveryQuote({ status: 'unavailable' });
-      }
-    }, 400);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [checkoutOpen, selectedStore, form.deliveryAddress, deliveryLocation, selectedSavedAddressId, savedAddresses]);
 
   const currentSelectedAddress = useMemo(() => {
     if (isManualAddress || !selectedSavedAddressId) return null;
@@ -1248,7 +1122,7 @@ export const ShopPage: React.FC = () => {
           <button type="button" onClick={() => setSelectedProduct(product)} className="shop-product-image relative block aspect-square w-full overflow-hidden bg-slate-50 text-left">
             {product.imageUrl ? <img src={displayProductImage(product.imageUrl)} alt={product.name} crossOrigin="anonymous" referrerPolicy="no-referrer" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="grid h-full place-items-center text-5xl">🛍️</div>}
           </button>
-          <div className="shop-product-info p-3 sm:p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><button type="button" onClick={() => setSelectedStoreInfo({ ...product.store, storeId: product.storeId })} className="flex min-w-0 items-start gap-1.5 break-words text-left text-sm font-semibold text-[#287DA8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8]"><Store size={15} className="mt-0.5 shrink-0" aria-hidden="true"/>{product.store.name}</button>{dist?.distanceKm != null ? <span className={'shop-distance-badge inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ' + (dist.distanceKm <= 5 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700')} title="Khoảng cách ước tính đến vị trí giao hàng"><MapPin size={12} className="shrink-0" aria-hidden="true"/><span>Cách <strong className="text-xs font-semibold tabular-nums">{dist.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km</strong></span></span> : <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600"><MapPin size={14} className="shrink-0" aria-hidden="true"/>{distancesLoading ? 'Đang tính khoảng cách…' : deliveryLocation ? 'Chưa xác định khoảng cách' : 'Chọn vị trí để xem km'}</span>}</div><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="break-words text-left hover:text-[#287DA8] hover:underline">Sản phẩm: {product.name}</button></h3><p className="mt-1 whitespace-normal break-words text-xs text-slate-500">Thương hiệu: {product.brand?.trim() || 'Chưa cập nhật'}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
+          <div className="shop-product-info p-3 sm:p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><button type="button" onClick={() => setSelectedStoreInfo({ ...product.store, storeId: product.storeId })} className="flex min-w-0 items-start gap-1.5 break-words text-left text-sm font-semibold text-[#287DA8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8]"><Store size={15} className="mt-0.5 shrink-0" aria-hidden="true"/>{product.store.name}</button>{dist?.distanceKm != null ? <span className={'shop-distance-badge inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ' + 'border-sky-200 bg-sky-50 text-sky-800'} title="Khoảng cách ước tính đến vị trí giao hàng"><MapPin size={12} className="shrink-0" aria-hidden="true"/><span>Cách <strong className="text-xs font-semibold tabular-nums">{dist.distanceKm.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km</strong></span></span> : <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600"><MapPin size={14} className="shrink-0" aria-hidden="true"/>{distancesLoading ? 'Đang tính khoảng cách…' : deliveryLocation ? 'Chưa xác định khoảng cách' : 'Chọn vị trí để xem km'}</span>}</div><h3 className="mt-1 min-h-10 text-sm font-semibold"><button type="button" onClick={() => setSelectedProduct(product)} className="break-words text-left hover:text-[#287DA8] hover:underline">Sản phẩm: {product.name}</button></h3><p className="mt-1 whitespace-normal break-words text-xs text-slate-500">Thương hiệu: {product.brand?.trim() || 'Chưa cập nhật'}</p><div className="shop-product-actions mt-3 flex items-end justify-between gap-2"><div><p className="text-base font-bold text-[#287DA8]">{<DiscountPrice price={basePrice(product)} discounts={discounts[product.id]} now={discountNow}/>}</p><p className="text-[11px] text-slate-400">Còn {stock} {product.unit || 'sản phẩm'}</p></div><button type="button" onClick={() => buyNow(product)} disabled={!stock} className="shop-buy-now mt-2 w-auto shrink-0 rounded-lg border bg-[#287DA8] px-2 py-1.5 text-xs font-semibold text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:opacity-40">Mua ngay</button>{line ? <div className="shop-quantity flex items-center gap-2 rounded-lg bg-[#EAF4F9] p-1"><button onClick={() => changeQuantity(product,-1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white"><Minus size={15}/></button><span className="min-w-4 text-center text-sm font-semibold">{line.quantity}</span><button disabled={line.quantity >= stock} onClick={() => changeQuantity(product,1)} className="grid h-7 w-7 place-items-center rounded-md text-[#287DA8] hover:bg-white disabled:opacity-40"><Plus size={15}/></button></div> : <button disabled={!stock || (!!cartStore && cartStore !== product.storeId)} title={cartStore && cartStore !== product.storeId ? 'Hoàn tất giỏ hiện tại trước khi chọn cửa hàng khác' : ''} onClick={(event) => addWithAnimation(product, event)} aria-label={`Th?m ${product.name} v?o gi?`} className="shop-add grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#287DA8] text-white hover:bg-[#206588] disabled:cursor-not-allowed disabled:bg-slate-300"><Plus size={18}/></button>}</div></div>
         </article>;
       })}</div>}
       <p className="mt-8 text-center text-xs text-slate-400">Bạn có thể xem sản phẩm mà không cần tài khoản. Đơn hàng trực tuyến sẽ được gửi trực tiếp đến cửa hàng bán sản phẩm.</p>
@@ -1587,7 +1461,7 @@ export const ShopPage: React.FC = () => {
             onSubmit={checkout}
             noValidate
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl"
+            className="app-form-controls customer-checkout relative z-10 my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl"
           >
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
               <div>
@@ -1687,29 +1561,10 @@ export const ShopPage: React.FC = () => {
                     />
                   </div>
 
-                  {/* Delivery Range Indicators */}
-                  {deliveryQuote.status === 'loading' && (
-                    <p className="mt-1.5 text-xs text-slate-500">Đang kiểm tra khoảng cách giao hàng (bán kính ≤ 5 km)...</p>
-                  )}
-                  {deliveryQuote.status === 'eligible' && (
-                    <div className="mt-1.5 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      <span>
-                        Trong phạm vi giao hàng{deliveryQuote.distanceKm !== undefined ? ` (${deliveryQuote.distanceKm.toFixed(1)} km / ≤ ${deliveryQuote.maxDistanceKm || 5} km)` : ' (≤ 5 km)'}.
-                      </span>
-                    </div>
-                  )}
-                  {deliveryQuote.status === 'out_of_range' && (
-                    <div className="mt-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                      <p className="font-semibold">
-                        Ngoài phạm vi giao hàng{deliveryQuote.distanceKm !== undefined ? ` (${deliveryQuote.distanceKm.toFixed(1)} km > ${deliveryQuote.maxDistanceKm || 5} km)` : ' (> 5 km)'}
-                      </p>
-                      <p className="mt-0.5 text-[11px]">{deliveryQuote.message || 'Vui lòng chọn địa chỉ gần cửa hàng hơn hoặc đổi cửa hàng khác.'}</p>
-                    </div>
-                  )}
-                  {(deliveryQuote.status === 'missing_coords' || coordMissingPrompt) && (
+                  {/* Optional address-location guidance */}
+                  {coordMissingPrompt && (
                     <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1">
-                      <p className="font-semibold">Địa chỉ chưa có tọa độ GPS (bắt buộc để tính bán kính 5 km)</p>
+                      <p className="font-semibold">Ghim vị trí để cửa hàng dễ tìm địa chỉ giao hàng</p>
                       <p className="text-[11px]">Hãy bấm vào bản đồ hoặc cập nhật tọa độ trong Sổ địa chỉ.</p>
                       {isCustomerLoggedIn && (
                         <Link to="/customer/profile?tab=ADDRESSES" className="inline-block font-semibold text-[#0E6BA8] hover:underline">
@@ -1807,28 +1662,9 @@ export const ShopPage: React.FC = () => {
                         setCoordMissingPrompt(false);
                       }}
                     />
-                    {deliveryQuote.status === 'loading' && (
-                      <p className="mt-1.5 text-xs text-slate-500">Đang kiểm tra khoảng cách giao hàng (bán kính ≤ 5 km)...</p>
-                    )}
-                    {deliveryQuote.status === 'eligible' && (
-                      <div className="mt-1.5 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                        <span>
-                          Trong phạm vi giao hàng{deliveryQuote.distanceKm !== undefined ? ` (${deliveryQuote.distanceKm.toFixed(1)} km / ≤ ${deliveryQuote.maxDistanceKm || 5} km)` : ' (≤ 5 km)'}.
-                        </span>
-                      </div>
-                    )}
-                    {deliveryQuote.status === 'out_of_range' && (
-                      <div className="mt-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                        <p className="font-semibold">
-                          Ngoài phạm vi giao hàng{deliveryQuote.distanceKm !== undefined ? ` (${deliveryQuote.distanceKm.toFixed(1)} km > ${deliveryQuote.maxDistanceKm || 5} km)` : ' (> 5 km)'}
-                        </p>
-                        <p className="mt-0.5 text-[11px]">{deliveryQuote.message || 'Vui lòng chọn địa chỉ gần cửa hàng hơn hoặc đổi cửa hàng khác.'}</p>
-                      </div>
-                    )}
-                    {(deliveryQuote.status === 'missing_coords' || coordMissingPrompt) && (
+                    {coordMissingPrompt && (
                       <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1">
-                        <p className="font-semibold">Địa chỉ chưa có tọa độ GPS (bắt buộc để tính bán kính 5 km)</p>
+                        <p className="font-semibold">Ghim vị trí để cửa hàng dễ tìm địa chỉ giao hàng</p>
                         <p className="text-[11px]">Hãy bấm vào bản đồ bên trên để ghim vị trí chính xác, hoặc cập nhật tọa độ trong Sổ địa chỉ.</p>
                       </div>
                     )}
@@ -1837,16 +1673,16 @@ export const ShopPage: React.FC = () => {
                   </div>
                 </>
               )}
-              <p className="rounded-lg bg-sky-50 p-3 text-xs leading-relaxed text-slate-600 sm:col-span-2">Vui lòng kiểm tra chính xác họ tên, số điện thoại và địa chỉ của người nhận trước khi đặt hàng để cửa hàng liên hệ và giao đúng người.</p>
+              <p className="rounded-lg bg-sky-50 p-3 text-xs leading-relaxed text-slate-600 sm:col-span-2">Bạn có thể đặt hàng ở mọi khoảng cách. Cửa hàng quyết định tiếp nhận hoặc từ chối đơn theo khả năng giao hàng. Vui lòng kiểm tra thông tin người nhận; thanh toán thành công chưa đồng nghĩa cửa hàng đã nhận đơn.</p>
             </div>
 
-            <div className="flex min-w-0 flex-col rounded-2xl border border-slate-100 bg-slate-50/80 p-4 sm:p-5 lg:overflow-y-auto">
+            <div className="checkout-payment-panel flex min-w-0 flex-col rounded-2xl border border-slate-100 bg-slate-50/80 p-4 sm:p-5 lg:overflow-y-auto">
             <div>
               <p className="mb-2 text-sm font-semibold text-slate-800">Phương thức thanh toán</p>
               <motion.label
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.99 }}
-                className={`mb-2 flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ${
+                className={`checkout-payment-option mb-2 flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ${
                   form.paymentMethod === 'PAYOS' ? 'border-teal-600 bg-[#EAF4F9]' : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -1870,7 +1706,7 @@ export const ShopPage: React.FC = () => {
                 </span>
               </motion.label>
               <div
-                className={`rounded-xl border transition-colors ${
+                className={`checkout-payment-option rounded-xl border transition-colors ${
                   form.paymentMethod === 'CASH_ON_DELIVERY' ? 'border-[#287DA8] bg-[#EAF4F9]/60 shadow-xs' : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >

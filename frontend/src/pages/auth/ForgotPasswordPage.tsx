@@ -130,14 +130,18 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
 
     setLoading(true);
     try {
-      await api.post('/auth/forgot-password', { email: trimmed });
+      await api.post('/auth/forgot-password', { email: trimmed }, { timeout: 50000 });
       setStep('VERIFY_OTP');
       setCooldown(60);
       setOtpCode('');
       setError(null);
     } catch (err: any) {
       const msg = err?.response?.data?.message;
-      setError(Array.isArray(msg) ? msg.join('. ') : msg || 'Không thể gửi yêu cầu khôi phục. Vui lòng thử lại sau.');
+      if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT' || err?.response?.data?.errorCode === 'DEV_PROXY_UPSTREAM_UNAVAILABLE') {
+        setError('Chưa nhận được phản hồi từ máy chủ. Yêu cầu có thể đã được xử lý; hãy kiểm tra Hộp thư đến và Thư rác trước khi gửi lại mã.');
+      } else {
+        setError(Array.isArray(msg) ? msg.join('. ') : msg || 'Không thể gửi yêu cầu khôi phục. Vui lòng thử lại sau.');
+      }
     } finally {
       setLoading(false);
     }

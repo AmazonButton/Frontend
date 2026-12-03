@@ -57,8 +57,10 @@ for (const root of ['src', 'frontend/src']) {
     await assert.rejects(app.service.payout(escrow.obligationId, '', 'uuid'), err => err === failure);
     assert.equal(app.calls.length, 1);
   });
-  function screen(detail, payout) {
+  function screen(detail, payout, sync) {
     const slots = [], jobs = [], calls = [], storage = new Map();
+    const listReads = [];
+    let currentDetail = detail, dashboardRefresh, syncCalls = 0;
     let index = 0, dirty = true, tree;
     const react = {
       useState(value) { const key = index++; slots[key] ??= { value: typeof value === 'function' ? value() : value }; return [slots[key].value, next => { slots[key].value = typeof next === 'function' ? next(slots[key].value) : next; dirty = true; }]; },
@@ -79,19 +81,21 @@ for (const root of ['src', 'frontend/src']) {
         if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
         if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: { id: 'owner', storeId: 'store', role: 'STORE_OWNER' } }) };
         if (name.endsWith('/StoreWalletTopup')) return { StoreWalletTopup: 'topup' };
-        if (name.endsWith('/useDashboardRefresh')) return { useDashboardRefresh() {} };
+        if (name.endsWith('/useDashboardRefresh')) return { useDashboardRefresh(refresh) { dashboardRefresh = refresh; } };
         if (name.endsWith('/dashboard-metrics')) return { formatMetric: value => value == null ? '—' : String(value) };
         if (name.endsWith('/store-payment-refunds')) return { refundStatus: value => value, storePaymentRefunds: {
-          list: async () => ({ items: [detail], total: 1 }), get: async () => detail,
-          payout: async (...args) => { calls.push(args); return payout ? payout() : { ...detail, status: 'PROCESSING_PAYOUT', canPayout: false }; },
-          sync: async () => ({ ...detail, status: 'REFUNDED', canPayout: false }),
+          list: async (...args) => { listReads.push(args); return { items: [currentDetail], total: 1 }; }, get: async () => currentDetail,
+          payout: async (...args) => { calls.push(args); currentDetail = await (payout ? payout() : { ...detail, status: 'PROCESSING_PAYOUT', canPayout: false }); return currentDetail; },
+          sync: async () => { syncCalls++; currentDetail = await (sync ? sync(syncCalls) : { ...detail, status: 'REFUNDED', canPayout: false }); return currentDetail; },
         } };
         throw Error('Unexpected import: ' + name);
       },
     });
     const nodes = value => value && typeof value === 'object' ? [value, ...[value.props?.children].flat(Infinity).flatMap(nodes)] : [];
     const text = value => value == null || typeof value === 'boolean' ? '' : typeof value !== 'object' ? String(value) : [value.props?.children].flat(Infinity).map(text).join('');
-    return { calls, get text() { return text(tree); }, get nodes() { return nodes(tree); },
+    return { calls, listReads, get syncCalls() { return syncCalls; }, get text() { return text(tree); }, get nodes() { return nodes(tree); },
+      setDetail(next) { currentDetail = next; },
+      async refresh() { await dashboardRefresh(); await this.flush(); },
       async flush() { for (let i = 0; i < 35; i++) { if (dirty) { dirty = false; index = 0; tree = exports.Workspace(); jobs.splice(0).forEach(fn => fn()); } await Promise.resolve(); } },
       button(label) { return nodes(tree).find(node => node.type === 'button' && text(node) === label); },
     };
@@ -99,12 +103,11 @@ for (const root of ['src', 'frontend/src']) {
   test(`${root}: owner UI enables escrow refunds with negative balance, blocks duplicate clicks and only confirms REFUNDED`, async () => {
     let resolve;
     const promise = new Promise(done => { resolve = done; });
-    const app = screen(escrow, () => promise);
+    const app = screen(escrow, () => promise, count => ({ ...escrow, status: count === 1 ? 'PENDING_RECONCILIATION' : 'REFUNDED', canPayout: false }));
     await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
     assert.equal(app.button('Hoàn tiền cho khách').props.disabled, false);
     assert.match(app.text, /không trừ ví cửa hàng/);
-    app.button('Hoàn tiền cho khách').props.onClick(); await app.flush();
-    const confirm = app.button('Xác nhận hoàn tiền');
+    const confirm = app.button('Hoàn tiền cho khách');
     const first = confirm.props.onClick(), second = confirm.props.onClick(); await app.flush();
     assert.equal(app.calls.length, 1);
     assert.equal(app.calls[0][0], escrow.obligationId);
@@ -113,6 +116,9 @@ for (const root of ['src', 'frontend/src']) {
     assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
     await app.button('Đồng bộ trạng thái').props.onClick(); await app.flush();
     assert.match(app.text, /Hoàn tiền cho khách thành công/);
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), false);
+    assert.equal(app.button('Đã hoàn tiền').props['aria-selected'], true);
+    assert.deepEqual(app.listReads.at(-1), [1, 'REFUNDED']);
   });
   test(`${root}: wallet shortfall follows backend canPayout and offers topup`, async () => {
     const app = screen({ ...escrow, fundingSource: 'STORE_WALLET', canPayout: false, shortfallAmount: 300000, blockedReasonMessage: 'Ví thiếu tiền' });
@@ -120,6 +126,46 @@ for (const root of ['src', 'frontend/src']) {
     assert.equal(app.button('Hoàn tiền cho khách').props.disabled, true);
     assert.equal(app.nodes.find(node => node.type === 'topup').props.initialAmount, 300000);
     assert.match(app.text, /Ví thiếu tiền/);
+    assert.equal(app.calls.length, 0);
+  });
+  test(`${root}: immediate confirmed payout closes the popup and opens completed refunds without another payout`, async () => {
+    const app = screen(escrow, () => ({ ...escrow, status: 'REFUNDED', canPayout: false }));
+    await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+    app.button('Hoàn tiền cho khách').props.onClick(); await app.flush();
+    assert.equal(app.calls.length, 1);
+    assert.equal(app.syncCalls, 0);
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), false);
+    assert.equal(app.button('Đã hoàn tiền').props['aria-selected'], true);
+    assert.match(app.text, new RegExp(`#${escrow.obligationId}`));
+  });
+  test(`${root}: background confirmed refund closes a pending popup using the existing read refresh`, async () => {
+    const app = screen({ ...escrow, status: 'PENDING_RECONCILIATION', canPayout: false });
+    await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), true);
+    app.setDetail({ ...escrow, status: 'REFUNDED', canPayout: false });
+    await app.refresh();
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), false);
+    assert.equal(app.button('Đã hoàn tiền').props['aria-selected'], true);
+    assert.equal(app.calls.length, 0);
+    assert.equal(app.syncCalls, 0);
+  });
+  test(`${root}: pending and failed results keep the popup open and never switch to refunded`, async () => {
+    for (const status of ['PROCESSING_PAYOUT', 'PENDING_RECONCILIATION', 'FAILED', 'REJECTED']) {
+      const app = screen(escrow, undefined, () => ({ ...escrow, status, canPayout: false }));
+      await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+      await app.button('Đồng bộ trạng thái').props.onClick(); await app.flush();
+      assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), true);
+      assert.equal(app.button('Đã hoàn tiền').props['aria-selected'], false);
+      assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
+      assert.equal(app.calls.length, 0);
+    }
+  });
+  test(`${root}: previously refunded entries can still be inspected without auto-closing`, async () => {
+    const app = screen({ ...escrow, status: 'REFUNDED', canPayout: false });
+    await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), true);
+    await app.refresh();
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), true);
     assert.equal(app.calls.length, 0);
   });
 }

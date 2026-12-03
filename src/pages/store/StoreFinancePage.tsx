@@ -10,7 +10,7 @@ import { StoreSubscriptionPayments } from '../../components/store/StoreSubscript
 import { StoreBankVerificationHistory } from '../../components/store/StoreBankVerificationHistory';
 import { StoreRegisteredPeriods } from '../../components/store/StoreRegisteredPeriods';
 import { BankCopy, BankPaymentQr, BankTransferInstructions } from '../../components/common/BankingPrimitives';
-import { bankDate, bankMoney, createBankingFlow, storeFailureMessage, type StoreBankTransaction } from '../../services/banking-flow';
+import { bankDate, bankMoney, createBankingFlow, storePaymentReceived, storeFailureMessage, type StoreBankTransaction } from '../../services/banking-flow';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { subscriptionDateLabel, subscriptionMoney, subscriptionNumber, subscriptionOverview, validateStoreSubscription } from '../../services/store-subscription-overview';
 import { bankVerificationPayload, canSetFinanceDefault, createStoreFinanceFlow, financeError, financeLookupError, financeStoreId, financeVerificationExpired, financeVerificationKey, readFinanceVerification, type FinanceBank, type FinanceBankAccount, type FinanceVerification } from '../../services/store-finance-flow';
@@ -80,6 +80,8 @@ export const StoreFinancePage: React.FC = () => {
   const [operation, setOperation] = useState('');
   const operationRef = useRef('');
   const [notice, setNotice] = useState('');
+  const paidNotification = useRef<string | null>(null);
+  const [paidTransaction, setPaidTransaction] = useState<StoreBankTransaction | null>(null);
   const [verificationModalOpen, setVerificationModalOpen] = useState(false);
   const [verifiedModalAccount, setVerifiedModalAccount] = useState<FinanceVerification | null>(null);
   const [actionError, setActionError] = useState('');
@@ -112,6 +114,7 @@ export const StoreFinancePage: React.FC = () => {
     if (!request) return false;
     if (JSON.stringify(requestRef.current) === JSON.stringify(request)) return true;
     if (!sameRequest) { setAction(null); setActionError(''); setCreationUncertain(false); setFormOpen(false); setLookup(null); setNameConfirmed(false); }
+    if (!sameRequest) { setPaidTransaction(null); setVerifiedModalAccount(null); }
     saveRequest(request);
     return true;
   }, [scope, storeId, saveRequest]);
@@ -157,6 +160,7 @@ export const StoreFinancePage: React.FC = () => {
     let saved: FinanceVerification | null = null;
     try { if (storageKey) saved = readFinanceVerification(sessionStorage.getItem(storageKey)); } catch { /* Browser storage is optional. */ }
     requestRef.current = saved; setActiveRequest(saved); setRequestChecked(false);
+    paidNotification.current = null; setPaidTransaction(null); setVerificationModalOpen(false); setVerifiedModalAccount(null);
     subscriptionOwner.current = scope;
     operationRef.current = ''; setOperation('');
     setAccounts([]); setSubscription(null); setFormOpen(false); setAction(null); setNotice(''); setActionError(''); setFormError(''); setLookup(null); setManualNameRequired(false); setManualAccountName(''); setNameConfirmed(false); setBankBin(''); setAccountNumber(''); setBanks([]); setBanksLoading(false); setBanksError(''); setCreationUncertain(false);
@@ -175,6 +179,49 @@ export const StoreFinancePage: React.FC = () => {
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', update); };
   }, [activeRequest]);
   useEffect(() => { if (action) actionRef.current?.focus(); }, [action]);
+  // Return parameters identify an order; only backend evidence confirms payment.
+  useEffect(() => {
+    const orderCode = new URLSearchParams(search).get('orderCode');
+    if (!canManageBanks || !storeId || !orderCode || !/^\d+$/.test(orderCode)) return;
+    let stopped = false, running = false, confirmed = false;
+    let verificationId: string | null = null;
+    let historyPage = 1;
+    const check = async () => {
+      if (stopped || running || confirmed || document.visibilityState !== 'visible' || getApiRetryUntil()) return;
+      running = true;
+      try {
+        if (!verificationId) {
+          const history = await banking.storeHistory(storeId, historyPage);
+          verificationId = history.items.find(item => String(item.paymentOrderCode) === orderCode)?.verificationId || null;
+          if (!verificationId) historyPage = history.page < history.pages ? history.page + 1 : 1;
+        }
+        if (!verificationId || stopped) return;
+        const result = await banking.storeDetail(storeId, verificationId);
+        if (stopped || scopeRef.current !== scope) return;
+        if (storePaymentReceived(result)) {
+          confirmed = true;
+          setActionError('');
+          setPaidTransaction(result);
+          if (paidNotification.current !== result.verificationId) {
+            paidNotification.current = result.verificationId;
+            setVerificationModalOpen(true);
+          }
+          setNotice('Chuyển tiền thành công. Hệ thống đã xác nhận nhận tiền; kết quả xác minh và hoàn tiền được cập nhật riêng tại lịch sử.');
+          setBankRefresh(value => value + 1);
+        } else {
+          setNotice('Đang chờ máy chủ xác nhận thanh toán PayOS. Nếu đã chuyển tiền, vui lòng không chuyển lại.');
+          restoreRequest(result);
+        }
+      } catch {
+        if (!stopped) setActionError('Chưa thể xác nhận kết quả thanh toán. Hệ thống sẽ kiểm tra lại; vui lòng không chuyển tiền thêm.');
+      } finally { running = false; }
+    };
+    void check();
+    const timer = window.setInterval(check, 4000);
+    window.addEventListener?.('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => { stopped = true; window.clearInterval(timer); window.removeEventListener?.('focus', check); document.removeEventListener('visibilitychange', check); };
+  }, [search, canManageBanks, storeId, scope, restoreRequest]);
   useEffect(() => {
     if (!activeRequest || !canManageBanks || !storeId) return;
     let stopped = false;
@@ -186,11 +233,20 @@ export const StoreFinancePage: React.FC = () => {
       try {
         const result = await banking.storeDetail(storeId, activeRequest.verificationId);
         if (stopped || scopeRef.current !== scope || requestRef.current?.verificationId !== result.verificationId) return;
+        if (storePaymentReceived(result)) {
+          setActionError('');
+          setPaidTransaction(result);
+          if (paidNotification.current !== result.verificationId) {
+            paidNotification.current = result.verificationId;
+            setVerificationModalOpen(true);
+          }
+          setNotice('Chuyển tiền thành công. Hệ thống đã xác nhận nhận tiền; kết quả xác minh và hoàn tiền được cập nhật riêng tại lịch sử.');
+        }
         if (result.status !== 'PENDING') {
           const prevReq = requestRef.current;
           saveRequest(null); setBankRefresh(value => value + 1);
           if (['VERIFIED', 'OWNERSHIP_VERIFIED', 'REFUND_PENDING', 'REFUNDED', 'COMPLETED'].includes(result.status)) {
-            setNotice('Phiên xác minh đã cập nhật. Tài khoản đã xác minh chính chủ; trạng thái hoàn tiền được cập nhật tại lịch sử bên dưới.');
+            setNotice('Chuyển tiền thành công. Tài khoản đã xác minh chính chủ; trạng thái hoàn tiền được cập nhật tại lịch sử bên dưới.');
             if (prevReq) { setVerifiedModalAccount(prevReq); setVerificationModalOpen(true); }
           } else {
             setActionError(result.status === 'EXPIRED' ? 'Phiên xác minh đã hết hạn. Vui lòng tạo yêu cầu mới nếu bạn chưa chuyển tiền.' : `Phiên xác minh chưa thành công: ${storeFailureMessage(result.failureReason)}`);
@@ -268,6 +324,7 @@ export const StoreFinancePage: React.FC = () => {
     try {
       const request = await flow.verify(storeId, bankBin, accountNumber, lookup ? undefined : manualAccountName, window.location?.origin);
       if (scopeRef.current !== scope) return;
+      setPaidTransaction(null); paidNotification.current = null;
       saveRequest({ ...request, initialAccountStatus: accounts.find(account => String(account.id) === request.bankAccountId)?.verificationStatus || 'PENDING' }); setRequestChecked(true); setNow(Date.now()); setFormOpen(false); setLookup(null); setManualNameRequired(false); setManualAccountName(''); setNameConfirmed(false); setAccountNumber('');
       setVerifiedModalAccount(null);
       setVerificationModalOpen(true);
@@ -376,7 +433,7 @@ export const StoreFinancePage: React.FC = () => {
         <Link to="/store/analytics?tab=WALLET" className="mt-5 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#287DA8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8]">Mở ví & lịch sử rút tiền<ArrowRight className="h-4 w-4" /></Link>
       </motion.div>
 
-    {canManageBanks && activeRequest && <motion.section {...entrance} className={`${card} border-sky-200 dark:border-sky-900`} aria-labelledby="bank-verification-title">
+    {canManageBanks && activeRequest && paidTransaction?.verificationId !== activeRequest.verificationId && <motion.section {...entrance} className={`${card} border-sky-200 dark:border-sky-900`} aria-labelledby="bank-verification-title">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-[#287DA8]">Yêu cầu xác minh đã tạo</p><h2 id="bank-verification-title" className="mt-1 font-semibold text-zinc-900 dark:text-white">{activeRequest.bankName} · {activeRequest.accountNumberMasked}</h2><p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Tài khoản cần xác minh · {activeRequest.accountName}</p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${isExpired ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}><Clock3 className="h-3.5 w-3.5" />{isExpired ? 'Đã qua hạn hướng dẫn' : 'Đang chờ kết quả'}</span></div>
       {!requestChecked && <p role="status" className="mt-3 text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>}
       <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => setVerificationModalOpen(true)} className={`${primaryButton} min-h-10 text-sm`}>Mở pop-up thanh toán QR</button><button type="button" onClick={() => { setActionError(''); setRequestRefresh(value => value + 1); }} disabled={isBusy || accountsLoading} className={secondaryButton}><RefreshCw className="h-4 w-4" />Kiểm tra kết quả</button><button type="button" onClick={() => { setAction({ kind: 'cancel' }); setActionError(''); }} disabled={isBusy} className={secondaryButton}>Hủy yêu cầu</button></div>
@@ -387,8 +444,8 @@ export const StoreFinancePage: React.FC = () => {
       {!canManageBanks ? <div className="mt-5 rounded-xl bg-zinc-50 p-4 text-sm leading-6 text-zinc-600 dark:bg-zinc-950 dark:text-zinc-400">Chỉ chủ cửa hàng có thể xem và quản lý tài khoản ngân hàng. Bạn vẫn có thể xem gói dịch vụ ở phía trên.</div> : <>
         <AnimatePresence initial={false}>{formOpen && <motion.div id="bank-account-form" key="bank-form" initial={{ opacity: reducedMotion ? 1 : 0, height: reducedMotion ? 'auto' : 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: reducedMotion ? 1 : 0, height: reducedMotion ? 'auto' : 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }} className="overflow-hidden"><div className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-950/50">
           <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-zinc-900 dark:text-white">Xác minh tài khoản mới</h3><button type="button" onClick={closeForm} disabled={isBusy} className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] dark:hover:bg-zinc-800" aria-label="Đóng biểu mẫu ngân hàng"><X className="h-4 w-4" /></button></div><p className="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Chọn ngân hàng và nhập số tài khoản. Hệ thống tự tra cứu tên chủ tài khoản sau khi bạn ngừng nhập.</p>
-          <form onSubmit={lookupAccount} className="mt-4 space-y-4"><p role="status" className="text-xs text-zinc-500 dark:text-zinc-400">{operation === 'lookup' ? 'Đang tra cứu tên chủ tài khoản…' : 'Tự động tra cứu sau khi ngừng nhập 0,7 giây. Bạn vẫn có thể bấm nút bên dưới để tra cứu lại.'}</p><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Ngân hàng<select ref={formRef} value={bankBin} onChange={event => { setBankBin(event.target.value); clearLookup(); }} className={inputClass} disabled={isBusy || banksLoading} required><option value="">{banksLoading ? 'Đang tải ngân hàng…' : 'Chọn ngân hàng'}</option>{banks.map(bank => <option key={bank.bin} value={bank.bin}>{bank.shortName} — {bank.name}</option>)}</select></label><label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Số tài khoản<input value={accountNumber} onChange={event => { setAccountNumber(event.target.value); clearLookup(); }} className={inputClass} type="text" autoComplete="off" spellCheck={false} inputMode="numeric" minLength={6} maxLength={19} pattern="[0-9]{6,19}" disabled={isBusy} placeholder="Nhập số tài khoản" required /></label></div>{banksError && <div role="alert" className="text-sm text-rose-700 dark:text-rose-300"><p>{banksError}</p><button type="button" onClick={() => void loadBanks()} disabled={banksLoading} className="mt-1 font-semibold underline underline-offset-4">Tải lại danh sách ngân hàng</button></div>}<button type="submit" disabled={isBusy || !bankBin || !accountNumber.trim() || banksLoading} className={secondaryButton}>{operation === 'lookup' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Landmark className="h-4 w-4" />}Tra cứu chủ tài khoản</button></form>
-          {(lookup || manualNameRequired) && <div className="mt-4 rounded-lg border border-sky-200 bg-white p-4 dark:border-sky-900 dark:bg-zinc-900">{lookup ? <><p className="text-xs text-zinc-500 dark:text-zinc-400">Tên do ngân hàng cung cấp</p><p className="mt-1 break-words text-base font-semibold text-zinc-900 dark:text-white">{lookup.accountName}</p><p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{lookup.bankName} · {lookup.accountNumberMasked}</p></> : <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Tên chủ tài khoản<input value={manualAccountName} onChange={event => { setManualAccountName(event.target.value); setNameConfirmed(false); }} className={inputClass} type="text" maxLength={150} disabled={isBusy} placeholder="Ví dụ: NGUYEN VAN A" required /><span className="mt-1 block text-xs font-normal text-zinc-500 dark:text-zinc-400">Nhập đúng tên chủ tài khoản tại ngân hàng để đối chiếu khi chuyển 2.000 ₫.</span></label>}<label className="mt-4 flex cursor-pointer items-start gap-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#287DA8]" checked={nameConfirmed} onChange={event => setNameConfirmed(event.target.checked)} disabled={isBusy} />Tôi đã kiểm tra và xác nhận đây là tài khoản của mình.</label><p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Bước tiếp theo sẽ hiển thị hướng dẫn chuyển tiền do hệ thống cung cấp. Chỉ chuyển khi có đủ thông tin người nhận và phiên còn hạn.</p><button type="button" onClick={createVerification} disabled={isBusy || !nameConfirmed || creationUncertain || (!lookup && !manualAccountName.trim())} className={`${primaryButton} mt-4 min-h-10 text-sm`}>{operation === 'create' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <ShieldCheck className="h-4 w-4" />}Tạo yêu cầu xác minh</button></div>}
+          <form onSubmit={lookupAccount} aria-busy={operation === 'lookup'} className="mt-4 space-y-4"><p role="status" className="text-xs text-zinc-500 dark:text-zinc-400">{operation === 'lookup' ? 'Đang tra cứu tên chủ tài khoản…' : 'Tự động tra cứu sau khi ngừng nhập 0,7 giây. Bạn vẫn có thể bấm nút bên dưới để tra cứu lại.'}</p><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Ngân hàng<select ref={formRef} value={bankBin} onChange={event => { setBankBin(event.target.value); clearLookup(); }} className={inputClass} disabled={isBusy || banksLoading} required><option value="">{banksLoading ? 'Đang tải ngân hàng…' : 'Chọn ngân hàng'}</option>{banks.map(bank => <option key={bank.bin} value={bank.bin}>{bank.shortName} — {bank.name}</option>)}</select></label><label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Số tài khoản<input value={accountNumber} onChange={event => { setAccountNumber(event.target.value); clearLookup(); }} className={inputClass} type="text" autoComplete="off" spellCheck={false} inputMode="numeric" minLength={6} maxLength={19} pattern="[0-9]{6,19}" disabled={isBusy} placeholder="Nhập số tài khoản" required /></label></div>{banksError && <div role="alert" className="text-sm text-rose-700 dark:text-rose-300"><p>{banksError}</p><button type="button" onClick={() => void loadBanks()} disabled={banksLoading} className="mt-1 font-semibold underline underline-offset-4">Tải lại danh sách ngân hàng</button></div>}<button type="submit" disabled={isBusy || !bankBin || !accountNumber.trim() || banksLoading} className={secondaryButton}>{operation === 'lookup' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Landmark className="h-4 w-4" />}{operation === 'lookup' ? 'Đang tra cứu…' : formError ? 'Tra cứu lại' : 'Tra cứu chủ tài khoản'}</button></form>
+          {(lookup || manualNameRequired) && <div className="mt-4 rounded-lg border border-sky-200 bg-white p-4 dark:border-sky-900 dark:bg-zinc-900">{lookup ? <><p role="status" className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" />Tra cứu thành công</p><p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Tên chủ tài khoản do ngân hàng cung cấp</p><p className="mt-1 break-words text-base font-semibold text-zinc-900 dark:text-white">{lookup.accountName}</p><p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{lookup.bankName} · {lookup.accountNumberMasked}</p></> : <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Tên chủ tài khoản<input value={manualAccountName} onChange={event => { setManualAccountName(event.target.value); setNameConfirmed(false); }} className={inputClass} type="text" maxLength={150} disabled={isBusy} placeholder="Ví dụ: NGUYEN VAN A" required /><span className="mt-1 block text-xs font-normal text-zinc-500 dark:text-zinc-400">Nhập đúng tên chủ tài khoản tại ngân hàng để đối chiếu khi chuyển 2.000 ₫.</span></label>}<label className="mt-4 flex cursor-pointer items-start gap-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#287DA8]" checked={nameConfirmed} onChange={event => setNameConfirmed(event.target.checked)} disabled={isBusy} />Tôi đã kiểm tra và xác nhận đây là tài khoản của mình.</label><p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Bước tiếp theo sẽ hiển thị hướng dẫn chuyển tiền do hệ thống cung cấp. Chỉ chuyển khi có đủ thông tin người nhận và phiên còn hạn.</p><button type="button" onClick={createVerification} disabled={isBusy || !nameConfirmed || creationUncertain || (!lookup && !manualAccountName.trim())} className={`${primaryButton} mt-4 min-h-10 text-sm`}>{operation === 'create' ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <ShieldCheck className="h-4 w-4" />}Tạo yêu cầu xác minh</button></div>}
           {formError && <p role="alert" className="mt-4 text-sm leading-6 text-rose-700 dark:text-rose-300">{formError}</p>}{creationUncertain && <button type="button" disabled={isBusy} className={`${secondaryButton} mt-3`} onClick={async () => { if (!begin("recover")) return; try { await recoverExistingVerification(); } catch (error) { if (scopeRef.current === scope) setFormError(financeError(error)); } finally { end(); } }}><RefreshCw size={16} />Kiểm tra phiên đang chờ</button>}
         </div></motion.div>}</AnimatePresence>
         <AnimatePresence initial={false}>{action && <motion.div key="bank-confirmation" {...entrance} exit={{ opacity: 0 }} className="mt-5 rounded-xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900 dark:bg-sky-950/20"><h3 ref={actionRef} tabIndex={-1} className="font-semibold text-zinc-900 outline-none dark:text-white">{action.kind === 'delete' ? 'Xóa tài khoản ngân hàng?' : action.kind === 'default' ? 'Chọn làm tài khoản mặc định?' : 'Hủy yêu cầu xác minh?'}</h3><p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">{action.kind === 'cancel' ? 'Yêu cầu hiện tại sẽ ngừng chờ xác minh. Nếu đã chuyển tiền, hãy kiểm tra với quản trị viên trước khi hủy.' : `${action.account.bankName} · ${action.account.accountNumberMasked} · ${action.account.accountName}`}</p>{action.kind === 'delete' && <p className="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">{action.account.isDefault ? 'Tài khoản này đang được đánh dấu mặc định. Sau khi xóa, bạn cần chọn lại một tài khoản đã xác minh khác.' : 'Thao tác xóa không thể hoàn tác. Yêu cầu xác minh đang chờ cần được hủy trước.'}</p>}<div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={isBusy} onClick={confirmAction} className={`${primaryButton} min-h-10 text-sm ${action.kind === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : ''}`}>{operation === 'action' && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}{action.kind === 'delete' ? 'Xác nhận xóa' : action.kind === 'default' ? 'Đặt làm mặc định' : 'Xác nhận hủy'}</button><button type="button" disabled={isBusy} onClick={() => { setAction(null); setActionError(''); }} className={secondaryButton}>Giữ nguyên</button></div></motion.div>}</AnimatePresence>
@@ -399,7 +456,7 @@ export const StoreFinancePage: React.FC = () => {
     </section>
     {canManageBanks && storeId && <StoreBankVerificationHistory key={scope} storeId={storeId} refreshKey={bankRefresh} onResume={restoreRequest} />}
     </div>
-    {canManageBanks && verificationModalOpen && (activeRequest || verifiedModalAccount) && createPortal(
+    {canManageBanks && verificationModalOpen && (activeRequest || verifiedModalAccount || paidTransaction) && createPortal(
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55 p-3 sm:p-6" onMouseDown={e => { if (e.target === e.currentTarget && !isBusy) { setVerificationModalOpen(false); setVerifiedModalAccount(null); } }}>
         <section role="dialog" aria-modal="true" aria-label="Thanh toán xác minh tài khoản cửa hàng" className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100 space-y-5">
           {verifiedModalAccount ? (
@@ -411,7 +468,7 @@ export const StoreFinancePage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Xác minh cửa hàng thành công</p>
-                    <h3 className="text-lg font-bold">Thanh toán &amp; xác minh chính chủ thành công!</h3>
+                    <h3 className="text-lg font-bold">Chuyển tiền thành công · Đã xác minh chính chủ</h3>
                   </div>
                 </div>
                 <button type="button" onClick={() => { setVerificationModalOpen(false); setVerifiedModalAccount(null); }} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
@@ -426,6 +483,14 @@ export const StoreFinancePage: React.FC = () => {
               <div className="flex justify-end">
                 <button type="button" onClick={() => { setVerificationModalOpen(false); setVerifiedModalAccount(null); }} className={`${primaryButton} min-h-10 px-5 text-sm`}>Hoàn tất</button>
               </div>
+            </>
+          ) : paidTransaction ? (
+            <>
+              <h3 className="text-lg font-bold text-emerald-700 dark:text-emerald-400">Chuyển tiền thành công</h3>
+              <p role="status" className="text-sm leading-6">Hệ thống đã xác nhận nhận {bankMoney(paidTransaction.paymentReceivedAmount ?? paidTransaction.actualAmount)} cho phiên {paidTransaction.referenceCode}.</p>
+              <p className="text-sm leading-6">Kết quả xác minh chính chủ và hoàn tiền được cập nhật riêng tại lịch sử bên dưới. Bạn không cần chuyển tiền lại.</p>
+              {paidTransaction.failureReason && <p className="text-sm text-amber-800 dark:text-amber-300">{storeFailureMessage(paidTransaction.failureReason)}</p>}
+              <button type="button" className={primaryButton} onClick={() => setVerificationModalOpen(false)}>Đóng</button>
             </>
           ) : activeRequest && (
             <>

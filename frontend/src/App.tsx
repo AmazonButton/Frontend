@@ -11,6 +11,7 @@ import { useAuth } from './context/AuthContext';
 import { storeWalletRedirect } from './services/store-finance-flow';
 import { Atmosphere3DBackground, AtmosphereVariant } from './components/3d/Atmosphere3DBackground';
 import './pages/customer/customer-ui.css';
+import './styles/form-controls.css';
 
 // Route modules load only when their screen is opened. This keeps every page's
 // behaviour intact while avoiding the cost of dashboards, charts and forms on

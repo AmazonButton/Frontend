@@ -58,6 +58,12 @@ export function financeError(error: any, fallback = 'Chưa thể hoàn tất tha
 
 export function financeLookupError(error: any) {
   const code = error?.response?.data?.errorCode || error?.response?.data?.code;
+  const message = financeError(error);
+  // Older backend versions can return the provider's quota message without a dedicated code.
+  if (code !== 'ACCOUNT_NAME_UNRESOLVED' && (code === 'BANK_LOOKUP_QUOTA_EXCEEDED'
+    || /free\s+api\s*key[\s\S]*limit\s+exceed/i.test(message))) {
+    return 'Dịch vụ tra cứu ngân hàng đang báo vượt hạn mức. Bạn có thể bấm “Tra cứu lại” để kiểm tra lại sau khi hệ thống cập nhật. Nếu lỗi vẫn tiếp diễn, vui lòng liên hệ hỗ trợ. Tài khoản chưa được thêm.';
+  }
   if (code === 'BANK_LOOKUP_SERVICE_UNAVAILABLE') {
     return `${financeError(error, 'Dịch vụ tra cứu ngân hàng chưa sẵn sàng.')} Chưa thể xác minh tên chủ tài khoản. Vui lòng thử lại sau hoặc gửi mã BANK_LOOKUP_SERVICE_UNAVAILABLE cho bộ phận hỗ trợ.`;
   }

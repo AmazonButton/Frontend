@@ -32,6 +32,8 @@ export interface StoreBankTransaction {
   verificationId: string; bankAccountId: string; storeId: string; bankName: string;
   accountNumberMasked: string; accountName: string; referenceCode: string; transferDescription?: string;
   expectedAmount: number; actualAmount: number | null; status: string; refundStatus: string;
+  paymentStatus?: string; paymentReceivedAmount?: number | null;
+  paymentOrderCode?: string | null;
   expiresAt: string; verifiedAt?: string | null; createdAt: string;
   recipientBankBin?: string; recipientBankName?: string; recipientAccountNumber?: string;
   recipientAccountHolder?: string; qrCodeUrl?: string; qrCode?: string; checkoutUrl?: string; instructions?: string; failureReason?: string | null;
@@ -40,6 +42,10 @@ export interface BankingPage<T> { items: T[]; page: number; pageSize: number; to
 
 // Verification and refund are separate outcomes, even when the transaction's
 // overall status advances to REFUND_PENDING or REFUNDED.
+export function storePaymentReceived(transaction: StoreBankTransaction) {
+  const amount = transaction.paymentReceivedAmount ?? transaction.actualAmount;
+  return typeof amount === 'number' && Number.isSafeInteger(amount) && amount > 0;
+}
 export function storeVerificationStatus(transaction: StoreBankTransaction) {
   return ['VERIFIED', 'REFUND_PENDING', 'REFUNDED'].includes(transaction.status) ? 'VERIFIED' : transaction.status;
 }

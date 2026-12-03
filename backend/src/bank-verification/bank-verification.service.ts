@@ -1124,6 +1124,7 @@ export class BankVerificationService implements OnModuleInit {
       expectedAmount,
       actualAmount,
       receivedAmount: actualAmount,
+      paymentOrderCode: tx.providerTransactionId || null,
       status: tx.status,
       refundStatus: tx.refundStatus,
       failureReason: tx.failureReason || null,
@@ -1152,8 +1153,10 @@ export class BankVerificationService implements OnModuleInit {
       await this.verifyStoreOwnership(userId, tx.bankAccount.storeId, userRole);
     }
 
+    let confirmedPaymentAmount: number | null = null;
+
     // Active Fallback Query: Nếu tx đang PENDING và có providerTransactionId (PayOS orderCode)
-    if (tx.status === 'PENDING' && tx.providerTransactionId) {
+    if (['PENDING', 'EXPIRED', 'FAILED'].includes(tx.status) && tx.providerTransactionId && !(Number(tx.receivedAmount) > 0)) {
       const clientId = process.env.PAYOS_CLIENT_ID?.trim();
       const apiKey = process.env.PAYOS_API_KEY?.trim();
       if (clientId && apiKey) {
@@ -1177,6 +1180,11 @@ export class BankVerificationService implements OnModuleInit {
             const payosData: any = await res.json();
             if (payosData?.code === '00' && payosData?.data?.status === 'PAID') {
               const data = payosData.data;
+              // Preserve confirmed payment even when ownership/refund processing fails.
+              if (String(data.orderCode) === String(tx.providerTransactionId)
+                && Number.isSafeInteger(data.amountPaid) && data.amountPaid > 0) {
+                confirmedPaymentAmount = data.amountPaid;
+              }
               const txList = Array.isArray(data.transactions) ? data.transactions : [];
 
               // Point 2 Fix: Process each real transaction in transactions[] without synthesizing fake amount/time/ref.
@@ -1233,7 +1241,12 @@ export class BankVerificationService implements OnModuleInit {
       }
     }
 
-    return this.formatVerificationTransaction(tx);
+    const result = this.formatVerificationTransaction(tx);
+    const received = confirmedPaymentAmount ?? result.actualAmount;
+    return { ...result,
+      paymentStatus: typeof received === 'number' && received > 0 ? 'PAID' : 'PENDING',
+      paymentReceivedAmount: received,
+    };
   }
 
   async listStoreVerificationTransactions(
