@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, ArrowLeft } from 'lucide-react';
+import { RefreshCw, ArrowLeft, Calendar } from 'lucide-react';
 import { ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, AreaChart, Area } from 'recharts';
 import { api, apiSessionMarker } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -110,7 +110,15 @@ export const CashflowPage: React.FC = () => {
   const request = useRef(0);
   const manualRefresh = useRef(false);
   const details = tab === 'details';
-  const invalidRange = !fromDate || !toDate || fromDate > toDate;
+  const today = inputDate(new Date());
+  const dateError = !fromDate || !toDate
+    ? 'Vui lòng chọn đầy đủ Từ ngày và Đến ngày.'
+    : fromDate > toDate
+      ? 'Từ ngày không được lớn hơn Đến ngày.'
+      : fromDate > today || toDate > today
+        ? 'Không thể chọn ngày ở tương lai.'
+        : '';
+  const invalidRange = Boolean(dateError);
   useEffect(() => {
     const version = ++request.current;
     const scope = apiSessionMarker();
@@ -168,9 +176,9 @@ export const CashflowPage: React.FC = () => {
   };
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 sm:p-6 dark:text-slate-100">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><Link to={admin ? '/admin/dashboard?section=ANALYTICS' : '/store/analytics'} className="mb-2 inline-flex items-center gap-1 text-sm text-sky-700 dark:text-sky-300"><ArrowLeft size={16} />Báo cáo doanh thu</Link><h1 className="text-2xl font-bold">Dòng tiền & đối soát</h1><p className="mt-1 text-sm text-slate-500">Tiền thực thu, doanh thu và nghĩa vụ được trình bày riêng.</p></div><button type="button" onClick={refresh} disabled={loading || invalidRange} className={control}><RefreshCw size={15} className={`mr-2 inline ${loading ? 'animate-spin' : ''}`} />Làm mới</button></header>
-    <div className={`${panel} flex flex-wrap items-end gap-3`}><label className="text-sm">Từ ngày<input aria-label="Từ ngày" type="date" value={fromDate} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} mt-1 block`} /></label><label className="text-sm">Đến ngày<input aria-label="Đến ngày" type="date" value={toDate} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} mt-1 block`} /></label><label className="text-sm">Gộp theo<select value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><p className="text-xs text-slate-500">Giờ Việt Nam (UTC+7)</p></div>
+    <div className={`${panel} flex flex-wrap items-end gap-3`}><label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><Calendar size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Từ ngày" type="date" value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label><label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><Calendar size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Đến ngày" type="date" value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label><label className="text-sm font-medium">Gộp theo<select value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><p className="text-xs text-slate-500">Giờ Việt Nam (UTC+7)</p></div>
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2">{[7, 30, 90].map(days => <button key={days} type="button" onClick={() => { setFromDate(inputDate(new Date(Date.now() - (days - 1) * 86400000))); setToDate(inputDate(new Date())); setPage(1); }} className={`${control} text-xs`}>{days} ngày qua</button>)}</div>{!admin && <div className="flex gap-4 text-xs text-sky-700 dark:text-sky-300"><Link to="/store/finance">Gói dịch vụ & ngân hàng ↗</Link><Link to="/store/devices">Nút IoT ↗</Link></div>}</div>
-    {invalidRange && <p role="alert" className="text-rose-600">Vui lòng chọn khoảng ngày hợp lệ.</p>}
+    {invalidRange && <p role="alert" className="text-xs font-medium text-rose-600">{dateError}</p>}
     <nav aria-label="Báo cáo dòng tiền" className="flex gap-2 overflow-x-auto pb-2">{tabs.map(([key, text]) => <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setPage(1); }} className={`${control} shrink-0 ${tab === key ? '!border-sky-600 !bg-sky-700 text-white' : ''}`}>{text}</button>)}</nav>
     {loading && <p role="status" className={panel}>Đang tải dữ liệu hệ thống…</p>}
     {error && <div role="alert" className={`${panel} text-rose-600`}>{error}<button type="button" onClick={refresh} className="ml-3 font-semibold underline">Thử lại</button></div>}
