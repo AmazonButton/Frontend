@@ -1185,18 +1185,9 @@ const StoreDevicesWorkspace: React.FC = () => {
       {/* ── Command Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Danh sách nút bấm
-            </h1>
-            <span className="flex items-center gap-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
-              <span className={`w-1.5 h-1.5 rounded-full ${devicesReady && deviceMetrics.active > 0 ? "bg-emerald-500 motion-safe:animate-pulse" : "bg-zinc-400"}`}></span>
-              FLEET-TELEMETRY
-            </span>
-          </div>
-          <p className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">
-            Cấu hình phần cứng ESP32, ánh xạ sản phẩm động & giám sát viễn trắc thời gian thực
-          </p>
+          <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+            Danh sách nút bấm
+          </h1>
         </div>
 
         {/* Command Bar Actions */}
