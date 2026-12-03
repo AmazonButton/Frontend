@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createDeviceTelemetry, deviceRuntime, evaluateDeviceInactivity, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { api, apiSessionMarker } from '../../services/api';
-import { connectBle, createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, readScopedDevice, saveCustomerDeviceConfig, sendBleWifi } from '../../services/device-connection';
+import { connectBle, createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, readScopedDevice, saveCustomerDeviceConfig, sendBleWifi, rescanBleWifiNetworks } from '../../services/device-connection';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { mergeOrderUpdate, normalizeOrder } from '../../services/order-events';
 import { deviceDashboardMetrics } from '../../services/dashboard-metrics';
@@ -380,6 +380,8 @@ const CustomerHomeWorkspace: React.FC = () => {
   const [wifiErrorMsg, setWifiErrorMsg] = useState<string | null>(null);
   const [wifiPanelTab, setWifiPanelTab] = useState<'BLE' | 'USB' | 'SELECT'>('BLE');
   const [connectedBleDevice, setConnectedBleDevice] = useState<any>(null);
+  const [bleWifiNetworks, setBleWifiNetworks] = useState<string[]>([]);
+  const [isRescanningWifi, setIsRescanningWifi] = useState(false);
   const [bleGattServer, setBleGattServer] = useState<any>(null);
   const [isBleScanning, setIsBleScanning] = useState(false);
   const [wifiSelectedDevId, setWifiSelectedDevId] = useState<string>('');
@@ -910,9 +912,31 @@ const CustomerHomeWorkspace: React.FC = () => {
       const saved = await readScopedDevice(api, connection.info.deviceId, user);
       if (!deviceLoader.current.valid()) { connection.hardware.gatt.disconnect(); return; }
       setConnectedBleDevice(connection.hardware); setBleGattServer(connection.server);
+      if (Array.isArray(connection.networks)) setBleWifiNetworks(connection.networks);
       setChangeWifiDevice(saved); setWifiLookupFoundDev(saved); setWifiSelectedDevId(saved.deviceId);
     } catch (error: any) { connection?.hardware?.gatt?.disconnect(); if (error.name !== 'NotFoundError') setWifiErrorMsg(error.response?.data?.message || error.message || 'Chưa kết nối được đúng nút.'); }
     finally { wifiOperation.current = false; if (deviceLoader.current.valid()) setIsBleScanning(false); }
+  };
+
+  const handleRescanWifi = async () => {
+    const srv = bleGattServer || connectedBleDevice?.gatt;
+    if (!srv) {
+      await handleConnectBluetooth();
+      return;
+    }
+    setIsRescanningWifi(true);
+    setWifiErrorMsg(null);
+    try {
+      const list = await rescanBleWifiNetworks(srv);
+      setBleWifiNetworks(list);
+      if (list.length === 0) {
+        setWifiErrorMsg('Nút chưa quét thấy mạng Wi-Fi 2.4GHz nào gần đây. Bạn có thể bấm Quét lại hoặc nhập tay.');
+      }
+    } catch (err: any) {
+      setWifiErrorMsg(err?.message || 'Không quét được Wi-Fi từ nút BLE.');
+    } finally {
+      setIsRescanningWifi(false);
+    }
   };
 
   // Cập nhật cấu hình Wi-Fi trực tiếp trên Web / BLE / USB
@@ -1915,9 +1939,42 @@ const CustomerHomeWorkspace: React.FC = () => {
                 {/* 4. Form nhập Wi-Fi chuẩn Linear (không lồng hộp) */}
                 <div className="space-y-3.5 pt-1">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                      Tên mạng Wi-Fi (2.4GHz)
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                        Tên mạng Wi-Fi (2.4GHz)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void handleRescanWifi()}
+                        disabled={isRescanningWifi || isBleScanning}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E6BA8] hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${(isRescanningWifi || isBleScanning) ? 'animate-spin' : ''}`} />
+                        <span>{isRescanningWifi || isBleScanning ? 'Đang quét Wi-Fi...' : 'Quét Wi-Fi từ nút'}</span>
+                      </button>
+                    </div>
+                    {bleWifiNetworks.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {bleWifiNetworks.map((ssid) => {
+                          const active = wifiSsidInput === ssid;
+                          return (
+                            <button
+                              key={ssid}
+                              type="button"
+                              onClick={() => setWifiSsidInput(ssid)}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white'
+                                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8]'
+                              }`}
+                            >
+                              <Wifi className="w-3 h-3" />
+                              <span>{ssid}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <input
                       type="text"
                       value={wifiSsidInput}
