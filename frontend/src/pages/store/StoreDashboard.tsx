@@ -1249,26 +1249,6 @@ export const StoreDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Newly registered store package alert */}
-      {user?.role === 'STORE_OWNER' && !listingAccess.isGrandfathered && !listingAccess.allowed && listingAccess.requiresSubscription && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div>
-              <p className="font-semibold">Cửa hàng chưa kích hoạt gói dịch vụ</p>
-              <p className="mt-0.5 text-xs text-amber-800/90 dark:text-amber-300/90">
-                Cửa hàng cần đăng ký gói dịch vụ để có thể đăng tải sản phẩm và nhận đơn hàng trên sàn thương mại Smart Order Button.
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/store/service-plans"
-            className="inline-flex min-h-9 items-center rounded-lg bg-[#287DA8] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#206588] transition-colors"
-          >
-            Đăng ký gói dịch vụ ngay →
-          </Link>
-        </div>
-      )}
       {/* ── Metrics Strip ── */}
       <div className="w-full">
         {ordersError && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{ordersError}</p>}
