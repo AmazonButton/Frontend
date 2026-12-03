@@ -39,7 +39,6 @@ const storeLinks: NavigationItem[] = [
   { to: '/store/dashboard', label: 'Đơn hàng trực tiếp', icon: ShoppingBag },
   { to: '/store/button-orders', label: 'Đơn nút bấm trực tiếp', icon: Cpu },
   { to: '/store/devices', label: 'Danh sách nút bấm', icon: Cpu },
-  { to: '/store/rentals', label: 'Gói thuê nút IoT', icon: Cpu },
   { to: '/store/products', label: 'Sản phẩm & tồn kho', icon: Package },
   { to: '/store/customers', label: 'Khách hàng', icon: Users },
   { to: '/store/analytics', label: 'Báo cáo doanh thu', icon: BarChart3 },
