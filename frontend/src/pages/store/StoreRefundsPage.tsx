@@ -59,6 +59,29 @@ function StoreRefundWorkspace() {
     setStatusFilter('REFUNDED'); setPage(1);
     setNotice(`Hoàn tiền cho khách thành công. Khoản hoàn #${selected} đã hoàn tất.`);
   }, [item, selected]);
+  useEffect(() => {
+    if (!selected || completingRefund.current !== selected || !item) return;
+    if (!['PROCESSING_PAYOUT', 'PENDING_RECONCILIATION'].includes(item.status)) return;
+    if (typeof window === 'undefined') return;
+    let active = true;
+    const pollSync = async () => {
+      if (!active || lock.current || document.visibilityState === 'hidden') return;
+      try {
+        const synced = await storePaymentRefunds.sync(selected);
+        if (!active || !alive.current) return;
+        setItem(synced);
+        setItems(rows => rows.map(row => String(row.obligationId) === selected ? synced : row));
+        if (['REFUNDED', 'FAILED', 'REJECTED'].includes(synced.status)) {
+          sessionStorage.removeItem(`store-refund:${user?.id}:${user?.storeId}:${selected}`);
+          setUncertain(false);
+        }
+      } catch {
+        // Keep current status; next poll or manual sync will retry
+      }
+    };
+    const timer = window.setInterval(() => { void pollSync(); }, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [item, selected, user?.id, user?.storeId]);
   async function act(payout: boolean) {
     if (lock.current || !item || payout && item.canPayout !== true) return;
     lock.current = true; sequence.current++; setBusy(true); setError(''); setNotice('');
