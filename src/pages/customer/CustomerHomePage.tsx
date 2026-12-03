@@ -107,10 +107,10 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
             setExpanded((v) => !v);
           }}
           aria-expanded={expanded}
-          className={`device-settings absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center shadow-xs border transition-all z-10 ${
+          className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs border transition-all z-10 cursor-pointer ${
             expanded
-              ? 'bg-[#0E6BA8] border-[#0E6BA8] text-white'
-              : 'bg-white/90 backdrop-blur-sm border-slate-200/80 text-slate-400 hover:text-slate-700 hover:border-slate-300'
+              ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
+              : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
           }`}
           title={expanded ? 'Đóng cài đặt' : 'Cài đặt thiết bị'}
         >
@@ -132,7 +132,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+          <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/70 px-2.5 py-1">
             <span
               className={`w-2 h-2 rounded-full ${
                 dev.customerChildLock
@@ -141,12 +141,12 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                   ? 'bg-rose-400'
                   : runtime.running
                   ? 'bg-emerald-500'
-                  : 'bg-slate-300'
+                  : 'bg-slate-400'
               }`}
               title={runtime.hint || runtime.label}
             />
-            <span className="device-state text-xs font-medium text-slate-500">{runtime.label}</span>
-            <span className="text-xs font-medium text-slate-500 tabular-nums"><Battery className="inline h-3.5 w-3.5 mr-1" />{battery == null ? '—' : `${battery}%`}</span>
+            <span className="device-state text-[11px] font-semibold text-slate-600">{runtime.label}</span>
+            <span className="text-[11px] font-semibold text-slate-600 tabular-nums border-l border-slate-200 pl-2"><Battery className="inline h-3.5 w-3.5 mr-0.5 text-emerald-600" />{battery == null ? '—' : `${battery}%`}</span>
           </div>
         </div>
 
@@ -154,9 +154,9 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
         {error && <p role="alert" className="text-xs leading-5 text-amber-700">{error}</p>}
 
         {/* Price summary display (web orders are placed on /shop; button triggers physical orders) */}
-        <div className="w-full py-2 px-3 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
+        <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/75 to-slate-50 border border-sky-200/60 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
           <span className="text-slate-500">Ước tính mỗi lần bấm</span>
-          <span className="font-semibold text-[#0E6BA8] tabular-nums">
+          <span className="font-bold text-[#0E6BA8] tabular-nums">
             {priceStr || 'Chưa gán sản phẩm'}
           </span>
         </div>
@@ -173,45 +173,45 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
               className="overflow-hidden"
             >
               <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                {/* Gesture guide as minimalist outline tags */}
+                {/* Gesture guide as crisp tinted pills */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-200/90 bg-slate-50/70 text-[10px] text-slate-600 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full border border-sky-200/80 bg-sky-50/80 text-[10px] text-[#0E6BA8] font-semibold">
                     1 chạm: Đặt đơn
                   </span>
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-200/90 bg-slate-50/70 text-[10px] text-slate-600 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full border border-rose-200/80 bg-rose-50/70 text-[10px] text-rose-700 font-semibold">
                     2 chạm: Hủy đơn
                   </span>
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-200/90 bg-slate-50/70 text-[10px] text-slate-600 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full border border-emerald-200/80 bg-emerald-50/70 text-[10px] text-emerald-700 font-semibold">
                     Giữ 5s: Wi-Fi
                   </span>
                 </div>
 
-                {/* Technical actions styled as minimalist outline tags */}
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 pt-0.5">
+                {/* Even 3-column action row */}
+                <div className="grid grid-cols-3 gap-2 pt-0.5">
                   <motion.button
-                    whileTap={{ scale: 0.94 }}
+                    whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onConfigOpen(dev)}
-                    className="sm:flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                   >
-                    <Sliders className="w-3 h-3 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
+                    <Sliders className="w-3.5 h-3.5 shrink-0" />
                     <span>Cấu hình</span>
                   </motion.button>
                   <motion.button
-                    whileTap={{ scale: 0.94 }}
+                    whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onWifiOpen(dev)}
-                    className="sm:flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs group"
                   >
-                    <Wifi className="w-3 h-3 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
+                    <Wifi className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
                     <span>Wi-Fi</span>
                   </motion.button>
                   <Link
                     to={`/customer/devices/${dev.deviceId}`}
                     title="Xem chi tiết phần cứng & telemetry"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors shadow-2xs shrink-0"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
                   >
-                    <Cpu className="w-3 h-3 shrink-0" />
+                    <Cpu className="w-3.5 h-3.5 shrink-0" />
                     <span>Chi tiết</span>
                   </Link>
                 </div>
