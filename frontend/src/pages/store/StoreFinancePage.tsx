@@ -445,12 +445,23 @@ export const StoreFinancePage: React.FC = () => {
                     <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">Hạn thanh toán:</span><span>{bankDate(activeRequest.expiresAt)}</span></div>
                   </div>
                   {!isExpired ? (
-                    <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700">
-                      <div className="[&_img]:h-56 [&_img]:w-56 [&_svg]:h-56 [&_svg]:w-56">
-                        <BankPaymentQr value={activeRequest.qrCode} />
+                    activeRequest.qrCode ? (
+                      <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700">
+                        <div className="[&_img]:h-56 [&_img]:w-56 [&_svg]:h-56 [&_svg]:w-56">
+                          <BankPaymentQr value={activeRequest.qrCode} />
+                        </div>
+                        <p className="mt-2 text-center text-xs text-zinc-500">Quét mã QR PayOS từ đúng tài khoản vừa đăng ký. Hệ thống tự kiểm tra mỗi 4 giây và hiển thị thành công ngay khi hoàn tất.</p>
                       </div>
-                      <p className="mt-2 text-center text-xs text-zinc-500">Quét mã QR PayOS từ đúng tài khoản vừa đăng ký. Hệ thống tự kiểm tra mỗi 4 giây và hiển thị thành công ngay khi hoàn tất.</p>
-                    </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center rounded-xl border border-sky-200 bg-sky-50/50 p-5 text-center dark:border-sky-900 dark:bg-sky-950/20 space-y-3">
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">Thanh toán xác minh qua cổng PayOS</p>
+                        <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-300">
+                          {activeRequest.checkoutUrl
+                            ? 'Bấm “Mở PayOS” bên dưới để lấy mã QR PayOS chính thức và chuyển khoản từ đúng tài khoản vừa đăng ký. Hệ thống tự kiểm tra mỗi 4 giây và hiển thị thành công ngay khi hoàn tất.'
+                            : 'Backend hiện chưa trả về mã QR PayOS trực tiếp cho phiên này. Vui lòng bấm “Hủy yêu cầu” rồi tạo lại phiên mới để nhận liên kết PayOS.'}
+                        </p>
+                      </div>
+                    )
                   ) : (
                     <p className="rounded-lg bg-amber-50 p-3 text-center text-xs font-medium text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">Phiên xác minh đã hết hạn. Vui lòng hủy yêu cầu cũ trước khi tạo phiên mới.</p>
                   )}
