@@ -1822,42 +1822,6 @@ const CustomerHomeWorkspace: React.FC = () => {
                   </div>
                 )}
 
-                {/* 2. Segmented Control duy nhất trên 1 hàng có animated sliding pill */}
-                <div className="grid grid-cols-3 bg-slate-100 dark:bg-zinc-800/70 p-1 rounded-lg text-sm font-medium relative">
-                  {(['BLE', 'USB', 'SELECT'] as const).map((tab) => {
-                    const isSelected = wifiPanelTab === tab;
-                    const labels = {
-                      BLE: 'Bluetooth (BLE)',
-                      USB: 'Cáp USB',
-                      SELECT: `Chọn nút (${devices.length})`,
-                    };
-                    return (
-                      <motion.button
-                        key={tab}
-                        whileTap={{ scale: 0.96 }}
-                        type="button"
-                        onClick={() => setWifiPanelTab(tab)}
-                        className="relative py-1.5 px-2 rounded-md text-center transition-colors whitespace-nowrap truncate cursor-pointer select-none"
-                      >
-                        {isSelected && (
-                          <motion.div
-                            layoutId="wifiPanelTabIndicator"
-                            className="absolute inset-0 bg-white dark:bg-zinc-900 rounded-md shadow-xs border border-slate-200/50 dark:border-zinc-700/60"
-                            transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                          />
-                        )}
-                        <span className={`relative z-10 transition-colors ${
-                          isSelected
-                            ? 'text-[#0E6BA8] dark:text-sky-400 font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}>
-                          {labels[tab]}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-
                 {/* 3. Khối kết nối thiết bị ("Thiết bị kết nối") */}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
