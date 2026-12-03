@@ -2,20 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  AlertCircle,
   Boxes,
-  CheckCircle2,
   CheckSquare,
   Cpu,
-  FileSpreadsheet,
   PlusCircle,
   RefreshCw,
   RotateCcw,
   Send,
   Square,
-  Trash2,
-  Upload,
-  X,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { toast } from '../../context/ToastContext';
@@ -251,16 +245,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
   const [showFactoryResetModal, setShowFactoryResetModal] = useState(false);
   const [resetDeviceIdInput, setResetDeviceIdInput] = useState('');
   const [isFactoryResetting, setIsFactoryResetting] = useState(false);
-
-  const [showBulkCsvModal, setShowBulkCsvModal] = useState(false);
-  const [bulkCsvText, setBulkCsvText] = useState('');
-  const [bulkRows, setBulkRows] = useState<BulkCsvRowInput[]>([]);
-  const [isImportingBulk, setIsImportingBulk] = useState(false);
-  const [bulkImportError, setBulkImportError] = useState('');
-  const [bulkImportResult, setBulkImportResult] = useState<{
-    count: number;
-    message: string;
-  } | null>(null);
 
   const unassignedAbortRef = useRef<AbortController | null>(null);
   const unassignedGenRef = useRef(0);
@@ -508,7 +492,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
     if (e) e.preventDefault();
     const targetId = resetDeviceIdInput.trim();
     if (!targetId) {
-      toast.warning('Vui lòng nhập hoặc chọn mã thiết bị cần khôi phục xuất xưởng');
+      toast.warning('Vui lòng nhập hoặc chọn mã thiết bị cần khôi phục về kho');
       return;
     }
 
@@ -517,167 +501,19 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       const res = await api.post(`/devices/${encodeURIComponent(targetId)}/factory-reset`);
       if (res.data?.success) {
         toast.success(
-          res.data.message || `Đã khôi phục cài đặt gốc nút [${targetId}] thành công!`
+          res.data.message || `Đã khôi phục và đưa nút [${targetId}] về kho hệ thống thành công!`
         );
         setShowFactoryResetModal(false);
         setResetDeviceIdInput('');
+        setSelectedDeviceIds((prev) => prev.filter((id) => id !== targetId));
+        setAllocatedDevices((prev) => prev.filter((d) => d.deviceId !== targetId));
+        setUnassignedPage(1);
         await refreshAll();
       }
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Không thể khôi phục cài đặt gốc thiết bị');
     } finally {
       setIsFactoryResetting(false);
-    }
-  };
-
-  const validatedBulkRows = validateBulkCsvRows(bulkRows);
-  const invalidBulkCount = validatedBulkRows.filter((row) => !row.isValid).length;
-  const validBulkCount = validatedBulkRows.length - invalidBulkCount;
-  const exceedsBulkLimit = validatedBulkRows.length > 500;
-
-  const openBulkCsvModal = () => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setShowBulkCsvModal(true);
-  };
-
-  const applyBulkCsvText = (rawText: string) => {
-    setBulkCsvText(rawText);
-    setBulkRows(parseBulkCsvText(rawText));
-    setBulkImportError('');
-    setBulkImportResult(null);
-  };
-
-  const handleBulkCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const content =
-        typeof file.text === 'function'
-          ? await file.text()
-          : await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result || ''));
-              reader.onerror = () => reject(new Error('Không đọc được tệp CSV'));
-              reader.readAsText(file);
-            });
-      applyBulkCsvText(content);
-    } catch (err: any) {
-      setBulkImportError(err?.message || 'Không thể đọc tệp CSV được chọn.');
-    }
-  };
-
-  const handleDownloadBulkCsvTemplate = () => {
-    if (
-      typeof document !== 'undefined' &&
-      typeof document.createElement === 'function' &&
-      typeof Blob !== 'undefined' &&
-      typeof URL !== 'undefined' &&
-      typeof URL.createObjectURL === 'function'
-    ) {
-      const blob = new Blob([SAMPLE_BULK_CSV], { type: 'text/csv;charset=utf-8;' });
-      const href = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = href;
-      anchor.download = 'iot-buttons-import-template.csv';
-      anchor.click();
-      URL.revokeObjectURL?.(href);
-      return;
-    }
-    applyBulkCsvText(SAMPLE_BULK_CSV);
-  };
-
-  const handleUpdateBulkRowField = (
-    rowId: string,
-    field: keyof Omit<BulkCsvRowInput, 'rowId'>,
-    value: string
-  ) => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) =>
-      prev.map((row) => (row.rowId === rowId ? { ...row, [field]: value } : row))
-    );
-  };
-
-  const handleRemoveBulkRow = (rowId: string) => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) => prev.filter((row) => row.rowId !== rowId));
-  };
-
-  const handleRemoveInvalidBulkRows = () => {
-    const validIds = new Set(validatedBulkRows.filter((r) => r.isValid).map((r) => r.rowId));
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) => prev.filter((row) => validIds.has(row.rowId)));
-  };
-
-  const handleAddBlankBulkRow = () => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) => [
-      ...prev,
-      {
-        rowId: `csv-row-manual-${Date.now()}-${prev.length + 1}`,
-        deviceId: '',
-        buttonCode: '',
-        serialNumber: '',
-        macAddress: '',
-        buttonName: '',
-      },
-    ]);
-  };
-
-  const handleSubmitBulkImport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isImportingBulk) return;
-    if (validatedBulkRows.length === 0) {
-      setBulkImportError('Vui lòng tải hoặc nhập ít nhất 1 dòng thiết bị hợp lệ.');
-      return;
-    }
-    if (exceedsBulkLimit) {
-      setBulkImportError('Tối đa 500 dòng mỗi lần nhập CSV. Vui lòng tách thành nhiều đợt.');
-      return;
-    }
-    if (invalidBulkCount > 0) {
-      setBulkImportError(
-        `Còn ${invalidBulkCount} dòng lỗi hoặc trùng lặp. Hãy sửa trực tiếp hoặc loại bỏ dòng lỗi trước khi gửi.`
-      );
-      return;
-    }
-
-    setIsImportingBulk(true);
-    setBulkImportError('');
-    setBulkImportResult(null);
-    try {
-      const payloadRows = validatedBulkRows.map((r) => {
-        const item: Record<string, string> = {};
-        if (r.deviceId.trim()) item.deviceId = r.deviceId.trim().toUpperCase();
-        if (r.buttonCode.trim()) item.buttonCode = r.buttonCode.trim().toUpperCase();
-        if (r.serialNumber.trim()) item.serialNumber = r.serialNumber.trim();
-        if (r.macAddress.trim()) item.macAddress = r.macAddress.trim().toUpperCase();
-        if (r.buttonName.trim()) item.buttonName = r.buttonName.trim();
-        return item;
-      });
-      const res = await api.post('/devices/bulk-import', { rows: payloadRows });
-      if (res.data?.success) {
-        const importedCount = Number(res.data?.count ?? payloadRows.length);
-        const message =
-          res.data?.message || `Đã nhập thành công ${importedCount} nút bấm vào kho hệ thống.`;
-        setBulkImportResult({ count: importedCount, message });
-        toast.success(message);
-        setUnassignedPage(1);
-        await refreshAll();
-      } else {
-        setBulkImportError(res.data?.message || 'Máy chủ không xác nhận nhập lô CSV.');
-      }
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message || 'Không thể nhập lô CSV. Dữ liệu đã được giữ lại để kiểm tra.';
-      setBulkImportError(msg);
-      toast.error(msg);
-    } finally {
-      setIsImportingBulk(false);
     }
   };
 
@@ -742,14 +578,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           </button>
           <button
             type="button"
-            onClick={openBulkCsvModal}
-            className="px-3.5 py-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:hover:bg-sky-900/60 dark:text-sky-300 text-xs font-medium shadow-xs flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Nhập lô CSV</span>
-          </button>
-          <button
-            type="button"
             disabled={selectedDeviceIds.length === 0}
             onClick={() => setShowAllocateModal(true)}
             className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
@@ -770,7 +598,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
             className="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shadow-xs"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Khôi phục cài đặt gốc</span>
+            <span>Khôi phục về kho</span>
           </button>
         </div>
       </div>
@@ -945,8 +773,8 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         </div>
       )}
 
-      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
               <span>Nút Bấm Đã Cấp Cho Cửa Hàng</span>
@@ -955,7 +783,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
               </span>
             </h3>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Theo dõi các nút đang nằm tại kho cửa hàng theo custodyStoreId và trạng thái tồn kho.
+              Theo dõi nút bấm đang bàn giao tại cửa hàng đối tác. Bấm "Khôi phục về kho" để thu hồi về Kho Nút Bấm Trống ở trên.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -967,18 +795,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 setAllocatedPage(1);
               }}
               placeholder="Tìm mã nút, cửa hàng..."
-              className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
-            />
-            <input
-              type="text"
-              value={storeSearchQuery}
-              onChange={(e) => {
-                setStoreSearchQuery(e.target.value);
-                setStorePage(1);
-              }}
-              placeholder="Tìm cửa hàng (tên/mã)..."
-              aria-label="Tìm cửa hàng trên máy chủ"
-              className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
+              className="w-52 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
             />
             <select
               value={deviceStoreFilter}
@@ -987,52 +804,49 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 setAllocatedPage(1);
               }}
               aria-label="Lọc nút theo cửa hàng"
-              className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8] max-w-md"
+              className="w-56 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
             >
               <option value="ALL">Tất cả cửa hàng ({allocatedTotal} nút)</option>
               {stores.map((store) => {
                 const sid = String(store.id || store.storeId);
-                const storeDevs = allocatedDevices.filter((d) => resolveCustodyStoreId(d) === sid);
-                const codesPreview = storeDevs.slice(0, 3).map((d) => d.deviceId).join(', ');
-                const suffix =
-                  storeDevs.length > 0
-                    ? ` — ${storeDevs.length} nút trên trang (${codesPreview}${storeDevs.length > 3 ? ', ...' : ''})`
-                    : '';
                 return (
                   <option key={sid} value={sid}>
-                    {store.name || store.storeName} ({store.code || store.storeCode || `#${sid}`}){suffix}
+                    {store.name || store.storeName} ({store.code || store.storeCode || `#${sid}`})
                   </option>
                 );
               })}
             </select>
-            {storeTotalPages > 1 && (
-              <div className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                <button
-                  type="button"
-                  disabled={loadingStores || storePage <= 1}
-                  onClick={() => setStorePage((p) => Math.max(1, p - 1))}
-                  aria-label="Trang cửa hàng trước"
-                  className="px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-40 cursor-pointer"
-                >
-                  ‹
-                </button>
-                <span>{storePage}/{storeTotalPages}</span>
-                <button
-                  type="button"
-                  disabled={loadingStores || storePage >= storeTotalPages}
-                  onClick={() => setStorePage((p) => Math.min(storeTotalPages, p + 1))}
-                  aria-label="Trang cửa hàng sau"
-                  className="px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-40 cursor-pointer"
-                >
-                  ›
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              disabled={loadingAllocated}
+              onClick={() => void loadAllocated()}
+              aria-label="Tải lại nút đã cấp"
+              className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-[#0E6BA8] cursor-pointer disabled:opacity-40"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingAllocated ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
 
         {storeBuckets.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setDeviceStoreFilter('ALL');
+                setAllocatedPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-all cursor-pointer ${
+                deviceStoreFilter === 'ALL'
+                  ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:bg-sky-950/40 dark:text-sky-300 font-semibold'
+                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+              }`}
+            >
+              <span>Tất cả</span>
+              <span className="px-1.5 rounded-full text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-300">
+                {allocatedTotal}
+              </span>
+            </button>
             {storeBuckets.map((b) => {
               const isActive = deviceStoreFilter === b.storeId;
               const availableCount = b.devices.filter((d) => !d.customerId).length;
@@ -1050,7 +864,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
                   }`}
                 >
-                  <span className="max-w-[180px] truncate font-medium">{b.storeName}</span>
+                  <span className="max-w-[160px] truncate font-medium">{b.storeName}</span>
                   <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-300">
                     {b.devices.length} nút
                   </span>
@@ -1164,7 +978,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         >
                           {dev.status === 'ACTIVE'
                             ? 'Đang hoạt động'
-                            : dev.status === 'INACTIVE'
+                            : dev.status === 'INACTIVE' || dev.status === 'UNASSIGNED'
                               ? 'Chưa kích hoạt'
                               : dev.status || '—'}
                         </span>
@@ -1459,10 +1273,10 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Khôi phục cài đặt gốc
+                      Khôi phục nút về kho hệ thống
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-zinc-400">
-                      Thu hồi thiết bị về trạng thái xuất xưởng
+                      Xóa liên kết khách hàng/cửa hàng và đưa nút trở lại Kho Nút Bấm Trống
                     </p>
                   </div>
                 </div>
@@ -1495,301 +1309,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
                     >
                       {isFactoryResetting ? 'Đang khôi phục...' : 'Xác Nhận Khôi Phục'}
-                    </button>
-                  </div>
-                </form>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
-
-      {createPortal(
-        <AnimatePresence>
-          {showBulkCsvModal && (
-            <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => !isImportingBulk && setShowBulkCsvModal(false)}
-                className="fixed inset-0 bg-zinc-950/60 backdrop-blur-sm"
-              />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 10 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Nhập lô thiết bị từ CSV"
-                className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-10"
-              >
-                <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <FileSpreadsheet className="w-4 h-4 text-[#0E6BA8]" />
-                      <span>Nhập Lô Nút Bấm Từ CSV (Xem Trước & Sửa Lỗi)</span>
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
-                      Hỗ trợ cột <code className="font-mono">deviceId, buttonCode, serialNumber, macAddress, buttonName</code> (tối đa 500 dòng/lần). Dòng trùng hoặc sai định dạng sẽ được tô đỏ để sửa tại chỗ.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isImportingBulk}
-                    onClick={() => setShowBulkCsvModal(false)}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleSubmitBulkImport} className="flex-1 overflow-y-auto p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Chọn tệp .CSV</span>
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          onChange={handleBulkCsvFileUpload}
-                          className="sr-only"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleDownloadBulkCsvTemplate}
-                        className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        Tải file mẫu CSV
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyBulkCsvText(SAMPLE_BULK_CSV)}
-                        className="px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
-                      >
-                        Điền nhanh dữ liệu mẫu
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                      <span className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                        Tổng: {validatedBulkRows.length}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        Hợp lệ: {validBulkCount}
-                      </span>
-                      {invalidBulkCount > 0 && (
-                        <span className="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                          Lỗi: {invalidBulkCount}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                      Dán nội dung CSV (hoặc chỉnh từ tệp đã tải lên)
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={bulkCsvText}
-                      onChange={(e) => applyBulkCsvText(e.target.value)}
-                      placeholder={'deviceId,buttonCode,serialNumber,macAddress,buttonName\nSOB-202601,BTN-2026-01,SN-9901,AA:BB:CC:DD:EE:01,Nut Bam 01'}
-                      className="w-full px-3 py-2 text-xs font-mono border border-zinc-200 dark:border-zinc-700 rounded-lg bg-zinc-50 dark:bg-zinc-950 text-slate-900 dark:text-white focus:outline-none focus:border-[#0E6BA8]"
-                    />
-                  </div>
-
-                  {bulkImportError && (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2.5 text-xs text-rose-700 dark:text-rose-300"
-                    >
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>{bulkImportError}</span>
-                    </div>
-                  )}
-
-                  {bulkImportResult && (
-                    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>
-                        {bulkImportResult.message} (Đã thêm {bulkImportResult.count} thiết bị).
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
-                        Bảng xem trước & chỉnh sửa từng dòng
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleAddBlankBulkRow}
-                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                        >
-                          + Thêm dòng
-                        </button>
-                        {invalidBulkCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={handleRemoveInvalidBulkRows}
-                            className="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
-                          >
-                            Loại bỏ dòng lỗi ({invalidBulkCount})
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {validatedBulkRows.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 py-6 text-center text-xs text-zinc-500">
-                        Chưa có dòng dữ liệu nào. Hãy chọn tệp CSV, dán nội dung CSV hoặc bấm "Điền nhanh dữ liệu mẫu".
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg max-h-64">
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-zinc-50 dark:bg-zinc-800/70 text-[11px] text-zinc-500 sticky top-0 z-10">
-                            <tr>
-                              <th className="py-2 px-2.5 w-8">#</th>
-                              <th className="py-2 px-2">deviceId</th>
-                              <th className="py-2 px-2">buttonCode</th>
-                              <th className="py-2 px-2">serialNumber</th>
-                              <th className="py-2 px-2">macAddress</th>
-                              <th className="py-2 px-2">buttonName</th>
-                              <th className="py-2 px-2">Kiểm tra</th>
-                              <th className="py-2 px-2 w-10 text-right">Xóa</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                            {validatedBulkRows.map((row, idx) => (
-                              <tr
-                                key={row.rowId}
-                                className={
-                                  row.isValid
-                                    ? 'bg-white dark:bg-zinc-900'
-                                    : 'bg-rose-50/70 dark:bg-rose-950/25'
-                                }
-                              >
-                                <td className="py-1.5 px-2.5 font-mono text-[11px] text-zinc-400">
-                                  {idx + 1}
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.deviceId}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'deviceId', e.target.value)
-                                    }
-                                    placeholder="SOB-..."
-                                    aria-label={`Dòng ${idx + 1} deviceId`}
-                                    className="w-28 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] uppercase"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.buttonCode}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'buttonCode', e.target.value)
-                                    }
-                                    placeholder="BTN-..."
-                                    aria-label={`Dòng ${idx + 1} buttonCode`}
-                                    className="w-28 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] uppercase"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.serialNumber}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'serialNumber', e.target.value)
-                                    }
-                                    placeholder="SN-..."
-                                    className="w-24 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px]"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.macAddress}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'macAddress', e.target.value)
-                                    }
-                                    placeholder="AA:BB:..."
-                                    className="w-32 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] uppercase"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.buttonName}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'buttonName', e.target.value)
-                                    }
-                                    placeholder="Tên gợi nhớ"
-                                    className="w-32 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[11px]"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-2 min-w-[180px]">
-                                  {row.isValid ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                      <CheckCircle2 className="w-3.5 h-3.5" />
-                                      Hợp lệ
-                                    </span>
-                                  ) : (
-                                    <div className="space-y-0.5 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                                      {row.errors.map((errText, errIdx) => (
-                                        <p key={errIdx}>{errText}</p>
-                                      ))}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="py-1.5 px-2 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveBulkRow(row.rowId)}
-                                    title="Xóa dòng này"
-                                    className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                    <button
-                      type="button"
-                      disabled={isImportingBulk}
-                      onClick={() => setShowBulkCsvModal(false)}
-                      className="px-3.5 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-50"
-                    >
-                      Đóng
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={
-                        isImportingBulk ||
-                        validBulkCount === 0 ||
-                        invalidBulkCount > 0 ||
-                        exceedsBulkLimit
-                      }
-                      className="px-4 py-2 text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isImportingBulk
-                        ? 'Đang nhập kho...'
-                        : `Xác Nhận Nhập ${validBulkCount} Thiết Bị`}
                     </button>
                   </div>
                 </form>
