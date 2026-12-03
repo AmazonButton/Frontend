@@ -9,8 +9,8 @@ import { card, primaryButton } from '../operations/OperationPrimitives';
 import { StoreSubscriptionPayments } from '../../components/store/StoreSubscriptionPayments';
 import { StoreBankVerificationHistory } from '../../components/store/StoreBankVerificationHistory';
 import { StoreRegisteredPeriods } from '../../components/store/StoreRegisteredPeriods';
-import { BankTransferInstructions } from '../../components/common/BankingPrimitives';
-import { createBankingFlow, storeFailureMessage, type StoreBankTransaction } from '../../services/banking-flow';
+import { BankCopy, BankTransferInstructions } from '../../components/common/BankingPrimitives';
+import { bankDate, bankMoney, createBankingFlow, storeFailureMessage, type StoreBankTransaction } from '../../services/banking-flow';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { subscriptionDateLabel, subscriptionMoney, subscriptionNumber, subscriptionOverview, validateStoreSubscription } from '../../services/store-subscription-overview';
 import { bankVerificationPayload, canSetFinanceDefault, createStoreFinanceFlow, financeError, financeLookupError, financeStoreId, financeVerificationExpired, financeVerificationKey, readFinanceVerification, type FinanceBank, type FinanceBankAccount, type FinanceVerification } from '../../services/store-finance-flow';
@@ -401,7 +401,7 @@ export const StoreFinancePage: React.FC = () => {
     </div>
     {canManageBanks && verificationModalOpen && (activeRequest || verifiedModalAccount) && createPortal(
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55 p-3 sm:p-6" onMouseDown={e => { if (e.target === e.currentTarget && !isBusy) { setVerificationModalOpen(false); setVerifiedModalAccount(null); } }}>
-        <section role="dialog" aria-modal="true" aria-label="Thanh toán xác minh tài khoản cửa hàng" className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100 space-y-5">
+        <section role="dialog" aria-modal="true" aria-label="Thanh toán xác minh tài khoản cửa hàng" className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100 space-y-5">
           {verifiedModalAccount ? (
             <>
               <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
@@ -431,18 +431,43 @@ export const StoreFinancePage: React.FC = () => {
             <>
               <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
                 <div>
-                  <p className="text-xs font-semibold text-[#287DA8]">Xác minh tài khoản ngân hàng cửa hàng</p>
+                  <p className="text-xs font-semibold text-[#287DA8]">Xác minh chính chủ cửa hàng</p>
                   <h3 className="mt-1 text-lg font-bold">{activeRequest.bankName} · {activeRequest.accountNumberMasked}</h3>
                   <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">Chủ tài khoản: {activeRequest.accountName}</p>
                 </div>
                 <button type="button" onClick={() => setVerificationModalOpen(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
               </div>
-              {requestChecked ? <BankTransferInstructions key={activeRequest.verificationId} receipt={activeRequest} now={now} /> : <p role="status" className="text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>}
+              {requestChecked ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30 space-y-1.5">
+                    <div className="flex items-center justify-between"><span className="text-zinc-600 dark:text-zinc-300">Số tiền xác minh:</span><strong className="text-lg font-bold text-[#287DA8] tabular-nums">{bankMoney(activeRequest.amount)}</strong></div>
+                    <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">Nội dung chuyển khoản:</span><BankCopy value={activeRequest.transferDescription || activeRequest.referenceCode} label="nội dung chuyển khoản" /></div>
+                    <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">Hạn thanh toán:</span><span>{bankDate(activeRequest.expiresAt)}</span></div>
+                    {activeRequest.recipientBankName && activeRequest.recipientAccountNumber && (
+                      <div className="mt-2 border-t border-sky-200/70 pt-2 text-xs space-y-1 dark:border-sky-900">
+                        <div className="flex items-center justify-between"><span className="text-zinc-500">Ngân hàng nhận:</span><span className="font-medium">{activeRequest.recipientBankName}</span></div>
+                        <div className="flex items-center justify-between"><span className="text-zinc-500">Số tài khoản nhận:</span><BankCopy value={activeRequest.recipientAccountNumber} label="số tài khoản nhận" /></div>
+                        {activeRequest.recipientAccountHolder && <div className="flex items-center justify-between"><span className="text-zinc-500">Người nhận:</span><span className="font-medium">{activeRequest.recipientAccountHolder}</span></div>}
+                      </div>
+                    )}
+                  </div>
+                  {activeRequest.qrCodeUrl && !isExpired ? (
+                    <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700">
+                      <img src={activeRequest.qrCodeUrl} alt="QR chuyển khoản xác minh do hệ thống cung cấp" className="h-56 w-56 rounded-lg object-contain bg-white" referrerPolicy="no-referrer" />
+                      <p className="mt-2 text-center text-xs text-zinc-500">Chuyển từ đúng tài khoản vừa đăng ký. Hệ thống tự kiểm tra mỗi 4 giây và hiển thị thành công ngay khi hoàn tất.</p>
+                    </div>
+                  ) : isExpired ? (
+                    <p className="rounded-lg bg-amber-50 p-3 text-center text-xs font-medium text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">Phiên xác minh đã hết hạn. Vui lòng hủy yêu cầu cũ trước khi tạo phiên mới.</p>
+                  ) : null}
+                </div>
+              ) : (
+                <p role="status" className="text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>
+              )}
               {actionError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{actionError}</p>}
-              <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                Hệ thống tự động kiểm tra kết quả mỗi 4 giây khi cửa sổ đang mở và sẽ hiển thị thông báo thành công ngay khi giao dịch hoàn tất.
-              </p>
               <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                {(activeRequest as any).checkoutUrl && !isExpired && (
+                  <a href={(activeRequest as any).checkoutUrl} target="_blank" rel="noopener noreferrer" className={`${primaryButton} flex-1 min-h-10 text-sm`}>Mở PayOS</a>
+                )}
                 <button type="button" onClick={() => { setActionError(''); setRequestRefresh(value => value + 1); }} disabled={isBusy || accountsLoading} className={secondaryButton}><RefreshCw className="h-4 w-4" />Kiểm tra kết quả</button>
                 <button type="button" onClick={() => { setVerificationModalOpen(false); setAction({ kind: 'cancel' }); setActionError(''); }} disabled={isBusy} className={secondaryButton}>Hủy yêu cầu</button>
                 <button type="button" onClick={() => setVerificationModalOpen(false)} className={`${primaryButton} min-h-10 text-sm`}>Đóng</button>
