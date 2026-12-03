@@ -267,7 +267,14 @@ export const App: React.FC = () => {
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
             <Route path="/admin/cashflow" element={<CashflowPage key={user?.id} />} />
-            <Route path="/admin/refunds" element={<AdminRefundsPage />} />
+            <Route
+              path="/admin/refunds"
+              element={
+                <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+                  <AdminRefundsPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/admin/identity" element={<AdminIdentityPage />} />
             <Route path="/admin/ota" element={<AdminOtaPage />} />
             <Route path="/admin/rental-activation" element={<AdminRentalActivationPage />} />

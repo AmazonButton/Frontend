@@ -797,18 +797,9 @@ export const StoreProductsPage: React.FC = () => {
       {/* 1. Command Bar Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-zinc-800">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Quản Lý Tồn Kho & Sản Phẩm
-            </h1>
-            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              INVENTORY-TELEMETRY
-            </span>
-          </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Định danh SKU, hình ảnh hiển thị cho khách hàng, định mức tồn kho và liên kết với Smart Order Button
-          </p>
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+            Quản Lý Tồn Kho & Sản Phẩm
+          </h1>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -851,73 +842,6 @@ export const StoreProductsPage: React.FC = () => {
       </div>
 
       {productsError && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">{productsError}</p>}
-      {user?.role === 'STORE_OWNER' && (
-        <section aria-label="Điều kiện đăng sản phẩm" className={`rounded-xl border p-4 text-sm ${
-          listingAccess.allowed
-            ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-300'
-            : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
-        }`}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                {listingAccess.checking || listingAccess.error ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                    {listingAccess.checking ? 'Đang kiểm tra gói dịch vụ…' : 'Chưa kiểm tra được gói dịch vụ'}
-                  </span>
-                ) : listingAccess.isGrandfathered ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
-                    🛡️ Cửa hàng hiện hữu (Miễn trừ gói dịch vụ)
-                  </span>
-                ) : listingAccess.allowed ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
-                    ✅ Gói dịch vụ còn hiệu lực
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                    ⚠️ Yêu cầu gói dịch vụ
-                  </span>
-                )}
-                <span className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
-                  {listingAccess.checking || listingAccess.error
-                    ? 'Quyền đăng sản phẩm: Chưa xác nhận'
-                    : listingAccess.isGrandfathered
-                    ? 'Quyền đăng sản phẩm: Không giới hạn'
-                    : listingAccess.allowed
-                    ? `${listingAccess.totalProducts ?? 0}/${listingAccess.subscription?.plan?.maxProducts ?? '—'} sản phẩm`
-                    : 'Quyền đăng sản phẩm: Đang bị khóa'}
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs text-zinc-700 dark:text-zinc-300">
-                {listingAccess.checking
-                  ? 'Đang kiểm tra gói dịch vụ…'
-                  : listingAccess.error
-                  ? listingAccess.error
-                  : listingAccess.isGrandfathered
-                  ? 'Cửa hàng của bạn thuộc nhóm cửa hàng thành viên ban đầu, được miễn trừ bắt buộc đăng ký gói và toàn quyền đăng bán sản phẩm không giới hạn.'
-                  : listingAccess.allowed
-                  ? `Cửa hàng đang sử dụng ${listingAccess.subscription?.plan?.planName || 'gói dịch vụ'}. Bạn có thể đăng mới hoặc mở bán lại sản phẩm trong giới hạn của gói.`
-                  : (listingAccess.reason || 'Cửa hàng chưa đăng ký gói dịch vụ. Vui lòng đăng ký gói dịch vụ để có thể đăng sản phẩm bán lên sàn.')}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={listingAccess.checking}
-                onClick={() => void listingAccess.refresh()}
-                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-current/20 px-3 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 transition-colors"
-              >
-                Kiểm tra lại
-              </button>
-              <Link
-                to={user?.role === 'STORE_OWNER' && !listingAccess.allowed ? '/store/service-plans' : '/store/finance#subscription-current'}
-                className="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#287DA8] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#206588] transition-colors"
-              >
-                {listingAccess.checking || listingAccess.error ? 'Xem gói dịch vụ' : listingAccess.allowed ? 'Quản lý gói dịch vụ' : 'Đăng ký gói dịch vụ ngay →'}
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
       {/* 2. Unified Inline Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-zinc-800">
         <div className="p-3.5 flex flex-col justify-between">

@@ -2,9 +2,9 @@ import React, { Suspense, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { createDeviceTelemetry, deviceRuntime } from '../../services/device-runtime';
+import { createDeviceTelemetry, deviceRuntime, evaluateDeviceInactivity, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { api, apiSessionMarker } from '../../services/api';
-import { connectBle, createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, readScopedDevice, saveCustomerDeviceConfig, sendBleWifi } from '../../services/device-connection';
+import { connectBle, createDevicePageLoader, assertDeviceScope, upsertScopedDevice, normalizeDevice, readDeviceCache, saveDeviceCache, readScopedDevice, saveCustomerDeviceConfig, sendBleWifi, rescanBleWifiNetworks } from '../../services/device-connection';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { mergeOrderUpdate, normalizeOrder } from '../../services/order-events';
 import { deviceDashboardMetrics } from '../../services/dashboard-metrics';
@@ -107,10 +107,10 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
             setExpanded((v) => !v);
           }}
           aria-expanded={expanded}
-          className={`device-settings absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center shadow-xs border transition-all z-10 ${
+          className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs border transition-all z-10 cursor-pointer ${
             expanded
-              ? 'bg-slate-900 border-slate-900 text-white'
-              : 'bg-white/90 backdrop-blur-sm border-slate-200/80 text-slate-400 hover:text-slate-700 hover:border-slate-300'
+              ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
+              : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
           }`}
           title={expanded ? 'Đóng cài đặt' : 'Cài đặt thiết bị'}
         >
@@ -132,7 +132,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+          <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/70 px-2.5 py-1">
             <span
               className={`w-2 h-2 rounded-full ${
                 dev.customerChildLock
@@ -141,29 +141,25 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                   ? 'bg-rose-400'
                   : runtime.running
                   ? 'bg-emerald-500'
-                  : 'bg-slate-300'
+                  : 'bg-slate-400'
               }`}
               title={runtime.hint || runtime.label}
             />
-            <span className="device-state text-xs font-medium text-slate-500">{runtime.label}</span>
-            <span className="text-xs font-medium text-slate-500 tabular-nums"><Battery className="inline h-3.5 w-3.5 mr-1" />{battery == null ? '—' : `${battery}%`}</span>
+            <span className="device-state text-[11px] font-semibold text-slate-600">{runtime.label}</span>
+            <span className="text-[11px] font-semibold text-slate-600 tabular-nums border-l border-slate-200 pl-2"><Battery className="inline h-3.5 w-3.5 mr-0.5 text-emerald-600" />{battery == null ? '—' : `${battery}%`}</span>
           </div>
         </div>
 
         {runtime.hint && <p className="text-[11px] leading-4 text-slate-500">{runtime.hint}</p>}
         {error && <p role="alert" className="text-xs leading-5 text-amber-700">{error}</p>}
 
-        {/* Single Primary Action Button: "Đặt ngay — [Price]" */}
-        <motion.button
-          whileTap={{ scale: 0.98 }}
-          onClick={() => onOrder(dev.deviceId)}
-          disabled={!runtime.canOrder}
-          title={runtime.canOrder ? "Đặt trên web; trạng thái mạng của nút được theo dõi riêng" : runtime.hint}
-          className="w-full py-2.5 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <ShoppingBag className="w-3.5 h-3.5" />
-          <span className="tabular-nums">{priceStr ? `Đặt ngay — ${priceStr}` : 'Đặt ngay'}</span>
-        </motion.button>
+        {/* Price summary display (web orders are placed on /shop; button triggers physical orders) */}
+        <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/75 to-slate-50 border border-sky-200/60 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
+          <span className="text-slate-500">Ước tính mỗi lần bấm</span>
+          <span className="font-bold text-[#0E6BA8] tabular-nums">
+            {priceStr || 'Chưa gán sản phẩm'}
+          </span>
+        </div>
 
         {/* Expandable Settings Drawer */}
         <AnimatePresence initial={false}>
@@ -177,81 +173,47 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
               className="overflow-hidden"
             >
               <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                {/* Telemetry row */}
-                <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums px-0.5">
-                  <span className="flex items-center gap-1">
-                    <Wifi className="w-3 h-3 text-slate-400" />
-                    {rssi == null ? '—' : `${rssi} dBm`}
-                  </span>
-                  <span className="truncate max-w-[85px] text-slate-400 tabular-nums" title={dev.deviceId}>
-                    {dev.deviceId}
-                  </span>
-                  <span className="flex items-center gap-1 text-slate-400 tabular-nums">
-                    <Clock className="w-3 h-3 text-slate-400" />
-                    {cfg?.cancelWindowSeconds ?? 60}s
-                  </span>
-                </div>
-
-                {/* Gesture guide as minimalist outline tags */}
+                {/* Gesture guide as crisp tinted pills */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-200/90 bg-slate-50/70 text-[10px] text-slate-600 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full border border-sky-200/80 bg-sky-50/80 text-[10px] text-[#0E6BA8] font-semibold">
                     1 chạm: Đặt đơn
                   </span>
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-200/90 bg-slate-50/70 text-[10px] text-slate-600 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full border border-rose-200/80 bg-rose-50/70 text-[10px] text-rose-700 font-semibold">
                     2 chạm: Hủy đơn
                   </span>
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-200/90 bg-slate-50/70 text-[10px] text-slate-600 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full border border-emerald-200/80 bg-emerald-50/70 text-[10px] text-emerald-700 font-semibold">
                     Giữ 5s: Wi-Fi
                   </span>
                 </div>
 
-                {/* Technical actions styled as minimalist outline tags */}
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onSimulate(dev.deviceId)}
-                    disabled={simulatingId === dev.deviceId || !runtime.canOrder}
-                    className="sm:flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors disabled:opacity-50"
-                  >
-                    <Radio className={`w-3 h-3 text-slate-400 shrink-0 ${simulatingId === dev.deviceId ? 'animate-spin' : ''}`} />
-                    <span className="truncate">Thử đặt trên web</span>
-                  </button>
+                {/* Even 3-column action row */}
+                <div className="grid grid-cols-3 gap-2 pt-0.5">
                   <motion.button
-                    whileTap={{ scale: 0.94 }}
+                    whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onConfigOpen(dev)}
-                    className="sm:flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                   >
-                    <Sliders className="w-3 h-3 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
+                    <Sliders className="w-3.5 h-3.5 shrink-0" />
                     <span>Cấu hình</span>
                   </motion.button>
                   <motion.button
-                    whileTap={{ scale: 0.94 }}
+                    whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onWifiOpen(dev)}
-                    className="sm:flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs group"
                   >
-                    <Wifi className="w-3 h-3 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
+                    <Wifi className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
                     <span>Wi-Fi</span>
                   </motion.button>
                   <Link
                     to={`/customer/devices/${dev.deviceId}`}
                     title="Xem chi tiết phần cứng & telemetry"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors shadow-2xs shrink-0"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
                   >
-                    <Cpu className="w-3 h-3 shrink-0" />
+                    <Cpu className="w-3.5 h-3.5 shrink-0" />
                     <span>Chi tiết</span>
                   </Link>
-                  <motion.button
-                    whileTap={{ scale: 0.94 }}
-                    type="button"
-                    onClick={() => onUnclaim(dev)}
-                    title="Gỡ liên kết nút bấm khỏi tài khoản"
-                    className="px-2.5 py-1.5 rounded-lg border border-rose-200/90 bg-rose-50/40 hover:bg-rose-50 hover:border-rose-300 text-rose-600 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-2xs shrink-0"
-                  >
-                    <Trash2 className="w-3 h-3 shrink-0" />
-                    <span>Xóa</span>
-                  </motion.button>
                 </div>
               </div>
             </motion.div>
@@ -287,6 +249,7 @@ const CustomerHomeWorkspace: React.FC = () => {
     return null;
   });
   const [customerLocation, setCustomerLocation] = useState<DeliveryLocation | null>(null);
+  const [customerAddresses, setCustomerAddresses] = useState<any[]>([]);
   const [selectedStoreDistance, setSelectedStoreDistance] = useState<StoreDistanceInfo | null>(null);
 
   // Load customer default address GPS
@@ -296,6 +259,9 @@ const CustomerHomeWorkspace: React.FC = () => {
       api.get('/customer-addresses')
         .then(async (res) => {
           const list = res.data?.data ?? res.data ?? [];
+          if (active && Array.isArray(list)) {
+            setCustomerAddresses(list);
+          }
           if (active && Array.isArray(list) && list.length > 0) {
             const def = list.find((a: any) => a.isDefault || a.is_default) || list[0];
             let lat = Number(def.latitude ?? def.lat);
@@ -414,6 +380,8 @@ const CustomerHomeWorkspace: React.FC = () => {
   const [wifiErrorMsg, setWifiErrorMsg] = useState<string | null>(null);
   const [wifiPanelTab, setWifiPanelTab] = useState<'BLE' | 'USB' | 'SELECT'>('BLE');
   const [connectedBleDevice, setConnectedBleDevice] = useState<any>(null);
+  const [bleWifiNetworks, setBleWifiNetworks] = useState<string[]>([]);
+  const [isRescanningWifi, setIsRescanningWifi] = useState(false);
   const [bleGattServer, setBleGattServer] = useState<any>(null);
   const [isBleScanning, setIsBleScanning] = useState(false);
   const [wifiSelectedDevId, setWifiSelectedDevId] = useState<string>('');
@@ -437,6 +405,8 @@ const CustomerHomeWorkspace: React.FC = () => {
   // Customer Self-Config Modal state
   const [configModalDevice, setConfigModalDevice] = useState<Device | null>(null);
   const [configCustomName, setConfigCustomName] = useState('');
+  const [configStoreId, setConfigStoreId] = useState('');
+  const [configAddressId, setConfigAddressId] = useState('');
   const [configProductId, setConfigProductId] = useState('');
   const [configQuantity, setConfigQuantity] = useState(1);
   const [configStatus, setConfigStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE');
@@ -445,6 +415,7 @@ const CustomerHomeWorkspace: React.FC = () => {
   const [configSuccessMsg, setConfigSuccessMsg] = useState<string | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
+  const [availableStores, setAvailableStores] = useState<any[]>([]);
   const { discounts, now: discountNow } = useProductDiscounts([
     ...devices.map(device => device.configuration?.productId || device.productId || device.configuration?.product?.id || device.product?.id || ''),
     ...availableProducts.map(product => product.id),
@@ -523,6 +494,7 @@ const CustomerHomeWorkspace: React.FC = () => {
   const customerId = user?.customerProfileId || (user as any)?.customerProfile?.id;
 
   useEffect(() => {
+    deviceTelemetry.current.seed(devices);
     fetchData();
 
     if (customerId) {
@@ -535,6 +507,17 @@ const CustomerHomeWorkspace: React.FC = () => {
     const socket = getSocket();
 
     const handleOrderCreated = (data: any) => {
+      const hardwareDeviceId = data?.order?.deviceId || data?.deviceId;
+      const fromHardware = Boolean(
+        data?.source === 'IOT_BUTTON' ||
+        data?.order?.orderSource === 'IOT_BUTTON' ||
+        data?.order?.source === 'IOT_BUTTON' ||
+        data?.battery !== undefined ||
+        data?.batteryLevel !== undefined
+      );
+      if (hardwareDeviceId && fromHardware) {
+        handleDeviceHeartbeat({ ...data, deviceId: hardwareDeviceId });
+      }
       // 1. Phát âm thanh chuông Ting Ting thông báo
       playOrderChime(true);
 
@@ -582,11 +565,16 @@ const CustomerHomeWorkspace: React.FC = () => {
     };
 
     const handleDeviceHeartbeat = (data: any) => {
-      deviceTelemetry.current.record(data);
-      setDevices(previous => deviceTelemetry.current.merge(previous));
+      deviceTelemetry.current.record(normalizeHardwareSignalPayload(data));
+      setDevices(previous => {
+        const next = deviceTelemetry.current.merge(previous);
+        try { saveDeviceCache(sessionStorage, user, next); } catch {}
+        return next;
+      });
     };
 
     const handleButtonPressing = (data: any) => {
+      handleDeviceHeartbeat(data);
       setIsPressing(true);
       setPressingDeviceId(data.deviceId);
       setTimeout(() => {
@@ -595,7 +583,8 @@ const CustomerHomeWorkspace: React.FC = () => {
       }, 2500);
     };
 
-    const handleButtonReleased = () => {
+    const handleButtonReleased = (data?: any) => {
+      if (data?.deviceId) handleDeviceHeartbeat(data);
       setIsPressing(false);
       setPressingDeviceId(null);
     };
@@ -624,8 +613,12 @@ const CustomerHomeWorkspace: React.FC = () => {
       if (raw) { try { const saved = assertDeviceScope(raw, user); setDevices(previous => { const next = upsertScopedDevice(previous, saved, user); try { saveDeviceCache(sessionStorage, user, next); } catch {} return next; }); setHomeDevicesReady(true); } catch {} }
       void fetchData();
     };
+    const handleSocketReconnect = () => {
+      if (document.visibilityState === 'visible' && !getApiRetryUntil()) void fetchData(true);
+    };
     window.addEventListener('sob_device_claimed_success', handleDeviceClaimed);
 
+    socket.on('connect', handleSocketReconnect);
     socket.on('ORDER_CREATED', handleOrderCreated);
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
     socket.on('ORDER_CONFIRMED', handleOrderUpdated);
@@ -637,18 +630,25 @@ const CustomerHomeWorkspace: React.FC = () => {
     socket.on('order:status_changed', handleOrderUpdated);
     socket.on('order:updated', handleOrderUpdated);
     socket.on('ORDER_CANCELLED', handleOrderCancelled);
-    socket.on('DEVICE_HEARTBEAT', handleDeviceHeartbeat);
+    LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => {
+      if (event !== 'BUTTON_PRESSING' && event !== 'BUTTON_RELEASED') {
+        socket.on(event, handleDeviceHeartbeat);
+      }
+    });
     socket.on('BUTTON_PRESSING', handleButtonPressing);
     socket.on('BUTTON_RELEASED', handleButtonReleased);
     socket.on('ORDER_DUPLICATE_THROTTLED', handleOrderThrottled);
+    socket.on('device:online', handleDeviceClaimed);
+    socket.on('device:offline', handleDeviceClaimed);
     socket.on('device:claimed', handleDeviceClaimed);
+    socket.on('DEVICE_UPDATED', handleDeviceClaimed);
     socket.on('device:wifi_changed', handleDeviceClaimed);
     socket.on('DEVICE_PROVISIONED', handleDeviceClaimed);
     socket.on('device:product_changed', handleDeviceClaimed);
     socket.on('device:configured', handleDeviceClaimed);
     socket.on('device:deleted', handleDeviceClaimed);
 
-    // Continuous 4s background polling ensures real-time parity even if WebSocket drops
+    // Background polling ensures real-time parity even if WebSocket drops
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && !getApiRetryUntil()) void fetchData(true);
     }, 15000);
@@ -656,6 +656,7 @@ const CustomerHomeWorkspace: React.FC = () => {
     return () => {
       clearInterval(pollInterval);
       window.removeEventListener('sob_device_claimed_success', handleDeviceClaimed);
+      socket.off('connect', handleSocketReconnect);
       socket.off('ORDER_CREATED', handleOrderCreated);
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
       socket.off('ORDER_CONFIRMED', handleOrderUpdated);
@@ -667,11 +668,18 @@ const CustomerHomeWorkspace: React.FC = () => {
       socket.off('order:status_changed', handleOrderUpdated);
       socket.off('order:updated', handleOrderUpdated);
       socket.off('ORDER_CANCELLED', handleOrderCancelled);
-      socket.off('DEVICE_HEARTBEAT', handleDeviceHeartbeat);
+      LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => {
+        if (event !== 'BUTTON_PRESSING' && event !== 'BUTTON_RELEASED') {
+          socket.off(event, handleDeviceHeartbeat);
+        }
+      });
       socket.off('BUTTON_PRESSING', handleButtonPressing);
       socket.off('BUTTON_RELEASED', handleButtonReleased);
       socket.off('ORDER_DUPLICATE_THROTTLED', handleOrderThrottled);
+      socket.off('device:online', handleDeviceClaimed);
+      socket.off('device:offline', handleDeviceClaimed);
       socket.off('device:claimed', handleDeviceClaimed);
+      socket.off('DEVICE_UPDATED', handleDeviceClaimed);
       socket.off('device:wifi_changed', handleDeviceClaimed);
       socket.off('DEVICE_PROVISIONED', handleDeviceClaimed);
       socket.off('device:product_changed', handleDeviceClaimed);
@@ -710,11 +718,21 @@ const CustomerHomeWorkspace: React.FC = () => {
 
   // App-triggered Quick Reorder
   const handleQuickReorder = async (deviceId: string) => {
-    const state = deviceRuntime(devices.find(d => d.deviceId === deviceId));
+    const targetDev = devices.find(d => d.deviceId === deviceId);
+    const state = deviceRuntime(targetDev);
     if (!state.canOrder) { setDeviceErrors(prev => ({ ...prev, [deviceId]: state.hint })); return; }
     setDeviceErrors(prev => ({ ...prev, [deviceId]: '' }));
     try {
-      const res = await api.post('/orders/quick-reorder', { deviceId });
+      const defaultAddr = customerAddresses.find((a: any) => a.isDefault || a.is_default) || customerAddresses[0];
+      const resolvedAddressId =
+        (targetDev as any)?.addressId ||
+        (targetDev as any)?.address?.addressId ||
+        defaultAddr?.addressId ||
+        defaultAddr?.id;
+      const res = await api.post('/orders/quick-reorder', {
+        deviceId,
+        ...(resolvedAddressId ? { addressId: String(resolvedAddressId) } : {}),
+      });
       if (!res.data?.success) throw new Error(res.data?.message || 'Không thể tạo đơn hàng');
       if (res.data.success) {
         const { order, cancelWindowSeconds } = res.data.data;
@@ -768,7 +786,7 @@ const CustomerHomeWorkspace: React.FC = () => {
     setDeviceErrors(prev => ({ ...prev, [deviceId]: '' }));
     setSimulatingDeviceId(deviceId);
     try {
-      const res = await api.post(`/devices/${deviceId}/simulate-press`, { eventType: 'DOUBLE_PRESS' });
+      const res = await api.post(`/devices/${deviceId}/simulate-press`, { pressType: 'DOUBLE_PRESS' });
       if (!res.data?.success) throw new Error(res.data?.message || 'Mô phỏng bấm nút thất bại');
       if (res.data.success) {
         fetchData();
@@ -782,7 +800,7 @@ const CustomerHomeWorkspace: React.FC = () => {
 
   const handleSimulateHold = async (deviceId: string) => {
     try {
-      await api.post(`/devices/${deviceId}/simulate-press`, { eventType: 'LONG_PRESS' });
+      await api.post(`/devices/${deviceId}/simulate-press`, { pressType: 'LONG_PRESS' });
     } catch (_e) {
       // simulate-hold is a dev test utility, errors are non-critical
     }
@@ -894,9 +912,31 @@ const CustomerHomeWorkspace: React.FC = () => {
       const saved = await readScopedDevice(api, connection.info.deviceId, user);
       if (!deviceLoader.current.valid()) { connection.hardware.gatt.disconnect(); return; }
       setConnectedBleDevice(connection.hardware); setBleGattServer(connection.server);
+      if (Array.isArray(connection.networks)) setBleWifiNetworks(connection.networks);
       setChangeWifiDevice(saved); setWifiLookupFoundDev(saved); setWifiSelectedDevId(saved.deviceId);
     } catch (error: any) { connection?.hardware?.gatt?.disconnect(); if (error.name !== 'NotFoundError') setWifiErrorMsg(error.response?.data?.message || error.message || 'Chưa kết nối được đúng nút.'); }
     finally { wifiOperation.current = false; if (deviceLoader.current.valid()) setIsBleScanning(false); }
+  };
+
+  const handleRescanWifi = async () => {
+    const srv = bleGattServer || connectedBleDevice?.gatt;
+    if (!srv) {
+      await handleConnectBluetooth();
+      return;
+    }
+    setIsRescanningWifi(true);
+    setWifiErrorMsg(null);
+    try {
+      const list = await rescanBleWifiNetworks(srv);
+      setBleWifiNetworks(list);
+      if (list.length === 0) {
+        setWifiErrorMsg('Nút chưa quét thấy mạng Wi-Fi 2.4GHz nào gần đây. Bạn có thể bấm Quét lại hoặc nhập tay.');
+      }
+    } catch (err: any) {
+      setWifiErrorMsg(err?.message || 'Không quét được Wi-Fi từ nút BLE.');
+    } finally {
+      setIsRescanningWifi(false);
+    }
   };
 
   // Cập nhật cấu hình Wi-Fi trực tiếp trên Web / BLE / USB
@@ -973,8 +1013,19 @@ const CustomerHomeWorkspace: React.FC = () => {
 
   // Open & Save Customer Self-Config Modal
   const openConfigModal = (dev: Device) => {
+    const defaultAddr = customerAddresses.find((a: any) => a.isDefault || a.is_default) || customerAddresses[0];
     setConfigModalDevice(dev);
     setConfigCustomName(dev.customName || dev.configuration?.customName || '');
+    setConfigStoreId(String(dev.storeId || ''));
+    setConfigAddressId(
+      String(
+        (dev as any).addressId ||
+        (dev as any).address?.addressId ||
+        defaultAddr?.addressId ||
+        defaultAddr?.id ||
+        '',
+      ),
+    );
     setConfigProductId(dev.configuration?.productId || dev.productId || '');
     setConfigQuantity(dev.configuration?.defaultQuantity || (dev as any).products?.[0]?.quantity || 1);
     setConfigStatus(dev.status === 'ACTIVE' ? 'ACTIVE' : 'DISABLED');
@@ -983,18 +1034,69 @@ const CustomerHomeWorkspace: React.FC = () => {
     setConfigError(null);
   };
 
+  // Load active stores list when device config modal opens so store switching shows all stores
+  useEffect(() => {
+    if (!configModalDevice) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await api.get('/stores', { params: { pageSize: 50 } });
+        const rows = res.data?.data?.items || res.data?.data || [];
+        if (active && Array.isArray(rows)) {
+          setAvailableStores(rows.filter((s: any) => !s?.status || s.status === 'ACTIVE'));
+        }
+      } catch {
+        // Fallback to stores derived from availableProducts
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [configModalDevice]);
+
   const handleSaveConfig = async () => {
     if (!configModalDevice) return;
+    if (configCustomName.trim().length > 100) {
+      setConfigError('Tên vị trí nút bấm tối đa 100 ký tự');
+      return;
+    }
     if (!configProductId) {
       setConfigError('Vui lòng chọn sản phẩm gán cho nút');
       return;
     }
+    if (!Number.isSafeInteger(configQuantity) || configQuantity < 1 || configQuantity > 99) {
+      setConfigError('Số lượng mỗi lần bấm phải là số nguyên từ 1 đến 99');
+      return;
+    }
+    if (configAddressId) {
+      const selectedAddr = customerAddresses.find(
+        (a: any) => String(a.addressId || a.id) === String(configAddressId),
+      );
+      if (selectedAddr) {
+        const lat = Number(selectedAddr.latitude ?? selectedAddr.lat);
+        const lng = Number(selectedAddr.longitude ?? selectedAddr.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+          setConfigError('Địa chỉ giao hàng đã chọn chưa có tọa độ GPS hợp lệ (Cần ghim GPS trong Hồ sơ → Sổ địa chỉ)');
+          return;
+        }
+      }
+    }
     setConfigLoading(true);
     setConfigError(null);
     try {
-      const updatedDev = await saveCustomerDeviceConfig(api, configModalDevice.deviceId, configProductId, configQuantity, configCustomName, user, () => deviceLoader.current.valid());
+      const updatedDev = await saveCustomerDeviceConfig(
+        api,
+        configModalDevice.deviceId,
+        configProductId,
+        configQuantity,
+        configCustomName,
+        user,
+        () => deviceLoader.current.valid(),
+        configStoreId || String(configModalDevice.storeId || ''),
+        configAddressId || undefined,
+      );
       if (deviceLoader.current.valid()) {
-        setConfigSuccessMsg('Máy chủ đã lưu đúng sản phẩm và số lượng cho nút này.');
+        setConfigSuccessMsg('Máy chủ đã lưu cấu hình cửa hàng, sản phẩm, địa chỉ và số lượng cho nút này.');
         setDevices(prev => prev.map(d => d.deviceId === updatedDev.deviceId ? updatedDev : d));
         await fetchData();
         setTimeout(() => {
@@ -1003,8 +1105,8 @@ const CustomerHomeWorkspace: React.FC = () => {
         }, 800);
       }
     } catch (err: any) {
-      const code = err.response?.data?.code;
-      const msg = err.response?.data?.message || 'Không thể lưu cấu hình nút';
+      const code = err.response?.data?.errorCode || err.response?.data?.code;
+      const msg = err.response?.data?.message || err.message || 'Không thể lưu cấu hình nút';
       setConfigError(
         code === 'ADDRESS_COORDINATES_MISSING' || /ADDRESS_COORDINATES_MISSING|tọa độ/i.test(msg)
           ? `${msg} (Cần ghim GPS trong Hồ sơ → Sổ địa chỉ)`
@@ -1058,36 +1160,32 @@ const CustomerHomeWorkspace: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">Nút của tôi</h1>
             <p className="devices-greeting">Xin chào, {user?.fullName || 'Cư Dân'}. Quản lý nút bấm và đặt lại sản phẩm quen dùng.</p>
             <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500">
-              <button
-                type="button"
-                onClick={() => setShowStoreModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/80 transition-colors cursor-pointer group"
-                title="Nhấn để đổi cửa hàng hoặc tìm đại lý lân cận"
-              >
-                <Store className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
-                <span className="font-semibold text-slate-800">{selectedStore?.name || user?.store?.name || 'Chưa chọn cửa hàng'}</span>
-                <span className="text-[10px] bg-[#0E6BA8] text-white px-1.5 py-0.2 rounded-full font-medium tabular-nums">
-                  {selectedStore?.code || 'Chọn cửa hàng'}
-                </span>
-                {selectedStoreDistance?.distanceKm != null && (
-                  <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums ${
-                      selectedStoreDistance.isNearby ? 'text-emerald-700' : 'text-slate-500'
-                    }`}
-                    title={selectedStoreDistance.statusText}
-                  >
-                    <span className={`h-1.5 w-1.5 rounded-full ${selectedStoreDistance.isNearby ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                    {selectedStoreDistance.formattedDistance}
-                  </span>
-                )}
-                <span className="text-[11px] text-[#0E6BA8] group-hover:underline flex items-center ml-0.5">
-                  Đổi <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                </span>
-              </button>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-500 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-slate-400" />
-                <span>Căn hộ {(user as any)?.customerProfile?.apartment || 'chưa cập nhật'}</span>
+              <span className="text-slate-500 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
+                {(() => {
+                  const defAddr =
+                    customerAddresses.find((a: any) => a.isDefault || a.is_default) ||
+                    customerAddresses[0];
+                  const addrText = defAddr
+                    ? defAddr.addressDetail ||
+                      defAddr.fullAddress ||
+                      [defAddr.streetAddress, defAddr.ward, defAddr.district, defAddr.city]
+                        .filter(Boolean)
+                        .join(', ')
+                    : '';
+                  if (addrText) {
+                    return (
+                      <span>
+                        Giao mặc định: <strong className="text-slate-700 font-medium">{addrText}</strong>
+                      </span>
+                    );
+                  }
+                  return (
+                    <Link to="/customer/profile?tab=ADDRESSES" className="text-[#0E6BA8] hover:underline">
+                      Chưa có địa chỉ giao mặc định (Cập nhật tại Sổ địa chỉ)
+                    </Link>
+                  );
+                })()}
               </span>
             </div>
           </div>
@@ -1412,6 +1510,44 @@ const CustomerHomeWorkspace: React.FC = () => {
             </div>
           </motion.div>
         ) : (
+          <>
+            {(() => {
+              const attentionDevices = devices
+                .map((d) => ({ dev: d, health: evaluateDeviceInactivity(d, deviceNow) }))
+                .filter(({ health }) => health.staleHeartbeat || health.prolongedInactive || health.lowBattery);
+              if (attentionDevices.length === 0) return null;
+              const hasOffline = attentionDevices.some(({ health }) => health.staleHeartbeat);
+              const preview = attentionDevices
+                .slice(0, 2)
+                .map(({ dev: d, health }) => `${d.customName || d.deviceId} (${health.summary || `Pin ${health.batteryLevel}%`})`)
+                .join(' · ');
+              return (
+                <div
+                  role="status"
+                  className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                    hasOffline
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span className="leading-5">
+                      <strong>Kiểm tra hoạt động ({attentionDevices.length} nút):</strong>{' '}
+                      {preview}
+                      {attentionDevices.length > 2 ? ` (+${attentionDevices.length - 2} nút khác)` : ''} — quá 2 phút mất tín hiệu, 24 giờ không hoạt động hoặc pin ≤ 20%.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void fetchData()}
+                    className="font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+                  >
+                    Kiểm tra lại
+                  </button>
+                </div>
+              );
+            })()}
           <div className="devices-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
             {devices.map((dev) => {
               const cfg = dev.configuration;
@@ -1442,11 +1578,20 @@ const CustomerHomeWorkspace: React.FC = () => {
               };
 
               const name = dev.customName || cfg?.customName || 'Nút Đặt Hàng';
-              const quantity = cfg?.defaultQuantity || 1;
+              const quantity = Number(
+                (dev as any).products?.[0]?.quantity ??
+                cfg?.defaultQuantity ??
+                (dev as any).defaultQuantity ??
+                1,
+              );
               // Button orders snapshot percentage discounts to two decimal places.
               const unitPrice = product ? discountedPrice(product.price, discounts[product.id], discountNow, 2) : 0;
               const totalPrice = unitPrice * quantity;
-              const priceStr = product ? `${Number(totalPrice || 0).toLocaleString('vi-VN')} ₫` : null;
+              const priceStr = product
+                ? quantity > 1
+                  ? `${Number(totalPrice || 0).toLocaleString('vi-VN')} ₫ (${quantity} × ${Number(unitPrice || 0).toLocaleString('vi-VN')} ₫/sp)`
+                  : `${Number(totalPrice || 0).toLocaleString('vi-VN')} ₫ / 1 sản phẩm`
+                : null;
 
               const productDesc = product
                 ? `${product.name}${product.unit ? ` (${product.unit})` : ''}${quantity > 1 ? ` × ${quantity}` : ''}`
@@ -1477,6 +1622,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               );
             })}
           </div>
+          </>
         )}
       </motion.div>
 
@@ -1676,42 +1822,6 @@ const CustomerHomeWorkspace: React.FC = () => {
                   </div>
                 )}
 
-                {/* 2. Segmented Control duy nhất trên 1 hàng có animated sliding pill */}
-                <div className="grid grid-cols-3 bg-slate-100 dark:bg-zinc-800/70 p-1 rounded-lg text-sm font-medium relative">
-                  {(['BLE', 'USB', 'SELECT'] as const).map((tab) => {
-                    const isSelected = wifiPanelTab === tab;
-                    const labels = {
-                      BLE: 'Bluetooth (BLE)',
-                      USB: 'Cáp USB',
-                      SELECT: `Chọn nút (${devices.length})`,
-                    };
-                    return (
-                      <motion.button
-                        key={tab}
-                        whileTap={{ scale: 0.96 }}
-                        type="button"
-                        onClick={() => setWifiPanelTab(tab)}
-                        className="relative py-1.5 px-2 rounded-md text-center transition-colors whitespace-nowrap truncate cursor-pointer select-none"
-                      >
-                        {isSelected && (
-                          <motion.div
-                            layoutId="wifiPanelTabIndicator"
-                            className="absolute inset-0 bg-white dark:bg-zinc-900 rounded-md shadow-xs border border-slate-200/50 dark:border-zinc-700/60"
-                            transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                          />
-                        )}
-                        <span className={`relative z-10 transition-colors ${
-                          isSelected
-                            ? 'text-[#0E6BA8] dark:text-sky-400 font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}>
-                          {labels[tab]}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-
                 {/* 3. Khối kết nối thiết bị ("Thiết bị kết nối") */}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -1793,9 +1903,42 @@ const CustomerHomeWorkspace: React.FC = () => {
                 {/* 4. Form nhập Wi-Fi chuẩn Linear (không lồng hộp) */}
                 <div className="space-y-3.5 pt-1">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                      Tên mạng Wi-Fi (2.4GHz)
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                        Tên mạng Wi-Fi (2.4GHz)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void handleRescanWifi()}
+                        disabled={isRescanningWifi || isBleScanning}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E6BA8] hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${(isRescanningWifi || isBleScanning) ? 'animate-spin' : ''}`} />
+                        <span>{isRescanningWifi || isBleScanning ? 'Đang quét Wi-Fi...' : 'Quét Wi-Fi từ nút'}</span>
+                      </button>
+                    </div>
+                    {bleWifiNetworks.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {bleWifiNetworks.map((ssid) => {
+                          const active = wifiSsidInput === ssid;
+                          return (
+                            <button
+                              key={ssid}
+                              type="button"
+                              onClick={() => setWifiSsidInput(ssid)}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white'
+                                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8]'
+                              }`}
+                            >
+                              <Wifi className="w-3 h-3" />
+                              <span>{ssid}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <input
                       type="text"
                       value={wifiSsidInput}
@@ -2056,7 +2199,123 @@ const CustomerHomeWorkspace: React.FC = () => {
                 />
               </div>
 
-              {/* 2 & 3. Sản phẩm và Số lượng trên cùng 1 hàng ngang */}
+              {/* 2. Cửa hàng cung cấp (hỗ trợ đổi sang cửa hàng khác) */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Cửa hàng cung cấp
+                </label>
+                <select
+                  value={configStoreId || String(configModalDevice.storeId || '')}
+                  onChange={async (e) => {
+                    const nextStoreId = e.target.value;
+                    setConfigStoreId(nextStoreId);
+                    setConfigError(null);
+                    let storeProds = availableProducts.filter((p) => String(p.storeId) === String(nextStoreId));
+                    if (storeProds.length === 0 && nextStoreId) {
+                      try {
+                        const res = await api.get('/products', { params: { storeId: nextStoreId, pageSize: 50 } });
+                        const fetched = res.data?.data?.items || res.data?.data || [];
+                        if (Array.isArray(fetched) && fetched.length > 0) {
+                          setAvailableProducts((prev) => {
+                            const existingIds = new Set(prev.map((p) => String(p.id)));
+                            return [...prev, ...fetched.filter((p: any) => !existingIds.has(String(p.id)))];
+                          });
+                          storeProds = fetched;
+                        }
+                      } catch {}
+                    }
+                    setConfigProductId(storeProds[0] ? String(storeProds[0].id) : '');
+                  }}
+                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
+                >
+                  {(() => {
+                    const selectedAddr = customerAddresses.find(
+                      (a: any) => String(a.addressId || a.id) === String(configAddressId),
+                    ) || customerAddresses.find((a: any) => a.isDefault) || customerAddresses[0];
+                    const aLat = Number(selectedAddr?.latitude ?? selectedAddr?.lat);
+                    const aLng = Number(selectedAddr?.longitude ?? selectedAddr?.lng);
+                    const hasAddrCoords = Number.isFinite(aLat) && Number.isFinite(aLng) && (aLat !== 0 || aLng !== 0);
+
+                    const storeMeta = new Map<string, { name: string; lat?: number; lng?: number }>();
+                    for (const st of availableStores) {
+                      const sid = String(st?.storeId || st?.id || '');
+                      if (!sid) continue;
+                      const stName = st.storeName || st.name || '';
+                      if (/E2E |AUDIT STORE|TEST STORE/i.test(stName)) continue;
+                      const sLat = Number(st?.latitude);
+                      const sLng = Number(st?.longitude);
+                      storeMeta.set(sid, {
+                        name: stName || `Cửa hàng #${sid}`,
+                        ...(Number.isFinite(sLat) && Number.isFinite(sLng) ? { lat: sLat, lng: sLng } : {}),
+                      });
+                    }
+                    for (const p of availableProducts) {
+                      if (!p.storeId) continue;
+                      const sid = String(p.storeId);
+                      if (!storeMeta.has(sid)) {
+                        const sLat = Number((p as any).store?.latitude);
+                        const sLng = Number((p as any).store?.longitude);
+                        storeMeta.set(sid, {
+                          name: (p as any).store?.name || (p as any).storeName || `Cửa hàng #${sid}`,
+                          ...(Number.isFinite(sLat) && Number.isFinite(sLng) ? { lat: sLat, lng: sLng } : {}),
+                        });
+                      }
+                    }
+
+                    const options: Array<{ sid: string; label: string }> = [];
+                    for (const [sid, meta] of storeMeta.entries()) {
+                      if (hasAddrCoords) {
+                        if (!Number.isFinite(meta.lat) || !Number.isFinite(meta.lng)) continue;
+                        const dist = evaluateStoreDistance({ lat: aLat, lng: aLng }, { lat: meta.lat!, lng: meta.lng! });
+                        if (!dist.isNearby) continue;
+                        options.push({
+                          sid,
+                          label: dist.distanceKm != null ? `${meta.name} (${dist.distanceKm.toFixed(1)} km)` : meta.name,
+                        });
+                      } else {
+                        options.push({ sid, label: meta.name });
+                      }
+                    }
+
+                    if (options.length === 0) {
+                      return (
+                        <option value="" disabled>
+                          {hasAddrCoords
+                            ? 'Không có cửa hàng nào trong bán kính 5 km'
+                            : 'Chưa có cửa hàng khả dụng'}
+                        </option>
+                      );
+                    }
+                    return options.map((opt) => (
+                      <option key={opt.sid} value={opt.sid}>
+                        {opt.label}
+                      </option>
+                    ));
+                  })()}
+                </select>
+                {(() => {
+                  const activeSid = String(configStoreId || configModalDevice.storeId || '');
+                  const targetStore = availableStores.find((s: any) => String(s?.storeId || s?.id) === activeSid);
+                  const selectedAddr = customerAddresses.find(
+                    (a: any) => String(a.addressId || a.id) === String(configAddressId),
+                  );
+                  if (!targetStore || !selectedAddr) return null;
+                  const sLat = Number(targetStore.latitude);
+                  const sLng = Number(targetStore.longitude);
+                  const aLat = Number(selectedAddr.latitude ?? selectedAddr.lat);
+                  const aLng = Number(selectedAddr.longitude ?? selectedAddr.lng);
+                  if (!Number.isFinite(sLat) || !Number.isFinite(sLng) || !Number.isFinite(aLat) || !Number.isFinite(aLng)) return null;
+                  const dist = evaluateStoreDistance({ lat: aLat, lng: aLng }, { lat: sLat, lng: sLng });
+                  if (dist.isNearby || dist.distanceKm == null) return null;
+                  return (
+                    <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-md px-2.5 py-1.5">
+                      Cửa hàng này cách địa chỉ đã chọn {dist.distanceKm.toFixed(1)} km (vượt bán kính 5 km khi bấm nút).
+                    </p>
+                  );
+                })()}
+              </div>
+
+              {/* 3 & 4. Sản phẩm và Số lượng trên cùng 1 hàng ngang */}
               <div>
                 <div className="grid grid-cols-12 gap-3">
                   {/* Cột trái (col-span-8): Sản phẩm tự động đặt */}
@@ -2070,7 +2329,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                     >
                       <option value="">-- Chọn sản phẩm --</option>
-                      {availableProducts.filter(p => String(p.storeId) === String(configModalDevice.storeId)).map((p) => (
+                      {availableProducts.filter(p => String(p.storeId) === String(configStoreId || configModalDevice.storeId)).map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} {p.unit ? `(${p.unit})` : ''} — {discountedPrice(p.price, discounts[p.id], discountNow).toLocaleString('vi-VN')} đ
                         </option>
@@ -2098,7 +2357,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         type="button"
-                        onClick={() => setConfigQuantity((prev) => prev + 1)}
+                        onClick={() => setConfigQuantity((prev) => Math.min(99, prev + 1))}
                         className="hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-md w-8 h-8 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
                       >
                         +
@@ -2111,6 +2370,58 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">
                   Hệ thống sẽ tự động tạo đơn mặt hàng này ngay khi bạn nhấn nút vật lý.
                 </p>
+              </div>
+
+              {/* 4. Địa chỉ giao hàng riêng cho nút */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Địa chỉ giao hàng cho nút này
+                  </label>
+                  <Link
+                    to="/customer/profile?tab=ADDRESSES"
+                    className="text-xs font-medium text-[#0E6BA8] hover:underline"
+                  >
+                    Quản lý sổ địa chỉ
+                  </Link>
+                </div>
+                <select
+                  value={configAddressId}
+                  onChange={(e) => {
+                    setConfigAddressId(e.target.value);
+                    setConfigError(null);
+                  }}
+                  className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
+                >
+                  {customerAddresses.length === 0 ? (
+                    <option value="">Chưa có địa chỉ nào trong Sổ địa chỉ</option>
+                  ) : (
+                    customerAddresses.map((addr: any) => {
+                      const aid = String(addr.addressId || addr.id);
+                      const labelText =
+                        addr.addressDetail ||
+                        addr.fullAddress ||
+                        [addr.streetAddress, addr.ward, addr.district, addr.city].filter(Boolean).join(', ') ||
+                        `Địa chỉ #${aid}`;
+                      const lat = Number(addr.latitude ?? addr.lat);
+                      const lng = Number(addr.longitude ?? addr.lng);
+                      const hasGps = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+                      const tags = [
+                        addr.isDefault || addr.is_default ? 'Mặc định' : '',
+                        !hasGps ? 'Thiếu GPS' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ');
+                      return (
+                        <option key={aid} value={aid}>
+                          {tags ? `[${tags}] ` : ''}
+                          {addr.recipientName ? `${addr.recipientName} — ` : ''}
+                          {labelText}
+                        </option>
+                      );
+                    })
+                  )}
+                </select>
               </div>
 
               {/* 4. Khóa nút trẻ em (customerChildLock) */}
@@ -2141,13 +2452,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       await api.patch(`/devices/${configModalDevice.deviceId}`, {
                         canOrder: !nextLock,
                         customerChildLock: nextLock,
-                      }).catch(() => api.put(`/devices/${configModalDevice.deviceId}/customer-config`, {
-                        buttonName: configCustomName || configModalDevice.customName,
-                        productId: configProductId || configModalDevice.configuration?.productId || configModalDevice.productId,
-                        quantity: configQuantity,
-                        customerChildLock: nextLock,
-                        canOrder: !nextLock,
-                      }));
+                      });
                       toast.success(nextLock ? 'Đã bật Khóa trẻ em cho nút' : 'Đã mở khóa trẻ em cho nút');
                       await fetchData(true);
                     } catch (err: any) {
@@ -2169,42 +2474,6 @@ const CustomerHomeWorkspace: React.FC = () => {
                     }`}
                   />
                 </motion.button>
-              </div>
-
-              {/* 5. Vùng quản lý quyền sở hữu: Chuyển nhượng hoặc Hủy liên kết nút */}
-              <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-medium text-slate-900 dark:text-white">
-                    Quyền sở hữu thiết bị
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Chuyển giao cho người khác hoặc hủy liên kết khỏi nhà
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const dev = configModalDevice;
-                      setConfigModalDevice(null);
-                      setTransferringDevice(dev);
-                    }}
-                    className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg border border-slate-200 dark:border-zinc-700 transition-colors flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>Chuyển nhượng</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUnclaimingDevice(configModalDevice);
-                    }}
-                    className="px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg border border-rose-200/80 dark:border-rose-900/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Unlink2 className="w-3.5 h-3.5" />
-                    <span>Hủy liên kết</span>
-                  </button>
-                </div>
               </div>
             </div>
 

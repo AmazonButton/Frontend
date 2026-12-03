@@ -783,6 +783,20 @@ export const ShopPage: React.FC = () => {
       return;
     }
 
+    const rawAddrId = currentSelectedAddress && !isManualAddress
+      ? (currentSelectedAddress.id || currentSelectedAddress.addressId || currentSelectedAddress.customerAddressId)
+      : undefined;
+    const parsedAddrId = rawAddrId !== undefined && rawAddrId !== null && String(rawAddrId).trim() !== ''
+      ? (/^\d+$/.test(String(rawAddrId)) ? Number(rawAddrId) : String(rawAddrId))
+      : undefined;
+    const rawLat = deliveryLocation?.lat ?? (currentSelectedAddress && !isManualAddress ? Number(currentSelectedAddress.latitude ?? currentSelectedAddress.lat) : NaN);
+    const rawLng = deliveryLocation?.lng ?? (currentSelectedAddress && !isManualAddress ? Number(currentSelectedAddress.longitude ?? currentSelectedAddress.lng) : NaN);
+    const hasValidCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && (rawLat !== 0 || rawLng !== 0);
+    const shippingGeo: { addressId?: number | string; latitude?: number; longitude?: number } = {
+      ...(parsedAddrId !== undefined ? { addressId: parsedAddrId } : {}),
+      ...(hasValidCoords ? { latitude: rawLat, longitude: rawLng } : {}),
+    };
+
     if (checkoutGroups.length > 1 || (user?.id && hasPendingMarketplaceCheckout(user.id, sessionStorage))) {
       if (!token || isTokenExpired(token) || user?.role !== 'CUSTOMER') {
         setNotice('Vui lòng đăng nhập bằng tài khoản khách hàng để đặt hàng từ nhiều cửa hàng.');
@@ -793,7 +807,7 @@ export const ShopPage: React.FC = () => {
       try {
         const result = await checkoutAcrossStores({
           lines: selectedCart,
-          contact: { ...contact, paymentMethod: form.paymentMethod },
+          contact: { ...contact, ...shippingGeo, paymentMethod: form.paymentMethod },
           accountId: user.id,
           post: (path, payload, config) => api.post(path, payload, config),
           storage: sessionStorage,
@@ -826,6 +840,7 @@ export const ShopPage: React.FC = () => {
         storeId: selectedStore,
         items: selectedCart.map(({ product, quantity }) => ({ productId: product.id, quantity })),
         ...contact,
+        ...shippingGeo,
         paymentMethod: form.paymentMethod,
       }, {
         headers: {
@@ -1164,8 +1179,8 @@ export const ShopPage: React.FC = () => {
             aria-pressed={onlyNearby}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
               onlyNearby
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-emerald-700 hover:ring-emerald-300'
+                ? 'bg-[#287DA8] text-white shadow-xs'
+                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-[#287DA8] hover:ring-sky-300'
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${onlyNearby ? 'bg-white' : 'bg-emerald-500'}`} />

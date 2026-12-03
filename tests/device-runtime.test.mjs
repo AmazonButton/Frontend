@@ -30,7 +30,16 @@ for (const base of ['../src/', '../frontend/src/']) {
       assert.equal(state.label, 'Chờ kết nối');
     }
     assert.equal(flow.deviceRuntime(healthy, now + flow.DEVICE_HEARTBEAT_TTL_MS).running, false);
+    assert.match(flow.deviceRuntime(healthy, now + 8 * 60_000).hint, /Mất tín hiệu/);
     assert.equal(flow.deviceRuntime({ ...healthy, lastSeenAt: null, updatedAt: new Date(now).toISOString(), bluetoothConnected: true, wifiConfigured: true }, now).running, false);
+    const dormant = { ...healthy, lastSeenAt: null, updatedAt: new Date(now - 49 * 3_600_000).toISOString(), batteryLevel: 15 };
+    const report = flow.evaluateDeviceInactivity(dormant, now);
+    assert.equal(report.eligible, true);
+    assert.equal(report.prolongedInactive, true);
+    assert.equal(report.lowBattery, true);
+    assert.match(report.summary, /Không hoạt động 2 ngày/);
+    assert.match(flow.deviceRuntime(dormant, now).hint, /Không hoạt động 2 ngày/);
+    assert.equal(flow.evaluateDeviceInactivity({ ...dormant, customerId: null }, now).eligible, false);
   });
   test(base + 'heartbeat survives REST refresh without overwriting new permissions, store, or product mapping', () => {
     const readings = flow.createDeviceTelemetry();

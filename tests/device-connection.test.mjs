@@ -57,6 +57,7 @@ for (const prefix of ['../src/', '../frontend/src/']) {
     flow.rememberBleReceipt(disk, owner, recognised); flow.saveDeviceCache(disk, owner, [recognised]);
     assert.equal(recognised.inventoryState, 'ALLOCATED_TO_STORE'); assert.equal(recognised.status, 'INACTIVE');
     assert.equal(flow.hasBleReceipt(disk, owner, recognised), true); assert.equal(flow.hasBleReceipt(disk, { ...owner, id: '99' }, recognised), false);
+    assert.ok(flow.bleReceiptSeenAt(disk, owner, recognised) > 0); assert.equal(flow.bleReceiptSeenAt(disk, { ...owner, id: '99' }, recognised), 0);
     assert.equal(be.calls.filter(c => c.method === 'post').length, 0, 'BLE receipt never creates a replacement device or changes lifecycle status');
     await assert.rejects(flow.readScopedDevice(be.client, recognised.deviceId, { ...owner, storeId: '6' }), /không thuộc lô/);
     await assert.rejects(flow.readScopedDevice(be.client, recognised.deviceId, customer), /chưa được ghép/);
@@ -136,8 +137,10 @@ for (const prefix of ['../src/', '../frontend/src/']) {
       const slow = deferred(), disk = storage(); let rows, loading = true;
       const row = { ...initial(), customerId: who.role === 'CUSTOMER' ? '41' : null };
       const context = { ...flow, user: who, apiSessionMarker: () => 'session', deviceLoader: { current: flow.createDevicePageLoader() }, dataFailures: { current: new Set() }, productsLoaded: { current: false }, deviceRevision: { current: 0 }, deviceTelemetry: { current: createDeviceTelemetry() },
+        devicePage: 1, devicePageSize: 20, searchQuery: '', statusFilter: 'ALL',
         api: { get: async path => path === '/devices' ? ok([row]) : slow.promise }, sessionStorage: disk,
         setDevices: value => { rows = value; }, setHomeDevicesReady() {}, setDevicesReady() {}, setHomeDataError() {}, setLoadError() {}, setLoading: v => { loading = v; },
+        setDeviceTotalItems() {}, setDeviceTotalPages() {}, setDevicePage() {}, setFleetStats() {},
         setProducts() {}, setAvailableProducts() {}, setOrders() {}, setOrderListReady() {}, setOrdersLoading() {}, setActiveCancelOrder() {}, setActiveSuccessOrder() {}, normalizeOrder: v => v, mergeOrderUpdate: (a,b) => ({...a,...b}), setSecondsRemaining() {}
       };
       const fn = vm.runInNewContext(ts.transpileModule('const fn = ' + handler + '; fn;', { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText, context);

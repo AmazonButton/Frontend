@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -21,7 +21,8 @@ import {
 import { DeviceOtaModal } from '../../components/devices/DeviceOtaModal';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
-import { deviceRuntime } from '../../services/device-runtime';
+import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
+import { getApiRetryUntil } from '../../services/request-backoff';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
 import { getSocket, subscribeToCustomer } from '../../services/socket';
@@ -46,6 +47,13 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const [error, setError] = useState('');
   const [checkingPing, setCheckingPing] = useState(false);
   const [lastPingMessage, setLastPingMessage] = useState<string | null>(null);
+  const deviceTelemetry = useRef(createDeviceTelemetry());
+  const [deviceNow, setDeviceNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setDeviceNow(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [showSimulateConfirm, setShowSimulateConfirm] = useState(false);
   const [simulatingOrder, setSimulatingOrder] = useState(false);
@@ -55,16 +63,17 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const loadDevice = useCallback(async (isPing = false) => {
     if (!id) return;
     if (isPing) setCheckingPing(true);
-    else setLoading(true);
+    else setLoading(prev => prev && !device);
     setError('');
     try {
       const res = await api.get(`/devices/${encodeURIComponent(id)}`);
       const raw = res.data?.data ?? res.data;
       const normalized = normalizeDevice(raw);
-      setDevice(normalized);
+      const merged = deviceTelemetry.current.merge([normalized])[0];
+      setDevice(merged);
       if (isPing) {
-        const b = normalized.batteryLevel ?? normalized.telemetry?.batteryLevel ?? null;
-        const r = normalized.telemetry?.wifiRssi ?? normalized.rssi ?? null;
+        const b = merged.batteryLevel ?? merged.telemetry?.batteryLevel ?? null;
+        const r = merged.telemetry?.wifiRssi ?? merged.wifiRSSI ?? merged.rssi ?? null;
         const msg = `Đã đồng bộ telemetry lúc ${new Date().toLocaleTimeString('vi-VN')}: Pin ${b !== null ? `${b}%` : '—'}, Wi-Fi ${rssiQualityLabel(r)}.`;
         setLastPingMessage(msg);
         toast.success('Kiểm tra kết nối phần cứng thành công (chưa tạo đơn hàng).');
@@ -104,27 +113,45 @@ export const CustomerDeviceDetailPage: React.FC = () => {
     if (!user?.customerProfileId) return;
     subscribeToCustomer(user.customerProfileId);
     const socket = getSocket();
-    const onDeviceEvent = (payload: any) => {
+    const matchesCurrentDevice = (payload: any) => {
       const targetId = payload?.deviceId || payload?.device?.deviceId || payload?.id;
-      if (!targetId || String(targetId) === String(id)) {
+      return !targetId || String(targetId) === String(id);
+    };
+    const onLiveSignal = (payload: any) => {
+      if (!matchesCurrentDevice(payload)) return;
+      deviceTelemetry.current.record(normalizeHardwareSignalPayload({ ...payload, deviceId: payload?.deviceId || id }));
+      setDevice((previous: any) => (previous ? deviceTelemetry.current.merge([previous])[0] : previous));
+    };
+    const onDeviceEvent = (payload: any) => {
+      if (matchesCurrentDevice(payload)) {
         void loadDevice(false);
       }
     };
-    socket.on('DEVICE_HEARTBEAT', onDeviceEvent);
-    socket.on('DEVICE_PROVISIONED', onDeviceEvent);
-    socket.on('DEVICE_FAULT_ALERT', onDeviceEvent);
-    socket.on('device:wifi_changed', onDeviceEvent);
-    socket.on('device:product_changed', onDeviceEvent);
-    socket.on('device:configured', onDeviceEvent);
-    socket.on('device:deleted', onDeviceEvent);
+    const refreshEvents = [
+      'connect',
+      'DEVICE_PROVISIONED',
+      'DEVICE_UPDATED',
+      'device:online',
+      'device:offline',
+      'device:wifi_changed',
+      'device:product_changed',
+      'device:configured',
+      'device:deleted',
+    ] as const;
+
+    LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => socket.on(event, onLiveSignal));
+    refreshEvents.forEach(event => socket.on(event, onDeviceEvent));
+
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !getApiRetryUntil()) {
+        void loadDevice(false);
+      }
+    }, 10000);
+
     return () => {
-      socket.off('DEVICE_HEARTBEAT', onDeviceEvent);
-      socket.off('DEVICE_PROVISIONED', onDeviceEvent);
-      socket.off('DEVICE_FAULT_ALERT', onDeviceEvent);
-      socket.off('device:wifi_changed', onDeviceEvent);
-      socket.off('device:product_changed', onDeviceEvent);
-      socket.off('device:configured', onDeviceEvent);
-      socket.off('device:deleted', onDeviceEvent);
+      window.clearInterval(pollInterval);
+      LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => socket.off(event, onLiveSignal));
+      refreshEvents.forEach(event => socket.off(event, onDeviceEvent));
     };
   }, [user?.customerProfileId, id, loadDevice]);
 
@@ -186,11 +213,16 @@ export const CustomerDeviceDetailPage: React.FC = () => {
     );
   }
 
-  const runtime = device ? deviceRuntime(device) : null;
+  const runtime = device ? deviceRuntime(device, deviceNow) : null;
   const battery = device?.batteryLevel ?? device?.telemetry?.batteryLevel ?? null;
-  const rssi = device?.telemetry?.wifiRssi ?? device?.rssi ?? null;
+  const rssi = device?.telemetry?.wifiRssi ?? device?.wifiRSSI ?? device?.rssi ?? null;
   const unitPrice = Number(device?.product?.price || device?.deployedTemplate?.productPrice || 0);
-  const qty = Number(device?.defaultQuantity || 1);
+  const qty = Number(
+    device?.products?.[0]?.quantity ??
+    device?.configuration?.defaultQuantity ??
+    device?.defaultQuantity ??
+    1,
+  );
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -377,7 +409,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             </div>
             <div className="flex items-start gap-2">
               <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-              <span>Địa chỉ giao mặc định: {device?.deliveryAddress || 'Sử dụng địa chỉ mặc định trong hồ sơ'}</span>
+              <span>Địa chỉ giao hàng: {device?.deliveryAddress || device?.address?.addressDetail || device?.address?.fullAddress || 'Sử dụng địa chỉ mặc định trong hồ sơ'}</span>
             </div>
           </div>
 
@@ -393,6 +425,12 @@ export const CustomerDeviceDetailPage: React.FC = () => {
               className="rounded-lg border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-[#0E6BA8]/10"
             >
               Xem lịch sử đơn hàng
+            </Link>
+            <Link
+              to="/customer/rentals"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              Trả nút / Hoàn tiền cọc
             </Link>
           </div>
         </div>

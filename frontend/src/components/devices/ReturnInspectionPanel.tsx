@@ -67,6 +67,8 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
 
   const [inspectingItem, setInspectingItem] = useState<ReturnRequestItem | null>(null);
   const [inspectionNote, setInspectionNote] = useState('');
+  const [condition, setCondition] = useState<'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE'>('GOOD');
+  const [deductionPercent, setDeductionPercent] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [confirmResult, setConfirmResult] = useState<any | null>(null);
@@ -120,6 +122,8 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     setInspectionNote(
       item.inspectionNote || 'Thiết bị hoạt động tốt, đủ phụ kiện, nhận trả hoàn tất'
     );
+    setCondition('GOOD');
+    setDeductionPercent(0);
     setSubmitError('');
     setConfirmResult(null);
   };
@@ -134,6 +138,9 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
         `/rentals/returns/${encodeURIComponent(inspectingItem.returnId)}/confirm-receipt`,
         {
           inspectionNote: inspectionNote.trim() || 'Thiết bị hoạt động tốt, nhận trả hoàn tất',
+          condition,
+          deductionPercent,
+          autoPayout: true,
         }
       );
       if (res.data?.success === false) {
@@ -141,6 +148,17 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
         return;
       }
       setConfirmResult(res.data?.data || { status: 'RECEIVED' });
+      const storeLabel = inspectingItem.store?.name ? ` tại ${inspectingItem.store.name}` : '';
+      window.dispatchEvent(
+        new CustomEvent('smart-order:device-fault-popup', {
+          detail: {
+            deviceId: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
+            alertType: 'RETURN_RECEIPT_CONFIRMED',
+            buttonName: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
+            message: `Đã thu hồi nút${storeLabel} · Khấu trừ ${deductionPercent}% (Hoàn ${100 - deductionPercent}% tiền cọc).`,
+          },
+        }),
+      );
       toast.success(res.data?.message || 'Đã tiếp nhận nút trả & xếp hàng đợi hoàn cọc.');
       await loadReturns();
       if (onConfirmed) await onConfirmed();
@@ -450,8 +468,12 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     </div>
                     <p className="text-sky-700 dark:text-sky-400">
                       Lệnh hoàn cọc{' '}
-                      <strong>{confirmResult.depositRefund?.refundCode || 'đã được xếp hàng'}</strong>{' '}
-                      đã chuyển sang bộ phận <strong>Admin tài chính</strong> duyệt chi.
+                      <strong>{confirmResult.depositRefund?.refundCode || 'đã được tạo'}</strong>{' '}
+                      {confirmResult.depositRefund?.status === 'REFUNDED'
+                        ? 'đã chốt hoàn tất (khấu trừ 100%).'
+                        : confirmResult.depositRefund?.status === 'PENDING_PAYOUT'
+                          ? 'đã tự động đẩy sang chi trả PayOS Payout.'
+                          : 'đã ghi nhận (chờ khách xác minh ngân hàng để chi trả).'}
                     </p>
                   </div>
 
@@ -475,6 +497,49 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     <div>
                       Kho tiếp nhận: <strong>{inspectingItem.store?.name || 'Kho hệ thống'}</strong>
                     </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="return-condition"
+                      className="block text-xs font-semibold text-zinc-700 dark:text-zinc-200"
+                    >
+                      Đánh giá tình trạng thiết bị &amp; mức hoàn cọc
+                    </label>
+                    <select
+                      id="return-condition"
+                      disabled={submitting}
+                      value={condition}
+                      onChange={(e) => {
+                        const next = e.target.value as 'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE';
+                        setCondition(next);
+                        if (next === 'GOOD') setDeductionPercent(0);
+                        else if (next === 'MINOR_DAMAGE') setDeductionPercent(30);
+                        else setDeductionPercent(100);
+                      }}
+                      className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
+                    >
+                      <option value="GOOD">Nguyên vẹn / Lỗi NSX — Hoàn 100% cọc (0% khấu trừ)</option>
+                      <option value="MINOR_DAMAGE">Hư hỏng nhẹ (trầy xước, móp nhẹ) — Khấu trừ 30% (Hoàn 70%)</option>
+                      <option value="SEVERE_DAMAGE">Hư hỏng nặng / Mất linh kiện — Khấu trừ 70% - 100%</option>
+                    </select>
+                    {condition === 'SEVERE_DAMAGE' && (
+                      <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                        <span className="text-zinc-600 dark:text-zinc-300">Tỷ lệ khấu trừ (70% - 100%):</span>
+                        <input
+                          type="number"
+                          min={70}
+                          max={100}
+                          disabled={submitting}
+                          value={deductionPercent}
+                          onChange={(e) => {
+                            const val = Math.min(100, Math.max(70, Number(e.target.value) || 70));
+                            setDeductionPercent(val);
+                          }}
+                          className="w-20 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1 text-xs text-right tabular-nums"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -513,8 +578,9 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                   <div className="rounded-lg border border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      Xác nhận sẽ thu hồi thiết bị về kho và tạo lệnh hoàn cọc{' '}
-                      <strong>PENDING_APPROVAL</strong> chờ Admin tài chính duyệt.
+                      Xác nhận sẽ thu hồi thiết bị về kho, áp dụng khấu trừ{' '}
+                      <strong>{deductionPercent}%</strong> (hoàn{' '}
+                      <strong>{100 - deductionPercent}%</strong> cọc) và tự động đẩy lệnh chi PayOS Payout.
                     </span>
                   </div>
 
