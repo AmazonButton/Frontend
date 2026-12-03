@@ -215,6 +215,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const { scriptLoadedSuccessfully } = useGoogleOAuth();
   const rawMobileRedirect = new URLSearchParams(location.search).get('mobile_redirect')?.trim() || '';
   const safeMobileRedirect = rawMobileRedirect.startsWith('smartorder://') ? rawMobileRedirect : '';
+  const autoTriggeredMobileGoogle = useRef(false);
 
   const handleGoogleSuccess = async (tokenResponse: any) => {
     if (googleRequestInFlight.current) return;
@@ -349,6 +350,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       setGoogleLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!safeMobileRedirect || !scriptLoadedSuccessfully || autoTriggeredMobileGoogle.current) return;
+    autoTriggeredMobileGoogle.current = true;
+    handleGoogleClick();
+  }, [safeMobileRedirect, scriptLoadedSuccessfully]);
 
   // Username validation & debounce check
   useEffect(() => {
@@ -623,6 +630,32 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   // Common input classes styled cleanly for the card
   const cardInputClasses =
     'auth-card-input w-full bg-[#f8fafc]/90 border border-slate-200/90 rounded-xl py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/20 outline-none transition-all shadow-2xs';
+
+  if (safeMobileRedirect) {
+    return (
+      <div className="min-h-screen w-full bg-slate-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-slate-900">Chọn tài khoản Google</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            {googleLoading
+              ? 'Đang mở hộp thoại chọn Gmail để quay lại ứng dụng...'
+              : 'Bấm nút bên dưới để chọn tài khoản Google của bạn.'}
+          </p>
+          {googleError && (
+            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{googleError}</p>
+          )}
+          <button
+            type="button"
+            disabled={googleLoading}
+            onClick={handleGoogleClick}
+            className="mt-5 w-full rounded-xl bg-[#0E6BA8] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {googleLoading ? 'Đang kết nối Google...' : 'Chọn tài khoản Google'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
