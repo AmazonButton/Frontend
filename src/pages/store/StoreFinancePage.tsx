@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, ChevronDown, Clock3, CreditCard, Info, Landmark, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, WalletCards, X } from 'lucide-react';
@@ -79,6 +80,8 @@ export const StoreFinancePage: React.FC = () => {
   const [operation, setOperation] = useState('');
   const operationRef = useRef('');
   const [notice, setNotice] = useState('');
+  const [verificationModalOpen, setVerificationModalOpen] = useState(false);
+  const [verifiedModalAccount, setVerifiedModalAccount] = useState<FinanceVerification | null>(null);
   const [actionError, setActionError] = useState('');
   const [now, setNow] = useState(Date.now());
   const accountsRequest = useRef(0);
@@ -185,9 +188,11 @@ export const StoreFinancePage: React.FC = () => {
         const result = await banking.storeDetail(storeId, activeRequest.verificationId);
         if (stopped || scopeRef.current !== scope || requestRef.current?.verificationId !== result.verificationId) return;
         if (result.status !== 'PENDING') {
+          const prevReq = requestRef.current;
           saveRequest(null); setBankRefresh(value => value + 1);
           if (['VERIFIED', 'REFUND_PENDING', 'REFUNDED'].includes(result.status)) {
             setNotice('Phiên xác minh đã cập nhật. Tài khoản đã xác minh chính chủ; trạng thái hoàn tiền được cập nhật tại lịch sử bên dưới.');
+            if (prevReq) { setVerifiedModalAccount(prevReq); setVerificationModalOpen(true); }
           } else {
             setActionError(result.status === 'EXPIRED' ? 'Phiên xác minh đã hết hạn. Vui lòng tạo yêu cầu mới nếu bạn chưa chuyển tiền.' : `Phiên xác minh chưa thành công: ${storeFailureMessage(result.failureReason)}`);
           }
@@ -254,6 +259,8 @@ export const StoreFinancePage: React.FC = () => {
       const request = await flow.verify(storeId, bankBin, accountNumber, lookup ? undefined : manualAccountName, window.location?.origin);
       if (scopeRef.current !== scope) return;
       saveRequest({ ...request, initialAccountStatus: accounts.find(account => String(account.id) === request.bankAccountId)?.verificationStatus || 'PENDING' }); setRequestChecked(true); setNow(Date.now()); setFormOpen(false); setLookup(null); setManualNameRequired(false); setManualAccountName(''); setNameConfirmed(false); setAccountNumber('');
+      setVerifiedModalAccount(null);
+      setVerificationModalOpen(true);
       setNotice('Đã tạo yêu cầu xác minh. Tài khoản chỉ được xác nhận sau khi ngân hàng trả kết quả.');
       setBankRefresh(value => value + 1);
       await loadAccounts();
@@ -362,7 +369,7 @@ export const StoreFinancePage: React.FC = () => {
     {canManageBanks && activeRequest && <motion.section {...entrance} className={`${card} border-sky-200 dark:border-sky-900`} aria-labelledby="bank-verification-title">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-[#287DA8]">Yêu cầu xác minh đã tạo</p><h2 id="bank-verification-title" className="mt-1 font-semibold text-zinc-900 dark:text-white">{activeRequest.bankName} · {activeRequest.accountNumberMasked}</h2><p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Tài khoản cần xác minh · {activeRequest.accountName}</p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${isExpired ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}><Clock3 className="h-3.5 w-3.5" />{isExpired ? 'Đã qua hạn hướng dẫn' : 'Đang chờ kết quả'}</span></div>
       {requestChecked ? <BankTransferInstructions key={activeRequest.verificationId} receipt={activeRequest} now={now} /> : <p role="status" className="mt-4 text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>}
-      <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => { setActionError(''); setRequestRefresh(value => value + 1); }} disabled={isBusy || accountsLoading} className={secondaryButton}><RefreshCw className="h-4 w-4" />Kiểm tra kết quả</button><button type="button" onClick={() => { setAction({ kind: 'cancel' }); setActionError(''); }} disabled={isBusy} className={secondaryButton}>Hủy yêu cầu</button></div>
+      <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => setVerificationModalOpen(true)} className={`${primaryButton} min-h-10 text-sm`}>Mở pop-up thanh toán QR</button><button type="button" onClick={() => { setActionError(''); setRequestRefresh(value => value + 1); }} disabled={isBusy || accountsLoading} className={secondaryButton}><RefreshCw className="h-4 w-4" />Kiểm tra kết quả</button><button type="button" onClick={() => { setAction({ kind: 'cancel' }); setActionError(''); }} disabled={isBusy} className={secondaryButton}>Hủy yêu cầu</button></div>
       <p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{isExpired ? 'Không chuyển tiền theo hướng dẫn đã quá hạn. Hãy hủy yêu cầu này trước khi tạo lại.' : 'Trang tự kiểm tra kết quả khi đang mở. Việc tạo yêu cầu chưa có nghĩa là tài khoản đã được xác minh hoặc tiền đã được hoàn.'}</p>
     </motion.section>}
     <section id="store-bank-accounts" className={`${card} scroll-mt-24`} aria-labelledby="bank-accounts-title">
@@ -382,5 +389,58 @@ export const StoreFinancePage: React.FC = () => {
     </section>
     {canManageBanks && storeId && <StoreBankVerificationHistory key={scope} storeId={storeId} refreshKey={bankRefresh} onResume={restoreRequest} />}
     </div>
+    {canManageBanks && verificationModalOpen && (activeRequest || verifiedModalAccount) && createPortal(
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55 p-3 sm:p-6" onMouseDown={e => { if (e.target === e.currentTarget && !isBusy) { setVerificationModalOpen(false); setVerifiedModalAccount(null); } }}>
+        <section role="dialog" aria-modal="true" aria-label="Thanh toán xác minh tài khoản cửa hàng" className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100 space-y-5">
+          {verifiedModalAccount ? (
+            <>
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Xác minh cửa hàng thành công</p>
+                    <h3 className="text-lg font-bold">Thanh toán &amp; xác minh chính chủ thành công!</h3>
+                  </div>
+                </div>
+                <button type="button" onClick={() => { setVerificationModalOpen(false); setVerifiedModalAccount(null); }} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100 space-y-2">
+                <p><strong>Ngân hàng:</strong> {verifiedModalAccount.bankName}</p>
+                <p><strong>Số tài khoản:</strong> {verifiedModalAccount.accountNumberMasked}</p>
+                <p><strong>Chủ tài khoản:</strong> {verifiedModalAccount.accountName}</p>
+                <p><strong>Số tiền đã xác minh:</strong> {verifiedModalAccount.amount ? `${Number(verifiedModalAccount.amount).toLocaleString('vi-VN')} ₫` : '2.000 ₫'}</p>
+                <p className="pt-1 text-xs text-emerald-800 dark:text-emerald-300">Tài khoản đã được xác minh chính chủ và có thể đặt làm tài khoản nhận tiền mặc định của cửa hàng.</p>
+              </div>
+              <div className="flex justify-end">
+                <button type="button" onClick={() => { setVerificationModalOpen(false); setVerifiedModalAccount(null); }} className={`${primaryButton} min-h-10 px-5 text-sm`}>Hoàn tất</button>
+              </div>
+            </>
+          ) : activeRequest && (
+            <>
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+                <div>
+                  <p className="text-xs font-semibold text-[#287DA8]">Xác minh tài khoản ngân hàng cửa hàng</p>
+                  <h3 className="mt-1 text-lg font-bold">{activeRequest.bankName} · {activeRequest.accountNumberMasked}</h3>
+                  <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">Chủ tài khoản: {activeRequest.accountName}</p>
+                </div>
+                <button type="button" onClick={() => setVerificationModalOpen(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
+              </div>
+              {requestChecked ? <BankTransferInstructions key={activeRequest.verificationId} receipt={activeRequest} now={now} /> : <p role="status" className="text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>}
+              <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                Hệ thống tự động kiểm tra kết quả mỗi 4 giây khi cửa sổ đang mở và sẽ hiển thị thông báo thành công ngay khi giao dịch hoàn tất.
+              </p>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                <button type="button" onClick={() => { setActionError(''); setRequestRefresh(value => value + 1); }} disabled={isBusy || accountsLoading} className={secondaryButton}><RefreshCw className="h-4 w-4" />Kiểm tra kết quả</button>
+                <button type="button" onClick={() => { setVerificationModalOpen(false); setAction({ kind: 'cancel' }); setActionError(''); }} disabled={isBusy} className={secondaryButton}>Hủy yêu cầu</button>
+                <button type="button" onClick={() => setVerificationModalOpen(false)} className={`${primaryButton} min-h-10 text-sm`}>Đóng</button>
+              </div>
+            </>
+          )}
+        </section>
+      </div>,
+      document.body
+    )}
   </main>;
 };

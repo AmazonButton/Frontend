@@ -281,7 +281,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
     try {
       const result = await flow.initiateCustomerVerification(selected.id);
       if (!alive.current || selectedRef.current !== selected.id) return;
-      setCheckout(result); setNow(Date.now());
+      setCheckout(result); setNow(Date.now()); setQrModalOpen(true);
       await Promise.all([loadStatus(selected.id), loadHistory()]);
     } catch (error) {
       if (alive.current && selectedRef.current === selected.id) setInitiateError(financeError(error));
@@ -724,34 +724,62 @@ export const CustomerBankingWorkspace: React.FC = () => {
     </div>
 
     {selected && <section className={`${card} border-sky-200 dark:border-sky-900`} aria-labelledby="customer-bank-session-title" aria-busy={statusLoading}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 ref={detailRef} tabIndex={-1} id="customer-bank-session-title" className="font-semibold outline-none">{selected.bankName} · {selected.accountNumberMasked}</h2><p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{selected.accountName}</p></div>{status && <BankBadge value={status.accountVerificationStatus} />}</div><div className="mt-4"><BankError message={statusError} retry={() => void loadStatus(selected.id)} busy={statusLoading || !!busy} />{initiateError && <div className="mt-3 space-y-2"><BankError message={initiateError} /><p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">Chưa xác nhận được phiên xác minh mới. Tài khoản đã thêm vẫn được giữ lại. Kiểm tra kết quả trước khi thử khởi tạo lại; việc đọc trạng thái không bật lại dịch vụ xác minh.</p></div>}</div>{statusLoading && !status && <p role="status" className="mt-4 text-sm text-zinc-500">Đang kiểm tra phiên xác minh…</p>}{status && <><p role="status" className="mt-4 text-sm leading-6 text-zinc-600 dark:text-zinc-300">{status.message}</p>{session && <><dl className="mt-5 grid max-w-3xl gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3"><div><dt className="text-xs text-zinc-500">Xác minh phiên</dt><dd className="mt-2"><BankBadge value={session.verificationStatus} /></dd></div><div><dt className="text-xs text-zinc-500">Thanh toán xác minh</dt><dd className="mt-2"><BankBadge value={session.paymentStatus} /></dd></div><div><dt className="text-xs text-zinc-500">Hoàn tiền xác minh</dt><dd className="mt-2"><BankBadge value={session.refundStatus} refund /></dd></div></dl><p className="mt-4 text-xs text-zinc-500">Hạn phiên: {bankDate(session.expiresAt)}{session.isExpired || bankSessionExpired(session.expiresAt, now) ? ' · Đã hết hạn chuyển tiền' : ''}</p>{session.rejectionReason && <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">{session.rejectionReason}</p>}</>}{summary && <dl className="mt-5 grid max-w-3xl gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">{[['Cần hoàn', summary.totalObligationAmount], ['Đã hoàn', summary.totalRefundedAmount], ['Còn chờ hoàn', summary.totalPendingRefundAmount]].map(([label, amount]) => <div key={String(label)}><dt className="text-xs text-zinc-500">{label}</dt><dd className="mt-1 text-base font-semibold tabular-nums">{bankMoney(amount)}</dd></div>)}</dl>}</>}{effectiveReference && <p className="mt-4 text-xs text-zinc-500">Mã phiên: <BankCopy key={effectiveReference} value={effectiveReference} label="mã phiên xác minh" /></p>}{checkoutUrl && <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50/40 p-4 dark:border-sky-900 dark:bg-sky-950/20"><p className="text-sm font-semibold">{payment?.amount != null ? 'Xác minh bằng ' + bankMoney(payment.amount) : 'Tiếp tục thanh toán xác minh'}</p><p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">Chuyển từ đúng tài khoản vừa đăng ký. Hãy hoàn tất trước {bankDate(payment?.expiresAt)}. Kết quả và tiền hoàn được cập nhật sau khi hệ thống đối soát.</p><BankPaymentQr value={payment?.qrCode} /><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => setQrModalOpen(true)} className={`${primaryButton} min-h-11 text-sm`}>Hiển thị mã QR thanh toán</button><a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className={`${bankButton} min-h-11 text-sm`}>Mở trang PayOS<ExternalLink size={16} /></a></div></div>}{(session || checkout) && bankSessionExpired(session?.expiresAt || checkout?.expiresAt, now) && <p className="mt-4 text-sm text-amber-800 dark:text-amber-300">Liên kết thanh toán đã hết hạn. Không sử dụng lại mã hoặc QR cũ.</p>}{notice && <p role="status" className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">{notice}</p>}<div className="mt-5 flex flex-wrap gap-2">{!verified && <button type="button" onClick={initiate} disabled={!!busy || !!action || statusLoading || !status || !!statusError || !!accountsError || !!checkoutUrl || paymentRecorded} className={`${primaryButton} min-h-11 text-sm`}>{busy === 'initiate' ? <Loader2 size={16} className="motion-safe:animate-spin" /> : <ShieldCheck size={16} />}{initiateError ? 'Thử khởi tạo lại' : session && session.sessionStatus === 'ACTIVE' && !session.isExpired && !bankSessionExpired(session.expiresAt, now) ? 'Tiếp tục phiên xác minh' : 'Bắt đầu xác minh'}</button>}<button type="button" className={bankButton} disabled={statusLoading || !!busy || !!action} onClick={async () => { await loadAccounts(); await loadStatus(selected.id); await loadHistory(); }}><RefreshCw size={16} />Kiểm tra kết quả</button></div><p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Hệ thống tự kiểm tra mỗi 5 giây khi trang đang mở và còn giao dịch cần xử lý; kết quả được cập nhật ngay trên trang. Việc quay lại từ PayOS chưa đồng nghĩa xác minh hoặc hoàn tiền đã thành công.</p></section>}
-    {qrModalOpen && selected && checkoutUrl && createPortal(
-      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55 p-4" onMouseDown={e => { if (e.target === e.currentTarget) setQrModalOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-label="Thanh toán xác minh ngân hàng qua PayOS" className="w-full max-w-md overflow-hidden rounded-2xl bg-white p-6 text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100">
-          <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
-            <div>
-              <p className="text-xs font-semibold text-[#287DA8]">Xác minh chính chủ qua PayOS</p>
-              <h3 className="mt-1 text-lg font-bold">Quét mã QR để xác minh</h3>
-            </div>
-            <button type="button" onClick={() => setQrModalOpen(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
-          </div>
-          <div className="mt-4 space-y-4">
-            <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30">
-              <div className="flex items-center justify-between"><span className="text-zinc-600 dark:text-zinc-300">Số tiền xác minh:</span><strong className="text-lg font-bold text-[#287DA8] tabular-nums">{bankMoney(payment?.amount ?? 2000)}</strong></div>
-              <div className="mt-2 flex items-center justify-between text-xs"><span className="text-zinc-500">Chuyển từ tài khoản:</span><span className="font-semibold">{selected.bankName} · {selected.accountNumberMasked}</span></div>
-              {effectiveReference && <div className="mt-1 flex items-center justify-between text-xs"><span className="text-zinc-500">Mã phiên:</span><span className="font-mono">{effectiveReference}</span></div>}
-              <div className="mt-1 flex items-center justify-between text-xs"><span className="text-zinc-500">Hạn thanh toán:</span><span>{bankDate(payment?.expiresAt || session?.expiresAt)}</span></div>
-            </div>
-            <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700">
-              <div className="[&_img]:h-56 [&_img]:w-56 [&_svg]:h-56 [&_svg]:w-56"><BankPaymentQr value={payment?.qrCode} /></div>
-              <p className="mt-2 text-center text-xs text-zinc-500">Hệ thống tự động kiểm tra mỗi 5 giây và cập nhật ngay khi xác minh thành công.</p>
-            </div>
-            {verified && <p className="rounded-lg bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-700">✓ Xác minh tài khoản thành công!</p>}
-            {(session?.verificationStatus === 'FAILED' || session?.verificationStatus === 'REJECTED') && <p className="rounded-lg bg-red-50 p-3 text-center text-sm font-semibold text-red-700">Xác minh thất bại: {session.rejectionReason || 'Thông tin tài khoản không khớp.'}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className={`${primaryButton} flex-1 min-h-11 text-sm`}>Mở PayOS<ExternalLink size={16} /></a>
-              <button type="button" className={`${bankButton} min-h-11 text-sm`} onClick={() => setQrModalOpen(false)}>Đóng</button>
-            </div>
-          </div>
+    {qrModalOpen && selected && (checkoutUrl || verified) && createPortal(
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55 p-3 sm:p-6" onMouseDown={e => { if (e.target === e.currentTarget) setQrModalOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-label="Thanh toán xác minh ngân hàng qua PayOS" className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100 space-y-5">
+          {verified ? (
+            <>
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Xác minh tài khoản thành công</p>
+                    <h3 className="text-lg font-bold">Thanh toán &amp; xác minh chính chủ thành công!</h3>
+                  </div>
+                </div>
+                <button type="button" onClick={() => setQrModalOpen(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100 space-y-2">
+                <p><strong>Ngân hàng:</strong> {selected.bankName}</p>
+                <p><strong>Số tài khoản:</strong> {selected.accountNumberMasked}</p>
+                <p><strong>Chủ tài khoản:</strong> {selected.accountName}</p>
+                <p><strong>Số tiền đã xác minh:</strong> {bankMoney(payment?.amount ?? 2000)}</p>
+                <p className="pt-1 text-xs text-emerald-800 dark:text-emerald-300">Tài khoản đã được xác minh chính chủ và sẵn sàng nhận tiền hoàn tự động qua PayOS.</p>
+              </div>
+              <div className="flex justify-end">
+                <button type="button" onClick={() => setQrModalOpen(false)} className={`${primaryButton} min-h-10 px-5 text-sm`}>Hoàn tất</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+                <div>
+                  <p className="text-xs font-semibold text-[#287DA8]">Xác minh chính chủ qua PayOS</p>
+                  <h3 className="mt-1 text-lg font-bold">{selected.bankName} · {selected.accountNumberMasked}</h3>
+                  <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">Chủ tài khoản: {selected.accountName}</p>
+                </div>
+                <button type="button" onClick={() => setQrModalOpen(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
+              </div>
+              <div className="space-y-4">
+                <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30">
+                  <div className="flex items-center justify-between"><span className="text-zinc-600 dark:text-zinc-300">Số tiền xác minh:</span><strong className="text-lg font-bold text-[#287DA8] tabular-nums">{bankMoney(payment?.amount ?? 2000)}</strong></div>
+                  {effectiveReference && <div className="mt-2 flex items-center justify-between text-xs"><span className="text-zinc-500">Mã phiên:</span><span className="font-mono">{effectiveReference}</span></div>}
+                  <div className="mt-1 flex items-center justify-between text-xs"><span className="text-zinc-500">Hạn thanh toán:</span><span>{bankDate(payment?.expiresAt || session?.expiresAt)}</span></div>
+                </div>
+                <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700">
+                  <div className="[&_img]:h-56 [&_img]:w-56 [&_svg]:h-56 [&_svg]:w-56"><BankPaymentQr value={payment?.qrCode} /></div>
+                  <p className="mt-2 text-center text-xs text-zinc-500">Hệ thống tự động kiểm tra mỗi 5 giây và hiển thị kết quả ngay khi xác minh thành công.</p>
+                </div>
+                {(session?.verificationStatus === 'FAILED' || session?.verificationStatus === 'REJECTED') && <p className="rounded-lg bg-red-50 p-3 text-center text-sm font-semibold text-red-700">Xác minh thất bại: {session.rejectionReason || 'Thông tin tài khoản không khớp.'}</p>}
+                <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                  {checkoutUrl && <a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className={`${primaryButton} flex-1 min-h-10 text-sm`}>Mở PayOS<ExternalLink size={16} /></a>}
+                  <button type="button" className={`${bankButton} min-h-10 text-sm`} onClick={() => setQrModalOpen(false)}>Đóng</button>
+                </div>
+              </div>
+            </>
+          )}
         </section>
       </div>,
       document.body
