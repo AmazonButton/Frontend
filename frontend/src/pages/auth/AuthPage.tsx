@@ -675,7 +675,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                           MK: Password123!
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      <div className="grid grid-cols-2 gap-2">
                         {[
                           { label: 'Khách Hàng', id: 'customer@smartorder.local', icon: User },
                           { label: 'Chủ Quán', id: 'store@smartorder.local', icon: Store },
@@ -695,14 +695,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                 setPasswordTouched(false);
                                 setLoginError(null);
                               }}
-                              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[11.5px] font-semibold transition-all cursor-pointer ${
+                              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
                                 selected
                                   ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 hover:text-[#0E6BA8]'
                               }`}
                             >
                               <DemoIcon className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{demo.label}</span>
+                              <span className="whitespace-nowrap">{demo.label}</span>
                             </button>
                           );
                         })}
