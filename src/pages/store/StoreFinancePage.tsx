@@ -210,6 +210,18 @@ export const StoreFinancePage: React.FC = () => {
     return () => { stopped = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); window.removeEventListener?.('focus', refresh); };
   }, [activeRequest, canManageBanks, storeId, scope, saveRequest, restoreRequest, loadAccounts, requestRefresh]);
 
+  useEffect(() => {
+    if (!activeRequest) return;
+    const matched = accounts.find(a => String(a.id) === String(activeRequest.bankAccountId));
+    if (matched && matched.verificationStatus === 'OWNERSHIP_VERIFIED') {
+      const prevReq = activeRequest;
+      saveRequest(null);
+      setBankRefresh(value => value + 1);
+      setVerifiedModalAccount(prevReq);
+      setVerificationModalOpen(true);
+    }
+  }, [accounts, activeRequest, saveRequest]);
+
   const clearLookup = () => { lookupRequest.current += 1; setLookup(null); setManualNameRequired(false); setManualAccountName(''); setNameConfirmed(false); setFormError(''); };
   const closeForm = () => { if (operationRef.current) return; setFormOpen(false); setFormError(''); addRef.current?.focus(); };
   const begin = useCallback((kind: string) => { if (operationRef.current) return false; operationRef.current = kind; setOperation(kind); setNotice(''); setActionError(''); return true; }, []);
@@ -426,6 +438,7 @@ export const StoreFinancePage: React.FC = () => {
                 <button type="button" onClick={() => setVerificationModalOpen(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">✕</button>
               </div>
               {requestChecked ? <BankTransferInstructions key={activeRequest.verificationId} receipt={activeRequest} now={now} /> : <p role="status" className="text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>}
+              {actionError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{actionError}</p>}
               <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                 Hệ thống tự động kiểm tra kết quả mỗi 4 giây khi cửa sổ đang mở và sẽ hiển thị thông báo thành công ngay khi giao dịch hoàn tất.
               </p>
