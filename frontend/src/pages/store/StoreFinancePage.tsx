@@ -179,10 +179,9 @@ export const StoreFinancePage: React.FC = () => {
     if (!activeRequest || !canManageBanks || !storeId) return;
     let stopped = false;
     let running = false;
-    let failed = false;
     const refresh = async () => {
       setNow(Date.now());
-      if (stopped || running || failed || document.visibilityState !== 'visible' || operationRef.current || getApiRetryUntil()) return;
+      if (stopped || running || document.visibilityState !== 'visible' || operationRef.current || getApiRetryUntil()) return;
       running = true;
       try {
         const result = await banking.storeDetail(storeId, activeRequest.verificationId);
@@ -190,7 +189,7 @@ export const StoreFinancePage: React.FC = () => {
         if (result.status !== 'PENDING') {
           const prevReq = requestRef.current;
           saveRequest(null); setBankRefresh(value => value + 1);
-          if (['VERIFIED', 'REFUND_PENDING', 'REFUNDED'].includes(result.status)) {
+          if (['VERIFIED', 'OWNERSHIP_VERIFIED', 'REFUND_PENDING', 'REFUNDED', 'COMPLETED'].includes(result.status)) {
             setNotice('Phiên xác minh đã cập nhật. Tài khoản đã xác minh chính chủ; trạng thái hoàn tiền được cập nhật tại lịch sử bên dưới.');
             if (prevReq) { setVerifiedModalAccount(prevReq); setVerificationModalOpen(true); }
           } else {
@@ -200,7 +199,6 @@ export const StoreFinancePage: React.FC = () => {
         else { restoreRequest(result); setRequestChecked(true); }
         await loadAccounts(true);
       } catch (error) {
-        failed = true;
         if (!stopped && scopeRef.current === scope) setRequestChecked(false);
         if (!stopped && scopeRef.current === scope) setActionError(financeError(error, 'Chưa thể kiểm tra phiên xác minh. Hãy mở lịch sử để kiểm tra lại.'));
       } finally { running = false; }
