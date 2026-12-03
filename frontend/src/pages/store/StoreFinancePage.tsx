@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, ChevronDown, Clock3, CreditCard, Info, Landmark, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, WalletCards, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, Clock3, CreditCard, ExternalLink, Info, Landmark, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, WalletCards, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { card, primaryButton } from '../operations/OperationPrimitives';
 import { StoreSubscriptionPayments } from '../../components/store/StoreSubscriptionPayments';
 import { StoreBankVerificationHistory } from '../../components/store/StoreBankVerificationHistory';
 import { StoreRegisteredPeriods } from '../../components/store/StoreRegisteredPeriods';
-import { BankCopy, BankTransferInstructions } from '../../components/common/BankingPrimitives';
+import { BankCopy, BankPaymentQr, BankTransferInstructions } from '../../components/common/BankingPrimitives';
 import { bankDate, bankMoney, createBankingFlow, storeFailureMessage, type StoreBankTransaction } from '../../services/banking-flow';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { subscriptionDateLabel, subscriptionMoney, subscriptionNumber, subscriptionOverview, validateStoreSubscription } from '../../services/store-subscription-overview';
@@ -108,7 +108,7 @@ export const StoreFinancePage: React.FC = () => {
       referenceCode: transaction.referenceCode, transferDescription: transaction.transferDescription, amount: transaction.expectedAmount, expiresAt: transaction.expiresAt,
       instructions: transaction.instructions || '', recipientBankBin: transaction.recipientBankBin,
       recipientBankName: transaction.recipientBankName, recipientAccountNumber: transaction.recipientAccountNumber,
-      recipientAccountHolder: transaction.recipientAccountHolder, qrCodeUrl: transaction.qrCodeUrl, ...(transaction.checkoutUrl ? { checkoutUrl: transaction.checkoutUrl } : {}) }));
+      recipientAccountHolder: transaction.recipientAccountHolder, qrCodeUrl: transaction.qrCodeUrl, ...(transaction.qrCode ? { qrCode: transaction.qrCode } : {}), ...(transaction.checkoutUrl ? { checkoutUrl: transaction.checkoutUrl } : {}) }));
     if (!request) return false;
     if (JSON.stringify(requestRef.current) === JSON.stringify(request)) return true;
     if (!sameRequest) { setAction(null); setActionError(''); setCreationUncertain(false); setFormOpen(false); setLookup(null); setNameConfirmed(false); }
@@ -443,30 +443,25 @@ export const StoreFinancePage: React.FC = () => {
                     <div className="flex items-center justify-between"><span className="text-zinc-600 dark:text-zinc-300">Số tiền xác minh:</span><strong className="text-lg font-bold text-[#287DA8] tabular-nums">{bankMoney(activeRequest.amount)}</strong></div>
                     <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">Nội dung chuyển khoản:</span><BankCopy value={activeRequest.transferDescription || activeRequest.referenceCode} label="nội dung chuyển khoản" /></div>
                     <div className="flex items-center justify-between text-xs"><span className="text-zinc-500">Hạn thanh toán:</span><span>{bankDate(activeRequest.expiresAt)}</span></div>
-                    {activeRequest.recipientBankName && activeRequest.recipientAccountNumber && (
-                      <div className="mt-2 border-t border-sky-200/70 pt-2 text-xs space-y-1 dark:border-sky-900">
-                        <div className="flex items-center justify-between"><span className="text-zinc-500">Ngân hàng nhận:</span><span className="font-medium">{activeRequest.recipientBankName}</span></div>
-                        <div className="flex items-center justify-between"><span className="text-zinc-500">Số tài khoản nhận:</span><BankCopy value={activeRequest.recipientAccountNumber} label="số tài khoản nhận" /></div>
-                        {activeRequest.recipientAccountHolder && <div className="flex items-center justify-between"><span className="text-zinc-500">Người nhận:</span><span className="font-medium">{activeRequest.recipientAccountHolder}</span></div>}
-                      </div>
-                    )}
                   </div>
-                  {activeRequest.qrCodeUrl && !isExpired ? (
+                  {!isExpired ? (
                     <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700">
-                      <img src={activeRequest.qrCodeUrl} alt="QR chuyển khoản xác minh do hệ thống cung cấp" className="h-56 w-56 rounded-lg object-contain bg-white" referrerPolicy="no-referrer" />
-                      <p className="mt-2 text-center text-xs text-zinc-500">Chuyển từ đúng tài khoản vừa đăng ký. Hệ thống tự kiểm tra mỗi 4 giây và hiển thị thành công ngay khi hoàn tất.</p>
+                      <div className="[&_img]:h-56 [&_img]:w-56 [&_svg]:h-56 [&_svg]:w-56">
+                        <BankPaymentQr value={activeRequest.qrCode} />
+                      </div>
+                      <p className="mt-2 text-center text-xs text-zinc-500">Quét mã QR PayOS từ đúng tài khoản vừa đăng ký. Hệ thống tự kiểm tra mỗi 4 giây và hiển thị thành công ngay khi hoàn tất.</p>
                     </div>
-                  ) : isExpired ? (
+                  ) : (
                     <p className="rounded-lg bg-amber-50 p-3 text-center text-xs font-medium text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">Phiên xác minh đã hết hạn. Vui lòng hủy yêu cầu cũ trước khi tạo phiên mới.</p>
-                  ) : null}
+                  )}
                 </div>
               ) : (
                 <p role="status" className="text-sm leading-6 text-amber-800 dark:text-amber-300">Chưa xác nhận lại trạng thái phiên từ máy chủ. Bấm “Kiểm tra kết quả” trước khi chuyển tiền.</p>
               )}
               {actionError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{actionError}</p>}
               <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-                {(activeRequest as any).checkoutUrl && !isExpired && (
-                  <a href={(activeRequest as any).checkoutUrl} target="_blank" rel="noopener noreferrer" className={`${primaryButton} flex-1 min-h-10 text-sm`}>Mở PayOS</a>
+                {activeRequest.checkoutUrl && !isExpired && (
+                  <a href={activeRequest.checkoutUrl} target="_blank" rel="noopener noreferrer" className={`${primaryButton} flex-1 min-h-10 text-sm`}>Mở PayOS<ExternalLink className="h-4 w-4" /></a>
                 )}
                 <button type="button" onClick={() => { setActionError(''); setRequestRefresh(value => value + 1); }} disabled={isBusy || accountsLoading} className={secondaryButton}><RefreshCw className="h-4 w-4" />Kiểm tra kết quả</button>
                 <button type="button" onClick={() => { setVerificationModalOpen(false); setAction({ kind: 'cancel' }); setActionError(''); }} disabled={isBusy} className={secondaryButton}>Hủy yêu cầu</button>

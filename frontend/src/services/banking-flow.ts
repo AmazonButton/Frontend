@@ -34,7 +34,7 @@ export interface StoreBankTransaction {
   expectedAmount: number; actualAmount: number | null; status: string; refundStatus: string;
   expiresAt: string; verifiedAt?: string | null; createdAt: string;
   recipientBankBin?: string; recipientBankName?: string; recipientAccountNumber?: string;
-  recipientAccountHolder?: string; qrCodeUrl?: string; checkoutUrl?: string; instructions?: string; failureReason?: string | null;
+  recipientAccountHolder?: string; qrCodeUrl?: string; qrCode?: string; checkoutUrl?: string; instructions?: string; failureReason?: string | null;
 }
 export interface BankingPage<T> { items: T[]; page: number; pageSize: number; total: number; pages: number }
 

@@ -35,6 +35,7 @@ export interface FinanceVerification {
   recipientAccountNumber?: string;
   recipientAccountHolder?: string;
   qrCodeUrl?: string;
+  qrCode?: string;
   checkoutUrl?: string;
   initialAccountStatus?: string;
 }

@@ -33,6 +33,7 @@ import { signPaymentRequest, parsePayosDateTime } from '../payments/payos.helper
 export class BankVerificationService implements OnModuleInit {
   private readonly logger = new Logger(BankVerificationService.name);
   private readonly storeCheckoutUrls = new Map<string, string>();
+  private readonly storeQrCodes = new Map<string, string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -251,6 +252,9 @@ export class BankVerificationService implements OnModuleInit {
           if (payosCheckoutUrl) {
             this.storeCheckoutUrls.set(referenceCode, payosCheckoutUrl);
           }
+          if (payosQrCode) {
+            this.storeQrCodes.set(referenceCode, payosQrCode);
+          }
           this.logger.log(`Created PayOS payment request for Store verification ${referenceCode}, orderCode: ${payosOrderCode}`);
         }
       } catch (payosErr: any) {
@@ -270,6 +274,10 @@ export class BankVerificationService implements OnModuleInit {
     if (payosCheckoutUrl) {
       this.storeCheckoutUrls.set(transaction.id.toString(), payosCheckoutUrl);
       this.storeCheckoutUrls.set(referenceCode, payosCheckoutUrl);
+    }
+    if (payosQrCode) {
+      this.storeQrCodes.set(transaction.id.toString(), payosQrCode);
+      this.storeQrCodes.set(referenceCode, payosQrCode);
     }
 
     // Platform receiving bank info (destination for the penny deposit)
@@ -294,6 +302,7 @@ export class BankVerificationService implements OnModuleInit {
       recipientAccountNumber,
       recipientAccountHolder,
       qrCodeUrl: defaultQrUrl,
+      qrCode: payosQrCode || undefined,
       checkoutUrl: payosCheckoutUrl || undefined,
       instructions: `Vui lòng chuyển chính xác ${expectedAmount.toLocaleString()} VND đến số tài khoản ${recipientAccountNumber} (${recipientBankName}) với nội dung "${referenceCode}" để xác minh chính chủ. Số tiền sẽ được hoàn trả tự động sau khi xác minh thành công.`,
     };
@@ -1109,6 +1118,10 @@ export class BankVerificationService implements OnModuleInit {
       this.storeCheckoutUrls.get(tx.id?.toString()) ||
       this.storeCheckoutUrls.get(tx.referenceCode) ||
       undefined;
+    const qrCode =
+      this.storeQrCodes.get(tx.id?.toString()) ||
+      this.storeQrCodes.get(tx.referenceCode) ||
+      undefined;
 
     return {
       id: tx.id.toString(),
@@ -1132,6 +1145,7 @@ export class BankVerificationService implements OnModuleInit {
       recipientAccountNumber,
       recipientAccountHolder,
       qrCodeUrl,
+      qrCode,
       checkoutUrl,
       instructions,
       expiresAt: tx.expiresAt,
@@ -1175,6 +1189,16 @@ export class BankVerificationService implements OnModuleInit {
           clearTimeout(timeout);
           if (res.ok) {
             const payosData: any = await res.json();
+            if (payosData?.code === '00' && payosData?.data) {
+              if (payosData.data.checkoutUrl) {
+                this.storeCheckoutUrls.set(tx.id.toString(), payosData.data.checkoutUrl);
+                this.storeCheckoutUrls.set(tx.referenceCode, payosData.data.checkoutUrl);
+              }
+              if (payosData.data.qrCode) {
+                this.storeQrCodes.set(tx.id.toString(), payosData.data.qrCode);
+                this.storeQrCodes.set(tx.referenceCode, payosData.data.qrCode);
+              }
+            }
             if (payosData?.code === '00' && payosData?.data?.status === 'PAID') {
               const data = payosData.data;
               const txList = Array.isArray(data.transactions) ? data.transactions : [];
