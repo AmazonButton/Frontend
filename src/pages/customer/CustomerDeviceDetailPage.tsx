@@ -426,6 +426,12 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             >
               Xem lịch sử đơn hàng
             </Link>
+            <Link
+              to="/customer/rentals"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              Trả nút / Hoàn tiền cọc
+            </Link>
           </div>
         </div>
       </div>
