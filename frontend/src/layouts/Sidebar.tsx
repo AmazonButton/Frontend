@@ -92,10 +92,15 @@ export const Sidebar: React.FC = () => {
   const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '');
   const isSystemStaff = user?.role === 'SYSTEM_STAFF';
   const isStoreOwner = user?.role === 'STORE_OWNER';
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const links = isCustomer
     ? customerLinks
     : isAdmin
-      ? adminLinks
+      ? adminLinks.filter(
+          (link) =>
+            isSuperAdmin ||
+            (link.to !== '/admin/refunds' && link.to !== '/admin/dashboard?section=RBAC'),
+        )
       : isSystemStaff
         ? systemStaffLinks
         : isStoreOwner
