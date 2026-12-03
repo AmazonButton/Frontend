@@ -1161,14 +1161,7 @@ export const StoreDashboard: React.FC = () => {
               <h1 className="store-orders-title">
                 Đơn Hàng Trực Tiếp
               </h1>
-              <span className="store-orders-live">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
-                LIVE
-              </span>
             </div>
-            <p className="store-orders-subtitle">
-              Luồng sự kiện tức thì từ Smart Order Button trong mạng lưới khách hàng
-            </p>
           </div>
         </div>
       </div>
