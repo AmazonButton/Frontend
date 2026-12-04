@@ -4,11 +4,34 @@ import { createServer as createHttpServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { createServer as createViteServer } from 'vite';
+import { createServer as createViteServer, loadConfigFromFile } from 'vite';
+import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
 for (const prefix of ['../', '../frontend/']) {
+  test(`${prefix}auth mail uses the gateway before the general API proxy in dev and preview`, async () => {
+    const previous = process.env.VITE_MAIL_BACKEND_URL;
+    const mailTarget = 'http://127.0.0.1:12345';
+    process.env.VITE_MAIL_BACKEND_URL = mailTarget;
+    try {
+      const loaded = await loadConfigFromFile({ command: 'serve', mode: 'development' }, fileURLToPath(new URL(`${prefix}vite.config.ts`, import.meta.url)));
+      for (const section of [loaded.config.server, loaded.config.preview]) {
+        const proxy = section.proxy;
+        const keys = Object.keys(proxy);
+        for (const path of ['/api/v1/auth/forgot-password', '/api/v1/auth/register', '/api/v1/auth/resend-verification']) {
+          assert.equal(proxy[path].target, mailTarget);
+          assert.ok(keys.indexOf(path) < keys.indexOf('/api'));
+        }
+        assert.equal(proxy['/api/v1/auth/forgot-password'].proxyTimeout, 45000);
+        assert.notEqual(proxy['/api'].target, mailTarget);
+        assert.notEqual(proxy['/socket.io'].target, mailTarget);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.VITE_MAIL_BACKEND_URL;
+      else process.env.VITE_MAIL_BACKEND_URL = previous;
+    }
+  });
   test(`${prefix}real Vite proxy returns JSON 502 on reset, preserves queries and never replays POST`, async () => {
     const exports = {};
     vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`${prefix}dev-api-proxy.ts`, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, { exports, require });

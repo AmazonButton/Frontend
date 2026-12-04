@@ -11,6 +11,8 @@ export const ADMIN_SECTIONS: Record<string, { title: string; description: string
 };
 
 const actionLabels: Record<string, string> = {
+  ORDER_STATUS_CHANGED: 'Cập nhật trạng thái đơn hàng',
+  PRODUCT_PRICE_CHANGED: 'Cập nhật giá sản phẩm',
   DEVICE_BATTERY_UPDATED: 'Cập nhật pin',
   DEVICE_WARRANTY_EXTENDED: 'Gia hạn bảo hành',
   DEVICES_ALLOCATED_TO_STORE: 'Phân bổ thiết bị',
@@ -21,6 +23,7 @@ const actionLabels: Record<string, string> = {
   ROLE_PERMISSION_UPDATED: 'Cập nhật quyền',
 };
 const entityLabels: Record<string, string> = {
+  Order: 'Đơn hàng', Product: 'Sản phẩm',
   Device: 'Thiết bị', Batch: 'Lô thiết bị', Store: 'Cửa hàng', Notification: 'Thông báo', User: 'Tài khoản',
 };
 const triggerLabels: Record<string, string> = {

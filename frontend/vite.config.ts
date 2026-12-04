@@ -5,6 +5,9 @@ import { createDevApiProxy } from './dev-api-proxy';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const backendUrl = process.env.VITE_BACKEND_URL || env.VITE_BACKEND_URL || 'https://backend-fae8.onrender.com';
+  // Match production's gateway routing for auth mail: AWS can send SMTP;
+  // Render nodes delegate queued mail instead of sending SMTP themselves.
+  const mailBackendUrl = process.env.VITE_MAIL_BACKEND_URL || env.VITE_MAIL_BACKEND_URL || 'https://fragrant-mode-3a41.ptt24032004.workers.dev';
   return {
     plugins: [react()],
     resolve: {
@@ -47,7 +50,9 @@ export default defineConfig(({ mode }) => {
       },
       proxy: {
         // Password recovery can wait for HTTPS mail delivery and SMTP fallback.
-        '/api/v1/auth/forgot-password': createDevApiProxy(backendUrl, { proxyTimeout: 45000, timeout: 50000 }),
+        '/api/v1/auth/forgot-password': createDevApiProxy(mailBackendUrl, { proxyTimeout: 45000, timeout: 50000 }),
+        '/api/v1/auth/register': createDevApiProxy(mailBackendUrl),
+        '/api/v1/auth/resend-verification': createDevApiProxy(mailBackendUrl),
         '/api': createDevApiProxy(backendUrl),
         '/socket.io': {
           target: backendUrl,
@@ -63,7 +68,9 @@ export default defineConfig(({ mode }) => {
         'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
       },
       proxy: {
-        '/api/v1/auth/forgot-password': createDevApiProxy(backendUrl, { proxyTimeout: 45000, timeout: 50000 }),
+        '/api/v1/auth/forgot-password': createDevApiProxy(mailBackendUrl, { proxyTimeout: 45000, timeout: 50000 }),
+        '/api/v1/auth/register': createDevApiProxy(mailBackendUrl),
+        '/api/v1/auth/resend-verification': createDevApiProxy(mailBackendUrl),
         '/api': createDevApiProxy(backendUrl),
         '/socket.io': {
           target: backendUrl,

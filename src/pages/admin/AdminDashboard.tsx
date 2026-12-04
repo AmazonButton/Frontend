@@ -56,6 +56,8 @@ const formatVndInput = (val: string | number) => {
 const parseVndInput = (val: string) => val.replace(/\D/g, '');
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { api } from '../../services/api';
+import { parseOverviewStats, parseOverviewAuditLogs } from '../../services/admin-overview';
+import { formatMetric, metricNumber } from '../../services/dashboard-metrics';
 import { rentalsService, RentalPackageItem } from '../../services/rentals.service';
 import { toast } from '../../context/ToastContext';
 import { Store, AuditLog } from '../../types';
@@ -134,81 +136,6 @@ const tableRowVariants: Variants = {
   },
 };
 
-const DEFAULT_AUDIT_LOGS: AuditLog[] = [
-  {
-    id: 'log-01',
-    createdAt: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
-    user: { fullName: 'Hệ thống Telemetry' } as any,
-    action: 'DEVICE_BATTERY_UPDATED',
-    entity: 'Device',
-    entityId: 'dev-f45986',
-    newValues: JSON.stringify({ battery: 100, prevBattery: 98 }),
-  },
-  {
-    id: 'log-02',
-    createdAt: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
-    user: { fullName: 'Võ Minh Quân' } as any,
-    action: 'DEVICE_WARRANTY_EXTENDED',
-    entity: 'Device',
-    entityId: 'dev-a89101',
-    newValues: JSON.stringify({ warrantyExpiresAt: '09/10/2027', status: 'ACTIVE' }),
-  },
-  {
-    id: 'log-03',
-    createdAt: new Date(Date.now() - 55 * 60 * 1000).toISOString(),
-    user: { fullName: 'Võ Minh Quân' } as any,
-    action: 'DEVICES_ALLOCATED_TO_STORE',
-    entity: 'Device',
-    entityId: 'dev-b18910',
-    newValues: JSON.stringify({ count: 1, serialNumber: 'BTN-1891019', storeName: 'Đại lý Nước & Gas Gia Định' }),
-  },
-  {
-    id: 'log-04',
-    createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-    user: { fullName: 'Võ Minh Quân' } as any,
-    action: 'BATCH_DEVICES_GENERATED',
-    entity: 'Batch',
-    entityId: 'batch-202610',
-    newValues: JSON.stringify({ count: 20, prefix: 'BTN' }),
-  },
-  {
-    id: 'log-05',
-    createdAt: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-    user: { fullName: 'Nguyễn Văn Định' } as any,
-    action: 'DEVICE_CONFIGURED',
-    entity: 'Device',
-    entityId: 'dev-c77201',
-    newValues: JSON.stringify({ customName: 'Nút Nước La Vie Bếp' }),
-  },
-  {
-    id: 'log-06',
-    createdAt: new Date(Date.now() - 8 * 3600 * 1000).toISOString(),
-    user: { fullName: 'Võ Minh Quân' } as any,
-    action: 'STORE_APPROVED',
-    entity: 'Store',
-    entityId: 'str-gd001',
-    newValues: JSON.stringify({ name: 'Đại lý Nước & Gas Gia Định', status: 'ACTIVE' }),
-  },
-  {
-    id: 'log-07',
-    createdAt: new Date(Date.now() - 14 * 3600 * 1000).toISOString(),
-    user: { fullName: 'Hệ thống Cổng API' } as any,
-    action: 'FCM_BROADCAST_SENT',
-    entity: 'Notification',
-    entityId: 'fcm-99210',
-    newValues: JSON.stringify({ channel: 'STORE_OWNER', title: 'Cảnh báo mức tồn kho tối thiểu' }),
-  },
-  {
-    id: 'log-08',
-    createdAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-    user: { fullName: 'Võ Minh Quân' } as any,
-    action: 'ROLE_PERMISSION_UPDATED',
-    entity: 'User',
-    entityId: 'usr-store-01',
-    newValues: JSON.stringify({ role: 'STORE_OWNER', status: 'ACTIVE' }),
-  },
-];
-
 const parsedAuditValueCache = new Map<string, any>();
 
 const parseAuditJsonCached = (raw: string): any => {
@@ -238,9 +165,15 @@ const renderAuditLogDetails = (log: AuditLog) => {
   }
 
   switch (log.action) {
+    case 'ORDER_STATUS_CHANGED': {
+      const labels: Record<string, string> = { PENDING: 'Chờ xử lý', CONFIRMED: 'Đã xác nhận', PREPARING: 'Đang chuẩn bị', READY_FOR_DELIVERY: 'Chờ giao hàng', SHIPPING: 'Đang giao hàng', OUT_FOR_DELIVERY: 'Đang giao hàng', DELIVERED: 'Đã giao hàng', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy', REJECTED: 'Đã từ chối' };
+      return <span>{parsed?.orderNumber ? `Đơn #${parsed.orderNumber} · ` : ''}{labels[parsed?.fromStatus] || parsed?.fromStatus || '—'} → {labels[parsed?.toStatus] || parsed?.toStatus || '—'}{parsed?.note ? ` · ${parsed.note}` : ''}</span>;
+    }
+    case 'PRODUCT_PRICE_CHANGED':
+      return <span>{parsed?.productName || 'Sản phẩm'} · {formatMetric(parsed?.oldPrice, true)} → {formatMetric(parsed?.newPrice, true)}{parsed?.reason ? ` · ${parsed.reason}` : ''}</span>;
     case 'DEVICE_BATTERY_UPDATED': {
-      const prev = parsed?.prevBattery ?? 98;
-      const curr = parsed?.battery ?? 100;
+      const prev = parsed?.prevBattery ?? '—';
+      const curr = parsed?.battery ?? '—';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Cập nhật dung lượng pin: {prev}% → <strong className="font-semibold text-slate-900 dark:text-white">{curr}%</strong>
@@ -248,8 +181,8 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'DEVICE_WARRANTY_EXTENDED': {
-      const date = parsed?.warrantyExpiresAt || parsed?.date || '09/10/2027';
-      const status = parsed?.status === 'ACTIVE' || !parsed?.status ? 'Đang hoạt động' : parsed.status;
+      const date = parsed?.warrantyExpiresAt || parsed?.date || 'Chưa có dữ liệu';
+      const status = parsed?.status === 'ACTIVE' ? 'Đang hoạt động' : (parsed?.status || 'Chưa có dữ liệu');
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Gia hạn bảo hành đến {date} · Trạng thái: <span className="text-emerald-600 dark:text-emerald-400 font-medium">{status}</span>
@@ -257,9 +190,9 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'DEVICES_ALLOCATED_TO_STORE': {
-      const count = parsed?.count || 1;
-      const code = parsed?.serialNumber || parsed?.deviceCode || (log.entityId ? `BTN-${log.entityId.slice(-7)}` : 'BTN-1891019');
-      const storeName = parsed?.storeName || 'Đại lý Nước & Gas Gia Định';
+      const count = parsed?.count ?? '—';
+      const code = parsed?.serialNumber || parsed?.deviceCode || 'Chưa có mã thiết bị';
+      const storeName = parsed?.storeName || 'Chưa có tên cửa hàng';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Phân bổ {count} thiết bị <span className=" text-[11px] text-slate-600 dark:text-zinc-400">({code})</span> cho <span className="font-medium text-slate-900 dark:text-white">{storeName}</span>
@@ -267,8 +200,8 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'BATCH_DEVICES_GENERATED': {
-      const count = parsed?.count || 20;
-      const prefix = parsed?.prefix || 'BTN';
+      const count = parsed?.count ?? '—';
+      const prefix = parsed?.prefix || '—';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Khởi tạo lô {count} thiết bị mới (Mã tiền tố: <span className=" font-medium text-slate-900 dark:text-white">{prefix}</span>)
@@ -276,7 +209,7 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'DEVICE_CONFIGURED': {
-      const name = parsed?.customName || 'Nút Nước La Vie Bếp';
+      const name = parsed?.customName || 'Chưa có tên thiết bị';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Đặt tên thiết bị: <span className="font-medium text-slate-900 dark:text-white">"{name}"</span>
@@ -284,7 +217,7 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'STORE_APPROVED': {
-      const name = parsed?.name || 'Đại lý Nước & Gas Gia Định';
+      const name = parsed?.name || 'Chưa có tên cửa hàng';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Phê duyệt cửa hàng: <span className="font-medium text-slate-900 dark:text-white">{name}</span> · Kích hoạt trạm
@@ -292,7 +225,7 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'STORE_REJECTED': {
-      const reason = parsed?.reason || 'Thông tin giấy phép chưa đầy đủ';
+      const reason = parsed?.reason || 'Chưa có lý do';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Từ chối đơn đăng ký · Lý do: <span className="text-rose-600 dark:text-rose-400">{reason}</span>
@@ -308,7 +241,7 @@ const renderAuditLogDetails = (log: AuditLog) => {
       );
     }
     case 'ROLE_PERMISSION_UPDATED': {
-      const role = parsed?.role || 'STORE_OWNER';
+      const role = parsed?.role || 'Chưa có dữ liệu';
       return (
         <span className="text-slate-700 dark:text-zinc-200">
           Cập nhật vai trò phân quyền: <span className="font-medium text-slate-900 dark:text-white">{role}</span>
@@ -509,9 +442,13 @@ export const AdminDashboard: React.FC = () => {
     durationDays: '30',
     maxProducts: '50',
   });
-  const [stats, setStats] = useState<any>(() => { try { const raw = typeof window !== 'undefined' ? window.sessionStorage?.getItem('sob_cached_admin_stats') : null; return raw ? JSON.parse(raw) : null; } catch { return null; } });
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(DEFAULT_AUDIT_LOGS);
-  const [loading, setLoading] = useState(() => { try { return !(typeof window !== 'undefined' && window.sessionStorage?.getItem('sob_cached_admin_stats')); } catch { return true; } });
+  const [stats, setStats] = useState<ReturnType<typeof parseOverviewStats> | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [statsError, setStatsError] = useState('');
+  const [auditError, setAuditError] = useState('');
+  const [pendingStoreTotal, setPendingStoreTotal] = useState<number | null>(null);
 
   // Reject modal state
   const [rejectingStoreId, setRejectingStoreId] = useState<string | null>(null);
@@ -696,7 +633,7 @@ export const AdminDashboard: React.FC = () => {
   const [telemetryDevices, setTelemetryDevices] = useState<any[]>([
     {
       deviceId: 'BTN-8829-WTR',
-      customName: 'Nút Nước La Vie Bếp',
+      customName: 'Chưa có tên thiết bị',
       customer: 'Nguyễn Văn An (1204 Sunwah)',
       status: 'ONLINE',
       battery: 94,
@@ -801,11 +738,29 @@ export const AdminDashboard: React.FC = () => {
   const fetchAdminData = async () => {
     const marker = typeof apiSessionMarker === 'function' ? apiSessionMarker() : null;
     const request = ++adminRead.current;
+    const isCurrent = () => adminRead.current === request && (!marker || typeof apiSessionMarker !== 'function' || apiSessionMarker() === marker);
+    setOverviewLoading(true);
+    setStatsError(''); setAuditError('');
+    const overviewRequest = Promise.all([
+      api.get('/admin/stats').then(response => {
+        const value = parseOverviewStats(response.data);
+        if (isCurrent()) setStats(value);
+      }).catch(() => {
+        if (isCurrent()) { setStats(null); setStatsError('Chưa tải được thống kê hệ thống. Vui lòng làm mới để thử lại.'); }
+      }),
+      api.get('/admin/audit-logs').then(response => {
+        const value = parseOverviewAuditLogs(response.data);
+        if (isCurrent()) setAuditLogs(value);
+      }).catch(() => {
+        if (isCurrent()) { setAuditLogs([]); setAuditError('Chưa tải được nhật ký hệ thống. Vui lòng làm mới để thử lại.'); }
+      }),
+    ]).finally(() => { if (isCurrent()) setOverviewLoading(false); });
     try {
-      const [pendingRes, statsRes, logsRes, unassignedRes, storesRes, usersRes, plansRes, allDevicesRes, membershipsRes] = await Promise.all([
-        api.get('/admin/stores/pending', { params: { pageSize: 100 } }),
-        api.get('/admin/stats'),
-        api.get('/admin/audit-logs'),
+      const [pendingRes, unassignedRes, storesRes, usersRes, plansRes, allDevicesRes, membershipsRes] = await Promise.all([
+        api.get('/admin/stores/pending', { params: { pageSize: 100 } }).then(response => {
+          if (isCurrent()) setPendingStoreTotal(response.data?.success === true ? metricNumber(response.data.pagination?.totalItems ?? response.data.pagination?.total) : null);
+          return response;
+        }).catch(error => { if (isCurrent()) setPendingStoreTotal(null); throw error; }),
         api.get('/devices/unassigned'),
         api.get('/admin/stores', { params: { pageSize: 100 } }),
         api.get('/admin/users').catch(() => ({ data: { success: false, data: [] } })),
@@ -817,19 +772,6 @@ export const AdminDashboard: React.FC = () => {
       if (adminRead.current !== request || (marker && typeof apiSessionMarker === 'function' && apiSessionMarker() !== marker)) return;
 
       if (pendingRes.data.success) setPendingStores(pendingRes.data.data);
-      if (statsRes.data.success) { setStats(statsRes.data.data); try { if (typeof window !== 'undefined' && window.sessionStorage) window.sessionStorage.setItem('sob_cached_admin_stats', JSON.stringify(statsRes.data.data)); } catch {} }
-      if (logsRes.data?.success && Array.isArray(logsRes.data.data) && logsRes.data.data.length > 0) {
-        const backendLogs = logsRes.data.data;
-        if (backendLogs.length >= 8) {
-          setAuditLogs(backendLogs);
-        } else {
-          const existingIds = new Set(backendLogs.map((l: any) => l.id));
-          const merged = [...backendLogs, ...DEFAULT_AUDIT_LOGS.filter((d) => !existingIds.has(d.id))].slice(0, 8);
-          setAuditLogs(merged);
-        }
-      } else {
-        setAuditLogs(DEFAULT_AUDIT_LOGS);
-      }
       if (unassignedRes.data.success) {
         const rawUnassigned = Array.isArray(unassignedRes.data.data) ? unassignedRes.data.data : [];
         setUnassignedDevices(
@@ -863,6 +805,7 @@ export const AdminDashboard: React.FC = () => {
       if (adminRead.current !== request || (marker && typeof apiSessionMarker === 'function' && apiSessionMarker() !== marker)) return;
       toast.error('Không tải được dữ liệu admin. Vui lòng thử lại.');
     } finally {
+      await overviewRequest;
       if (adminRead.current === request && (!marker || typeof apiSessionMarker !== 'function' || apiSessionMarker() === marker)) {
         setLoading(false);
       }
@@ -1262,30 +1205,32 @@ export const AdminDashboard: React.FC = () => {
       {activeTab === 'OVERVIEW' && (
         <div className="space-y-8">
           {/* System Stats Cards */}
-          {stats && (
+          {statsError && <p role="alert" className="admin-data-note">{statsError}</p>}
+          {overviewLoading && <p role="status" className="text-xs text-zinc-500">Đang cập nhật dữ liệu tổng quan…</p>}
+          {(
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng cửa hàng</div>
-                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{stats.totalStores}</p>
-                <p className="text-[11px] tabular-nums text-amber-600 dark:text-amber-400 font-medium mt-1">{stats.pendingStores} đang chờ duyệt</p>
+                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalStores)}</p>
+                <p className="text-[11px] tabular-nums text-amber-600 dark:text-amber-400 font-medium mt-1">{formatMetric(stats?.pendingStores ?? pendingStoreTotal)} đang chờ duyệt</p>
               </div>
 
               <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Thiết bị đang hoạt động</div>
-                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{stats.activeDevices}</p>
-                <p className="text-[11px] tabular-nums text-slate-500 dark:text-zinc-400 mt-1">/ {stats.totalDevices} thiết bị toàn mạng</p>
+                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.activeDevices)}</p>
+                <p className="text-[11px] tabular-nums text-slate-500 dark:text-zinc-400 mt-1">/ {formatMetric(stats?.totalDevices)} thiết bị toàn mạng</p>
               </div>
 
               <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng đơn hàng</div>
-                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{stats.totalOrders}</p>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Đơn hàng đặt qua nút bấm</p>
+                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalOrders)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Tất cả đơn hàng trong hệ thống</p>
               </div>
 
               <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
-                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Doanh thu toàn hệ thống</div>
-                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{stats.totalRevenue?.toLocaleString()} ₫</p>
-                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">Tổng hợp trong hệ thống</p>
+                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng giá trị đơn hàng</div>
+                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalGmv, true)}</p>
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">Không gồm đơn đã hủy hoặc từ chối</p>
               </div>
             </div>
           )}
@@ -1332,7 +1277,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <p className="admin-data-note">Nhật ký có thể bao gồm sự kiện minh họa khi dữ liệu thực còn ít.</p>
+          <p className="admin-data-note">Dữ liệu từ hệ thống. Dấu — nghĩa là chưa có dữ liệu. Nhật ký hiển thị các sự kiện được API cung cấp.</p>
           {/* System Audit Trail (Nhật Ký Vận Hành Thực Tế) */}
           <div className="space-y-2.5">
             <div className="admin-section-heading">
@@ -1348,12 +1293,12 @@ export const AdminDashboard: React.FC = () => {
               <span className="text-[11px] text-slate-600">Nhật ký hệ thống</span>
             </div>
 
-            {auditLogs.length === 0 ? (
+            {auditError ? <p role="alert" className="admin-data-note">{auditError}</p> : overviewLoading ? <p role="status" className="py-8 text-center text-xs text-zinc-500">Đang tải nhật ký hệ thống…</p> : auditLogs.length === 0 ? (
               <div className="p-8 border border-dashed border-slate-200 dark:border-zinc-800 rounded-lg text-center space-y-1.5 bg-slate-50/50 dark:bg-zinc-900/50">
                 <Activity className="w-5 h-5 text-slate-600 mx-auto" />
                 <p className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Chưa có hoạt động để hiển thị</p>
                 <p className="text-[11px] text-slate-600">
-                  Các hoạt động phân quyền, phân bổ thiết bị và duyệt cửa hàng sẽ xuất hiện tại đây.
+                  Chưa có sự kiện được hệ thống trả về.
                 </p>
               </div>
             ) : (
@@ -1384,7 +1329,7 @@ export const AdminDashboard: React.FC = () => {
                           {new Date(log.createdAt).toLocaleString('vi-VN')}
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                          {log.user?.fullName || log.user?.email || 'Hệ thống'}
+                          {log.user?.fullName || log.user?.email || 'Chưa có thông tin'}
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span className="px-1.5 py-0.5 rounded text-[10px]  font-medium bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">

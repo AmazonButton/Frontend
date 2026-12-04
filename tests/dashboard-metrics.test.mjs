@@ -109,9 +109,9 @@ for (const prefix of ['../src/', '../frontend/src/']) {
   findFetch(adminAst);
   test(`${prefix}responses from a departed admin session cannot update dashboard cards`, async () => {
     const response = deferred(); let session = 'A'; const updates = [];
-    const context = { adminRead: { current: 0 }, apiSessionMarker: () => session, api: { get: () => response.promise }, readAdminDashboard, toast: { error: () => {}, success: () => {}, warning: () => {} } };
-    for (const name of ['PendingStores', 'PendingReady', 'Stats', 'AuditLogs', 'UnassignedDevices', 'AllStores', 'UsersList', 'SubscriptionPlans', 'StatsError', 'Loading']) context[`set${name}`] = value => updates.push(value);
-    const work = evaluate(`(${fetchCallback})`, context)(); session = 'B';
+    const context = { adminRead: { current: 0 }, apiSessionMarker: () => session, api: { get: () => response.promise }, readAdminDashboard, metricNumber, parseOverviewStats: () => ({ totalStores: 99 }), parseOverviewAuditLogs: () => [], toast: { error: () => {}, success: () => {}, warning: () => {} } };
+    for (const name of ['PendingStores', 'PendingReady', 'Stats', 'AuditLogs', 'UnassignedDevices', 'AllStores', 'UsersList', 'SubscriptionPlans', 'StatsError', 'AuditError', 'OverviewLoading', 'PendingStoreTotal', 'Loading']) context[`set${name}`] = value => updates.push(value);
+    const work = evaluate(`(${fetchCallback})`, context)(); updates.length = 0; session = 'B';
     response.resolve({ data: { success: true, data: [] } }); await work;
     assert.equal(updates.length, 0);
   });

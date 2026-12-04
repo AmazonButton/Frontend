@@ -19,6 +19,7 @@ import {
   Truck,
   HelpCircle,
   ChevronRight,
+  ChevronLeft,
   X,
   CreditCard,
   QrCode,
@@ -46,6 +47,34 @@ import {
 import { subscribeRentalChannelEvents } from '../../services/rental-notifications';
 import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 
+const RENTALS_PER_PAGE = 8;
+
+const buttonStateLabel = (status: unknown): string => ({
+  IN_CUSTOMER_CUSTODY: 'Khách hàng đang giữ',
+  IN_STOCK: 'Trong kho',
+  AVAILABLE: 'Sẵn sàng',
+  ACTIVE: 'Đang hoạt động',
+  INACTIVE: 'Chưa hoạt động',
+  RETURN_REQUESTED: 'Đã yêu cầu trả nút',
+  RETURNED: 'Đã trả nút',
+  MAINTENANCE: 'Đang bảo trì',
+  RETIRED: 'Ngừng sử dụng',
+} as Record<string, string>)[String(status || '').toUpperCase()] || 'Đang cập nhật';
+
+const rentalStatusLabel = (status: unknown): string => ({
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PENDING_HANDOVER: 'Chờ nhận nút',
+  PAID_PENDING_HANDOVER: 'Đã thanh toán · Chờ nhận nút',
+  PAID: 'Đã thanh toán',
+  ACTIVE: 'Đang hoạt động',
+  CANCELLED: 'Đã hủy',
+  EXPIRED: 'Hết hạn',
+  OVERDUE: 'Quá hạn',
+  TERMINATED: 'Đã kết thúc',
+  RETURN_REQUESTED: 'Đã yêu cầu trả nút',
+  RETURNED: 'Đã trả nút',
+} as Record<string, string>)[String(status || '').toUpperCase()] || 'Đang cập nhật';
+
 export const CustomerRentalsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -56,6 +85,7 @@ export const CustomerRentalsPage: React.FC = () => {
   // Data states
   const [packages, setPackages] = useState<RentalPackageItem[]>([]);
   const [myRentals, setMyRentals] = useState<CustomerRentalContract[]>([]);
+  const [rentalPage, setRentalPage] = useState(1);
   const hiddenRentalsKey = `customer-hidden-cancelled-rentals:${user?.id || 'guest'}`;
   const [hiddenRentalsRevision, setHiddenRentalsRevision] = useState(0);
   const hiddenRentalIds = useMemo<string[]>(() => {
@@ -68,6 +98,20 @@ export const CustomerRentalsPage: React.FC = () => {
     String(contract.status || '').toUpperCase() === 'CANCELLED' &&
     hiddenRentalIds.includes(String(contract.rentalId || contract.id))
   ));
+  const rentalPages = Math.max(1, Math.ceil(visibleRentals.length / RENTALS_PER_PAGE));
+  const currentRentalPage = Math.min(rentalPage, rentalPages);
+  const rentalOffset = (currentRentalPage - 1) * RENTALS_PER_PAGE;
+  const paginatedRentals = visibleRentals.slice(rentalOffset, rentalOffset + RENTALS_PER_PAGE);
+  const rentalPageItems: Array<number | 'ellipsis'> = [];
+  for (let page = 1; page <= rentalPages; page++) {
+    if (rentalPages <= 5 || page === 1 || page === rentalPages || Math.abs(page - currentRentalPage) <= 1) {
+      if (typeof rentalPageItems[rentalPageItems.length - 1] === 'number' && page - Number(rentalPageItems[rentalPageItems.length - 1]) > 1) rentalPageItems.push('ellipsis');
+      rentalPageItems.push(page);
+    }
+  }
+  useEffect(() => { setRentalPage(page => Math.min(page, rentalPages)); }, [rentalPages]);
+  useEffect(() => { setRentalPage(1); }, [user?.id]);
+
   const hideCancelledRental = (contract: CustomerRentalContract) => {
     if (String(contract.status || '').toUpperCase() !== 'CANCELLED') return;
     if (!window.confirm('Ẩn hợp đồng đã hủy khỏi danh sách trên trình duyệt này? Dữ liệu thanh toán và hoàn tiền vẫn được giữ lại.')) return;
@@ -385,8 +429,10 @@ export const CustomerRentalsPage: React.FC = () => {
         const list = await rentalsService.getMyRentals();
         const found = list.find(item => String(item.rentalId || item.id) === rid);
         if (found && ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(found.status || '').toUpperCase())) {
-          setPayingContract(found);
-          void fetchData();
+          setPayingContract(null);
+          setActiveTab('MY_RENTALS');
+          await fetchData();
+          playSuccessChime();
           toast.success('Thanh toán thành công! Hệ thống đã xác nhận khoản thanh toán thuê nút.');
         }
       } catch {}
@@ -414,15 +460,12 @@ export const CustomerRentalsPage: React.FC = () => {
       return;
     }
 
-    if (!deliveryAddress.trim()) {
-      toast.error('Vui lòng nhập địa chỉ nhận nút bấm.');
-      return;
-    }
     if (!recipientPhone.trim()) {
       toast.error('Vui lòng nhập số điện thoại người nhận.');
       return;
     }
 
+    const chosenPickupStore = eligibleRentalStores.find((st: any) => String(st.storeId || st.id) === String(collectingStoreId));
     setIsSubmitting(true);
     try {
       const res = await rentalsService.createRentalOrder({
@@ -430,7 +473,7 @@ export const CustomerRentalsPage: React.FC = () => {
         paymentMethod,
         packageId: selectedPackage.packageId || (selectedPackage as any).id,
         monthsRented,
-        deliveryAddress: deliveryAddress.trim(),
+        deliveryAddress: deliveryAddress.trim() || chosenPickupStore?.address || 'Nhận nút tại cửa hàng',
         recipientName: recipientName.trim(),
         recipientPhone: recipientPhone.trim(),
         note: note.trim(),
@@ -450,9 +493,7 @@ export const CustomerRentalsPage: React.FC = () => {
         });
       } catch (_) {}
 
-      toast.success(paymentMethod === 'CASH_STORE'
-        ? 'Đã tạo hợp đồng thuê nút. Vui lòng đến cửa hàng để thanh toán tiền mặt và được hỗ trợ nhận nút.'
-        : 'Đăng ký thuê nút thành công! Hợp đồng đã được tạo.');
+      toast.success('Đăng ký thuê nút thành công! Hợp đồng đã được tạo.');
       setIsCheckoutOpen(false);
 
       // Only online payment opens a payment dialog after contract creation.
@@ -478,7 +519,7 @@ export const CustomerRentalsPage: React.FC = () => {
     try {
       const canonicalRentals = await rentalsService.getMyRentals();
       const current = canonicalRentals.find(item => String(item.rentalId || item.id) === String(contract.rentalId));
-      if (!current || !['PAID', 'ACTIVE'].includes(current.status)) {
+      if (!current || !['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(current.status || '').toUpperCase())) {
         toast.info('Hệ thống chưa xác nhận thanh toán hợp đồng. Vui lòng liên hệ hỗ trợ để được hướng dẫn.');
         await fetchData();
         return;
@@ -492,8 +533,9 @@ export const CustomerRentalsPage: React.FC = () => {
           origin: { y: 0.6 },
         });
       } catch (_) {}
-      toast.success(paymentResult.data?.status === 'ACTIVE' ? 'Thanh toán đã được xác nhận. Hợp đồng đang hoạt động.' : 'Thanh toán đã được xác nhận. Hợp đồng đang chờ kích hoạt.');
+      toast.success(paymentResult.data?.status === 'ACTIVE' ? 'Thanh toán đã được xác nhận. Hợp đồng đang hoạt động.' : 'Thanh toán đã được xác nhận. Hợp đồng đã sẵn sàng chờ nhận nút.');
       setPayingContract(null);
+      setActiveTab('MY_RENTALS');
       await fetchData();
     } catch (err: any) {
       toast.error(err.response?.data?.message || err.message || 'Thanh toán chưa thành công.');
@@ -770,45 +812,6 @@ export const CustomerRentalsPage: React.FC = () => {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="rental-package-section space-y-6"
           >
-            {/* Feature Perks Highlights */}
-            <div className="rental-benefits grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Bảo Hành Đổi Mới 1-1</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Hỏng là đổi ngay nút mới không mất phí trong suốt thời gian duy trì hợp đồng thuê.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
-                <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                  <Truck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Giao & Cài Đặt Miễn Phí</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Giao tận nhà trong 2 giờ, kỹ thuật viên hướng dẫn dán tường và kết nối Wi-Fi gia đình.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc 100%</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Khi không còn nhu cầu sử dụng, bạn chỉ cần gửi trả nút để nhận lại 100% tiền cọc ban đầu (chuyển hoàn trong 12–24h làm việc sau khi kiểm tra thiết bị).
-                  </p>
-                </div>
-              </div>
-            </div>
-
             {/* Packages Grid */}
             {packagesError ? (
               <div role="alert" className="rounded-3xl border border-amber-200 bg-white p-10 text-center dark:border-amber-900 dark:bg-zinc-900">
@@ -841,7 +844,8 @@ export const CustomerRentalsPage: React.FC = () => {
               {packages.map((pkg, idx) => {
                 const monthlyPrice = Number(pkg.monthlyPrice || pkg.monthlyFee || 0);
                 const depositFee = Number(pkg.depositFee || 0);
-                const isHighlight = pkg.buttonQuantity === 2 || idx === 1;
+                const isHighlight = packages.length > 1 && (pkg.buttonQuantity === 2 || idx === 1);
+                const usePrimaryCta = packages.length === 1 || isHighlight;
 
                 return (
                   <motion.div
@@ -879,24 +883,47 @@ export const CustomerRentalsPage: React.FC = () => {
                       <h3 className="text-base font-bold text-slate-900 dark:text-white">
                         {pkg.packageName || pkg.name}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 min-h-[36px] line-clamp-2 leading-relaxed">
-                        {pkg.description}
-                      </p>
+                      {pkg.description && (
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                          {pkg.description}
+                        </p>
+                      )}
 
                       {/* Pricing */}
-                      <div className="rental-pricing my-5 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800 space-y-1.5">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-2xl font-extrabold text-[#0E6BA8] dark:text-[#38a5da] tracking-tight">
-                            {monthlyPrice.toLocaleString('vi-VN')}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">₫ / tháng</span>
-                        </div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200/60 dark:border-zinc-700/60">
-                          <span>Tiền cọc thiết bị:</span>
-                          <strong className="text-slate-800 dark:text-zinc-200">
-                            {depositFee > 0 ? `${depositFee.toLocaleString('vi-VN')} ₫` : 'Miễn cọc'}
-                          </strong>
-                        </div>
+                      <div className="rental-pricing my-5 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800 space-y-2">
+                        {monthlyPrice <= 0 ? (
+                          <>
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-2xl font-extrabold text-[#0E6BA8] dark:text-[#38a5da] tracking-tight tabular-nums">
+                                {depositFee.toLocaleString('vi-VN')}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                                ₫ tiền cọc ({pkg.buttonQuantity || 1} nút)
+                              </span>
+                            </div>
+                            <div className="pt-2 border-t border-slate-200/60 dark:border-zinc-700/60 text-[11px] space-y-0.5">
+                              <p className="text-slate-500 dark:text-zinc-400">Phí thuê hằng tháng:</p>
+                              <p className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                Miễn phí (hoàn cọc khi trả nút)
+                              </p>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-2xl font-extrabold text-[#0E6BA8] dark:text-[#38a5da] tracking-tight tabular-nums">
+                                {monthlyPrice.toLocaleString('vi-VN')}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">₫ / tháng</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200/60 dark:border-zinc-700/60">
+                              <span>Tiền cọc thiết bị:</span>
+                              <strong className="text-slate-800 dark:text-zinc-200">
+                                {depositFee > 0 ? `${depositFee.toLocaleString('vi-VN')} ₫` : 'Miễn cọc'}
+                              </strong>
+                            </div>
+                          </>
+                        )}
                       </div>
 
                       {/* Perks list */}
@@ -905,10 +932,10 @@ export const CustomerRentalsPage: React.FC = () => {
                           QUYỀN LỢI GÓI THUÊ:
                         </p>
                         {(pkg.features || [
-                          `${pkg.buttonQuantity} nút bấm thông minh Pearl White`,
+                          `${pkg.buttonQuantity} Nút bấm IoT thông minh chính hãng`,
                           'Đổi mới 1-1 miễn phí trọn đời hợp đồng',
-                          'Giao hàng & hướng dẫn cài đặt tận nhà',
-                          'Tự động tích hợp đại lý nước/gas gần nhất',
+                          'Hỗ trợ cài đặt & tích hợp đại lý tận nơi',
+                          'Hoàn cọc 100% khi kết thúc hợp đồng',
                         ]).map((f, fIdx) => (
                           <div key={fIdx} className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-zinc-300">
                             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -923,7 +950,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       type="button"
                       onClick={() => handleOpenCheckout(pkg)}
                       className={`w-full py-3 px-4 rounded-2xl font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        isHighlight
+                        usePrimaryCta
                           ? 'bg-[#0E6BA8] hover:bg-[#0c598c] text-white shadow-sm hover:scale-[0.99]'
                           : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900'
                       }`}
@@ -937,6 +964,45 @@ export const CustomerRentalsPage: React.FC = () => {
               })}
               </div>
             )}
+
+            {/* Feature Perks Highlights */}
+            <div className="rental-benefits grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Bảo Hành Đổi Mới 1-1</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                    Hỏng là đổi ngay nút mới không mất phí trong suốt thời gian duy trì hợp đồng thuê.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+                <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Giao & Cài Đặt Miễn Phí</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                    Giao tận nhà trong 2 giờ, kỹ thuật viên hướng dẫn dán tường và kết nối Wi-Fi gia đình.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc 100%</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                    Khi không còn nhu cầu sử dụng, bạn chỉ cần gửi trả nút để nhận lại 100% tiền cọc ban đầu (chuyển hoàn trong 12–24h làm việc sau khi kiểm tra thiết bị).
+                  </p>
+                </div>
+              </div>
+            </div>
           </motion.div>
         )}
 
@@ -991,7 +1057,7 @@ export const CustomerRentalsPage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {visibleRentals.map((contract) => {
+                {paginatedRentals.map((contract) => {
                   const statusUpper = String(contract.status || '').toUpperCase();
                   const isPending = statusUpper === 'PENDING_PAYMENT';
                   const isPendingHandover = statusUpper === 'PENDING_HANDOVER' || statusUpper === 'PAID_PENDING_HANDOVER';
@@ -1019,7 +1085,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     ? 'Đã hủy'
                     : isExpired
                     ? 'Hết hạn'
-                    : contract.status;
+                    : rentalStatusLabel(contract.status);
 
                   const badgeClass = isActive
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
@@ -1175,14 +1241,11 @@ export const CustomerRentalsPage: React.FC = () => {
                         {isPending && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setCashVoucherTarget(contract);
-                              setCashVoucherData(null);
-                            }}
-                            className="flex-1 min-w-[160px] py-2 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            onClick={() => void openPayosForContract(contract)}
+                            className="flex-1 min-w-[160px] py-2 px-3 rounded-xl border border-[#287DA8]/30 bg-sky-50 hover:bg-sky-100 text-[#287DA8] dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
-                            <Banknote className="w-3.5 h-3.5" />
-                            <span>Nộp tiền mặt tại quầy ({Number(contract.totalPayableAmount ?? contract.totalRentAmount ?? 0).toLocaleString('vi-VN')} ₫)</span>
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>Thanh toán qua PayOS ({Number(contract.totalPayableAmount ?? contract.totalRentAmount ?? 0).toLocaleString('vi-VN')} ₫)</span>
                           </button>
                         )}
 
@@ -1263,6 +1326,26 @@ export const CustomerRentalsPage: React.FC = () => {
                   );
                 })}
               </div>
+            )}
+            {!isRentalsLoading && !rentalsError && visibleRentals.length > 0 && rentalPages > 1 && (
+              <nav aria-label="Phân trang hợp đồng" className="mt-4 flex flex-wrap items-center justify-center gap-1 border-t border-slate-100 pt-4 dark:border-zinc-800 sm:justify-end">
+                <p className="w-full text-center text-xs text-slate-500 sm:mr-auto sm:w-auto sm:text-left" aria-live="polite">
+                  Hiển thị {rentalOffset + 1}–{Math.min(rentalOffset + RENTALS_PER_PAGE, visibleRentals.length)} / {visibleRentals.length} hợp đồng
+                </p>
+                <button type="button" aria-label="Trang trước" onClick={() => setRentalPage(currentRentalPage - 1)} disabled={currentRentalPage === 1} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800">
+                  <ChevronLeft className="h-4 w-4" /><span>Trước</span>
+                </button>
+                {rentalPageItems.map((item, index) => item === 'ellipsis' ? (
+                  <span key={`ellipsis-${index}`} className="grid min-h-9 w-8 place-items-center text-xs text-slate-400">…</span>
+                ) : (
+                  <button type="button" key={item} onClick={() => setRentalPage(item)} aria-label={`Trang ${item}`} aria-current={currentRentalPage === item ? 'page' : undefined} className={`min-h-9 min-w-9 rounded-lg px-2 text-xs font-semibold transition ${currentRentalPage === item ? 'bg-[#0E6BA8] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>
+                    {item}
+                  </button>
+                ))}
+                <button type="button" aria-label="Trang sau" onClick={() => setRentalPage(currentRentalPage + 1)} disabled={currentRentalPage === rentalPages} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800">
+                  <span>Sau</span><ChevronRight className="h-4 w-4" />
+                </button>
+              </nav>
             )}
           </motion.div>
         )}
@@ -1387,20 +1470,6 @@ export const CustomerRentalsPage: React.FC = () => {
 
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                      Địa chỉ nhận nút tận nhà *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={deliveryAddress}
-                      onChange={(e) => { setDeliveryAddress(e.target.value); setRentalLocation(null); }}
-                      placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white outline-none focus:border-[#0E6BA8]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                       Ghi chú thêm (Tùy chọn)
                     </label>
                     <input
@@ -1419,48 +1488,26 @@ export const CustomerRentalsPage: React.FC = () => {
                   <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
                     Hình thức thanh toán
                   </p>
-                  <div role="group" aria-label="Chọn hình thức thanh toán thuê nút" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div role="group" aria-label="Chọn hình thức thanh toán thuê nút" className="grid grid-cols-1 gap-3">
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('PAYOS')}
-                      aria-pressed={paymentMethod === 'PAYOS'}
-                      className={`relative flex h-full items-start gap-3 rounded-xl border p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 ${
-                        paymentMethod === 'PAYOS'
-                          ? 'border-[#287DA8] bg-[#EAF4F9] dark:border-sky-400 dark:bg-sky-950/40'
-                          : 'border-slate-200 bg-white hover:border-[#287DA8]/50 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800'
-                      }`}
+                      aria-pressed={true}
+                      className="relative flex h-full items-start gap-3 rounded-xl border border-[#287DA8] bg-[#EAF4F9] p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:border-sky-400 dark:bg-sky-950/40"
                     >
                       <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-[#287DA8] dark:text-sky-300" />
                       <div className="min-w-0 flex-1">
-                        <span className="block pr-5 text-sm font-semibold leading-5 text-slate-900 dark:text-white">Thanh toán trước</span>
+                        <span className="block pr-5 text-sm font-semibold leading-5 text-slate-900 dark:text-white">Thanh toán qua PayOS</span>
                         <span className="mt-1.5 block text-xs font-normal leading-5 text-slate-600 dark:text-zinc-300">Quét mã PayOS để trả tiền thuê và tiền cọc, sau đó đến cửa hàng nhận nút.</span>
                       </div>
-                      {paymentMethod === 'PAYOS' && <CheckCircle2 aria-hidden="true" className="absolute right-3 top-4 h-4 w-4 text-[#287DA8] dark:text-sky-300" />}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('CASH_STORE')}
-                      aria-pressed={paymentMethod === 'CASH_STORE'}
-                      className={`relative flex h-full items-start gap-3 rounded-xl border p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 ${
-                        paymentMethod === 'CASH_STORE'
-                          ? 'border-[#287DA8] bg-[#EAF4F9] dark:border-sky-400 dark:bg-sky-950/40'
-                          : 'border-slate-200 bg-white hover:border-[#287DA8]/50 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800'
-                      }`}
-                    >
-                      <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[#287DA8] dark:text-sky-300" />
-                      <div className="min-w-0 flex-1">
-                        <span className="block pr-5 text-sm font-semibold leading-5 text-slate-900 dark:text-white">Thanh toán tại cửa hàng</span>
-                        <span className="mt-1.5 block text-xs font-normal leading-5 text-slate-600 dark:text-zinc-300">Đăng ký trên web, đến cửa hàng trả tiền mặt và nhận nút từ nhân viên.</span>
-                      </div>
-                      {paymentMethod === 'CASH_STORE' && <CheckCircle2 aria-hidden="true" className="absolute right-3 top-4 h-4 w-4 text-[#287DA8] dark:text-sky-300" />}
+                      <CheckCircle2 aria-hidden="true" className="absolute right-3 top-4 h-4 w-4 text-[#287DA8] dark:text-sky-300" />
                     </button>
                   </div>
                   <p role="status" className="text-xs leading-5 text-slate-500">Chỉ nhận nút tại cửa hàng trong bán kính 5 km. {!rentalLocation ? 'Vui lòng chọn địa chỉ có tọa độ hoặc bấm lấy vị trí GPS.' : !eligibleRentalStores.length ? 'Chưa tìm thấy cửa hàng phù hợp gần vị trí đã chọn.' : 'Đã chọn sẵn cửa hàng gần nhất; bạn có thể chọn cửa hàng khác trong phạm vi này.'}</p>
                   {eligibleRentalStores.length > 0 && (
                     <div className="pt-1 space-y-1.5">
                       <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-                        {paymentMethod === 'PAYOS' ? 'Chọn cửa hàng đến nhận nút *' : 'Chọn cửa hàng đến đăng ký & thanh toán *'}
+                        Chọn cửa hàng đến nhận nút *
                       </label>
                       <select
                         value={collectingStoreId}
@@ -1506,11 +1553,15 @@ export const CustomerRentalsPage: React.FC = () => {
                 {/* 4. Tóm tắt chi phí thanh toán */}
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700/80 space-y-2 text-xs">
                   <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>Tiền thuê gói kỳ đầu (RENT):</span>
-                    <span>{pricingDetails.baseRent.toLocaleString('vi-VN')} ₫</span>
+                    <span>Phí thuê hằng tháng:</span>
+                    {pricingDetails.baseRent <= 0 ? (
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">Miễn phí</span>
+                    ) : (
+                      <span>{pricingDetails.baseRent.toLocaleString('vi-VN')} ₫</span>
+                    )}
                   </div>
                   <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>Tiền cọc thiết bị (DEPOSIT — hoàn lại khi trả nút):</span>
+                    <span>Tiền cọc thiết bị (hoàn lại khi trả nút):</span>
                     <span>{pricingDetails.deposit.toLocaleString('vi-VN')} ₫</span>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-zinc-700 font-bold text-sm text-slate-900 dark:text-white">
@@ -1650,20 +1701,6 @@ export const CustomerRentalsPage: React.FC = () => {
                       <span>Kiểm tra trạng thái hợp đồng</span>
                     </>
                   )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = payingContract;
-                    setPayingContract(null);
-                    setCashVoucherTarget(target);
-                    setCashVoucherData(null);
-                  }}
-                  className="w-full py-2.5 px-4 rounded-2xl border border-[#0E6BA8]/30 bg-sky-50 hover:bg-sky-100 text-[#0E6BA8] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Thanh toán tiền mặt tại cửa hàng</span>
                 </button>
 
                 <button
@@ -1879,7 +1916,7 @@ export const CustomerRentalsPage: React.FC = () => {
             ) : (
               <div className="space-y-3">
                 <div className="rounded-xl bg-slate-50 dark:bg-zinc-800/60 p-3.5 space-y-1.5">
-                  <p>Trạng thái: <strong>{detailContract.status}</strong></p>
+                  <p>Trạng thái: <strong>{rentalStatusLabel(detailContract.status)}</strong></p>
                   <p>Thời hạn hiệu lực (đã cộng kỳ dùng thử nếu có): <strong>{detailContract.effectiveExpiresAt ? new Date(detailContract.effectiveExpiresAt).toLocaleString('vi-VN') : (detailContract.endDate ? new Date(detailContract.endDate).toLocaleDateString('vi-VN') : 'Chưa kích hoạt')}</strong></p>
                   <p>Tiền cọc giữ: <strong>{Number(detailContract.depositAmount || 0).toLocaleString('vi-VN')} ₫</strong></p>
                 </div>
@@ -1894,7 +1931,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             <span className="ml-2 text-slate-500">{b.name || 'Smart Button'}</span>
                           </div>
                           <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-semibold">
-                            {b.inventoryState || b.status}
+                            {buttonStateLabel(b.inventoryState || b.status)}
                           </span>
                         </div>
                       ))}
