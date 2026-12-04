@@ -211,7 +211,7 @@ export function createBankingFlow(transport: BankingTransport) {
     async setDefaultCustomerAccount(accountId: string) {
       const id = bankingId(accountId);
       const account = data<CustomerBankAccount>(await transport.patch(`/customers/me/bank-accounts/${id}/default`, {}));
-      if (String(account?.id) !== id || account.verificationStatus !== 'VERIFIED' || account.isDefault !== true) {
+      if (String(account?.id) !== id || account.isDefault !== true) {
         throw new Error('Chưa xác nhận được tài khoản mặc định. Hãy tải lại danh sách để kiểm tra.');
       }
       return account;

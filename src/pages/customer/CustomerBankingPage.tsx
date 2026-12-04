@@ -239,7 +239,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
   };
   const openAction = (kind: 'default' | 'delete', account: CustomerBankAccount, trigger: HTMLButtonElement) => {
     if (busyRef.current || statusRunning.current || loading || accountsError || formOpen) return;
-    if (kind === 'default' && (account.verificationStatus !== 'VERIFIED' || account.isDefault)) return;
+    if (kind === 'default' && account.isDefault) return;
     actionTrigger.current = trigger;
     setAction({ kind, account }); setActionError(''); setNotice('');
   };
@@ -250,7 +250,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
   const confirmAction = async () => {
     if (!action || busyRef.current || statusRunning.current || loading || accountsError) return;
     const current = accounts.find(account => account.id === action.account.id);
-    if (!current || (action.kind === 'default' && (current.verificationStatus !== 'VERIFIED' || current.isDefault))) {
+    if (!current || (action.kind === 'default' && current.isDefault)) {
       setActionError('Thông tin tài khoản đã thay đổi. Hãy tải lại danh sách trước khi thao tác.'); return;
     }
     busyRef.current = true; setBusy(action.kind); setActionError(''); setNotice('');

@@ -101,7 +101,7 @@ export const CustomerOrdersPage: React.FC = () => {
       try {
         const accounts = await createBankingFlow(api).customerAccounts();
         if (active && request === sequence) {
-          setHasVerifiedBankAccount(accounts.some(account => account.verificationStatus === 'VERIFIED'));
+          setHasVerifiedBankAccount(accounts.length > 0);
         }
       } catch {
         // Do not ask the customer to update an account whose status is unknown.
