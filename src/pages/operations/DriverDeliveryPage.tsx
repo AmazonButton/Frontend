@@ -17,6 +17,7 @@ import {
   money,
   compressImageToWebP,
   getDriverCoordinates,
+  haversineDistanceMeters,
 } from '../../services/driver-workflow';
 import { driverCard, driverInput, driverPrimary, driverSecondary, DriverDialog, DriverEntrance, DriverLoading, DriverNotice, DriverStatus } from './DriverWorkflowUI';
 
@@ -34,6 +35,7 @@ export const DeliveryResultDialog: React.FC<{ order: any; mode: 'delivered' | 'f
   const [confirmed, setConfirmed] = useState(false);
   const [reason, setReason] = useState<DeliveryFailureCode>('CUSTOMER_UNREACHABLE');
   const [note, setNote] = useState('');
+  const [podDistanceMeters, setPodDistanceMeters] = useState<number | null>(null);
   const lock = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -91,6 +93,19 @@ export const DeliveryResultDialog: React.FC<{ order: any; mode: 'delivered' | 'f
       try {
         gps = await getDriverCoordinates();
       } catch {}
+      const sLat = Number(liveOrder?.shippingLatitude);
+      const sLng = Number(liveOrder?.shippingLongitude);
+      if (
+        gps &&
+        Number.isFinite(sLat) &&
+        Number.isFinite(sLng) &&
+        (sLat !== 0 || sLng !== 0)
+      ) {
+        const dist = haversineDistanceMeters(gps.latitude, gps.longitude, sLat, sLng);
+        if (alive.current) setPodDistanceMeters(dist);
+      } else if (alive.current) {
+        setPodDistanceMeters(null);
+      }
 
       // 1. Nén ảnh WebP trên trình duyệt (< 300KB) kèm Watermark định danh (Mã đơn, Giờ, GPS)
       const compressed = await compressImageToWebP(file, 1200, 0.82, {
@@ -203,7 +218,7 @@ export const DeliveryResultDialog: React.FC<{ order: any; mode: 'delivered' | 'f
       </> : <><label className="block text-sm font-medium">Lý do<select name="driverdeliverypage-select-3" value={reason} onChange={event => setReason(event.target.value as DeliveryFailureCode)} disabled={saving} className={driverInput}>{failureReasons.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="block text-sm font-medium">Ghi chú thêm <span className="font-normal text-zinc-400">(không bắt buộc)</span><textarea name="driverdeliverypage-thong-tin-giup-cua-hang-ho-t-4" rows={3} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} disabled={saving} className={driverInput} placeholder="Thông tin giúp cửa hàng hỗ trợ khách..." /></label></>}
       <div><p className="text-sm font-medium">Ảnh bằng chứng <span className="text-rose-600">*</span></p><label className={`mt-2 flex min-h-24 cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-600 dark:border-zinc-600 dark:text-zinc-300 ${saving || uploading ? 'pointer-events-none opacity-60' : 'hover:border-[#287DA8] hover:bg-sky-50/40 dark:hover:bg-sky-950/20'}`}>
         {uploading ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <Camera className="h-5 w-5" />}<span>{uploading ? 'Đang tải ảnh...' : imageUrl ? 'Đổi ảnh bằng chứng' : 'Chụp hoặc chọn ảnh'}<small className="mt-1 block text-xs text-zinc-400">JPG, PNG, WEBP, GIF · tối đa 1,5 MB</small></span><input name="driverdeliverypage-file-5" type="file" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" disabled={saving || uploading} onChange={event => { const file = event.target.files?.[0] || null; event.target.value = ''; void upload(file); }} className="sr-only" />
-      </label>{(previewUrl || imageUrl) && <div className="mt-3 flex items-center gap-3">{previewUrl || imageUrl.startsWith('http') ? <img src={previewUrl || imageUrl} alt="Ảnh bằng chứng của đơn hàng" className="h-20 w-20 rounded-xl object-cover" /> : null}<span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"><Check className="h-4 w-4" />Đã tải ảnh (WebP nén &lt; 300KB)</span></div>}</div>
+      </label>{(previewUrl || imageUrl) && <div className="mt-3 space-y-1.5"><div className="flex items-center gap-3">{previewUrl || imageUrl.startsWith('http') ? <img src={previewUrl || imageUrl} alt="Ảnh bằng chứng của đơn hàng" className="h-20 w-20 rounded-xl object-cover" /> : null}<span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"><Check className="h-4 w-4" />Đã tải ảnh (WebP nén &lt; 300KB)</span></div>{mode === 'delivered' && podDistanceMeters !== null && <p className={`text-xs font-medium ${podDistanceMeters > 300 ? 'text-amber-700 dark:text-amber-400' : 'text-sky-700 dark:text-sky-300'}`}>{podDistanceMeters > 300 ? `Cảnh báo định vị: cách điểm giao ~${podDistanceMeters}m (vượt 300m).` : `Đã khớp định vị giao hàng (cách điểm giao ${podDistanceMeters}m ≤ 300m).`}</p>}</div>}</div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800"><button type="button" onClick={onClose} disabled={saving || uploading} className={driverSecondary}>Quay lại</button><button type="submit" disabled={saving || uploading || !imageUrl} className={driverPrimary}>{saving && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}{saving ? 'Đang lưu kết quả...' : 'Xác nhận kết quả'}</button></div>
     </form>
   </DriverDialog>;
