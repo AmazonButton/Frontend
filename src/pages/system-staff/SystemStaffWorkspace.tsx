@@ -227,7 +227,7 @@ export const SystemStaffWorkspace: React.FC<{ section: 'DEVICES' | 'WARRANTY' | 
         ) : section === 'RETURNS' ? (
           <ReturnInspectionPanel onConfirmed={fetchHardwareData} />
         ) : (
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs">
             <WarrantyPanel
               mode="system_staff"
               devices={allDevices}
