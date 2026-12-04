@@ -379,7 +379,10 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">
-                        {item.store?.name || 'Kho hệ thống'}
+                        <div className="font-medium text-zinc-800 dark:text-zinc-200">Kho Nút Bấm Trống</div>
+                        {item.store?.name && (
+                          <div className="text-[11px] text-zinc-500">Từ: {item.store.name}</div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3">
                         <span
@@ -547,7 +550,8 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       {inspectingItem.customerPhone ? `(${inspectingItem.customerPhone})` : ''}
                     </div>
                     <div>
-                      Kho tiếp nhận: <strong>{inspectingItem.store?.name || 'Kho hệ thống'}</strong>
+                      Kho tiếp nhận: <strong>Kho Nút Bấm Trống (Hệ thống)</strong>
+                      {inspectingItem.store?.name ? ` · Thu hồi từ: ${inspectingItem.store.name}` : ''}
                     </div>
                   </div>
 
@@ -625,12 +629,13 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                           {inspectingItem.rentalId ? (
                             <span>
                               Ghi nhận khấu trừ hư hỏng <strong>{deductionPercent}%</strong> (hoàn{' '}
-                              <strong>{100 - deductionPercent}%</strong> cọc) và chốt trạng thái{' '}
+                              <strong>{100 - deductionPercent}%</strong> cọc), khôi phục cài đặt gốc nút về{' '}
+                              <strong>Kho Nút Bấm Trống</strong> và chốt trạng thái{' '}
                               <strong>Đã hoàn cọc</strong> (tiền mặt trực tiếp tại nhà khách, không chi PayOS).
                             </span>
                           ) : (
                             <span>
-                              Nút gắn trực tiếp không qua hợp đồng thuê: xác nhận sẽ ghi nhận tình trạng phần cứng và nhập lại kho cửa hàng (không phát sinh hoàn cọc).
+                              Nút gắn trực tiếp không qua hợp đồng thuê: xác nhận sẽ ghi nhận tình trạng phần cứng, khôi phục cài đặt gốc và đưa về <strong>Kho Nút Bấm Trống</strong> (không phát sinh hoàn cọc).
                             </span>
                           )}
                         </div>
