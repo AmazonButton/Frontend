@@ -193,15 +193,24 @@ const STORE_PAGE_SIZE = 50;
 const isCanceledRequest = (err: any, signal: AbortSignal): boolean =>
   signal.aborted || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED';
 
+const compareDeviceAsc = (a: any, b: any): number =>
+  String(a?.deviceId || a?.buttonCode || '').localeCompare(
+    String(b?.deviceId || b?.buttonCode || ''),
+    undefined,
+    { numeric: true, sensitivity: 'base' },
+  );
+
 export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> = ({
   unassignedDevices: initialUnassigned,
   allDevices: initialDevices,
   stores: initialStores = [],
   onRefresh,
 }) => {
-  // Server-paginated Unassigned Warehouse state
+  // Server-paginated Unassigned Warehouse state (sorted low-to-high)
   const [unassignedList, setUnassignedList] = useState<any[]>(() =>
-    Array.isArray(initialUnassigned) ? initialUnassigned.filter(isUnassignedWarehouseDevice) : []
+    Array.isArray(initialUnassigned)
+      ? initialUnassigned.filter(isUnassignedWarehouseDevice).sort(compareDeviceAsc)
+      : []
   );
   const [unassignedPage, setUnassignedPage] = useState(1);
   const [unassignedTotal, setUnassignedTotal] = useState(() =>
@@ -213,7 +222,9 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
 
   // Server-paginated Allocated Devices state (keyed on custodyStoreId & inventoryState)
   const [allocatedDevices, setAllocatedDevices] = useState<any[]>(() =>
-    Array.isArray(initialDevices) ? initialDevices.filter(isAllocatedDevice) : []
+    Array.isArray(initialDevices)
+      ? initialDevices.filter(isAllocatedDevice).sort(compareDeviceAsc)
+      : []
   );
   const [allocatedPage, setAllocatedPage] = useState(1);
   const [allocatedTotal, setAllocatedTotal] = useState(() =>
@@ -256,11 +267,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
   storeLoadedOnceRef.current = storeLoadedOnce;
   const initialStoresRef = useRef(initialStores);
   initialStoresRef.current = initialStores;
-  const storeBucketsCacheRef = useRef<{
-    allocated: any[];
-    stores: any[];
-    value: { storeId: string; storeName: string; storeCode: string; devices: any[] }[];
-  } | null>(null);
 
   const loadUnassigned = useCallback(async () => {
     unassignedAbortRef.current?.abort();
@@ -274,13 +280,14 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         params: {
           page: unassignedPage,
           pageSize: PAGE_SIZE,
+          sortOrder: 'asc',
           ...(unassignedSearch.trim() ? { search: unassignedSearch.trim() } : {}),
         },
         signal: controller.signal,
       });
       if (controller.signal.aborted || gen !== unassignedGenRef.current) return;
       if (res.data?.success && Array.isArray(res.data.data)) {
-        const items = res.data.data.filter(isUnassignedWarehouseDevice);
+        const items = res.data.data.filter(isUnassignedWarehouseDevice).sort(compareDeviceAsc);
         const p = res.data.pagination || {};
         const rawTotal = p.totalItems ?? p.total;
         const total = rawTotal !== undefined && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : items.length;
@@ -312,6 +319,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           page: allocatedPage,
           pageSize: PAGE_SIZE,
           allocatedOnly: 'true',
+          sortOrder: 'asc',
           ...(deviceStoreFilter !== 'ALL' ? { custodyStoreId: deviceStoreFilter } : {}),
           ...(deviceSearchQuery.trim() ? { search: deviceSearchQuery.trim() } : {}),
         },
@@ -319,7 +327,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       });
       if (controller.signal.aborted || gen !== allocatedGenRef.current) return;
       if (res.data?.success && Array.isArray(res.data.data)) {
-        const items = res.data.data.filter(isAllocatedDevice);
+        const items = res.data.data.filter(isAllocatedDevice).sort(compareDeviceAsc);
         const p = res.data.pagination || {};
         const rawTotal = p.totalItems ?? p.total;
         const total = rawTotal !== undefined && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : items.length;
@@ -503,10 +511,29 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         toast.success(
           res.data.message || `Đã khôi phục và đưa nút [${targetId}] về kho hệ thống thành công!`
         );
+        const reclaimed = allocatedDevices.find((d) => d.deviceId === targetId);
         setShowFactoryResetModal(false);
         setResetDeviceIdInput('');
         setSelectedDeviceIds((prev) => prev.filter((id) => id !== targetId));
-        setAllocatedDevices((prev) => prev.filter((d) => d.deviceId !== targetId));
+        if (reclaimed) {
+          setAllocatedDevices((prev) => prev.filter((d) => d.deviceId !== targetId));
+          setAllocatedTotal((prev) => Math.max(0, prev - 1));
+          setUnassignedList((prev) => {
+            const exists = prev.some((d) => d.deviceId === targetId);
+            if (exists) return prev;
+            const warehouseItem = {
+              ...reclaimed,
+              customerId: null,
+              customer: null,
+              custodyStoreId: null,
+              custodyStore: null,
+              inventoryState: 'IN_PLATFORM_WAREHOUSE',
+              status: 'UNASSIGNED',
+            };
+            return [...prev, warehouseItem].sort(compareDeviceAsc).slice(0, PAGE_SIZE);
+          });
+          setUnassignedTotal((prev) => prev + 1);
+        }
         setUnassignedPage(1);
         await refreshAll();
       }
@@ -516,28 +543,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       setIsFactoryResetting(false);
     }
   };
-
-  const storeBuckets = (() => {
-    const cached = storeBucketsCacheRef.current;
-    if (cached && cached.allocated === allocatedDevices && cached.stores === stores) {
-      return cached.value;
-    }
-    const map = new Map<
-      string,
-      { storeId: string; storeName: string; storeCode: string; devices: any[] }
-    >();
-    for (const d of allocatedDevices) {
-      const { storeId: sid, storeName, storeCode } = resolveCustodyStoreMeta(d, stores);
-      if (!sid) continue;
-      if (!map.has(sid)) {
-        map.set(sid, { storeId: sid, storeName, storeCode, devices: [] });
-      }
-      map.get(sid)!.devices.push(d);
-    }
-    const nextValue = Array.from(map.values());
-    storeBucketsCacheRef.current = { allocated: allocatedDevices, stores, value: nextValue };
-    return nextValue;
-  })();
 
   const visibleAllocated = allocatedDevices;
   const selectableIds = visibleAllocated
@@ -718,7 +723,9 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     </td>
                     <td className="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">
                       <span className="text-[11px] font-sans text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded">
-                        SOB-{dev.deviceId}
+                        {String(dev.deviceId || '').toUpperCase().startsWith('SOB-')
+                          ? dev.deviceId
+                          : `SOB-${dev.deviceId}`}
                       </span>
                     </td>
                     <td className="py-2.5 px-3">
@@ -827,53 +834,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
             </button>
           </div>
         </div>
-
-        {storeBuckets.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setDeviceStoreFilter('ALL');
-                setAllocatedPage(1);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-all cursor-pointer ${
-                deviceStoreFilter === 'ALL'
-                  ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:bg-sky-950/40 dark:text-sky-300 font-semibold'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
-              }`}
-            >
-              <span>Tất cả</span>
-              <span className="px-1.5 rounded-full text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-300">
-                {allocatedTotal}
-              </span>
-            </button>
-            {storeBuckets.map((b) => {
-              const isActive = deviceStoreFilter === b.storeId;
-              const availableCount = b.devices.filter((d) => !d.customerId).length;
-              return (
-                <button
-                  key={b.storeId}
-                  type="button"
-                  onClick={() => {
-                    setDeviceStoreFilter(isActive ? 'ALL' : b.storeId);
-                    setAllocatedPage(1);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-all cursor-pointer ${
-                    isActive
-                      ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:bg-sky-950/40 dark:text-sky-300 font-semibold'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
-                  }`}
-                >
-                  <span className="max-w-[160px] truncate font-medium">{b.storeName}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-300">
-                    {b.devices.length} nút
-                  </span>
-                  <span className="text-[10px] text-zinc-400">({availableCount} trống)</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {visibleAllocated.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-8 text-center text-xs text-zinc-500">
