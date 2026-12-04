@@ -137,7 +137,14 @@ export const CustomerRentalsPage: React.FC = () => {
     // Each section settles independently: a contracts error must not block packages.
     await Promise.all([
       rentalsService.listPackages().then(pkgs => {
-        if (isCurrent()) { setPackages(pkgs); setPackagesError(''); }
+        if (isCurrent()) {
+          const allowed = pkgs.filter((p: any) => [1, 3, 5].includes(Number(p.buttonQuantity || 1)));
+          const list = (allowed.length > 0 ? allowed : pkgs).slice().sort(
+            (a: any, b: any) => Number(a.buttonQuantity || 1) - Number(b.buttonQuantity || 1),
+          );
+          setPackages(list);
+          setPackagesError('');
+        }
       }).catch(() => {
         if (isCurrent()) setPackagesError('Chưa tải được các gói thuê nút bấm. Vui lòng thử lại.');
       }).finally(() => { if (isCurrent()) setIsLoading(false); }),
@@ -887,14 +894,16 @@ export const CustomerRentalsPage: React.FC = () => {
                       <div className="rental-pricing my-5 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800 space-y-1.5">
                         <div className="flex items-baseline gap-1.5">
                           <span className="text-2xl font-extrabold text-[#0E6BA8] dark:text-[#38a5da] tracking-tight">
-                            {monthlyPrice.toLocaleString('vi-VN')}
+                            {(depositFee > 0 ? depositFee : 200000 * Number(pkg.buttonQuantity || 1)).toLocaleString('vi-VN')}
                           </span>
-                          <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">₫ / tháng</span>
+                          <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                            ₫ cọc ({pkg.buttonQuantity || 1} nút)
+                          </span>
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200/60 dark:border-zinc-700/60">
-                          <span>Tiền cọc thiết bị:</span>
-                          <strong className="text-slate-800 dark:text-zinc-200">
-                            {depositFee > 0 ? `${depositFee.toLocaleString('vi-VN')} ₫` : 'Miễn cọc'}
+                          <span>{monthlyPrice > 0 ? 'Cước thuê tháng:' : 'Hoàn cọc 100% khi trả nút'}</span>
+                          <strong className="text-emerald-700 dark:text-emerald-400">
+                            {monthlyPrice > 0 ? `${monthlyPrice.toLocaleString('vi-VN')} ₫/tháng` : '200.000 ₫ / nút'}
                           </strong>
                         </div>
                       </div>
@@ -1505,12 +1514,14 @@ export const CustomerRentalsPage: React.FC = () => {
 
                 {/* 4. Tóm tắt chi phí thanh toán */}
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700/80 space-y-2 text-xs">
+                  {pricingDetails.baseRent > 0 && (
+                    <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
+                      <span>Tiền thuê gói kỳ đầu (RENT):</span>
+                      <span>{pricingDetails.baseRent.toLocaleString('vi-VN')} ₫</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>Tiền thuê gói kỳ đầu (RENT):</span>
-                    <span>{pricingDetails.baseRent.toLocaleString('vi-VN')} ₫</span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>Tiền cọc thiết bị (DEPOSIT — hoàn lại khi trả nút):</span>
+                    <span>Tiền cọc thiết bị (200.000đ/nút — hoàn lại khi trả nút):</span>
                     <span>{pricingDetails.deposit.toLocaleString('vi-VN')} ₫</span>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-zinc-700 font-bold text-sm text-slate-900 dark:text-white">
@@ -1520,7 +1531,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     </span>
                   </div>
                   <p className="pt-1 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
-                    Thời hạn gói chỉ bắt đầu tính sau khi nhận nút thành công. Các kỳ tiếp theo bạn tự chọn gia hạn hoặc trả nút để nhận lại tiền cọc.
+                    Tiền cọc được hoàn lại 100% theo từng nút khi bạn gửi yêu cầu trả thiết bị và cửa hàng xác nhận.
                   </p>
                 </div>
 
