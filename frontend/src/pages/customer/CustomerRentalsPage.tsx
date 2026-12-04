@@ -197,7 +197,13 @@ export const CustomerRentalsPage: React.FC = () => {
   const navigate = useNavigate();
 
   // Tab: 'PACKAGES' | 'MY_RENTALS'
-  const [activeTab, setActiveTab] = useState<'PACKAGES' | 'MY_RENTALS'>('PACKAGES');
+  const [activeTab, setActiveTab] = useState<'PACKAGES' | 'MY_RENTALS'>(() => {
+    if (typeof window !== 'undefined') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab')?.toUpperCase();
+      if (tabParam === 'MY_RENTALS' || tabParam === 'CONTRACTS') return 'MY_RENTALS';
+    }
+    return 'PACKAGES';
+  });
 
   // Data states
   const [packages, setPackages] = useState<RentalPackageItem[]>([]);
@@ -272,6 +278,11 @@ export const CustomerRentalsPage: React.FC = () => {
   const [cancellingContract, setCancellingContract] = useState<CustomerRentalContract | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [isCancellingRental, setIsCancellingRental] = useState(false);
+  const [returnModal, setReturnModal] = useState<{
+    contract: CustomerRentalContract;
+    buttons: any[];
+    selectedButtonId: string;
+  } | null>(null);
   const [returningId, setReturningId] = useState<string | null>(null);
 
   // Fetch packages and my rentals
@@ -672,22 +683,52 @@ export const CustomerRentalsPage: React.FC = () => {
     }
   };
 
-  const handleRequestReturn = async (contract: CustomerRentalContract) => {
-    const custodyButtons = Array.isArray(contract.buttons)
-      ? contract.buttons.filter(
-        (b: any) => String(b?.inventoryState || b?.custodyStatus || '').toUpperCase() === 'IN_CUSTOMER_CUSTODY'
-      )
+  const getReturnableButtons = (contract: CustomerRentalContract) => {
+    const pendingReturnButtonIds = new Set(
+      (Array.isArray(contract.returns) ? contract.returns : [])
+        .filter((ret: any) => String(ret?.status || '').toUpperCase() === 'PENDING_RECEIPT')
+        .map((ret: any) => String(ret.buttonId || ''))
+        .filter(Boolean)
+    );
+    return Array.isArray(contract.buttons)
+      ? contract.buttons.filter((b: any) => {
+          const state = String(b?.inventoryState || b?.custodyStatus || '').toUpperCase();
+          const btnId = String(b?.buttonId || b?.id || '');
+          return state === 'IN_CUSTOMER_CUSTODY' && btnId && !pendingReturnButtonIds.has(btnId);
+        })
       : [];
-    const targetBtn = custodyButtons[0];
-    if (!targetBtn) {
-      toast.error('Thiết bị chưa được bàn giao cho bạn nên chưa thể gửi yêu cầu trả nút.');
+  };
+
+  const openReturnModal = (contract: CustomerRentalContract, preferredButtonId?: string) => {
+    const custodyButtons = getReturnableButtons(contract);
+    if (!custodyButtons.length) {
+      toast.error('Thiết bị chưa được bàn giao cho bạn hoặc đang chờ thu hồi nên chưa thể gửi yêu cầu trả nút.');
+      return;
+    }
+    const defaultBtnId = preferredButtonId && custodyButtons.some((b: any) => String(b.buttonId || b.id) === preferredButtonId)
+      ? preferredButtonId
+      : String(custodyButtons[0].buttonId || custodyButtons[0].id);
+    setReturnModal({
+      contract,
+      buttons: custodyButtons,
+      selectedButtonId: defaultBtnId,
+    });
+  };
+
+  const handleConfirmRequestReturn = async () => {
+    if (!returnModal) return;
+    const { contract, selectedButtonId } = returnModal;
+    if (!selectedButtonId) {
+      toast.error('Vui lòng chọn nút bấm cần trả.');
       return;
     }
     const id = String(contract.rentalId || contract.id);
     setReturningId(id);
     try {
-      const res = await rentalsService.requestReturn(id, targetBtn.buttonId || targetBtn.id);
+      const res = await rentalsService.requestReturn(id, selectedButtonId);
       toast.success(res?.message || 'Đã gửi yêu cầu trả nút bấm & hoàn cọc!');
+      setReturnModal(null);
+      setDetailContract(null);
       await fetchData();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Không thể gửi yêu cầu trả nút lúc này.');
@@ -1144,14 +1185,12 @@ export const CustomerRentalsPage: React.FC = () => {
                   const isReturned = statusUpper === 'RETURNED' || statusUpper === 'COMPLETED';
                   const isExpired = statusUpper === 'EXPIRED' || statusUpper === 'OVERDUE';
                   const canCancelBeforeHandover = isPending || isPendingHandover || isPaid;
+                  const returnableButtons = getReturnableButtons(contract);
                   const hasCustodyButtons =
-                    isActive &&
-                    Array.isArray(contract.buttons) &&
-                    contract.buttons.some(
-                      (btn: any) =>
-                        String(btn?.inventoryState || btn?.custodyStatus || '').toUpperCase() ===
-                        'IN_CUSTOMER_CUSTODY'
-                    );
+                    !isPending &&
+                    !isPendingHandover &&
+                    !isCancelled &&
+                    returnableButtons.length > 0;
 
                   const statusLabel = isActive
                     ? 'ĐANG HOẠT ĐỘNG'
@@ -1322,7 +1361,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           </button>
                         )}
 
-                        {canCancelBeforeHandover && (
+                        {(canCancelBeforeHandover || isActive || isExpired) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1332,7 +1371,13 @@ export const CustomerRentalsPage: React.FC = () => {
                             className="flex-1 min-w-[160px] py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
-                            <span>{isPending ? 'Hủy đăng ký' : 'Yêu cầu hủy & hoàn tiền'}</span>
+                            <span>
+                              {isPending
+                                ? 'Hủy đăng ký'
+                                : (isActive || isExpired)
+                                  ? 'Hủy hợp đồng & trả nút'
+                                  : 'Yêu cầu hủy & hoàn tiền'}
+                            </span>
                           </button>
                         )}
 
@@ -1351,8 +1396,8 @@ export const CustomerRentalsPage: React.FC = () => {
                           <button
                             type="button"
                             disabled={returningId === String(contract.rentalId || contract.id)}
-                            onClick={() => handleRequestReturn(contract)}
-                            className="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            onClick={() => openReturnModal(contract)}
+                            className="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${returningId === String(contract.rentalId || contract.id) ? 'animate-spin' : ''}`} />
                             <span>Yêu cầu trả nút</span>
@@ -1988,17 +2033,33 @@ export const CustomerRentalsPage: React.FC = () => {
                   <p className="font-semibold text-slate-700 dark:text-zinc-200">Danh sách nút bấm gắn trong hợp đồng ({detailContract.buttons?.length || 0}):</p>
                   {Array.isArray(detailContract.buttons) && detailContract.buttons.length > 0 ? (
                     <div className="divide-y divide-slate-100 dark:divide-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-800">
-                      {detailContract.buttons.map((b: any) => (
-                        <div key={b.buttonId || b.buttonCode} className="p-2.5 flex items-center justify-between">
-                          <div>
-                            <span className="font-mono font-bold text-slate-900 dark:text-white">{b.deviceId || b.buttonCode || `#${b.buttonId}`}</span>
-                            <span className="ml-2 text-slate-500">{b.name || 'Smart Button'}</span>
+                      {detailContract.buttons.map((b: any) => {
+                        const canReturnThisBtn =
+                          String(b.inventoryState || '').toUpperCase() === 'IN_CUSTOMER_CUSTODY' &&
+                          !(Array.isArray(detailContract.returns) && detailContract.returns.some((ret: any) => String(ret.buttonId) === String(b.buttonId) && String(ret.status).toUpperCase() === 'PENDING_RECEIPT'));
+                        return (
+                          <div key={b.buttonId || b.buttonCode} className="p-2.5 flex items-center justify-between gap-2">
+                            <div>
+                              <span className="font-mono font-bold text-slate-900 dark:text-white">{b.deviceId || b.buttonCode || `#${b.buttonId}`}</span>
+                              <span className="ml-2 text-slate-500">{b.name || 'Smart Button'}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-semibold">
+                                {b.inventoryState || b.status}
+                              </span>
+                              {canReturnThisBtn && (
+                                <button
+                                  type="button"
+                                  onClick={() => openReturnModal(detailContract, String(b.buttonId || b.id))}
+                                  className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 text-[11px] font-semibold cursor-pointer"
+                                >
+                                  Yêu cầu trả nút
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-semibold">
-                            {b.inventoryState || b.status}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-slate-500">Chưa bàn giao mã nút cụ thể cho hợp đồng này.</p>
@@ -2006,6 +2067,65 @@ export const CustomerRentalsPage: React.FC = () => {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {returnModal && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Yêu cầu trả nút — Hợp đồng #{returnModal.contract.rentalCode || returnModal.contract.rentalId}
+              </h3>
+              <button type="button" onClick={() => setReturnModal(null)} className="w-7 h-7 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="customer-return-button-select" className="block font-semibold text-slate-700 dark:text-zinc-200">
+                Chọn nút bấm muốn trả ({returnModal.buttons.length} nút đang giữ):
+              </label>
+              <select
+                id="customer-return-button-select"
+                name="returnButtonId"
+                value={returnModal.selectedButtonId}
+                onChange={(e) => setReturnModal(prev => prev ? { ...prev, selectedButtonId: e.target.value } : null)}
+                className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs font-medium outline-none focus:border-[#0E6BA8]"
+              >
+                {returnModal.buttons.map((btn: any) => {
+                  const bid = String(btn.buttonId || btn.id);
+                  return (
+                    <option key={bid} value={bid}>
+                      {btn.deviceId || btn.buttonCode || `BTN-${bid}`} — {btn.name || 'Smart Order Button'}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30 p-3 space-y-1 text-amber-900 dark:text-amber-200">
+              <p className="font-semibold">Quy trình thu hồi &amp; hoàn tiền cọc:</p>
+              <p>Sau khi gửi yêu cầu, nút được chọn sẽ tạm khóa bấm đặt hàng. Nhân viên sẽ đến thu hồi nút, kiểm tra tình trạng hư hỏng và hoàn cọc tiền mặt trực tiếp theo tỷ lệ nguyên vẹn (100% nếu nguyên vẹn).</p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                disabled={Boolean(returningId)}
+                onClick={() => setReturnModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 font-semibold"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(returningId)}
+                onClick={() => void handleConfirmRequestReturn()}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-semibold flex items-center gap-1.5"
+              >
+                {returningId && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>Xác nhận gửi yêu cầu trả nút</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -215,6 +215,12 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     <span>Chi tiết</span>
                   </Link>
                 </div>
+                <Link
+                  to="/customer/rentals?tab=MY_RENTALS"
+                  className="mt-1.5 w-full px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-amber-800 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Yêu cầu trả nút &amp; Hoàn tiền cọc</span>
+                </Link>
               </div>
             </motion.div>
           )}
@@ -1875,7 +1881,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                       Chọn nút bấm cần nạp Wi-Fi
                     </label>
-                    <select
+                    <select name="customerhomepage-select-1"
                       value={wifiSelectedDevId || changeWifiDevice?.deviceId || (devices[0]?.deviceId || '')}
                       onChange={(e) => {
                         setWifiSelectedDevId(e.target.value);
@@ -1939,7 +1945,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                         })}
                       </div>
                     )}
-                    <input
+                    <input name="customerhomepage-nhap-ten-wi-fi-vd-home-wifi--2"
                       type="text"
                       value={wifiSsidInput}
                       onChange={(e) => setWifiSsidInput(e.target.value)}
@@ -1953,7 +1959,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       Mật khẩu Wi-Fi
                     </label>
                     <div className="relative">
-                      <input
+                      <input name="customerhomepage-nhap-mat-khau-wi-fi-3"
                         type={showWifiPassword ? 'text' : 'password'}
                         value={wifiPasswordInput}
                         onChange={(e) => setWifiPasswordInput(e.target.value)}
@@ -2190,7 +2196,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Tên vị trí nút bấm
                 </label>
-                <input
+                <input name="customerhomepage-vi-du-nuoc-bep-nuoc-phong-kh-4"
                   type="text"
                   value={configCustomName}
                   onChange={(e) => setConfigCustomName(e.target.value)}
@@ -2204,7 +2210,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Cửa hàng cung cấp
                 </label>
-                <select
+                <select name="customerhomepage-select-5"
                   value={configStoreId || String(configModalDevice.storeId || '')}
                   onChange={async (e) => {
                     const nextStoreId = e.target.value;
@@ -2323,7 +2329,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                       Sản phẩm tự động đặt
                     </label>
-                    <select
+                    <select name="customerhomepage-select-6"
                       value={configProductId}
                       onChange={(e) => setConfigProductId(e.target.value)}
                       className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
@@ -2351,9 +2357,22 @@ const CustomerHomeWorkspace: React.FC = () => {
                       >
                         -
                       </motion.button>
-                      <span className="text-center font-medium tabular-nums text-slate-900 dark:text-white text-sm select-none">
-                        {configQuantity}
-                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        aria-label="Số lượng sản phẩm"
+                        value={configQuantity}
+                        onChange={(e) => {
+                          const raw = parseInt(e.target.value, 10);
+                          if (Number.isNaN(raw)) {
+                            setConfigQuantity(1);
+                          } else {
+                            setConfigQuantity(Math.max(1, Math.min(99, raw)));
+                          }
+                        }}
+                        className="w-14 bg-transparent text-center font-medium tabular-nums text-slate-900 dark:text-white text-sm outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         type="button"
@@ -2385,7 +2404,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                     Quản lý sổ địa chỉ
                   </Link>
                 </div>
-                <select
+                <select name="customerhomepage-select-7"
                   value={configAddressId}
                   onChange={(e) => {
                     setConfigAddressId(e.target.value);

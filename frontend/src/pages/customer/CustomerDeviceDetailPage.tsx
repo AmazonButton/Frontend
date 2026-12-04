@@ -16,13 +16,12 @@ import {
   AlertTriangle,
   Info,
   Hand,
-  UploadCloud,
 } from 'lucide-react';
-import { DeviceOtaModal } from '../../components/devices/DeviceOtaModal';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
 import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { getApiRetryUntil } from '../../services/request-backoff';
+import { rentalsService } from '../../services/rentals.service';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
 import { getSocket, subscribeToCustomer } from '../../services/socket';
@@ -57,8 +56,8 @@ export const CustomerDeviceDetailPage: React.FC = () => {
 
   const [showSimulateConfirm, setShowSimulateConfirm] = useState(false);
   const [simulatingOrder, setSimulatingOrder] = useState(false);
-  const [otaRelease, setOtaRelease] = useState<any | null>(null);
-  const [showOtaModal, setShowOtaModal] = useState(false);
+  const [showReturnConfirm, setShowReturnConfirm] = useState(false);
+  const [submittingReturn, setSubmittingReturn] = useState(false);
 
   const loadDevice = useCallback(async (isPing = false) => {
     if (!id) return;
@@ -97,17 +96,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   useEffect(() => {
     void loadDevice(false);
   }, [loadDevice]);
-
-  useEffect(() => {
-    if (!id) return;
-    api
-      .get('/devices/ota/releases', { params: { deviceId: id } })
-      .then((res) => {
-        const list = Array.isArray(res.data?.data) ? res.data.data : [];
-        setOtaRelease(list[0] || null);
-      })
-      .catch(() => {});
-  }, [id]);
 
   useEffect(() => {
     if (!user?.customerProfileId) return;
@@ -154,6 +142,50 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       refreshEvents.forEach(event => socket.off(event, onDeviceEvent));
     };
   }, [user?.customerProfileId, id, loadDevice]);
+
+  const handleRequestButtonReturn = async () => {
+    if (!device || submittingReturn) return;
+    setSubmittingReturn(true);
+    try {
+      let targetButtonId = String(device.buttonId || device.id || '').trim();
+      let targetRentalId = String(device.rentalId || device.rental?.rentalId || '').trim();
+      if (!targetRentalId || !targetButtonId) {
+        const myRentals = await rentalsService.getMyRentals();
+        const devCode = String(device.deviceId || id || '').trim();
+        const matchedContract = myRentals.find((contract: any) =>
+          Array.isArray(contract.buttons) &&
+          contract.buttons.some(
+            (btn: any) =>
+              (targetButtonId && String(btn.buttonId || btn.id) === targetButtonId) ||
+              (devCode && String(btn.deviceId || '') === devCode)
+          )
+        );
+        if (matchedContract) {
+          targetRentalId = String(matchedContract.rentalId || matchedContract.id || '');
+          const matchedBtn = matchedContract.buttons?.find(
+            (btn: any) =>
+              (targetButtonId && String(btn.buttonId || btn.id) === targetButtonId) ||
+              (devCode && String(btn.deviceId || '') === devCode)
+          );
+          if (!targetButtonId && matchedBtn) {
+            targetButtonId = String(matchedBtn.buttonId || matchedBtn.id || '');
+          }
+        }
+      }
+      if (!targetRentalId || !targetButtonId) {
+        toast.error('Chưa xác định được hợp đồng thuê gắn với nút bấm này. Vui lòng kiểm tra mục Thuê nút bấm.');
+        return;
+      }
+      const res = await rentalsService.requestReturn(targetRentalId, targetButtonId);
+      toast.success(res?.message || 'Đã gửi yêu cầu trả nút! Nhân viên sẽ tiếp nhận tại mục Nhận nút trả.');
+      setShowReturnConfirm(false);
+      await loadDevice(false);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Không thể gửi yêu cầu trả nút lúc này.');
+    } finally {
+      setSubmittingReturn(false);
+    }
+  };
 
   const handleConfirmRealOrderPress = async () => {
     if (!id) return;
@@ -282,29 +314,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
       )}
 
-      {otaRelease && otaRelease.version !== device?.firmwareVersion && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
-          <div className="flex items-start gap-2.5">
-            <UploadCloud className="w-4 h-4 shrink-0 text-[#0E6BA8] mt-0.5" />
-            <div>
-              <p className="font-semibold">
-                Cần cập nhật nút bấm lên Firmware {otaRelease.version}
-              </p>
-              {otaRelease.notes && (
-                <p className="text-[11px] text-sky-800 mt-0.5">{otaRelease.notes}</p>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowOtaModal(true)}
-            className="px-3.5 py-1.5 rounded-lg bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0B5586]"
-          >
-            Cập nhật nút
-          </button>
-        </div>
-      )}
-
       {device?.customerChildLock && (
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
           <Lock className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
@@ -413,25 +422,29 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-2 flex flex-wrap gap-2">
-            <Link
-              to="/customer/home"
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Đổi sản phẩm / Cấu hình tại Trang chủ
-            </Link>
+          <div className="pt-2 flex flex-wrap items-center gap-2">
             <Link
               to="/customer/orders"
               className="rounded-lg border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-[#0E6BA8]/10"
             >
               Xem lịch sử đơn hàng
             </Link>
-            <Link
-              to="/customer/rentals"
-              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-            >
-              Trả nút / Hoàn tiền cọc
-            </Link>
+            {String(device?.inventoryState || '').toUpperCase() === 'RETURN_IN_TRANSIT' ? (
+              <Link
+                to="/customer/rentals?tab=MY_RENTALS"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                Đã gửi yêu cầu trả nút · Chờ nhân viên thu hồi
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowReturnConfirm(true)}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+              >
+                Gửi yêu cầu trả nút
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -505,14 +518,46 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
       )}
 
-      <DeviceOtaModal
-        isOpen={showOtaModal}
-        onClose={() => setShowOtaModal(false)}
-        deviceId={device?.deviceId || id || ''}
-        defaultBinUrl={otaRelease?.binUrl || ''}
-        targetVersion={otaRelease?.version || ''}
-        defaultIpAddress={device?.ipAddress}
-      />
+      {/* Confirm Button Return Request Modal */}
+      {showReturnConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !submittingReturn && setShowReturnConfirm(false)}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+          />
+          <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <RefreshCw className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Xác nhận gửi yêu cầu trả nút?</h3>
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  Yêu cầu trả nút <strong>{device?.deviceId || id}</strong> sẽ được gửi ngay sang bộ phận <strong>Nhận nút trả</strong>. Nhân viên sẽ đến thu hồi nút, kiểm tra tình trạng hư hỏng và hoàn cọc tiền mặt trực tiếp theo tỷ lệ nguyên vẹn.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={submittingReturn}
+                onClick={() => setShowReturnConfirm(false)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={submittingReturn}
+                onClick={() => void handleRequestButtonReturn()}
+                className="rounded-lg bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {submittingReturn ? 'Đang gửi yêu cầu...' : 'Xác nhận gửi yêu cầu trả nút'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

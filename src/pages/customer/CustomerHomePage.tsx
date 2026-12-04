@@ -215,6 +215,12 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     <span>Chi tiết</span>
                   </Link>
                 </div>
+                <Link
+                  to="/customer/rentals?tab=MY_RENTALS"
+                  className="mt-1.5 w-full px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-amber-800 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Yêu cầu trả nút &amp; Hoàn tiền cọc</span>
+                </Link>
               </div>
             </motion.div>
           )}
