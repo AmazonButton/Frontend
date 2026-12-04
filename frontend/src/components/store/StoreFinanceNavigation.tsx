@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, Clock3, Landmark, Plus, WalletCards } from 'lucide-react';
+import { ChevronDown, Landmark, Plus, WalletCards } from 'lucide-react';
 
 export const STORE_FINANCE_LINKS = [
   { to: '/store/service-plans', label: 'Đăng ký gói dịch vụ', icon: Plus, ownerOnly: true },
   { to: '/store/finance#subscription-current', label: 'Gói đang dùng', icon: WalletCards },
-  { to: '/store/finance#subscription-payments', label: 'Chi phí & lịch sử đóng tiền', icon: Clock3 },
   { to: '/store/finance#store-bank-accounts', label: 'Tài khoản ngân hàng', icon: Landmark },
 ];
 

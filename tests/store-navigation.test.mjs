@@ -163,14 +163,14 @@ for (const prefix of ['../src/', '../frontend/src/']) {
     assert.equal(trigger().props['aria-expanded'], false);
     trigger().props.onClick(); app.render();
     assert.equal(trigger().props['aria-expanded'], true);
-    assert.deepEqual(app.nodes.filter(node => node.type === 'a').map(node => node.props.to), ['/store/service-plans', '/store/finance#subscription-current', '/store/finance#subscription-payments', '/store/finance#store-bank-accounts']);
+    assert.deepEqual(app.nodes.filter(node => node.type === 'a').map(node => node.props.to), ['/store/service-plans', '/store/finance#subscription-current', '/store/finance#store-bank-accounts']);
     app.nodes[0].props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} }); app.render();
     assert.equal(trigger().props['aria-expanded'], false); assert.deepEqual(app.requests, []); assert.deepEqual(app.navigation, []);
   });
   test(`${prefix}finance sidebar opens the active hash, respects manager links and supports a collapsed sidebar`, () => {
-    const app = screen(prefix, 'components/store/StoreFinanceNavigation.tsx', 'StoreFinanceNavigation', { pathname: '/store/finance', hash: '#subscription-payments', props: { canRegister: false } });
+    const app = screen(prefix, 'components/store/StoreFinanceNavigation.tsx', 'StoreFinanceNavigation', { pathname: '/store/finance', hash: '#store-bank-accounts', props: { canRegister: false } });
     assert.equal(app.nodes.find(node => node.type === 'button').props['aria-expanded'], true);
-    assert.equal(app.nodes.find(node => node.type === 'a' && node.props['aria-current']).props.to, '/store/finance#subscription-payments');
+    assert.equal(app.nodes.find(node => node.type === 'a' && node.props['aria-current']).props.to, '/store/finance#store-bank-accounts');
     assert.equal(app.nodes.some(node => node.type === 'a' && node.props.to === '/store/service-plans'), false);
     let expanded = 0;
     const collapsed = screen(prefix, 'components/store/StoreFinanceNavigation.tsx', 'StoreFinanceNavigation', { props: { canRegister: true, collapsed: true, onExpandSidebar: () => expanded++ } });

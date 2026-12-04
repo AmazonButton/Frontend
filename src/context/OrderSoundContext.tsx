@@ -82,13 +82,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   };
 
-  // Pre-load speech voices & auto-unlock
+  // Auto-unlock AudioContext on first user interaction
   useEffect(() => {
     const unlock = () => {
       getAudioContext();
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.getVoices();
-      }
     };
     window.addEventListener('click', unlock, { once: true, passive: true });
     window.addEventListener('keydown', unlock, { once: true, passive: true });
@@ -144,35 +141,8 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  // Helper phát giọng đọc tự nhiên qua Web SpeechSynthesis
-  const speakViaSynthesis = (textToSpeak: string) => {
-    if ('speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(textToSpeak);
-        utterance.lang = 'vi-VN';
-        utterance.rate = 1.0;
-        const voices = window.speechSynthesis.getVoices();
-        const viVoice = voices.find((v) => v.lang === 'vi-VN' || v.lang.includes('vi'));
-        if (viVoice) utterance.voice = viVoice;
-        window.speechSynthesis.speak(utterance);
-      } catch (e) {
-        void e // TTS is non-critical;
-      }
-    }
-  };
-
-  // 🎙️ Phát giọng đọc tiếng Việt gốc (Chuẩn Google tự nhiên, trong trẻo, không bị méo/vang)
-  const playVietnameseVoiceAudio = (text: string, force: boolean = false) => {
-    if (!isVoiceEnabledRef.current && !force) return;
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      speakViaSynthesis(text);
-    }
-  };
-
-  // 📢 1. Loa thông báo ngân hàng cho Cửa Hàng (Smart Bank Speaker / Soundbox)
-  const announceStoreOrder = (data?: StoreOrderAnnouncementData) => {
+  // 🔔 1. Chuông Ting Ting nhẹ nhàng cho Cửa Hàng (không phát giọng đọc)
+  const announceStoreOrder = (_data?: StoreOrderAnnouncementData) => {
     if (!isSoundEnabledRef.current) return;
 
     // Chống lặp / dội âm trong vòng 1.2 giây
@@ -180,29 +150,9 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (now - lastAnnounceTimestamp < 1200) return;
     lastAnnounceTimestamp = now;
 
-    // A. Chuông Ting Ting dứt khoát, thanh thoát
-    playTone(1046.5, 'sine', 0.12, 0, 0.35);   // C6
-    playTone(1318.5, 'sine', 0.18, 120, 0.38); // E6
-
-    // B. Giọng đọc tiếng Việt: Chỉ đọc tên người đặt và món hàng
-    if (isVoiceEnabledRef.current) {
-      setTimeout(() => {
-        const customer = data?.customerName || '';
-        const product = data?.productName || '';
-        const qty = data?.quantity || 1;
-
-        let speechText = 'Bạn có đơn hàng mới!';
-        if (customer && product) {
-          speechText = `Bạn có đơn hàng mới từ ${customer}, ${qty > 1 ? `${qty} ` : ''}${product}!`;
-        } else if (customer) {
-          speechText = `Bạn có đơn hàng mới từ ${customer}!`;
-        } else if (product) {
-          speechText = `Bạn có đơn hàng mới: ${qty > 1 ? `${qty} ` : ''}${product}!`;
-        }
-
-        playVietnameseVoiceAudio(speechText);
-      }, 350);
-    }
+    // Chuông Ting Ting nhẹ nhàng, dễ nghe
+    playTone(1046.5, 'sine', 0.16, 0, 0.2);    // C6
+    playTone(1318.5, 'sine', 0.24, 130, 0.24); // E6
   };
 
   // 🔔 2. Chuông cho Khách Hàng (Ting ting xác nhận đặt thành công)
@@ -211,16 +161,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (isCustomer) {
       // E5 -> G#5 -> B5 -> E6 arpeggio
-      playTone(659.25, 'sine', 0.28, 0, 0.3);
-      playTone(830.61, 'sine', 0.28, 120, 0.35);
-      playTone(987.77, 'sine', 0.35, 240, 0.38);
-      playTone(1318.51, 'triangle', 0.65, 360, 0.4);
-
-      if (isVoiceEnabledRef.current) {
-        setTimeout(() => {
-          playVietnameseVoiceAudio('Đơn hàng của bạn đã được tạo thành công!');
-        }, 500);
-      }
+      playTone(659.25, 'sine', 0.28, 0, 0.22);
+      playTone(830.61, 'sine', 0.28, 120, 0.25);
+      playTone(987.77, 'sine', 0.35, 240, 0.26);
+      playTone(1318.51, 'sine', 0.5, 360, 0.28);
     } else {
       announceStoreOrder();
     }
@@ -229,15 +173,9 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // ⚠️ 3. Chuông khi Hủy Đơn
   const playCancelChime = () => {
     if (!isSoundEnabledRef.current) return;
-    playTone(523.25, 'sawtooth', 0.25, 0, 0.25);
-    playTone(392.0, 'sawtooth', 0.35, 180, 0.28);
-    playTone(329.63, 'sine', 0.45, 360, 0.2);
-
-    if (isVoiceEnabledRef.current) {
-      setTimeout(() => {
-        playVietnameseVoiceAudio('Đơn hàng đã được hủy.');
-      }, 400);
-    }
+    playTone(523.25, 'sine', 0.22, 0, 0.2);
+    playTone(392.0, 'sine', 0.3, 160, 0.22);
+    playTone(329.63, 'sine', 0.4, 320, 0.18);
   };
 
   // 🔘 4. Click Sound
@@ -250,19 +188,14 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // 🔊 5. Test sound helpers (Luôn phát âm thanh mẫu để người dùng kiểm tra loa)
   const testSound = () => {
     getAudioContext();
-    // Bấm nghe thử chuông: Phát chuông Ting Ting ngân vang mẫu
-    playTone(1046.5, 'sine', 0.12, 0, 0.35, true);   // C6
-    playTone(1318.5, 'sine', 0.18, 120, 0.38, true); // E6
+    playTone(1046.5, 'sine', 0.16, 0, 0.2, true);    // C6
+    playTone(1318.5, 'sine', 0.24, 130, 0.24, true); // E6
   };
 
   const testStoreBankSpeaker = () => {
     getAudioContext();
-    // Bấm nghe thử loa: Phát chuông Ting Ting + Đọc mẫu giọng nói Smart Bank Speaker
-    playTone(1046.5, 'sine', 0.12, 0, 0.35, true);   // C6
-    playTone(1318.5, 'sine', 0.18, 120, 0.38, true); // E6
-    setTimeout(() => {
-      playVietnameseVoiceAudio('Có đơn hàng mới từ Smart Order Button: 1 bình nước Vĩnh Hảo 20L!', true);
-    }, 350);
+    playTone(1046.5, 'sine', 0.16, 0, 0.2, true);    // C6
+    playTone(1318.5, 'sine', 0.24, 130, 0.24, true); // E6
   };
 
   // Order sounds are owned by the notification bell, which deduplicates

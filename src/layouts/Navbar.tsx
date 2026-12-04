@@ -210,7 +210,7 @@ export const Navbar: React.FC = () => {
                   <span className="hidden sm:inline">Không gian mua sắm</span>
                 </Link>
               )}
-              {user.role === 'STORE_OWNER' && location.pathname !== '/store/dashboard' && (
+              {user.role === 'STORE_OWNER' && !['/store/dashboard', '/store/finance', '/store/service-plans'].includes(location.pathname) && (
                 <Link
                   to="/store/dashboard"
                   aria-label="Quản lý cửa hàng"
