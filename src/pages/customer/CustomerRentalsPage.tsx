@@ -974,9 +974,9 @@ export const CustomerRentalsPage: React.FC = () => {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Bảo Hành Đổi Mới 1-1</h4>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc Minh Bạch</h4>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Hỏng là đổi ngay nút mới không mất phí trong suốt thời gian duy trì hợp đồng thuê.
+                    Kiểm định 4 mức A/B/C/D (0% - 30% - 70% - 100%) và hoàn tiền mặt trực tiếp khi trả nút.
                   </p>
                 </div>
               </div>
@@ -1102,7 +1102,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           </p>
                           {(pkg.features || [
                             `${pkg.buttonQuantity} nút bấm thông minh Pearl White`,
-                            'Đổi mới 1-1 miễn phí trọn đời hợp đồng',
+                            'Kiểm định Mức A/B/C/D minh bạch khi trả nút',
                             'Giao hàng & hướng dẫn cài đặt tận nhà',
                             'Tự động tích hợp đại lý nước/gas gần nhất',
                           ]).map((f, fIdx) => (
