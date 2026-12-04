@@ -40,7 +40,6 @@ const ShopPage = React.lazy(() => import('./pages/customer/ShopPage').then((modu
 const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
 const QuickSetupPage = React.lazy(() => import('./pages/QuickSetupPage').then((module) => ({ default: module.QuickSetupPage })));
 const ProfilePage = React.lazy(() => import('./pages/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })));
-const CustomerBankingPage = React.lazy(() => import('./pages/customer/CustomerBankingPage').then(module => ({ default: module.CustomerBankingPage })));
 const BecomeStoreOwnerPage = React.lazy(() => import('./pages/customer/BecomeStoreOwnerPage').then(module => ({ default: module.BecomeStoreOwnerPage })));
 const StoreFinancePage = React.lazy(() => import('./pages/store/StoreFinancePage').then((module) => ({ default: module.StoreFinancePage })));
 const StoreServicePlansPage = React.lazy(() => import('./pages/store/StoreServicePlansPage').then(module => ({ default: module.StoreServicePlansPage })));
@@ -246,7 +245,6 @@ export const App: React.FC = () => {
             <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
             <Route path="/customer/devices/:id" element={<CustomerDeviceDetailPage />} />
             <Route path="/customer/orders" element={<CustomerOrdersPage />} />
-            <Route path="/customer/banking" element={<CustomerBankingPage />} />
             <Route path="/customer/profile" element={<ProfilePage />} />
             <Route path="/customer/become-store-owner" element={<BecomeStoreOwnerPage />} />
           </Route>

@@ -1,10 +1,9 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { KeyRound, Landmark, UserRound } from 'lucide-react';
+import { KeyRound, UserRound } from 'lucide-react';
 
 export const CUSTOMER_ACCOUNT_LINKS = [
   { to: '/customer/profile?tab=INFO', tab: 'INFO', label: 'Thông tin tài khoản', icon: UserRound },
-  { to: '/customer/banking', tab: 'BANKING', label: 'Ngân hàng & hoàn tiền', icon: Landmark },
   { to: '/customer/profile?tab=SECURITY', tab: 'SECURITY', label: 'Thay đổi mật khẩu', icon: KeyRound },
 ];
 
@@ -15,7 +14,7 @@ export const CustomerAccountNavigation: React.FC<{
   onNavigate?: () => void;
 }> = ({ mobile = false, collapsed = false, onNavigate }) => {
   const location = useLocation();
-  const isAccount = ['/customer/profile', '/profile', '/customer/banking', '/customer/become-store-owner'].includes(location.pathname);
+  const isAccount = ['/customer/profile', '/profile', '/customer/become-store-owner'].includes(location.pathname);
 
   return (
     <Link

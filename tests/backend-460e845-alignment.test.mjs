@@ -70,9 +70,10 @@ for (const root of ['src', 'frontend/src']) {
     assert.match(custRentalsSrc, /Đến trực tiếp cửa hàng gần bạn/);
     assert.doesNotMatch(custRentalsSrc, /createRentalOrder/);
   });
-  test(`${root}: customer can select an unverified configured account as default`, () => {
-    const source = readFileSync(`${root}/pages/customer/CustomerBankingPage.tsx`, 'utf8');
-    assert.match(source, /BankAccountManager/);
-    assert.doesNotMatch(source, /verificationStatus|initiateCustomerVerification/);
+  test(`${root}: customer banking page and routes are removed`, () => {
+    const appSrc = readFileSync(`${root}/App.tsx`, 'utf8');
+    const sidebarSrc = readFileSync(`${root}/layouts/Sidebar.tsx`, 'utf8');
+    assert.doesNotMatch(appSrc, /CustomerBankingPage|\/customer\/banking/);
+    assert.doesNotMatch(sidebarSrc, /\/customer\/banking/);
   });
 }

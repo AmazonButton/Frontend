@@ -97,11 +97,9 @@ for (const root of ['src', 'frontend/src']) {
     response = { ...response, id: '19' };
     await assert.rejects(flow.setDefaultCustomerAccount('18'), /Chưa xác nhận/);
   });
-  test(`${root}: account pages do not mount removed verification workspaces`, () => {
-    for (const page of ['customer/CustomerBankingPage.tsx', 'store/StoreFinancePage.tsx']) {
-      const source = readFileSync(`${root}/pages/${page}`, 'utf8');
-      assert.doesNotMatch(source, /initiateCustomerVerification|createVerification|customerHistory|customerStatus|StoreBankVerificationHistory|BankPaymentQr|BankTransferInstructions/);
-    }
+  test(`${root}: store finance page does not mount removed verification workspaces`, () => {
+    const source = readFileSync(`${root}/pages/store/StoreFinancePage.tsx`, 'utf8');
+    assert.doesNotMatch(source, /initiateCustomerVerification|createVerification|customerHistory|customerStatus|StoreBankVerificationHistory|BankPaymentQr|BankTransferInstructions/);
   });
   test(`${root}: subscription workspace keeps current plan and fee history without bank requests`, async () => {
     let index = 0, dirty = true, tree;

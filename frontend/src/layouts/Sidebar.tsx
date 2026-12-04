@@ -49,7 +49,6 @@ const customerLinks: NavigationItem[] = [
   { to: '/customer/home', label: 'Nút của tôi', icon: Smartphone },
   { to: '/customer/rentals', label: 'Thuê nút bấm', icon: Cpu },
   { to: '/customer/orders', label: 'Đơn hàng', icon: ReceiptText },
-  { to: '/customer/banking', label: 'Tài khoản ngân hàng', icon: Landmark },
   { to: '/customer/profile', label: 'Tài khoản', icon: UserRound },
 ];
 

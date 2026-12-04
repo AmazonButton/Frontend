@@ -962,7 +962,6 @@ export const ProfilePage: React.FC = () => {
     ...(isCustomer
       ? [
         { kind: 'tab' as const, id: 'ADDRESSES' as ProfileTab, label: 'Địa chỉ giao hàng', icon: MapPin },
-        { kind: 'link' as const, to: '/customer/banking', label: 'Ngân hàng & hoàn tiền', icon: Landmark },
       ]
       : isStoreOwner
         ? [
