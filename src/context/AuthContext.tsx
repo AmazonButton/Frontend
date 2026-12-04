@@ -226,8 +226,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e: any) {
       if (e.response?.status === 429) setSessionError(e.response?.data?.message || 'Máy chủ đang bận. Vui lòng thử lại sau.');
       if (e.response?.status === 401) {
-        // If /auth/me was rejected with 401, token is invalidated on server.
-        // Clean local state directly; do not call /auth/logout with a rejected token.
+        if (localStorage.getItem('smart_order_refresh_token')) {
+          setSessionError(getApiRetryUntil() ? apiCooldownError().message : 'Phiên làm việc đang được khôi phục. Vui lòng thử kết nối lại.');
+          return;
+        }
+        // If /auth/me was rejected with 401 and refresh token was also explicitly rejected,
+        // clean local state directly; do not call /auth/logout with a rejected token.
         localStorage.removeItem('smart_order_token');
         localStorage.removeItem('smart_order_refresh_token');
         localStorage.removeItem('smart_order_user');

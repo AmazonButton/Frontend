@@ -51,7 +51,7 @@ export const recoverModuleLoad = createModuleRecovery({
   },
   fetchDocument: () => fetch(window.location.href, {
     cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'text/html' },
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(3500),
   }),
   reload: () => window.location.reload(),
 });

@@ -1,3 +1,4 @@
+
 import axios from 'axios';
 import { apiCooldownError, clearApiCooldown, deferApiRequests, getApiRetryUntil, isUpstreamInfra429, recordRateLimit, throwIfApiCoolingDown } from './request-backoff';
 
@@ -170,6 +171,8 @@ const CACHEABLE_READ_PREFIXES = [
   '/admin/audit-logs',
   '/admin/users',
   '/admin/plans',
+  '/admin/withdrawals',
+  '/customers/me/dashboard',
   '/analytics',
 ];
 
@@ -188,7 +191,7 @@ export function invalidateApiReadCache() {
 
 function isCacheableReadUrl(url: string): boolean {
   const path = String(url || '').split('?')[0];
-  if (!path || path.includes('/discounts') || path === '/admin/stores/pending') return false;
+  if (!path || path.includes('/discounts')) return false;
   return CACHEABLE_READ_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
@@ -260,12 +263,12 @@ async function withCrossTabRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
     return (navigator as any).locks.request('sob_auth_refresh', fn);
   }
   const owner = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const deadline = Date.now() + 8000;
+  const deadline = Date.now() + 26000;
   while (Date.now() < deadline) {
     const raw = localStorage.getItem(CROSS_TAB_REFRESH_LOCK_KEY);
     const expiresAt = raw ? Number(raw.split(':')[1] || 0) : 0;
     if (!raw || expiresAt < Date.now()) {
-      localStorage.setItem(CROSS_TAB_REFRESH_LOCK_KEY, `${owner}:${Date.now() + 25000}`);
+      localStorage.setItem(CROSS_TAB_REFRESH_LOCK_KEY, `${owner}:${Date.now() + 27000}`);
       if (localStorage.getItem(CROSS_TAB_REFRESH_LOCK_KEY)?.startsWith(owner)) break;
     }
     await new Promise(resolve => setTimeout(resolve, 60));
@@ -297,7 +300,12 @@ export async function getOrRefreshValidToken(forceRefresh = false): Promise<stri
       }
       if (!latestRefresh || getApiRetryUntil()) return null;
       const base = resolveApiUrl();
-      const res = await axios.post(`${base}${API_PREFIX}/auth/refresh`, { refreshToken: latestRefresh }, { timeout: 25000 });
+      const refreshIdemKey = `refresh-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const res = await axios.post(
+        `${base}${API_PREFIX}/auth/refresh`,
+        { refreshToken: latestRefresh },
+        { headers: { 'x-idempotency-key': refreshIdemKey }, timeout: 25000 },
+      );
       if (apiSessionMarker() !== scope || localStorage.getItem('smart_order_refresh_token') !== latestRefresh) return null;
       if (res.data?.success === false) { deferApiRequests(15000); return null; }
       const nextToken = res.data?.accessToken || res.data?.token || res.data?.data?.accessToken || res.data?.data?.token;
@@ -308,10 +316,19 @@ export async function getOrRefreshValidToken(forceRefresh = false): Promise<stri
       api.defaults.headers.common['Authorization'] = `Bearer ${nextToken}`;
       return nextToken;
     } catch (error: any) {
-      const latestRefresh = localStorage.getItem('smart_order_refresh_token');
-      if (apiSessionMarker() !== scope || !latestRefresh) return null;
+      const currentRefresh = localStorage.getItem('smart_order_refresh_token');
+      const sentRefresh = localStorage.getItem('smart_order_token') === token ? refreshToken : currentRefresh;
+      if (apiSessionMarker() !== scope || !currentRefresh) return null;
+      // Another tab already rotated the refresh token cleanly while this call was in flight
+      if (currentRefresh && sentRefresh && currentRefresh !== sentRefresh) {
+        const rotatedAccess = localStorage.getItem('smart_order_token');
+        if (rotatedAccess && !isTokenExpired(rotatedAccess)) {
+          api.defaults.headers.common['Authorization'] = `Bearer ${rotatedAccess}`;
+          return rotatedAccess;
+        }
+      }
       const status = error?.response?.status;
-      if (status === 401 || status === 403 || status === 400) clearRejectedSession(latestRefresh);
+      if (status === 401 || status === 403 || status === 400) clearRejectedSession(currentRefresh);
       else if (status === 429) recordRateLimit(error);
       else deferApiRequests(15000);
       return null;
@@ -465,7 +482,7 @@ api.interceptors.response.use(
     if (isMissingRoute404 && !originalRequest._prefixRetried && originalRequest.url) {
       originalRequest._prefixRetried = true;
       const currentBase = originalRequest.baseURL || `${API_URL}${API_PREFIX}`;
-      if (currentBase.includes('/api/v1')) { originalRequest.baseURL = currentBase.replace('/api/v1','/api'); return axios(originalRequest); }
+      if (currentBase.includes('/api/v1')) { originalRequest.baseURL = currentBase.replace('/api/v1', '/api'); return axios(originalRequest); }
       if (currentBase.endsWith('/api')) { originalRequest.baseURL = currentBase.replace(/\/api$/, '/api/v1'); return axios(originalRequest); }
     }
     if (error.response?.status !== 401 || originalRequest._retry || isAuthEndpoint || error.response?.data?.code === 'INCORRECT_CURRENT_PASSWORD') return Promise.reject(error);

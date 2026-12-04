@@ -13,7 +13,7 @@ import { isModuleLoadError, recoverModuleLoad } from './services/module-recovery
 import './index.css';
 
 window.addEventListener('vite:preloadError', (event: Event) => {
-  // Keep the rejection visible to React so failed recovery has a retry screen.
+  // Keep any non-recoverable rejection visible to React ErrorBoundary so manual reload still works.
   void recoverModuleLoad((event as Event & { payload: unknown }).payload);
 });
 
@@ -72,20 +72,23 @@ class ErrorBoundary extends React.Component<
               ⚠️
             </div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              {isModuleLoadError(this.state.error) ? 'Chưa tải được trang' : 'Đã xảy ra lỗi hiển thị'}
+              {this.state.recovering
+                ? 'Đang cập nhật phiên bản mới'
+                : isModuleLoadError(this.state.error)
+                  ? 'Chưa tải được trang'
+                  : 'Đã xảy ra lỗi hiển thị'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
               {this.state.recovering
-                ? 'Đang kiểm tra và tải lại phiên bản mới. Vui lòng chờ trong giây lát…'
+                ? 'Trang đang tự động tải lại phiên bản mới nhất. Bạn cũng có thể bấm nút bên dưới để tải lại ngay.'
                 : isModuleLoadError(this.state.error)
-                  ? 'Kết nối có thể bị gián đoạn hoặc trang vừa được cập nhật. Hãy kiểm tra mạng rồi thử tải lại.'
+                  ? 'Hệ thống vừa cập nhật phiên bản mới hoặc kết nối tạm gián đoạn. Hãy bấm Tải lại trang.'
                   : 'Không thể hiển thị nội dung lúc này. Vui lòng thử tải lại trang.'}
             </p>
             <div className="pt-2 flex gap-3 justify-center">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                disabled={this.state.recovering}
                 className="px-4 py-2 bg-[#287DA8] hover:bg-[#20668a] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 Tải lại trang
