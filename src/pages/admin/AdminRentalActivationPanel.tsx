@@ -209,11 +209,10 @@ export const AdminRentalActivationPanel: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="font-medium">{r.package?.packageName || `Gói #${r.packageId}`}</div>
-                      <div className="text-[11px] text-zinc-500">{r.monthsRented} tháng · {(r.package?.buttonQuantity || r.buttons?.length || 1)} nút</div>
+                      <div className="text-[11px] text-zinc-500">{(r.package?.buttonQuantity || r.buttons?.length || 1)} nút</div>
                     </td>
                     <td className="py-2.5 px-3">
-                      <div>{adminMoney(r.totalRentAmount)}</div>
-                      <div className="text-[11px] text-zinc-500">Cọc: {adminMoney(r.depositAmount)}</div>
+                      <div className="font-medium">Cọc: {adminMoney(r.depositAmount)}</div>
                     </td>
                     <td className="py-2.5 px-3">
                       {r.fulfillmentStoreId ? (

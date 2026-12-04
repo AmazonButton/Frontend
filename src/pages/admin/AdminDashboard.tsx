@@ -378,7 +378,7 @@ export const AdminDashboard: React.FC = () => {
     packageName: '',
     description: '',
     buttonQuantity: '1',
-    monthlyPrice: '30000',
+    monthlyPrice: '0',
     depositFee: '200000',
   });
 
@@ -433,7 +433,7 @@ export const AdminDashboard: React.FC = () => {
         packageName: newRentalPackage.packageName.trim(),
         description: newRentalPackage.description.trim() || undefined,
         buttonQuantity: btnQty,
-        monthlyPrice: mPrice,
+        monthlyPrice: 0,
         depositFee: dFee,
       });
       toast.success('Đã tạo gói thuê nút IoT thành công! Dữ liệu đã lưu trực tiếp vào cơ sở dữ liệu thật.');
@@ -442,7 +442,7 @@ export const AdminDashboard: React.FC = () => {
         packageName: '',
         description: '',
         buttonQuantity: '1',
-        monthlyPrice: '30000',
+        monthlyPrice: '0',
         depositFee: '200000',
       });
       await loadRentalPackages();
@@ -2193,7 +2193,7 @@ export const AdminDashboard: React.FC = () => {
                                 </span>
                               </div>
                               <p className="mt-1 text-xs text-zinc-500 ">
-                                {pkg.packageCode} · {pkg.buttonQuantity} nút bấm · {mPrice.toLocaleString('vi-VN')} ₫/tháng · Cọc: {dFee.toLocaleString('vi-VN')} ₫
+                                {pkg.packageCode} · {pkg.buttonQuantity} nút bấm · Cọc: {dFee.toLocaleString('vi-VN')} ₫
                               </p>
                               {pkg.description && <p className="mt-1 text-xs text-zinc-500 break-words">{pkg.description}</p>}
                             </div>
@@ -2249,19 +2249,19 @@ export const AdminDashboard: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá gói thuê / 30 ngày (₫) *</label>
-                    <input name="admindashboard-vd-15-000-13"
+                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc thiết bị (₫) *</label>
+                    <input name="admindashboard-vd-200-000-13"
                       required
                       type="text"
                       inputMode="numeric"
-                      value={formatVndInput(newRentalPackage.monthlyPrice)}
-                      onChange={(e) => setNewRentalPackage({ ...newRentalPackage, monthlyPrice: parseVndInput(e.target.value) })}
-                      placeholder="VD: 15.000"
+                      value={formatVndInput(newRentalPackage.depositFee)}
+                      onChange={(e) => setNewRentalPackage({ ...newRentalPackage, depositFee: parseVndInput(e.target.value) })}
+                      placeholder="VD: 200.000"
                       className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950"
                     />
                   </div>
                   <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
-                    <span className="font-semibold">Tiền cọc nút tách riêng:</span> Mặc định <strong>200.000 ₫ / nút</strong> (hoàn lại khi khách trả nút).
+                    <span className="font-semibold">Mô hình chỉ thu tiền cọc:</span> Không thu phí thuê hằng tháng; tiền cọc được hoàn lại khi khách trả nút.
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả gói thuê</label>
@@ -2663,9 +2663,8 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex items-start justify-between gap-4"><div><h2 id="edit-rental-package-title" className="text-lg font-bold text-zinc-900 dark:text-white">Chỉnh sửa gói thuê nút</h2><p className="mt-1 text-xs text-zinc-500">Mã gói: {editingRentalPackage.packageCode} (không thể đổi)</p></div><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} aria-label="Đóng" className="rounded-lg px-2 py-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">×</button></div>
           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói *<input name="admindashboard-input-23" required maxLength={120} value={rentalPackageEdit.packageName} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, packageName: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả<textarea name="admindashboard-textarea-24" rows={3} maxLength={1000} value={rentalPackageEdit.description} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, description: e.target.value })} className="mt-1 w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Số nút *<input name="admindashboard-number-25" required type="number" min="1" step="1" value={rentalPackageEdit.buttonQuantity} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, buttonQuantity: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
-            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá / 30 ngày (₫) *<input name="admindashboard-text-26" required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.monthlyPrice)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, monthlyPrice: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
             <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc (₫) *<input name="admindashboard-text-27" required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.depositFee)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, depositFee: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
           </div>
           <div className="flex justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800"><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200">Hủy</button><button type="submit" disabled={rentalPackageSaving} className="rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#21698e] disabled:opacity-50">{rentalPackageSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div>

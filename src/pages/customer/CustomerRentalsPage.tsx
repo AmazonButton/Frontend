@@ -328,23 +328,17 @@ export const CustomerRentalsPage: React.FC = () => {
   }, [eligibleRentalStores]);
   const canSelectRentalStore = eligibleRentalStores.some(store => String(store.storeId || store.id) === collectingStoreId);
 
-  // Calculate pricing breakdown
+  // Calculate pricing breakdown (Deposit-Only: no monthly rent fee)
   const pricingDetails = useMemo(() => {
     if (!selectedPackage) return { monthly: 0, deposit: 0, baseRent: 0, totalRent: 0, discount: 0, finalTotal: 0 };
-    const monthly = Number(selectedPackage.monthlyPrice || selectedPackage.monthlyFee || 0);
     const deposit = Number(selectedPackage.depositFee ?? 200000);
-    const baseRent = monthly;
-    const discount = 0;
-    const totalRent = baseRent;
-    const finalTotal = totalRent + deposit;
-
     return {
-      monthly,
+      monthly: 0,
       deposit,
-      baseRent,
-      discount,
-      totalRent,
-      finalTotal,
+      baseRent: 0,
+      discount: 0,
+      totalRent: 0,
+      finalTotal: deposit,
     };
   }, [selectedPackage]);
 
@@ -890,21 +884,19 @@ export const CustomerRentalsPage: React.FC = () => {
                         {pkg.description}
                       </p>
 
-                      {/* Pricing */}
+                      {/* Pricing (Deposit-Only) */}
                       <div className="rental-pricing my-5 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800 space-y-1.5">
                         <div className="flex items-baseline gap-1.5">
                           <span className="text-2xl font-extrabold text-[#0E6BA8] dark:text-[#38a5da] tracking-tight">
-                            {(depositFee > 0 ? depositFee : 200000 * Number(pkg.buttonQuantity || 1)).toLocaleString('vi-VN')}
+                            {depositFee > 0 ? depositFee.toLocaleString('vi-VN') : '0'}
                           </span>
                           <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
-                            ₫ cọc ({pkg.buttonQuantity || 1} nút)
+                            ₫ tiền cọc ({pkg.buttonQuantity || 1} nút)
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-200/60 dark:border-zinc-700/60">
-                          <span>{monthlyPrice > 0 ? 'Cước thuê tháng:' : 'Hoàn cọc 100% khi trả nút'}</span>
-                          <strong className="text-emerald-700 dark:text-emerald-400">
-                            {monthlyPrice > 0 ? `${monthlyPrice.toLocaleString('vi-VN')} ₫/tháng` : '200.000 ₫ / nút'}
-                          </strong>
+                          <span>Phí thuê hằng tháng:</span>
+                          <strong className="text-emerald-600 dark:text-emerald-400">Miễn phí (hoàn cọc khi trả nút)</strong>
                         </div>
                       </div>
 
@@ -1056,7 +1048,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             </span>
                             <span className="text-slate-300 dark:text-zinc-600">•</span>
                             <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                              {contract.monthsRented} tháng
+                              Chỉ thu cọc
                             </span>
                           </div>
                           <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-100 mt-1">
@@ -1073,16 +1065,15 @@ export const CustomerRentalsPage: React.FC = () => {
                       {/* Detail fields */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
                         <div>
-                          <span className="text-[11px] text-slate-400 dark:text-zinc-500 block">Thời hạn hợp đồng</span>
+                          <span className="text-[11px] text-slate-400 dark:text-zinc-500 block">Ngày bắt đầu</span>
                           <span className="font-semibold text-slate-800 dark:text-zinc-200 text-xs">
-                            {contract.startDate ? new Date(contract.startDate).toLocaleDateString('vi-VN') : '—'} →{' '}
-                            {contract.endDate ? new Date(contract.endDate).toLocaleDateString('vi-VN') : '—'}
+                            {contract.startDate ? new Date(contract.startDate).toLocaleDateString('vi-VN') : '—'} (Không giới hạn tháng)
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-slate-400 dark:text-zinc-500 block">Tổng thanh toán</span>
+                          <span className="text-[11px] text-slate-400 dark:text-zinc-500 block">Tiền cọc thiết bị</span>
                           <span className="font-bold text-[#0E6BA8] dark:text-[#38a5da] text-xs">
-                            {Number(contract.totalPayableAmount ?? contract.totalRentAmount ?? 0).toLocaleString('vi-VN')} ₫
+                            {Number(contract.depositAmount ?? contract.totalPayableAmount ?? 0).toLocaleString('vi-VN')} ₫
                           </span>
                         </div>
                       </div>
@@ -1120,45 +1111,6 @@ export const CustomerRentalsPage: React.FC = () => {
                         </div>
                       )}
 
-                      {(() => {
-                        const expRaw = (contract as any).effectiveExpiresAt || (contract as any).paidThrough || contract.endDate;
-                        const expTime = expRaw ? Date.parse(String(expRaw)) : NaN;
-                        const daysDiff = Number.isFinite(expTime) ? Math.ceil((expTime - Date.now()) / 86400000) : null;
-                        const isOverdue = statusUpper === 'OVERDUE' || (isExpired && daysDiff != null && daysDiff < 0);
-                        const isExpiringSoon = isActive && daysDiff != null && daysDiff >= 0 && daysDiff <= 3;
-                        if (!isExpiringSoon && !isExpired && !isOverdue) return null;
-                        return (
-                          <div className={`p-3 rounded-2xl border text-[11px] space-y-2 ${isOverdue || isExpired ? 'border-rose-200 bg-rose-50/80 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200' : 'border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200'}`}>
-                            <p className="font-semibold">
-                              {isOverdue
-                                ? `Hợp đồng đã quá hạn ${Math.max(1, Math.abs(daysDiff ?? 1))} ngày.`
-                                : isExpired
-                                ? 'Hợp đồng thuê nút đã hết hạn.'
-                                : `Hợp đồng sắp hết hạn (còn ${daysDiff} ngày).`}
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={() => { setExtendingContract(contract); setExtensionMonths(1); setExtensionResult(null); }}
-                                className="rounded-lg bg-[#0E6BA8] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0c598c]"
-                              >
-                                Gia hạn gói tiếp theo
-                              </button>
-                              {hasCustodyButtons && (
-                                <button
-                                  type="button"
-                                  disabled={returningId === String(contract.rentalId || contract.id)}
-                                  onClick={() => void handleRequestReturn(contract)}
-                                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-zinc-900 dark:text-amber-300"
-                                >
-                                  Trả nút &amp; nhận lại tiền cọc
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })()}
-
                       {/* Assigned Devices (if any) */}
                       {contract.buttons && contract.buttons.length > 0 && (
                         <div className="space-y-1.5 pt-1">
@@ -1192,21 +1144,6 @@ export const CustomerRentalsPage: React.FC = () => {
                           >
                             <Banknote className="w-3.5 h-3.5" />
                             <span>Nộp tiền mặt tại quầy ({Number(contract.totalPayableAmount ?? contract.totalRentAmount ?? 0).toLocaleString('vi-VN')} ₫)</span>
-                          </button>
-                        )}
-
-                        {['ACTIVE', 'EXPIRED', 'PENDING_HANDOVER'].includes(String(contract.status || '').toUpperCase()) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setExtendingContract(contract);
-                              setExtensionMonths(3);
-                              setExtensionResult(null);
-                            }}
-                            className="py-2 px-3 rounded-xl border border-[#0E6BA8]/30 bg-sky-50 hover:bg-sky-100 text-[#0E6BA8] dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>Gia hạn thuê</span>
                           </button>
                         )}
 
@@ -1521,7 +1458,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     </div>
                   )}
                   <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>Tiền cọc thiết bị (200.000đ/nút — hoàn lại khi trả nút):</span>
+                    <span>Tiền cọc thiết bị (DEPOSIT — hoàn lại khi trả nút):</span>
                     <span>{pricingDetails.deposit.toLocaleString('vi-VN')} ₫</span>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-zinc-700 font-bold text-sm text-slate-900 dark:text-white">
@@ -1531,7 +1468,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     </span>
                   </div>
                   <p className="pt-1 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
-                    Tiền cọc được hoàn lại 100% theo từng nút khi bạn gửi yêu cầu trả thiết bị và cửa hàng xác nhận.
+                    Không thu phí thuê hằng tháng. Tiền cọc sẽ được hoàn lại đầy đủ khi bạn trả nút nguyên vẹn.
                   </p>
                 </div>
 
