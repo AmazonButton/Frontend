@@ -8,7 +8,7 @@ export function rentalOrderPayload(data: { packageId: string | number; monthsRen
   if (!/^[1-9]\d*$/.test(String(data.pickupStoreId || ''))) throw new Error('Vui lòng chọn cửa hàng nhận nút hợp lệ.');
   if (!['PAYOS', 'CASH_STORE'].includes(data.paymentMethod || '')) throw new Error('Vui lòng chọn cách thanh toán.');
   return { packageId: Number(data.packageId) || data.packageId, monthsRented: Number(data.monthsRented) || 1,
-    ...(data.addressId ? { addressId: data.addressId } : {}), pickupStoreId: data.pickupStoreId!, paymentMethod: data.paymentMethod as 'PAYOS' | 'CASH_STORE', recipientName: data.recipientName?.trim(), recipientPhone: data.recipientPhone?.trim(), deliveryAddress: data.deliveryAddress?.trim(), note: data.note?.trim() };
+    pickupStoreId: data.pickupStoreId!, paymentMethod: data.paymentMethod as 'PAYOS' | 'CASH_STORE', recipientName: data.recipientName?.trim(), recipientPhone: data.recipientPhone?.trim(), deliveryAddress: data.deliveryAddress?.trim(), note: data.note?.trim() };
 }
 
 // Server pagination is authoritative; never present a partial result as a full list.
