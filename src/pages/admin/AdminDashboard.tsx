@@ -2665,9 +2665,9 @@ export const AdminDashboard: React.FC = () => {
                   {platformRoleModalUser.role === 'SUPER_ADMIN'
                     ? 'Toàn quyền hệ thống, duyệt chi PayOS Payout & phân quyền.'
                     : platformRoleModalUser.role === 'SYSTEM_ADMIN'
-                      ? 'Quản trị vận hành, kho nút, eKYC, hoàn cọc.'
+                      ? 'Quản trị vận hành, kho nút, hoàn cọc.'
                       : platformRoleModalUser.role === 'ADMIN'
-                        ? 'Duyệt hồ sơ eKYC, đối soát hoàn cọc & hợp đồng.'
+                        ? 'Đối soát hoàn cọc & hợp đồng.'
                         : platformRoleModalUser.role === 'SYSTEM_STAFF'
                           ? 'Chỉ vào kho nút, bảo hành & nhận nút trả (không vào tài chính).'
                           : 'Khách hàng / Chủ cửa hàng thông thường.'}
@@ -2682,9 +2682,9 @@ export const AdminDashboard: React.FC = () => {
                   {platformRoleTarget === 'SUPER_ADMIN'
                     ? 'Toàn quyền hệ thống, duyệt chi PayOS Payout & phân quyền.'
                     : platformRoleTarget === 'SYSTEM_ADMIN'
-                      ? 'Quản trị vận hành, kho nút, eKYC, hoàn cọc.'
+                      ? 'Quản trị vận hành, kho nút, hoàn cọc.'
                       : platformRoleTarget === 'ADMIN'
-                        ? 'Duyệt hồ sơ eKYC, đối soát hoàn cọc & hợp đồng.'
+                        ? 'Đối soát hoàn cọc & hợp đồng.'
                         : platformRoleTarget === 'SYSTEM_STAFF'
                           ? 'Chỉ vào kho nút, bảo hành & nhận nút trả (không vào tài chính).'
                           : 'Thu hồi toàn bộ quyền vận hành sàn về vai trò Khách hàng.'}

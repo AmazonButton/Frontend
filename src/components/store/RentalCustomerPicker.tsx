@@ -39,9 +39,13 @@ export const RentalCustomerPicker: React.FC<{
       const totalPages = Number(body.pagination?.totalPages);
       if (!Number.isSafeInteger(totalPages) || totalPages < 0) throw new Error('Chưa có thông tin phân trang tài khoản.');
       if (body.data.some((row: any) => !row || row.customerId == null || String(row.storeId) !== storeId)) throw new Error('Thông tin khách hàng không khớp cửa hàng.');
+      const cleanItems = body.data.filter((row: any) => {
+        const email = String(row.email || '').trim().toLowerCase();
+        return !email.endsWith('.local') && !email.endsWith('@example.com');
+      });
       setPages(Math.max(1, totalPages));
       if (page > Math.max(1, totalPages)) { setPage(Math.max(1, totalPages)); return; }
-      setItems(body.data);
+      setItems(cleanItems);
     }).catch(() => {
       if (active) setError('Chưa tải được tài khoản khách hàng. Bạn có thể thử lại hoặc nhập SĐT/email bên dưới.');
     }).finally(() => { if (active) setLoading(false); });
