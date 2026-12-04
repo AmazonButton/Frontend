@@ -42,6 +42,7 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   const [notice, setNotice] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const [hasEligibleDeposit, setHasEligibleDeposit] = useState<boolean | null>(null);
+  const [depositQuota, setDepositQuota] = useState<{ deposited: number; ownedIds: string[] }>({ deposited: 0, ownedIds: [] });
   const [addresses, setAddresses] = useState<any[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
@@ -90,12 +91,20 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
         Promise.all([
           api.get('/rentals/my-rentals').catch(() => null),
           api.get('/customer-addresses').catch(() => null),
-        ]).then(([rentalRes, addrRes]) => {
+          api.get('/devices').catch(() => null),
+        ]).then(([rentalRes, addrRes, devRes]) => {
           if (!alive.current) return;
           const rRaw = rentalRes?.data?.data?.items ?? rentalRes?.data?.data ?? rentalRes?.data?.items ?? rentalRes?.data ?? [];
           const rList = Array.isArray(rRaw) ? rRaw : [];
-          const eligible = rList.some((r: any) => ['PENDING_HANDOVER', 'ACTIVE'].includes(String(r?.status || '').toUpperCase()));
-          setHasEligibleDeposit(eligible);
+          const activeRentals = rList.filter((r: any) => ['PENDING_HANDOVER', 'ACTIVE'].includes(String(r?.status || '').toUpperCase()));
+          const deposited = activeRentals.reduce((sum: number, r: any) => sum + (Number(r?.buttonQuantity ?? r?.package?.buttonQuantity ?? 1) || 1), 0);
+
+          const dRaw = devRes?.data?.data?.items ?? devRes?.data?.data ?? devRes?.data?.items ?? devRes?.data ?? [];
+          const dList = Array.isArray(dRaw) ? dRaw : [];
+          const ownedIds = dList.map((d: any) => String(d?.deviceId || d?.id || '').trim().toUpperCase()).filter(Boolean);
+
+          setDepositQuota({ deposited, ownedIds });
+          setHasEligibleDeposit(activeRentals.length > 0);
 
           const aRaw = addrRes?.data?.data ?? addrRes?.data ?? [];
           const aList = Array.isArray(aRaw) ? aRaw : [];
@@ -203,6 +212,11 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
     try { saveConnectionDraft(localStorage, user, lookup); } catch { setNotice('Trình duyệt chưa lưu được tiến trình. Thiết bị đã có trên máy chủ vẫn được giữ nguyên.'); }
     setManualCode(lookup.deviceId);
     if (customer && !lookup.isClaimed) {
+      const codeUpper = String(lookup.deviceId || code).trim().toUpperCase();
+      const alreadyOwned = depositQuota.ownedIds.includes(codeUpper);
+      if (!alreadyOwned && depositQuota.ownedIds.length >= depositQuota.deposited) {
+        throw new Error(`Bạn đã dùng hết ${depositQuota.ownedIds.length}/${depositQuota.deposited} suất nút đã đặt cọc. Vui lòng đặt cọc thêm gói nút mới để ghép nối nút khác.`);
+      }
       if (ble) {
         try {
           const claimed = await claimDeviceViaBle(api, lookup.deviceId, user, buttonName || 'Nút bấm của tôi');
