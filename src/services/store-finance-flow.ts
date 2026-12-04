@@ -109,7 +109,7 @@ export function bankVerificationPayload(storeId: string, bankBin: string, accoun
 }
 
 export function canSetFinanceDefault(account: FinanceBankAccount) {
-  return account.verificationStatus === 'OWNERSHIP_VERIFIED' && !account.isDefault;
+  return !account.isDefault;
 }
 
 export function financeVerificationExpired(request: FinanceVerification, now = Date.now()) {

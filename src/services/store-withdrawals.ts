@@ -12,9 +12,8 @@ export interface PendingWithdrawal {
 export function withdrawalRecipient(accounts: FinanceBankAccount[], storeId: string): FinanceBankAccount | null {
   if (!Array.isArray(accounts) || accounts.some(account => String(account.storeId) !== storeId
     || !/^[1-9]\d*$/.test(String(account.id)))) throw new Error('Danh sách ngân hàng không thuộc cửa hàng hiện tại.');
-  const verified = accounts.filter(account => account.verificationStatus === 'OWNERSHIP_VERIFIED');
-  const defaults = verified.filter(account => account.isDefault === true);
-  const recipient = defaults.length === 1 ? defaults[0] : defaults.length === 0 && verified.length === 1 ? verified[0] : null;
+  const defaults = accounts.filter(account => account.isDefault === true);
+  const recipient = defaults.length === 1 ? defaults[0] : defaults.length === 0 && accounts.length === 1 ? accounts[0] : null;
   if (recipient && (!recipient.bankName || !recipient.accountNumberMasked || !recipient.accountName)) {
     throw new Error('Chưa có đầy đủ thông tin tài khoản nhận tiền từ hệ thống.');
   }

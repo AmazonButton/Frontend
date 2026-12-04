@@ -602,7 +602,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
           <p className="mt-1 text-xs leading-5 text-zinc-600 dark:text-zinc-400">
             {action.kind === 'delete'
               ? 'Thao tác xóa không thể hoàn tác. Hệ thống sẽ từ chối nếu tài khoản còn phiên xác minh, khoản hoàn đang xử lý hoặc lịch sử giao dịch tài chính cần lưu giữ.'
-              : 'Chỉ tài khoản đã xác minh chính chủ mới được chọn. Việc đổi mặc định không có nghĩa các khoản hoàn đang xử lý sẽ tự đổi tài khoản nhận.'}
+              : 'Việc đổi mặc định không làm thay đổi tài khoản nhận của các khoản hoàn đang xử lý.'}
           </p>
           {action.kind === 'delete' && action.account.isDefault && (
             <p className="mt-2 text-xs text-amber-700 dark:text-amber-300 font-medium">
@@ -661,16 +661,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-                  <button
-                    type="button"
-                    className={`${bankButton} text-xs !py-1.5`}
-                    disabled={!!busy || !!action || statusLoading || loading || !!accountsError}
-                    aria-pressed={selected?.id === account.id}
-                    onClick={() => selectAccount(account)}
-                  >
-                    Xem xác minh & hoàn tiền
-                  </button>
-                  {account.verificationStatus === 'VERIFIED' && !account.isDefault && (
+                  {!account.isDefault && (
                     <button
                       type="button"
                       className={`${bankButton} text-xs !py-1.5`}
