@@ -37,6 +37,9 @@ export interface CreateRentalOrderDto {
 export interface CustomerRentalContract {
   paymentMethod?: 'PAYOS' | 'CASH_STORE';
   paymentStatus?: string;
+  billingPolicy?: string;
+  refunds?: Array<{ refundId: string; status: string; amount: number; refundedAt?: string | null }>;
+  depositBreakdown?: { refundedAmount?: number; pendingRefundAmount?: number; holdingAmount?: number };
   chargeId?: string;
   chargeStatus?: string;
   rentFeeAmount?: number;
@@ -82,15 +85,15 @@ export const rentalsService = {
           name: p.packageName || p.name || 'Gói thuê nút IoT',
           description: p.description || '',
           buttonQuantity: Number(p.buttonQuantity || 1),
-          monthlyPrice: Number(p.monthlyPrice || p.monthlyFee || 0),
-          monthlyFee: Number(p.monthlyPrice || p.monthlyFee || 0),
+          monthlyPrice: Number(p.monthlyPrice ?? p.monthlyFee ?? 0),
+          monthlyFee: Number(p.monthlyPrice ?? p.monthlyFee ?? 0),
           depositFee: Number(p.depositFee || 0),
           isActive: p.isActive !== false,
           features: Array.isArray(p.features) && p.features.length > 0 ? p.features : [
             `${p.buttonQuantity || 1} Nút bấm IoT thông minh chính hãng`,
             'Đổi mới 1-1 miễn phí trọn đời hợp đồng',
             'Hỗ trợ cài đặt & tích hợp đại lý tận nơi',
-            'Hoàn cọc 100% khi kết thúc hợp đồng',
+            'Hoàn cọc theo kết quả kiểm tra khi trả nút',
           ],
         }));
       }
@@ -153,7 +156,7 @@ export const rentalsService = {
     if (response.data?.success !== true) throw new Error(response.data?.message || 'Hệ thống chưa xác nhận thanh toán hợp đồng.');
     const latest = await api.get('/rentals/my-rentals');
     const contract = Array.isArray(latest.data?.data) ? latest.data.data.find((item: any) => String(item.rentalId || item.id) === String(id)) : null;
-    if (latest.data?.success !== true || !contract || !['PAID', 'ACTIVE'].includes(contract.status)) {
+    if (latest.data?.success !== true || !contract || !['PAID', 'PENDING_HANDOVER', 'PAID_PENDING_HANDOVER', 'ACTIVE'].includes(String(contract.status || '').toUpperCase())) {
       throw new Error('Đã gửi yêu cầu nhưng chưa xác nhận được trạng thái hợp đồng. Vui lòng tải lại, không thanh toán lại.');
     }
     return { success: true, data: contract };
@@ -208,8 +211,8 @@ export const rentalsService = {
           name: p.packageName || p.name,
           description: p.description || '',
           buttonQuantity: Number(p.buttonQuantity || 1),
-          monthlyPrice: Number(p.monthlyPrice || p.monthlyFee || 0),
-          monthlyFee: Number(p.monthlyPrice || p.monthlyFee || 0),
+          monthlyPrice: Number(p.monthlyPrice ?? p.monthlyFee ?? 0),
+          monthlyFee: Number(p.monthlyPrice ?? p.monthlyFee ?? 0),
           depositFee: Number(p.depositFee || 0),
           isActive: p.isActive !== false,
         }));
@@ -302,7 +305,11 @@ export const rentalsService = {
 
   async getHandoverPreview(storeId: string | number, rentalId: string | number): Promise<any> {
     const res = await api.get(`/stores/${encodeURIComponent(String(storeId))}/rentals/${encodeURIComponent(String(rentalId))}/handover-preview`);
-    return res.data?.data || res.data;
+    const data = res.data?.data;
+    if (res.data?.success !== true || !data || String(data.rentalId) !== String(rentalId)) {
+      throw new Error('Chưa nhận được thông tin bàn giao hợp lệ cho hợp đồng này.');
+    }
+    return { ...data, availableButtons: data.availableStoreButtons ?? data.availableButtons ?? [] };
   },
 
   async confirmCashCollection(
@@ -373,5 +380,83 @@ export const rentalsService = {
       ...(providerReferenceId?.trim() ? { providerReferenceId: providerReferenceId.trim() } : {}),
     });
     return res.data?.data || res.data;
+  },
+
+  /**
+   * Cửa hàng tra cứu tài khoản khách hàng theo SĐT hoặc Email trước khi tạo hợp đồng (GET /api/v1/stores/:storeId/customers/lookup)
+   */
+  async lookupStoreCustomer(
+    storeId: string,
+    query: string,
+  ): Promise<{
+    customerId: string;
+    userId: string;
+    fullName: string | null;
+    phone: string | null;
+    email: string | null;
+    status: string;
+  }> {
+    const res = await api.get(`/stores/${encodeURIComponent(storeId)}/customers/lookup`, {
+      params: { query: query.trim() },
+    });
+    return res.data?.data ?? res.data;
+  },
+
+  /**
+   * Cửa hàng tạo hợp đồng thuê nút hộ khách hàng (POST /api/v1/stores/:storeId/rentals)
+   */
+  async createStoreRental(
+    storeId: string,
+    payload: {
+      customerPhone?: string;
+      customerEmail?: string;
+      recipientName?: string;
+      recipientPhone?: string;
+      deliveryAddress?: string;
+      packageId: string | number;
+      buttonQuantity?: number;
+      paymentMethod: 'CASH_STORE' | 'PAYOS';
+      note?: string;
+      returnUrl?: string;
+      cancelUrl?: string;
+    },
+  ): Promise<any> {
+    const res = await api.post(`/stores/${encodeURIComponent(storeId)}/rentals`, payload);
+    return res.data?.data ?? res.data;
+  },
+
+  /**
+   * Cửa hàng gắn nút từ kho & kích hoạt hợp đồng đã thanh toán cọc (POST /api/v1/stores/:storeId/rentals/:rentalId/handover-activate)
+   */
+  async handoverAndActivateStoreRental(
+    storeId: string,
+    rentalId: string | number,
+    buttonIds: string[],
+  ): Promise<any> {
+    const res = await api.post(
+      `/stores/${encodeURIComponent(storeId)}/rentals/${encodeURIComponent(String(rentalId))}/handover-activate`,
+      { buttonIds },
+    );
+    return res.data?.data ?? res.data;
+  },
+
+  /**
+   * Chủ cửa hàng thực hiện hoàn tiền cọc nút cho khách hàng (POST /api/v1/stores/:storeId/rentals/:rentalId/refund-deposit)
+   */
+  async refundStoreRentalDeposit(
+    storeId: string,
+    rentalId: string | number,
+    note?: string,
+  ): Promise<any> {
+    const res = await api.post(
+      `/stores/${encodeURIComponent(storeId)}/rentals/${encodeURIComponent(String(rentalId))}/refund-deposit`,
+      { ...(note?.trim() ? { note: note.trim() } : {}) },
+    );
+    const result = res.data?.data;
+    if (res.data?.success !== true || !result || String(result.rentalId) !== String(rentalId)
+      || !['REFUNDED', 'PENDING_PAYOUT'].includes(result.status)) {
+      throw new Error('Chưa xác nhận được kết quả hoàn cọc. Hãy tải lại hợp đồng để kiểm tra trạng thái trước khi thử lại.');
+    }
+    return result;
   },
 };

@@ -1,7 +1,8 @@
+import { MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { HttpAccessLoggerMiddleware } from './common/middleware/http-access-logger.middleware';
 import { ProductDiscountsModule } from './product-discounts/product-discounts.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CustomerAddressesModule } from './customer-addresses/customer-addresses.module';
-import { IdentityVerificationsModule } from './identity-verifications/identity-verifications.module';
 import { DriversModule } from './drivers/drivers.module';
 import { DriverShiftsModule } from './driver-shifts/driver-shifts.module';
 import { StoresModule } from './stores/stores.module';
@@ -15,6 +16,7 @@ import { StaffModule } from './staff/staff.module';
 import { DashboardCacheModule } from './common/cache/dashboard-cache.module';
 import { BillingChargesModule } from './billing-charges/billing-charges.module';
 import { StoreCashModule } from './store-cash/store-cash.module';
+import { MapsModule } from './maps/maps.module';
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './prisma/prisma.module';
@@ -32,6 +34,7 @@ import { MailModule } from './mail/mail.module';
 import { PaymentsModule } from './payments/payments.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { BankVerificationModule } from './bank-verification/bank-verification.module';
+import { WarrantyModule } from './warranty/warranty.module';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { QueueModule } from './common/queues/queue.module';
 import { AppController } from './app.controller';
@@ -48,6 +51,7 @@ import { AppController } from './app.controller';
     StoreCustomersModule,
     StoreSubscriptionsModule,
     StoreWalletModule,
+    MapsModule,
     RentalsModule,
     PrismaModule,
     WebSocketModule,
@@ -66,14 +70,18 @@ import { AppController } from './app.controller';
     StoresModule,
     DriversModule,
     DriverShiftsModule,
-    IdentityVerificationsModule,
     BankVerificationModule,
     DashboardCacheModule,
     CustomersModule,
     StaffModule,
     BillingChargesModule,
     StoreCashModule,
+    WarrantyModule,
   ],
   controllers: [AppController],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(HttpAccessLoggerMiddleware).forRoutes('*');
+  }
+}

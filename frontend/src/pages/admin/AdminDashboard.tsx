@@ -312,7 +312,7 @@ export const AdminDashboard: React.FC = () => {
     packageName: '',
     description: '',
     buttonQuantity: '1',
-    monthlyPrice: '30000',
+    monthlyPrice: '0',
     depositFee: '200000',
   });
 
@@ -376,7 +376,7 @@ export const AdminDashboard: React.FC = () => {
         packageName: '',
         description: '',
         buttonQuantity: '1',
-        monthlyPrice: '30000',
+        monthlyPrice: '0',
         depositFee: '200000',
       });
       await loadRentalPackages();

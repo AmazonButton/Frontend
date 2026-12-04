@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import { normalizeOrder, normalizeOrderEvent, ORDER_EVENT, orderEventKey } from '../src/services/order-events.ts';
 import { getUserStoreId, reconcileOrders } from '../src/services/order-reconciliation.ts';
+import { RENTAL_STORE_EVENTS, rentalEventMessage } from '../src/services/rental-store-sync.ts';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -31,7 +32,7 @@ function harness(user = { id: '10', role: 'STORE_OWNER', storeId: '9' }) {
   const context = {
     user, storeId: getUserStoreId(user), isStore: true, isCustomer: false, isAdmin: false,
     getSocket: () => socket, subscribeToStore: (id) => state.subscriptions.push(id),
-    normalizeOrder, normalizeOrderEvent, orderEventKey, ORDER_EVENT,
+    normalizeOrder, normalizeOrderEvent, orderEventKey, ORDER_EVENT, RENTAL_STORE_EVENTS, rentalEventMessage,
     seenOrderEvents: { current: new Set() },
     setNotifications: (update) => { state.notifications = update(state.notifications); },
     playCancelChime: () => { state.chimes++; }, playOrderChime() {}, announceStoreOrder() {},

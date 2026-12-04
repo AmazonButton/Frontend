@@ -10,27 +10,23 @@ import { ProductDiscountsRepository } from './product-discounts.repository';
 import { CreateProductDiscountDto } from './dto/create-product-discount.dto';
 import { UpdateProductDiscountDto } from './dto/update-product-discount.dto';
 import { ProductDiscountResponseDto } from './dto/product-discount-response.dto';
-import { EventsGateway } from '../websocket/events.gateway';
+import { requirePositivePostgresBigInt } from '../common/utils/validation.util';
+import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
 
 @Injectable()
 export class ProductDiscountsService {
   constructor(
     private readonly repo: ProductDiscountsRepository,
-    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
+    @Optional() @Inject(DashboardCacheService) private readonly cacheService?: DashboardCacheService,
   ) {}
 
-  private emitDiscountCatalogUpdate(productId: bigint, storeId?: bigint | null) {
-    const pid = productId.toString();
-    const sid = storeId ? storeId.toString() : undefined;
-    if (sid) {
-      this.eventsGateway?.emitToStore(sid, 'PRODUCT_UPDATED', { productId: pid, storeId: sid });
+  private async invalidateCatalogCache() {
+    if (this.cacheService && typeof this.cacheService.invalidatePrefix === 'function') {
+      await Promise.all([
+        this.cacheService.invalidatePrefix('catalog:'),
+        this.cacheService.invalidatePrefix('products:list:'),
+      ]);
     }
-    this.eventsGateway?.emitGlobal('PRODUCT_UPDATED', { productId: pid, storeId: sid });
-    this.eventsGateway?.emitGlobal('CATALOG_UPDATED', {
-      action: 'DISCOUNT_UPDATED',
-      productId: pid,
-      storeId: sid,
-    });
   }
 
   async validateProductAndStoreAccess(user: any, productId: bigint) {
@@ -57,24 +53,14 @@ export class ProductDiscountsService {
   }
 
   async listProductDiscounts(productIdStr: string): Promise<ProductDiscountResponseDto[]> {
-    let productId: bigint;
-    try {
-      productId = BigInt(productIdStr);
-    } catch {
-      throw new BadRequestException('Mã sản phẩm không hợp lệ');
-    }
+    const productId = requirePositivePostgresBigInt(productIdStr, 'productId');
 
     const discounts = await this.repo.findByProductId(productId);
     return discounts.map((d) => ProductDiscountResponseDto.fromEntity(d));
   }
 
   async getDiscountById(discountIdStr: string): Promise<ProductDiscountResponseDto> {
-    let discountId: bigint;
-    try {
-      discountId = BigInt(discountIdStr);
-    } catch {
-      throw new BadRequestException('Mã chương trình giảm giá không hợp lệ');
-    }
+    const discountId = requirePositivePostgresBigInt(discountIdStr, 'discountId');
 
     const discount = await this.repo.findById(discountId);
     if (!discount) {
@@ -89,12 +75,7 @@ export class ProductDiscountsService {
     productIdStr: string,
     dto: CreateProductDiscountDto,
   ): Promise<ProductDiscountResponseDto> {
-    let productId: bigint;
-    try {
-      productId = BigInt(productIdStr);
-    } catch {
-      throw new BadRequestException('Mã sản phẩm không hợp lệ');
-    }
+    const productId = requirePositivePostgresBigInt(productIdStr, 'productId');
 
     const product = await this.validateProductAndStoreAccess(user, productId);
 
@@ -138,7 +119,7 @@ export class ProductDiscountsService {
       status,
     });
 
-    this.emitDiscountCatalogUpdate(productId, product.storeId);
+    await this.invalidateCatalogCache();
     return ProductDiscountResponseDto.fromEntity(created);
   }
 
@@ -147,12 +128,7 @@ export class ProductDiscountsService {
     discountIdStr: string,
     dto: UpdateProductDiscountDto,
   ): Promise<ProductDiscountResponseDto> {
-    let discountId: bigint;
-    try {
-      discountId = BigInt(discountIdStr);
-    } catch {
-      throw new BadRequestException('Mã chương trình giảm giá không hợp lệ');
-    }
+    const discountId = requirePositivePostgresBigInt(discountIdStr, 'discountId');
 
     const existing = await this.repo.findById(discountId);
     if (!existing) {
@@ -204,17 +180,12 @@ export class ProductDiscountsService {
       status: targetStatus,
     });
 
-    this.emitDiscountCatalogUpdate(existing.productId, existing.product?.storeId);
+    await this.invalidateCatalogCache();
     return ProductDiscountResponseDto.fromEntity(updated);
   }
 
   async deleteDiscount(user: any, discountIdStr: string): Promise<void> {
-    let discountId: bigint;
-    try {
-      discountId = BigInt(discountIdStr);
-    } catch {
-      throw new BadRequestException('Mã chương trình giảm giá không hợp lệ');
-    }
+    const discountId = requirePositivePostgresBigInt(discountIdStr, 'discountId');
 
     const existing = await this.repo.findById(discountId);
     if (!existing) {
@@ -224,6 +195,6 @@ export class ProductDiscountsService {
     await this.validateProductAndStoreAccess(user, existing.productId);
 
     await this.repo.delete(discountId);
-    this.emitDiscountCatalogUpdate(existing.productId, existing.product?.storeId);
+    await this.invalidateCatalogCache();
   }
 }

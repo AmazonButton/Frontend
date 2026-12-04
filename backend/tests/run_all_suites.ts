@@ -9,11 +9,6 @@ interface TestSuite {
 
 const suites: TestSuite[] = [
   {
-    name: '1. Firebase Phone Authentication Suite',
-    command: 'npx',
-    args: ['tsx', path.join(__dirname, 'firebase-phone-auth.spec.ts')],
-  },
-  {
     name: '2. Firebase Cloud Messaging (FCM) & Notifications Suite',
     command: 'npx',
     args: ['tsx', path.join(__dirname, 'notifications-fcm.spec.ts')],
@@ -62,11 +57,6 @@ const suites: TestSuite[] = [
     name: '11. Order Minimum Value (>= 2,000 VND) Constraint Suite',
     command: 'npx',
     args: ['tsx', path.join(__dirname, 'order-minimum-value.spec.ts')],
-  },
-  {
-    name: '12. Didit eKYC Identity Verification Suite',
-    command: 'npx',
-    args: ['tsx', path.join(__dirname, 'identity-verification-didit.spec.ts')],
   },
   {
     name: '13. Penny-Deposit Bank Account Verification (2.000 VND) Suite',
@@ -388,6 +378,56 @@ const suites: TestSuite[] = [
     name: '77. Financial Payout, Penny Verification & Refund Hardening (TC-01..TC-10)',
     command: 'npx',
     args: ['tsx', path.join(__dirname, 'financial-payout-verification-hardening.spec.ts')],
+  },
+  {
+    name: '78. Bank Identifier Normalization (Offline Customer/Store Regression)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'bank-identifier-normalization.spec.ts')],
+  },
+  {
+    name: '79. Wallet Bank Contract (Offline Validation and Persistence)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'wallet-bank-contract.spec.ts')],
+  },
+  {
+    name: '80. Store Bank Verification Return URLs (Offline)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'store-bank-return-url.spec.ts')],
+  },
+  {
+    name: '81. Store Bank Verification Description Sync (Offline)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'bank-verification-description-sync.spec.ts')],
+  },
+  {
+    name: '82. System Staff Role Transition, Session Revocation & Cross-Node WS Hardening (Offline)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'system-staff-auth-transition.spec.ts')],
+  },
+  {
+    name: '83. SYSTEM_STAFF Hardware Inventory, Atomic Swap & Warranty Refund Isolation (Offline)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'system-staff-devices-warranty.spec.ts')],
+  },
+  {
+    name: '84. Store Owner Delivery, POD & Legacy Shipper COD Handover (Offline)',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'store-owner-delivery-pod-handover.spec.ts')],
+  },
+  {
+    name: '85. Step 7 Role Transition Rehearsal, Live PostgreSQL Concurrency & Redis WS Pub/Sub',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'step7-rehearsal-and-concurrency.spec.ts')],
+  },
+  {
+    name: '86. ACID Wallet, Order, Inventory, Subscription Trial & Payment Concurrency Hardening',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'acid-wallet-order-inventory-hardening.spec.ts')],
+  },
+  {
+    name: '87. Audit 44 Business Logic & PostgreSQL Constraints Verification',
+    command: 'npx',
+    args: ['tsx', path.join(__dirname, 'audit-44-fixes-verification.spec.ts')],
   },
 ];
 

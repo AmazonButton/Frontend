@@ -1,0 +1,90 @@
+@startuml cls-02-login-refresh-logout
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Login, Refresh Rotation & Logout ([SEQ 02])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class AuthRateLimitGuard <<guard>> {
+  - {static} limits : Map<string, RateLimitRecord>
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class LogoutJwtGuard <<guard>> {
+  + handleRequest(err, user, info) : any
+}
+class AuthController <<controller>> {
+  - authService : AuthService
+  + login(body : LoginDto, req) : Promise<any>
+  + refresh(body, req) : Promise<any>
+  + logout(req, body?) : Promise<any>
+}
+class AuthService <<service>> {
+  - jwtService : JwtService
+  - authRepo : AuthRepository
+  - cacheService : DashboardCacheService?
+  + login(body : LoginDto, ip?, ua?) : Promise<any>
+  + refresh(refreshToken : string, ip?, ua?) : Promise<any>
+  + logout(userContext?, refreshToken?, accessToken?, fcmToken?) : Promise<any>
+  + resolveUserRole(user) : RoleResolution
+}
+class JwtService <<service>> {
+  + sign(payload, opts?) : string
+  + verifyAsync(token, opts?) : Promise<any>
+}
+class TokenBlacklist <<service>> {
+  - revokedTokenHashes : Map<string, number>
+  - userLastLogout : Map<string, number>
+  + {static} hashToken(token : string) : string
+  + revokeTokenAsync(token, expSec?, userId?) : Promise<void>
+  + revokeUser(userId) : void
+  + isRevoked(userId?, iat?, rawToken?) : boolean
+}
+class AuthRepository <<repository>> {
+  - prisma : PrismaService
+  + findUserWithAuthRelations(identifier : string) : Promise<User | null>
+  + findById(userId : bigint) : Promise<User | null>
+  + rotateRefreshToken(oldTokenHash : string, newTokenData) : Promise<any>
+  + revokeAllUserRefreshTokens(userId : bigint) : Promise<any>
+  + updatePasswordChangedAt(userId : bigint) : Promise<any>
+}
+class User <<entity>> {
+  - userId : bigint
+  - passwordChangedAt : Date?
+  - tokensInvalidBefore : Date?
+  - authProvider : string?
+  - status : string
+}
+class RefreshToken <<entity>> {
+  - id : bigint
+  - userId : bigint
+  - tokenHash : string
+  - isRevoked : boolean
+  - expiresAt : Date
+}
+class RevokedToken <<entity>> {
+  - id : bigint
+  - tokenHash : string
+  - userId : bigint?
+  - expiresAt : Date
+}
+
+AuthRateLimitGuard ..|> CanActivate
+LogoutJwtGuard ..|> CanActivate
+AuthController --> "1" AuthService
+AuthService --> "1" AuthRepository
+AuthService --> "1" JwtService
+AuthService ..> TokenBlacklist
+TokenBlacklist ..> RevokedToken
+AuthService ..> User
+User "1" *-- "0..*" RefreshToken : refreshTokens
+
+note left of AuthService
+  BR-AUTH-04 (AuthService): Strict single-use SHA-256 RefreshToken rotation (reused/revoked token throws 401 UnauthorizedException)
+  BR-AUTH-05 (TokenBlacklist / AuthRepository): Logout blacklists tokenHash in revoked_tokens + memory, revokes refresh_tokens, and advances users.password_changed_at
+end note
+
+caption [CLS 02 Proposed] Login, Refresh Rotation & Multi-Instance Logout (verified against src/auth/auth.service.ts & token-blacklist.ts)
+@enduml

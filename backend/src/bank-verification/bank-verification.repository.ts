@@ -1,3 +1,4 @@
+import { normalizeBankBin, bankBinsMatch } from '../common/utils/bank-identifier.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CryptoVaultUtil } from '../common/utils/crypto-vault.util';
@@ -17,7 +18,7 @@ export interface AtomicWebhookVerificationResult {
 export class BankVerificationRepository {
   private readonly logger = new Logger(BankVerificationRepository.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async findBankAccountByHash(storeId: bigint, accountNumberHash: string) {
     return this.prisma.storeBankAccount.findUnique({
@@ -142,6 +143,25 @@ export class BankVerificationRepository {
     return receipt?.verificationTx?.referenceCode ?? null;
   }
 
+  /**
+   * Look up a Store verification transaction by its compact suffix (e.g. 'TRYXW9' from 'STRYXW9').
+   */
+  async findReferenceCodeByCompactSuffix(suffix: string): Promise<string | null> {
+    if (!suffix) return null;
+    const cleanSuffix = suffix.trim().toUpperCase();
+    const tx = await this.prisma.bankAccountVerificationTransaction.findFirst({
+      where: {
+        referenceCode: {
+          endsWith: cleanSuffix,
+          mode: 'insensitive',
+        },
+      },
+      select: { referenceCode: true },
+      orderBy: { id: 'desc' },
+    });
+    return tx?.referenceCode ?? null;
+  }
+
   async updateTransactionRefundStatus(params: {
     transactionId: bigint;
     status: string;
@@ -168,39 +188,92 @@ export class BankVerificationRepository {
   async setDefaultBankAccount(storeId: bigint, bankAccountId: bigint) {
     return runWithTransactionRetry(async () => {
       return this.prisma.$transaction(async (tx) => {
-      // Lock store row with SELECT FOR UPDATE to prevent race conditions during default switch
-      await tx.$queryRaw`
+        // Lock store row with SELECT FOR UPDATE to prevent race conditions during default switch
+        await tx.$queryRaw`
         SELECT store_id FROM store WHERE store_id = ${storeId} FOR UPDATE
       `;
 
-      await tx.storeBankAccount.updateMany({
-        where: { storeId },
-        data: { isDefault: false },
-      });
+        await tx.storeBankAccount.updateMany({
+          where: { storeId },
+          data: { isDefault: false },
+        });
 
-      const updated = await tx.storeBankAccount.update({
-        where: { id: bankAccountId, storeId },
-        data: { isDefault: true, updatedAt: new Date() },
-      });
+        const updated = await tx.storeBankAccount.update({
+          where: { id: bankAccountId, storeId },
+          data: { isDefault: true, updatedAt: new Date() },
+        });
 
-      // Sync store_wallets bankName and bankAccountHolder (Rule 13: Zero Plaintext Financial Storage)
-      await tx.storeWallet.updateMany({
-        where: { storeId },
-        data: {
-          bankName: updated.bankName,
-          bankAccountHolder: updated.accountName,
-          updatedAt: new Date(),
-        },
-      });
+        // Sync store_wallets bankName and bankAccountHolder (Rule 13: Zero Plaintext Financial Storage)
+        await tx.storeWallet.updateMany({
+          where: { storeId },
+          data: {
+            bankName: updated.bankName,
+            bankAccountHolder: updated.accountName,
+            updatedAt: new Date(),
+          },
+        });
 
-      return updated;
-    });
+        return updated;
+      });
     });
   }
 
   async deleteBankAccount(storeId: bigint, bankAccountId: bigint) {
-    return this.prisma.storeBankAccount.delete({
-      where: { id: bankAccountId, storeId },
+    return runWithTransactionRetry(async () => {
+      return this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT store_id FROM store WHERE store_id = ${storeId} FOR UPDATE
+        `;
+        const target = await tx.storeBankAccount.findFirst({
+          where: { id: bankAccountId, storeId },
+        });
+        if (!target) return null;
+
+        const [activeWithdrawals, activeRefundObs] = await Promise.all([
+          tx.storeWithdrawal.count({
+            where: {
+              storeId,
+              bankAccountHash: target.accountNumberHash,
+              status: { in: ['PENDING', 'PROCESSING', 'PENDING_RECONCILIATION'] },
+            },
+          }),
+          tx.storeBankRefundObligation.count({
+            where: {
+              targetAccountHash: target.accountNumberHash,
+              refundStatus: { in: ['PENDING_REFUND', 'PROCESSING', 'PENDING_RECONCILIATION'] },
+            },
+          }),
+        ]);
+        if (activeWithdrawals + activeRefundObs > 0) {
+          throw new Error('ACTIVE_FINANCIAL_OBLIGATION_EXISTS');
+        }
+
+        const deleted = await tx.storeBankAccount.delete({
+          where: { id: bankAccountId, storeId },
+        });
+
+        if (target.isDefault) {
+          const nextVerified = await tx.storeBankAccount.findFirst({
+            where: { storeId, verificationStatus: 'OWNERSHIP_VERIFIED' },
+            orderBy: { updatedAt: 'desc' },
+          });
+          if (nextVerified) {
+            await tx.storeBankAccount.update({
+              where: { id: nextVerified.id },
+              data: { isDefault: true, updatedAt: new Date() },
+            });
+            await tx.storeWallet.updateMany({
+              where: { storeId },
+              data: {
+                bankName: nextVerified.bankName,
+                bankAccountHolder: nextVerified.accountName,
+                updatedAt: new Date(),
+              },
+            });
+          }
+        }
+        return deleted;
+      });
     });
   }
 
@@ -332,7 +405,7 @@ export class BankVerificationRepository {
       let senderEncrypted: string | null = null;
       let senderHash: string | null = null;
       const cleanSenderAcc = params.senderAccountNumber ? params.senderAccountNumber.trim() : null;
-      const cleanSenderBin = params.senderBankBin ? params.senderBankBin.trim() : null;
+      const cleanSenderBin = normalizeBankBin(params.senderBankBin);
 
       if (cleanSenderAcc && !isMaskedSender) {
         try {
@@ -543,7 +616,7 @@ export class BankVerificationRepository {
       const isPayosIntegratedTx = Boolean(
         lockedTx.provider_transaction_id &&
         ((params.providerTransactionId && lockedTx.provider_transaction_id === params.providerTransactionId) ||
-         (params.orderCode && lockedTx.provider_transaction_id === String(params.orderCode)))
+          (params.orderCode && lockedTx.provider_transaction_id === String(params.orderCode)))
       );
 
       if (isStrict && !isPayosIntegratedTx) {
@@ -647,7 +720,7 @@ export class BankVerificationRepository {
       }
 
       if (params.destinationBankBin && platformBin) {
-        if (params.destinationBankBin.trim() !== platformBin && !isPayosIntegratedTx) {
+        if (!bankBinsMatch(params.destinationBankBin, platformBin) && !isPayosIntegratedTx) {
           this.logger.warn(
             `[AtomicWebhookVerification] BIN ngan hang nhan khong khop nen tang (ref: ${params.referenceCode})`,
           );
@@ -887,8 +960,27 @@ export class BankVerificationRepository {
         }
       }
 
+      // An unresolved identifier is insufficient evidence, not proof of a different bank.
+      if (params.senderBankBin && !normalizeBankBin(params.senderBankBin)) {
+        const refundRef = await recordReceiptAndObligation('SENDER_BANK_UNVERIFIABLE', 'PENDING_MANUAL_REFUND');
+        await tx.$executeRaw`
+          UPDATE bank_account_verification_transactions
+          SET status = 'PENDING', failure_reason = 'SENDER_BANK_UNVERIFIABLE',
+              received_amount = ${params.receivedAmount},
+              refund_status = 'PENDING_MANUAL_REFUND', refund_transaction_id = ${refundRef},
+              updated_at = NOW()
+          WHERE id = ${lockedTx.id}
+        `;
+        return {
+          success: false, reason: 'SENDER_BANK_UNVERIFIABLE', needsRefund: false,
+          refundReference: refundRef,
+          transaction: { ...lockedTx, status: 'PENDING', failure_reason: 'SENDER_BANK_UNVERIFIABLE', refund_status: 'PENDING_MANUAL_REFUND' },
+          bankAccount: lockedAccount,
+        };
+      }
+
       if (params.senderBankBin && lockedAccount.bank_bin) {
-        if (params.senderBankBin.trim() !== lockedAccount.bank_bin.trim()) {
+        if (!bankBinsMatch(params.senderBankBin, lockedAccount.bank_bin)) {
           this.logger.warn(
             `[AtomicWebhookVerification] BIN ngan hang gui khong khop tai khoan can xac minh (ref: ${params.referenceCode})`,
           );
@@ -1112,7 +1204,7 @@ export class BankVerificationRepository {
     return this.prisma.$queryRaw<any[]>`
       SELECT id, receipt_id, refund_amount, refund_status, refund_reference,
              provider_payout_id, target_bank_bin, target_account_encrypted, target_account_hash,
-             attempt_count
+             attempt_count, updated_at
       FROM store_bank_refund_obligations
       WHERE (refund_status = 'PENDING_RECONCILIATION' AND (next_reconcile_at IS NULL OR next_reconcile_at <= NOW()))
          OR (refund_status = 'PROCESSING' AND lease_expires_at < NOW())

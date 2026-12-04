@@ -7,8 +7,8 @@ export interface PendingWithdrawal {
   createdAt: number;
 }
 
-// The current withdrawal DTO cannot select bankAccountId. Resolve a verified
-// default (or the only verified account) rather than guessing among accounts.
+// Resolve the configured default (or only account); the withdrawal request pins
+// its bankAccountId so the backend uses the displayed recipient.
 export function withdrawalRecipient(accounts: FinanceBankAccount[], storeId: string): FinanceBankAccount | null {
   if (!Array.isArray(accounts) || accounts.some(account => String(account.storeId) !== storeId
     || !/^[1-9]\d*$/.test(String(account.id)))) throw new Error('Danh sách ngân hàng không thuộc cửa hàng hiện tại.');

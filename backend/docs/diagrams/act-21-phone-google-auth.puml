@@ -1,0 +1,39 @@
+@startuml act-21-phone-google-auth
+!include style.iuml
+skinparam linetype ortho
+hide empty description
+title ACT21 — Firebase Phone OTP, Google OAuth & Dual-Bucket Rate Limit Protection
+
+state "User (Web / Mobile)" as page_act21_phone_google_auth_lane_0 {
+  state "Submit Phone OTP or Google Token" as page_act21_phone_google_auth_sub_req
+  state "Receive 15m Access JWT + 7d Refresh Token" as page_act21_phone_google_auth_issue_tok
+}
+state "Edge Worker & AuthRateLimitGuard" as page_act21_phone_google_auth_lane_1 {
+  state "Forward X-Edge-Client-IP & Check Rate Limit" as page_act21_phone_google_auth_edge_ip
+  state "IP & Account Buckets OK?" as page_act21_phone_google_auth_dec_rl <<choice>>
+  state "Return 429 RATE_LIMITED + Retry-After" as page_act21_phone_google_auth_ret_429
+}
+state "Google OAuth" as page_act21_phone_google_auth_lane_2 {
+  state "Verify Google ID / OAuth2 Token" as page_act21_phone_google_auth_v_gg
+}
+state "System (AuthService & PostgreSQL)" as page_act21_phone_google_auth_lane_3 {
+  state "Find or Provision Google User + Profile" as page_act21_phone_google_auth_gg_sync
+  state "Account Verified & ACTIVE?" as page_act21_phone_google_auth_dec_act <<choice>>
+  state "Reject 401 ACCOUNT_DISABLED / Unverified" as page_act21_phone_google_auth_ret_401
+}
+
+[*] --> page_act21_phone_google_auth_sub_req
+page_act21_phone_google_auth_sub_req --> page_act21_phone_google_auth_edge_ip
+page_act21_phone_google_auth_edge_ip --> page_act21_phone_google_auth_dec_rl
+page_act21_phone_google_auth_dec_rl --> page_act21_phone_google_auth_ret_429 : "[exceeded]"
+page_act21_phone_google_auth_ret_429 --> [*]
+page_act21_phone_google_auth_dec_rl --> page_act21_phone_google_auth_v_gg : "[allowed]"
+page_act21_phone_google_auth_v_gg --> page_act21_phone_google_auth_gg_sync
+page_act21_phone_google_auth_gg_sync --> page_act21_phone_google_auth_dec_act
+page_act21_phone_google_auth_dec_act --> page_act21_phone_google_auth_ret_401 : "[false]"
+page_act21_phone_google_auth_ret_401 --> [*]
+page_act21_phone_google_auth_dec_act --> page_act21_phone_google_auth_issue_tok : "[true]"
+page_act21_phone_google_auth_issue_tok --> [*]
+
+caption [ACT21] Google Auth & Rate Limit
+@enduml

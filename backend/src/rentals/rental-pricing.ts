@@ -53,20 +53,21 @@ export function calculateRentalPricing(input: RentalPricingInput): RentalPricing
     throw new BadRequestException('Số tháng thuê phải là số nguyên dương từ 1 đến 120');
   }
 
-  const monthlyPrice = new Prisma.Decimal(input.monthlyPackagePrice);
+  const monthlyPrice = new Prisma.Decimal(input.monthlyPackagePrice ?? 0);
   const depositFee = new Prisma.Decimal(input.packageDepositFee);
 
-  if (!monthlyPrice.isFinite() || !monthlyPrice.gt(0) || !monthlyPrice.isInteger()) {
-    throw new BadRequestException('Giá thuê tháng của gói phải là số nguyên dương');
+  if (!monthlyPrice.isFinite() || monthlyPrice.lt(0) || !monthlyPrice.isInteger()) {
+    throw new BadRequestException('Giá thuê tháng của gói phải là số nguyên không âm');
   }
   if (depositFee.lt(0) || !depositFee.isInteger()) {
     throw new BadRequestException('Tiền cọc của gói phải là số nguyên không âm');
   }
 
-  // Kit price semantics: package prices represent total for the whole kit
-  const rentTotal = monthlyPrice.mul(months);
+  // Deposit-only model: customer only pays refundable equipment deposit, monthly rent is 0
+  const zero = new Prisma.Decimal(0);
+  const rentTotal = zero;
   const depositTotal = depositFee;
-  const totalAmount = rentTotal.add(depositTotal);
+  const totalAmount = depositTotal;
   if (totalAmount.gt('9999999999999')) throw new BadRequestException('Tổng khoản thu vượt giới hạn lưu trữ VND');
 
   // Exact division verification (no Math.floor residue loss)
@@ -76,12 +77,8 @@ export function calculateRentalPricing(input: RentalPricingInput): RentalPricing
   }
   const depositPerButton = depositTotal.div(qty);
 
-  const monthlyRentRemainder = monthlyPrice.mod(qty);
-  if (!monthlyRentRemainder.isZero()) {
-    throw new BadRequestException(`Giá thuê tháng của gói (${monthlyPrice}) không thể chia đều cho ${qty} nút`);
-  }
-  const monthlyRentPerButton = monthlyPrice.div(qty);
-  const rentPerButton = monthlyRentPerButton.mul(months);
+  const monthlyRentPerButton = zero;
+  const rentPerButton = zero;
 
   return {
     buttonQuantity: qty,

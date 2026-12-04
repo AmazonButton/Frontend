@@ -19,7 +19,7 @@ for (const prefix of ['../', '../frontend/']) {
       for (const section of [loaded.config.server, loaded.config.preview]) {
         const proxy = section.proxy;
         const keys = Object.keys(proxy);
-        for (const path of ['/api/v1/auth/forgot-password', '/api/v1/auth/register', '/api/v1/auth/resend-verification']) {
+        for (const path of ['/api/v1/auth/forgot-password', '/api/v1/auth/register', '/api/v1/auth/resend-verification', '/api/v1/stores/bank-accounts/lookup']) {
           assert.equal(proxy[path].target, mailTarget);
           assert.ok(keys.indexOf(path) < keys.indexOf('/api'));
         }

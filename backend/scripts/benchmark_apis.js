@@ -104,7 +104,7 @@ function runNode3Benchmark() {
   console.log('================================================================================\n');
 
   const keyPath = path.join(process.env.USERPROFILE, '.ssh', 'id_aws_node3');
-  const host = 'ubuntu@3.25.136.6';
+  const host = 'ubuntu@54.253.62.160';
   const sshBinary = 'C:\\Users\\ttphatt_2403\\git\\usr\\bin\\ssh.exe';
 
   // Remote bash script to execute on Node 3 directly
@@ -122,7 +122,8 @@ function runNode3Benchmark() {
   `;
 
   try {
-    const output = execSync(`"${sshBinary}" -i "${keyPath}" -o StrictHostKeyChecking=no ${host} "${remoteCmd}"`, {
+    const output = execSync(`"${sshBinary}" -i "${keyPath}" -o StrictHostKeyChecking=no ${host} "bash -s"`, {
+      input: remoteCmd,
       encoding: 'utf8',
     });
     console.log(output);

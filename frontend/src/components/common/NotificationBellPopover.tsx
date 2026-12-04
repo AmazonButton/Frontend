@@ -717,6 +717,8 @@ export const NotificationBellPopover: React.FC = () => {
       const title =
         errorCode === 'DELIVERY_ADDRESS_REQUIRED'
           ? `Thiếu địa chỉ giao hàng: ${labelName}`
+          : errorCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA'
+          ? `Ngoài phạm vi giao hàng 5 km: ${labelName}`
           : `Đặt hàng qua nút thất bại: ${labelName}`;
       const summary =
         payload?.message ||
@@ -1510,7 +1512,7 @@ export const NotificationBellPopover: React.FC = () => {
         return;
       }
       if (notif.type === 'ORDER_CREATION_FAILED') {
-        if (notif.status === 'DELIVERY_ADDRESS_REQUIRED') {
+        if (notif.status === 'DELIVERY_ADDRESS_REQUIRED' || notif.status === 'ADDRESS_OUTSIDE_DELIVERY_AREA') {
           navigate('/customer/profile?tab=ADDRESSES');
         } else {
           navigate('/customer/home');

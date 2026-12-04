@@ -1,14 +1,17 @@
+import { createHash } from 'crypto';
 import { StoreWalletService } from '../store-wallet/store-wallet.service';
 import { MIN_ORDER_TOTAL_VND } from './orders.constants';
 export { MIN_ORDER_TOTAL_VND } from './orders.constants';
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   NotFoundException,
   ForbiddenException,
   Inject,
   Optional,
   Logger,
+  forwardRef,
 } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrdersRepository } from './orders.repository';
@@ -25,6 +28,12 @@ import { SimulateButtonPressDto } from './dto/simulate-button-press.dto';
 import { OrderQueryDto } from './dto/order-query.dto';
 import { OrderTimelineResponseDto } from './dto/order-timeline-response.dto';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
+import { ObjectStorageService } from '../media/object-storage.service';
+import { DeliveryEligibilityService, VerifiedDeliverySnapshot } from './delivery-eligibility.service';
+import { DeliveryQuoteDto } from './dto/delivery-quote.dto';
+import { QuickReorderDto } from './dto/quick-reorder.dto';
+import { PaymentRefundsService } from '../payments/payment-refunds.service';
+import { PaymentsService } from '../payments/payments.service';
 
 @Injectable()
 export class OrdersService {
@@ -32,12 +41,16 @@ export class OrdersService {
 
   constructor(
     @Inject(OrdersRepository) private readonly ordersRepo: OrdersRepository,
-    @Inject(CryptoService) private readonly crypto: CryptoService,
-    @Inject(EventsGateway) private readonly eventsGateway: EventsGateway,
-    @Inject(StoreWalletService) private readonly storeWalletService: StoreWalletService,
+    @Optional() @Inject(CryptoService) private readonly crypto?: CryptoService,
+    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
+    @Optional() @Inject(StoreWalletService) private readonly storeWalletService?: StoreWalletService,
     @Optional() @Inject(NotificationsService) private readonly notificationsService?: NotificationsService,
     @Optional() @Inject(DashboardCacheService) private readonly cacheService?: DashboardCacheService,
-  ) {}
+    @Optional() @Inject(ObjectStorageService) private readonly objectStorageService?: ObjectStorageService,
+    @Optional() @Inject(DeliveryEligibilityService) private readonly deliveryEligibilityService?: DeliveryEligibilityService,
+    @Optional() @Inject(forwardRef(() => PaymentRefundsService)) private readonly paymentRefundsService?: PaymentRefundsService,
+    @Optional() @Inject(forwardRef(() => PaymentsService)) private readonly paymentsService?: PaymentsService,
+  ) { }
 
   private async invalidateDashboardCaches(storeId?: string | number | bigint, customerUserId?: string | number | bigint) {
     if (!this.cacheService || typeof this.cacheService.invalidatePrefix !== 'function') return;
@@ -45,6 +58,7 @@ export class OrdersService {
       const storeIdStr = storeId ? storeId.toString() : '';
       const customerUserIdStr = customerUserId ? customerUserId.toString() : '';
       const promises: Promise<void>[] = [
+        this.cacheService.invalidatePrefix('orders:list:'),
         this.cacheService.invalidatePrefix('admin:dashboard:'),
         this.cacheService.invalidatePrefix('admin:revenue:'),
         this.cacheService.invalidatePrefix('admin:growth:'),
@@ -62,6 +76,53 @@ export class OrdersService {
       await Promise.all(promises);
     } catch (err: any) {
       this.logger.warn(`Failed to invalidate dashboard cache on order change: ${err.message}`);
+    }
+  }
+
+  private async assertButtonStoreAndCustomerEligible(button: any, requestId?: string): Promise<void> {
+    if (!button?.storeId) return;
+    const storeId = BigInt(button.storeId);
+
+    if (
+      button.customerId &&
+      typeof this.ordersRepo.assertCustomerNotBlockedByStore === 'function'
+    ) {
+      await this.ordersRepo.assertCustomerNotBlockedByStore(storeId, BigInt(button.customerId));
+    }
+
+    if (typeof this.ordersRepo.checkStoreEligibleForOrders === 'function') {
+      const eligibility = await this.ordersRepo.checkStoreEligibleForOrders(storeId);
+      if (!eligibility.eligible) {
+        const customerUserId = button.customer?.userId || (button.customer as any)?.user?.userId || null;
+        if (typeof this.ordersRepo.createStoreSubscriptionRejectedNotifications === 'function') {
+          await this.ordersRepo
+            .createStoreSubscriptionRejectedNotifications({
+              customerUserId: customerUserId ? BigInt(customerUserId) : null,
+              ownerUserId: eligibility.ownerUserId ? BigInt(eligibility.ownerUserId) : null,
+              storeId,
+              storeName: eligibility.storeName || button.store?.name,
+              buttonCode: button.buttonCode || button.deviceId,
+              buttonName: button.buttonName,
+              reasonCode: eligibility.reasonCode || 'STORE_SUBSCRIPTION_EXPIRED',
+              requestId,
+            })
+            .catch((notifErr) => {
+              this.logger.warn(
+                `Failed to dispatch store subscription rejection notification: ${notifErr?.message || notifErr}`,
+              );
+            });
+        }
+
+        const isExpired = eligibility.reasonCode === 'STORE_SUBSCRIPTION_EXPIRED';
+        throw new BadRequestException({
+          success: false,
+          errorCode: eligibility.reasonCode || 'STORE_SUBSCRIPTION_EXPIRED',
+          code: eligibility.reasonCode || 'STORE_SUBSCRIPTION_EXPIRED',
+          message: isExpired
+            ? 'Cửa hàng hiện đang tạm ngưng nhận đơn do gói dịch vụ đã hết hạn'
+            : 'Cửa hàng hiện không hoạt động',
+        });
+      }
     }
   }
 
@@ -102,26 +163,18 @@ export class OrdersService {
       throw new BadRequestException('Nút bấm chưa được bàn giao cho khách hàng');
     }
 
-    // Rental Lifecycle & Expiry Invariant Check (Fail-Closed)
+    // Rental Lifecycle Check (Deposit-only: only requires ACTIVE rental, no monthly expiry)
     if (button.rentalId || (button as any).rental) {
       const rental = (button as any).rental;
       if (!rental) {
         throw new BadRequestException('Không tìm thấy thông tin hợp đồng thuê hợp lệ cho nút bấm');
       }
-      const expiry = rental.effectiveExpiresAt || rental.paidThrough || rental.endDate;
-      if (expiry && new Date(expiry) <= new Date()) {
-        throw new BadRequestException('Nút bấm thông minh đã hết hạn thuê. Vui lòng gia hạn gói 30.000đ/tháng để tiếp tục đặt hàng.');
-      }
-      if (rental.status === 'EXPIRED') {
-        throw new BadRequestException('Nút bấm thông minh đã hết hạn thuê. Vui lòng gia hạn gói 30.000đ/tháng để tiếp tục đặt hàng.');
-      }
-      const allowedRentalStatuses = ['ACTIVE'];
-      if (!allowedRentalStatuses.includes(rental.status)) {
+      if (rental.status !== 'ACTIVE') {
         throw new BadRequestException('Hợp đồng thuê nút bấm không ở trạng thái hoạt động để đặt hàng');
       }
     }
     if ((button as any).canOrder === false) {
-      throw new BadRequestException('Nút bấm thông minh đã hết hạn thuê. Vui lòng gia hạn gói 30.000đ/tháng để tiếp tục đặt hàng.');
+      throw new BadRequestException('Nút bấm thông minh đang bị tạm khóa tính năng đặt hàng (Khóa trẻ em từ xa hoặc tạm ngưng). Vui lòng kiểm tra trên ứng dụng để tiếp tục đặt hàng.');
     }
 
     if (!button.buttonProducts || button.buttonProducts.length === 0) {
@@ -139,6 +192,9 @@ export class OrdersService {
         };
       }
     }
+
+    // 0.5 Verify store subscription & blocked customer guard BEFORE Goong call or order creation (Ý 4)
+    await this.assertButtonStoreAndCustomerEligible(button, requestId);
 
     // 1. Kiểm tra sớm tổng tiền ước tính nếu có giá sản phẩm (Fast-Fail)
     if (button.buttonProducts && button.buttonProducts.length > 0) {
@@ -163,72 +219,155 @@ export class OrdersService {
     }
 
     let newOrderId: any = null;
+    let verifiedDeliverySnapshot: VerifiedDeliverySnapshot | null =
+      eventPayload.verifiedDeliverySnapshot || null;
 
-    // 1. Cố gắng thực thi qua Stored Procedure PostgreSQL (Atomic với iot_request_id)
-    try {
-      newOrderId = await this.ordersRepo.executeSpCreateOrder(
-        button.buttonId,
-        paymentMethod,
-        shippingFee,
-        requestId ? `Đơn hàng tự động từ nút bấm IoT [REQ:${requestId}]` : 'Đơn hàng tự động từ nút bấm IoT',
-        requestId,
-      );
-    } catch (procErr: any) {
-      // Bắt lỗi ràng buộc giá trị đơn hàng tối thiểu từ Stored Procedure (P0010)
-      const isBelowMinimum =
-        procErr?.code === 'P0010' ||
-        procErr?.meta?.code === 'P0010' ||
-        procErr?.message?.includes('P0010') ||
-        procErr?.message?.includes('Giá trị đơn hàng tối thiểu');
-      if (isBelowMinimum) {
-        throw new BadRequestException({
-          errorCode: 'ORDER_TOTAL_BELOW_MINIMUM',
-          message: 'Giá trị đơn hàng tối thiểu là 2.000 VND',
-        });
-      }
-
-      // Bắt vi phạm Unique Constraint (button_id, iot_request_id) -> Idempotency Safe Hit
-      const isUniqueConflict =
-        procErr?.code === '23505' ||
-        procErr?.meta?.code === '23505' ||
-        procErr?.message?.includes('uq_orders_button_request');
-      if (isUniqueConflict && requestId) {
-        const existingOrder = await this.ordersRepo.findOrderByButtonAndRequestId(button.buttonId, requestId);
-        if (existingOrder) {
-          return {
-            order: toOrderResponseDto(existingOrder),
-            isDuplicate: true,
-            message: 'Đơn hàng đã được tạo trước đó cho yêu cầu này (Idempotent Hit)',
-          };
+    // Physical IoT button press: run Goong 5 km delivery eligibility service on customer's default address
+    if (
+      !verifiedDeliverySnapshot &&
+      this.deliveryEligibilityService &&
+      button.customerId &&
+      eventType !== 'APP_QUICK_REORDER'
+    ) {
+      const defaultAddress = (button.customer as any)?.addresses?.[0] || null;
+      const buttonAddress = (button as any).address || null;
+      try {
+        verifiedDeliverySnapshot =
+          await this.deliveryEligibilityService.verifyAndResolveForPhysicalButton({
+            customerId: button.customerId,
+            store: button.store,
+            buttonAddress,
+            defaultAddress,
+            requestId,
+          });
+      } catch (eligibilityErr: any) {
+        const customerUserId = button.customer?.userId || (button.customer as any)?.user?.userId;
+        if (customerUserId) {
+          const errRes =
+            typeof eligibilityErr?.getResponse === 'function'
+              ? eligibilityErr.getResponse()
+              : null;
+          const errCode = errRes?.errorCode || errRes?.code || 'DELIVERY_INELIGIBLE';
+          const reasonMessage =
+            errRes?.message ||
+            eligibilityErr?.message ||
+            'Địa chỉ giao hàng mặc định nằm ngoài phạm vi 5 km của cửa hàng.';
+          await this.ordersRepo
+            .createCustomerDeliveryRejectionNotification({
+              userId: BigInt(customerUserId),
+              buttonCode: button.buttonCode || button.deviceId,
+              reasonMessage,
+              errorCode: errCode,
+              requestId,
+            })
+            .catch((notifErr) => {
+              this.logger.warn(
+                `Failed to create customer delivery rejection notification: ${notifErr.message}`,
+              );
+            });
         }
+        throw eligibilityErr;
       }
+    }
 
-      // Chỉ fallback khi stored procedure chưa được nạp (mã lỗi 42883 hoặc không tìm thấy function)
-      const isMissingProcedure =
-        procErr?.meta?.code === '42883' ||
-        procErr?.code === '42883';
-      if (isMissingProcedure) {
-        try {
-          newOrderId = await this.ordersRepo.createOrderFallbackTx(button, paymentMethod, shippingFee, requestId);
-        } catch (fallbackErr: any) {
-          if (fallbackErr instanceof BadRequestException) {
+    const baseNote = requestId ? `Đơn hàng tự động từ nút bấm IoT [REQ:${requestId}]` : 'Đơn hàng tự động từ nút bấm IoT';
+    const numBattery = eventPayload.battery !== undefined ? Number(eventPayload.battery) : (button.batteryLevel !== null && button.batteryLevel !== undefined ? Number(button.batteryLevel) : null);
+    const orderNote = (numBattery !== null && numBattery > 0 && numBattery < 20)
+      ? `[CẢNH BÁO PIN YẾU: ${numBattery}%] ${baseNote}`
+      : baseNote;
+
+    if (verifiedDeliverySnapshot) {
+      // When delivery snapshot is verified (Mobile quick-reorder or Physical IoT with Goong 5km check),
+      // execute atomic transaction with pessimistic row locks and persist full delivery snapshot
+      try {
+        newOrderId = await this.ordersRepo.createOrderFallbackTx(
+          button,
+          paymentMethod,
+          0,
+          requestId,
+          orderNote,
+          verifiedDeliverySnapshot,
+        );
+      } catch (fallbackErr: any) {
+        if ((fallbackErr?.code === 'P2002' || fallbackErr?.message?.includes('uq_orders_button_request')) && requestId) {
+          const existingOrder = await this.ordersRepo.findOrderByButtonAndRequestId(button.buttonId, requestId);
+          if (existingOrder) {
+            return {
+              order: toOrderResponseDto(existingOrder),
+              isDuplicate: true,
+              message: 'Đơn hàng đã được tạo trước đó cho yêu cầu này (Idempotent Hit)',
+            };
+          }
+        }
+        throw fallbackErr;
+      }
+    } else {
+      // 1. Cố gắng thực thi qua Stored Procedure PostgreSQL (Atomic với iot_request_id)
+      try {
+        newOrderId = await this.ordersRepo.executeSpCreateOrder(
+          button.buttonId,
+          paymentMethod,
+          shippingFee,
+          orderNote,
+          requestId,
+        );
+      } catch (procErr: any) {
+        // Bắt lỗi ràng buộc giá trị đơn hàng tối thiểu từ Stored Procedure (P0010)
+        const isBelowMinimum =
+          procErr?.code === 'P0010' ||
+          procErr?.meta?.code === 'P0010' ||
+          procErr?.message?.includes('P0010') ||
+          procErr?.message?.includes('Giá trị đơn hàng tối thiểu');
+        if (isBelowMinimum) {
+          throw new BadRequestException({
+            errorCode: 'ORDER_TOTAL_BELOW_MINIMUM',
+            message: 'Giá trị đơn hàng tối thiểu là 2.000 VND',
+          });
+        }
+
+        // Bắt vi phạm Unique Constraint (button_id, iot_request_id) -> Idempotency Safe Hit
+        const isUniqueConflict =
+          procErr?.code === '23505' ||
+          procErr?.meta?.code === '23505' ||
+          procErr?.message?.includes('uq_orders_button_request');
+        if (isUniqueConflict && requestId) {
+          const existingOrder = await this.ordersRepo.findOrderByButtonAndRequestId(button.buttonId, requestId);
+          if (existingOrder) {
+            return {
+              order: toOrderResponseDto(existingOrder),
+              isDuplicate: true,
+              message: 'Đơn hàng đã được tạo trước đó cho yêu cầu này (Idempotent Hit)',
+            };
+          }
+        }
+
+        // Chỉ fallback khi stored procedure chưa được nạp (mã lỗi 42883 hoặc không tìm thấy function)
+        const isMissingProcedure =
+          procErr?.meta?.code === '42883' ||
+          procErr?.code === '42883';
+        if (isMissingProcedure) {
+          try {
+            newOrderId = await this.ordersRepo.createOrderFallbackTx(button, paymentMethod, shippingFee, requestId, orderNote);
+          } catch (fallbackErr: any) {
+            if (fallbackErr instanceof BadRequestException) {
+              throw fallbackErr;
+            }
+            if ((fallbackErr?.code === 'P2002' || fallbackErr?.message?.includes('uq_orders_button_request')) && requestId) {
+              const existingOrder = await this.ordersRepo.findOrderByButtonAndRequestId(button.buttonId, requestId);
+              if (existingOrder) {
+                return {
+                  order: toOrderResponseDto(existingOrder),
+                  isDuplicate: true,
+                  message: 'Đơn hàng đã được tạo trước đó cho yêu cầu này (Idempotent Hit)',
+                };
+              }
+            }
             throw fallbackErr;
           }
-          if ((fallbackErr?.code === 'P2002' || fallbackErr?.message?.includes('uq_orders_button_request')) && requestId) {
-            const existingOrder = await this.ordersRepo.findOrderByButtonAndRequestId(button.buttonId, requestId);
-            if (existingOrder) {
-              return {
-                order: toOrderResponseDto(existingOrder),
-                isDuplicate: true,
-                message: 'Đơn hàng đã được tạo trước đó cho yêu cầu này (Idempotent Hit)',
-              };
-            }
-          }
-          throw fallbackErr;
+        } else {
+          // Bảo lưu các lỗi nghiệp vụ từ stored procedure (hết hàng, store không hoạt động, v.v.)
+          throw new BadRequestException(procErr.message || 'Lỗi khi tạo đơn hàng');
         }
-      } else {
-        // Bảo lưu các lỗi nghiệp vụ từ stored procedure (hết hàng, store không hoạt động, v.v.)
-        throw new BadRequestException(procErr.message || 'Lỗi khi tạo đơn hàng');
       }
     }
 
@@ -249,21 +388,20 @@ export class OrdersService {
       customerId: button.customerId.toString(),
     };
 
-    // Emit Realtime WebSockets to authorized rooms ONLY (no emitGlobal)
-    this.eventsGateway.emitToStore(button.storeId.toString(), 'ORDER_CREATED', orderPayload);
-    this.eventsGateway.emitToCustomer(button.customerId.toString(), 'ORDER_CREATED', orderPayload);
+    const customerUserId = button.customer?.userId || (button.customer as any)?.user?.userId;
+    await this.invalidateDashboardCaches(button.storeId, customerUserId);
+
+    // Emit Realtime WebSockets AFTER cache invalidation so clients re-fetching don't read stale cached lists
+    this.eventsGateway?.emitToStore(button.storeId.toString(), 'ORDER_CREATED', orderPayload);
+    this.eventsGateway?.emitToCustomer(button.customerId.toString(), 'ORDER_CREATED', orderPayload);
 
     // Send FCM Push Notification
     if (this.notificationsService) {
-      const customerUserId = button.customer?.userId || (button.customer as any)?.user?.userId;
       const storeOwnerUserId = button.store?.ownerUserId;
       this.notificationsService.sendOrderCreated(formattedOrder, customerUserId, storeOwnerUserId).catch((err) => {
         this.logger.warn(`Failed to send order created push notification: ${err.message}`);
       });
     }
-
-    const customerUserId = button.customer?.userId || (button.customer as any)?.user?.userId;
-    await this.invalidateDashboardCaches(button.storeId, customerUserId);
 
     return {
       order: formattedOrder,
@@ -298,26 +436,18 @@ export class OrdersService {
       throw new NotFoundException('Không tìm thấy nút bấm được chỉ định');
     }
 
-    // Rental Lifecycle & Expiry Invariant Check (Fail-Closed)
+    // Rental Lifecycle Check (Deposit-only: only requires ACTIVE rental, no monthly expiry)
     if (button.rentalId || (button as any).rental) {
       const rental = (button as any).rental;
       if (!rental) {
         throw new BadRequestException('Không tìm thấy thông tin hợp đồng thuê hợp lệ cho nút bấm');
       }
-      const expiry = rental.effectiveExpiresAt || rental.paidThrough || rental.endDate;
-      if (expiry && new Date(expiry) <= new Date()) {
-        throw new BadRequestException('Nút bấm thông minh đã hết hạn thuê. Vui lòng gia hạn gói 30.000đ/tháng để tiếp tục đặt hàng.');
-      }
-      if (rental.status === 'EXPIRED') {
-        throw new BadRequestException('Nút bấm thông minh đã hết hạn thuê. Vui lòng gia hạn gói 30.000đ/tháng để tiếp tục đặt hàng.');
-      }
-      const allowedRentalStatuses = ['ACTIVE', 'PAID'];
-      if (!allowedRentalStatuses.includes(rental.status)) {
+      if (rental.status !== 'ACTIVE') {
         throw new BadRequestException('Hợp đồng thuê nút bấm không ở trạng thái hoạt động để đặt hàng');
       }
     }
     if ((button as any).canOrder === false) {
-      throw new BadRequestException('Nút bấm thông minh đã hết hạn thuê. Vui lòng gia hạn gói 30.000đ/tháng để tiếp tục đặt hàng.');
+      throw new BadRequestException('Nút bấm thông minh đang bị tạm khóa tính năng đặt hàng (Khóa trẻ em từ xa hoặc tạm ngưng). Vui lòng kiểm tra trên ứng dụng để tiếp tục đặt hàng.');
     }
 
     // BOLA Check
@@ -325,7 +455,7 @@ export class OrdersService {
       if (!user.customerProfileId || button.customerId?.toString() !== user.customerProfileId.toString()) {
         throw new ForbiddenException('Bạn không sở hữu nút bấm này');
       }
-    } else if (['STORE_OWNER', 'STORE_MANAGER', 'STORE_STAFF', 'STAFF_ORDER', 'STAFF_INVENTORY', 'STAFF_BUTTON', 'STAFF_DELIVERY'].includes(user?.role)) {
+    } else if (user?.role === 'STORE_OWNER') {
       if (!user.storeId || button.storeId?.toString() !== user.storeId.toString()) {
         throw new ForbiddenException('Nút bấm không thuộc quyền quản lý của cửa hàng bạn');
       }
@@ -351,9 +481,94 @@ export class OrdersService {
   }
 
   /**
-   * Đặt hàng nhanh từ App dựa trên Nút bấm
+   * Kiểm tra điều kiện giao hàng miễn phí 5 km qua Goong trước khi đặt (Endpoint 1: POST /api/v1/orders/delivery-quote)
    */
-  async quickReorder(user: any, deviceId: string) {
+  async getDeliveryQuote(dto: DeliveryQuoteDto, user: any) {
+    if (!user || user.role !== 'CUSTOMER' || !user.customerProfileId) {
+      throw new ForbiddenException('Chỉ khách hàng đã xác thực mới có thể kiểm tra khoảng cách giao hàng');
+    }
+
+    const deviceId = dto?.deviceId ? String(dto.deviceId).trim() : '';
+    if (!deviceId) {
+      throw new BadRequestException('Thiếu mã định danh nút bấm (deviceId)');
+    }
+
+    const button = await this.ordersRepo.findButtonByDeviceId(deviceId);
+    if (!button) {
+      throw new NotFoundException('Thiết bị không tồn tại');
+    }
+
+    if (button.customerId?.toString() !== user.customerProfileId.toString()) {
+      throw new ForbiddenException('Thiết bị không thuộc sở hữu của bạn');
+    }
+
+    if (!this.deliveryEligibilityService) {
+      throw new BadRequestException('Dịch vụ kiểm tra khoảng cách giao hàng chưa được khởi tạo');
+    }
+
+    return this.deliveryEligibilityService.evaluateQuote({
+      userId: String(user.userId || user.customerProfileId),
+      customerId: BigInt(user.customerProfileId),
+      deviceId,
+      store: button.store,
+      addressIdRaw: dto?.addressId,
+    });
+  }
+
+  async checkBatchDeliveryEligibility(
+    user: any,
+    dto: {
+      storeIds: string[];
+      addressId?: string;
+      latitude?: number;
+      longitude?: number;
+      requestKey?: string;
+    },
+  ) {
+    if (!this.deliveryEligibilityService) {
+      throw new BadRequestException('Dịch vụ kiểm tra khoảng cách giao hàng chưa sẵn sàng');
+    }
+    return this.deliveryEligibilityService.checkBatchEligibility({
+      user,
+      storeIds: dto.storeIds,
+      addressIdRaw: dto.addressId || null,
+      latitude: dto.latitude,
+      longitude: dto.longitude,
+      requestKey: dto.requestKey,
+    });
+  }
+
+  /**
+   * Đặt hàng nhanh từ App dựa trên Nút bấm (Endpoint 2: POST /api/v1/orders/quick-reorder)
+   * Hỗ trợ cả chữ ký mới quickReorder(dto, user) và chữ ký cũ quickReorder(user, deviceId, addressId)
+   */
+  async quickReorder(arg1: QuickReorderDto | any, arg2?: any, arg3?: string, arg4?: string) {
+    let dto: QuickReorderDto;
+    let user: any;
+    let idempotencyKey: string | undefined;
+
+    if (arg1 && typeof arg1 === 'object' && ('deviceId' in arg1 || 'addressId' in arg1) && !('role' in arg1)) {
+      dto = arg1 as QuickReorderDto;
+      user = arg2;
+      idempotencyKey = arg3;
+    } else {
+      user = arg1;
+      dto =
+        typeof arg2 === 'string'
+          ? { deviceId: arg2, addressId: arg3 }
+          : (arg2 || {});
+      idempotencyKey = typeof arg2 === 'string' ? arg4 : arg3;
+    }
+
+    if (!user) {
+      throw new ForbiddenException('Thiếu thông tin người dùng');
+    }
+
+    const deviceId = dto?.deviceId ? String(dto.deviceId).trim() : '';
+    if (!deviceId) {
+      throw new BadRequestException('Thiếu mã định danh nút bấm (deviceId)');
+    }
+
     const button = await this.ordersRepo.findButtonByDeviceId(deviceId);
 
     if (!button) {
@@ -371,9 +586,39 @@ export class OrdersService {
       throw new ForbiddenException('Chỉ khách hàng mới có thể đặt hàng nhanh qua thiết bị');
     }
 
+    if (!this.deliveryEligibilityService) {
+      throw new BadRequestException('Dịch vụ kiểm tra khoảng cách giao hàng chưa được khởi tạo');
+    }
+
+    const targetCustomerId = button.customerId
+      ? BigInt(button.customerId)
+      : BigInt(user.customerProfileId);
+
+    const cleanIdemp = typeof idempotencyKey === 'string' ? idempotencyKey.trim() : '';
+    if (cleanIdemp.length > 0 && !/^[A-Za-z0-9._:-]{1,128}$/.test(cleanIdemp)) {
+      throw new BadRequestException(
+        'idempotencyKey chỉ được chứa ký tự A-Z, a-z, 0-9, ., _, :, - (tối đa 128 ký tự)',
+      );
+    }
+    const requestId = cleanIdemp
+      ? `quick_${createHash('sha256').update(cleanIdemp).digest('hex')}`
+      : `app_req_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+
+    await this.assertButtonStoreAndCustomerEligible(button, requestId);
+
+    const verifiedDeliverySnapshot =
+      await this.deliveryEligibilityService.verifyAndResolveForMobileOrder({
+        customerId: targetCustomerId,
+        store: button.store,
+        addressIdRaw: dto?.addressId ?? (button.addressId ? button.addressId.toString() : undefined),
+        requestId,
+      });
+
     const data = await this.handleButtonEvent(button, {
       eventType: 'APP_QUICK_REORDER',
-      requestId: `app_req_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      requestId,
+      shippingFee: 0,
+      verifiedDeliverySnapshot,
     });
 
     return data;
@@ -398,17 +643,7 @@ export class OrdersService {
         throw new ForbiddenException('Tài khoản khách hàng thiếu hồ sơ định danh (customerProfileId)');
       }
       whereClause.customerId = BigInt(user.customerProfileId);
-    } else if (
-      [
-        'STORE_OWNER',
-        'STORE_MANAGER',
-        'STORE_STAFF',
-        'STAFF_ORDER',
-        'STAFF_INVENTORY',
-        'STAFF_BUTTON',
-        'STAFF_DELIVERY',
-      ].includes(user.role)
-    ) {
+    } else if (user.role === 'STORE_OWNER') {
       if (!user.storeId) {
         throw new ForbiddenException('Tài khoản cửa hàng thiếu thông tin cửa hàng liên kết (storeId)');
       }
@@ -438,34 +673,55 @@ export class OrdersService {
       if (query.toDate) whereClause.orderDate.lte = new Date(query.toDate);
     }
 
-    const { orders, total } = await this.ordersRepo.findPaginatedOrders(
-      whereClause,
-      skip,
-      cappedPageSize,
-    );
-    const totalPages = Math.ceil(total / cappedPageSize);
+    const compute = async () => {
+      const { orders, total } = await this.ordersRepo.findPaginatedOrders(
+        whereClause,
+        skip,
+        cappedPageSize,
+      );
+      const totalPages = Math.ceil(total / cappedPageSize);
 
-    return {
-      orders: orders.map((o) => toOrderResponseDto(o)),
-      pagination: {
-        page,
-        pageSize: cappedPageSize,
-        totalItems: total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPrevPage: page > 1,
-      },
+      return {
+        orders: orders.map((o) => toOrderResponseDto(o)),
+        pagination: {
+          page,
+          pageSize: cappedPageSize,
+          totalItems: total,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+        },
+      };
     };
+
+    if (this.cacheService && typeof this.cacheService.getOrSet === 'function') {
+      const scopeId =
+        user.role === 'CUSTOMER'
+          ? `cust:${user.customerProfileId}`
+          : user.role === 'STORE_OWNER'
+            ? `store:${user.storeId}`
+            : `admin:${user.userId || user.id || 'all'}`;
+      const cacheKey = `orders:list:${user.role}:${scopeId}:${page}:${cappedPageSize}:${query.status || ''}:${query.paymentStatus || ''}:${query.driverId || ''}:${query.fromDate || ''}:${query.toDate || ''}`;
+      return this.cacheService.getOrSet(cacheKey, 10, compute);
+    }
+
+    return compute();
   }
 
   async getDeliveryQueue(user: any, page: number = 1, pageSize: number = 20) {
+    if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
+    const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user.role);
+    if (!isAdmin && user.role !== 'STORE_OWNER') {
+      throw new ForbiddenException('Chỉ chủ cửa hàng hoặc quản trị mới có quyền xem hàng đợi giao hàng');
+    }
+    if (!isAdmin && !user.storeId) {
+      throw new ForbiddenException('Tài khoản chủ cửa hàng thiếu thông tin cửa hàng liên kết (storeId)');
+    }
+
     const cappedPageSize = Math.min(pageSize, 100);
     const skip = (page - 1) * cappedPageSize;
 
-    let storeId: bigint | undefined = undefined;
-    if (user?.storeId) {
-      storeId = BigInt(user.storeId);
-    }
+    const storeId: bigint | undefined = !isAdmin || user?.storeId ? BigInt(user.storeId) : undefined;
 
     const { orders, total } = await this.ordersRepo.findDeliveryQueueOrders(
       storeId,
@@ -501,7 +757,7 @@ export class OrdersService {
     }
 
     // BOLA / IDOR Protection: verify ownership
-    if (user && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+    if (user && !['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user.role)) {
       const isCustomerOwner =
         user.customerProfileId && order.customerId === BigInt(user.customerProfileId);
       const isStoreOwner = user.storeId && order.storeId === BigInt(user.storeId);
@@ -528,7 +784,7 @@ export class OrdersService {
     if (!order) return null;
 
     // BOLA / IDOR Protection: verify ownership
-    if (user && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+    if (user && !['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user.role)) {
       const isCustomerOwner = user.customerProfileId && order.customerId === BigInt(user.customerProfileId);
       const isStoreOwner = user.storeId && order.storeId === BigInt(user.storeId);
       if (!isCustomerOwner && !isStoreOwner) {
@@ -544,7 +800,11 @@ export class OrdersService {
   }
 
   async cancelOrder(orderId: string | number | bigint, reason: string = 'Khách hàng hủy đơn', user?: any) {
-    const targetOrderId = BigInt(orderId);
+    const rawIdStr = String(orderId ?? '').trim();
+    if (!/^[1-9]\d{0,18}$/.test(rawIdStr)) {
+      throw new BadRequestException('Mã đơn hàng orderId không hợp lệ');
+    }
+    const targetOrderId = BigInt(rawIdStr);
     const order = await this.ordersRepo.findOrderById(targetOrderId);
 
     if (!order) {
@@ -552,7 +812,7 @@ export class OrdersService {
     }
 
     // BOLA / IDOR Protection: verify ownership BEFORE checking status or returning order details
-    if (user && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+    if (user && !['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user.role)) {
       const isCustomerOwner = user.customerProfileId && order.customerId === BigInt(user.customerProfileId);
       const isStoreOwner = user.storeId && order.storeId === BigInt(user.storeId);
       if (!isCustomerOwner && !isStoreOwner) {
@@ -574,28 +834,24 @@ export class OrdersService {
     const elapsedSeconds = (Date.now() - new Date(order.createdAt).getTime()) / 1000;
 
     const isPrivilegedStaff =
-      user && ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'STORE_OWNER', 'STORE_MANAGER'].includes(user.role);
+      user && ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'STORE_OWNER'].includes(user.role);
 
     // If caller is CUSTOMER or unprivileged
     if (!isPrivilegedStaff) {
-      const isUnpaid =
-        order.paymentStatus === 'UNPAID' ||
-        (order.paymentStatus !== 'PAID' && order.paymentMethod !== 'COD' && order.paymentMethod !== 'CASH_ON_DELIVERY');
-
       if (isButtonOrder) {
-        if (order.orderStatus !== 'PENDING') {
+        if (!['PENDING', 'DELIVERY_FAILED'].includes(order.orderStatus)) {
           throw new BadRequestException(
-            `Khách hàng chỉ có thể hủy đơn hàng khi đơn ở trạng thái PENDING. Trạng thái hiện tại: ${order.orderStatus}`,
+            `Khách hàng chỉ có thể hủy đơn hàng khi đơn ở trạng thái PENDING hoặc DELIVERY_FAILED. Trạng thái hiện tại: ${order.orderStatus}`,
           );
         }
-        if (elapsedSeconds > cancelWindowSeconds) {
+        if (order.orderStatus === 'PENDING' && elapsedSeconds > cancelWindowSeconds) {
           throw new BadRequestException(
             `Đã hết thời gian cho phép hủy đơn hàng từ nút bấm (${cancelWindowSeconds} giây kể từ khi đặt đơn). Cửa sổ hủy đã kết thúc.`,
           );
         }
       } else {
-        // Storefront orders or unpaid orders can be cancelled while PENDING or CONFIRMED (before being prepared/shipped)
-        if (!['PENDING', 'CONFIRMED'].includes(order.orderStatus)) {
+        // Storefront orders can be cancelled while PENDING, CONFIRMED, or after DELIVERY_FAILED (Hướng B)
+        if (!['PENDING', 'CONFIRMED', 'DELIVERY_FAILED'].includes(order.orderStatus)) {
           throw new BadRequestException(
             `Đơn hàng đã được xử lý (${order.orderStatus}), không thể tự hủy. Vui lòng liên hệ cửa hàng để được hỗ trợ.`,
           );
@@ -603,24 +859,202 @@ export class OrdersService {
       }
     }
 
-    if (!['PENDING', 'CONFIRMED', 'PREPARING', 'PROCESSING'].includes(order.orderStatus)) {
+    if (!['PENDING', 'CONFIRMED', 'PREPARING', 'PROCESSING', 'DELIVERY_FAILED'].includes(order.orderStatus)) {
       throw new BadRequestException('Đơn hàng đã được xử lý giao hàng hoặc hoàn tất, không thể hủy');
     }
 
-    const updated = await this.ordersRepo.cancelOrderAtomicTx(targetOrderId, reason, user?.userId || user?.id);
+    const updated = await this.ordersRepo.cancelOrderAtomicTx(
+      targetOrderId,
+      reason,
+      user?.userId || user?.id,
+      'CANCELLED',
+      { mode: 'MANUAL' },
+    );
+    if ((updated as any)?.skipped) {
+      throw new ConflictException({
+        success: false,
+        errorCode: (updated as any).skippedReason || 'ORDER_CANCELLATION_SKIPPED',
+        message: 'Không thể hủy đơn hàng do trạng thái hoặc phương thức thanh toán đã thay đổi',
+      });
+    }
+
+    // Ý 7: Cancel any active remote PayOS links best-effort after DB commit
+    const cancelledLinkIds = (updated as any)?.__cancelledPayosLinkIds;
+    if (Array.isArray(cancelledLinkIds) && cancelledLinkIds.length > 0) {
+      await this.paymentsService?.cancelRemotePayosLinksBestEffort?.(
+        cancelledLinkIds,
+        reason || 'Đơn hàng đã bị hủy',
+      );
+    }
     const formattedOrder = toOrderResponseDto(updated);
+    const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
+    await this.invalidateDashboardCaches(order.storeId, customerUserId);
+
     const cancelPayload = { order: formattedOrder, reason, storeId: order.storeId.toString(), customerId: order.customerId ? order.customerId.toString() : null };
     this.eventsGateway.emitToStore(order.storeId.toString(), 'ORDER_CANCELLED', cancelPayload);
     if (order.customerId) {
       this.eventsGateway.emitToCustomer(order.customerId.toString(), 'ORDER_CANCELLED', cancelPayload);
     }
-    const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
-    await this.invalidateDashboardCaches(order.storeId, customerUserId);
+    await this.notifyStoreOwnerRefundRequired(order, updated, formattedOrder);
 
     return formattedOrder;
   }
 
-  async updateOrderStatus(orderId: string | number | bigint, newStatus: string, user?: any) {
+  private async notifyStoreOwnerRefundRequired(order: any, updated: any, formattedOrder: any) {
+    const storeOwnerUserId = updated?.store?.ownerUserId || order?.store?.ownerUserId;
+    if (
+      formattedOrder?.orderStatus === 'CANCELLED' &&
+      formattedOrder?.paymentStatus === 'REFUND_PENDING' &&
+      storeOwnerUserId &&
+      this.notificationsService
+    ) {
+      await this.notificationsService
+        .createAndDispatchNotification({
+          userId: BigInt(storeOwnerUserId),
+          type: 'ORDER_REFUND_REQUIRED',
+          title: 'Đơn hàng đã thanh toán bị hủy — cần hoàn tiền',
+          body: `Đơn hàng #${formattedOrder.orderCode || order.orderId} (${Number(formattedOrder.totalAmount || 0).toLocaleString('vi-VN')}đ) đã bị hủy và cần chủ cửa hàng xác nhận hoàn tiền cho khách.`,
+          data: {
+            orderId: order.orderId.toString(),
+            orderCode: formattedOrder.orderCode,
+            storeId: order.storeId.toString(),
+            refundAmount: Number(formattedOrder.totalAmount || 0),
+            paymentStatus: 'REFUND_PENDING',
+          },
+          idempotencyKey: `order_refund_required:${order.orderId.toString()}`,
+        })
+        .catch(() => {});
+
+      this.eventsGateway?.emitToStore(order.storeId.toString(), 'ORDER_REFUND_REQUIRED', {
+        orderId: order.orderId.toString(),
+        orderCode: formattedOrder.orderCode,
+        storeId: order.storeId.toString(),
+        refundAmount: Number(formattedOrder.totalAmount || 0),
+        orderStatus: 'CANCELLED',
+        paymentStatus: 'REFUND_PENDING',
+      });
+    }
+  }
+
+  /**
+   * Xử lý hoàn tiền cho đơn hàng online đã hủy (REFUND_PENDING -> REFUNDED)
+   * Bắt buộc chỉ SUPER_ADMIN và chi hộ xác thực qua PaymentRefundsService + PayOSPayoutService.
+   */
+  async refundOrder(
+    orderId: string | number | bigint,
+    refundDto: { customerBankAccountId?: string; refundReference?: string; adminNote?: string },
+    user?: any,
+  ) {
+    if (!user || user.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException({
+        success: false,
+        code: 'ACCESS_DENIED',
+        message: 'Chỉ SUPER_ADMIN mới có quyền phát lệnh hoàn tiền đơn hàng PayOS.',
+      });
+    }
+
+    const targetOrderId = BigInt(orderId);
+    const order = await this.ordersRepo.findOrderById(targetOrderId);
+
+    if (!order) {
+      throw new NotFoundException('Đơn hàng không tồn tại');
+    }
+
+    if (order.paymentStatus === 'REFUNDED') {
+      return toOrderResponseDto(order);
+    }
+
+    if (order.paymentStatus !== 'REFUND_PENDING') {
+      throw new BadRequestException(
+        `Đơn hàng không ở trạng thái chờ hoàn tiền (Trạng thái thanh toán hiện tại: ${order.paymentStatus})`,
+      );
+    }
+
+    if (!this.paymentRefundsService) {
+      throw new BadRequestException(
+        'MANUAL_ORDER_REFUND_DEPRECATED: Hệ thống chi hộ và đối soát chứng từ hoàn tiền PayOS chưa sẵn sàng.',
+      );
+    }
+
+    const obligations = await this.paymentRefundsService.ensureOrderRefundObligations(targetOrderId);
+    const mainObligations = (obligations || []).filter((o: any) =>
+      ['ORDER_REFUND', 'LEGACY_UNCLASSIFIED'].includes(o.obligationType),
+    );
+    if (mainObligations.length === 0) {
+      throw new BadRequestException(
+        'Đơn hàng chưa có chứng từ thu tiền (receipt) hoặc nghĩa vụ hoàn tiền hợp lệ để chi hộ xác thực.',
+      );
+    }
+
+    const openMainObligations = mainObligations.filter(
+      (o: any) => !['REFUNDED', 'CANCELLED'].includes(o.status),
+    );
+
+    for (const obl of openMainObligations) {
+      const resultObl = await this.paymentRefundsService.initiateObligationPayout(
+        obl.obligationId,
+        {
+          customerBankAccountId: refundDto?.customerBankAccountId,
+          note: refundDto?.adminNote,
+        },
+        user,
+      );
+      if (
+        resultObl &&
+        ['READY_FOR_PAYOUT', 'PENDING_RECIPIENT_VERIFICATION'].includes(resultObl.status)
+      ) {
+        throw new BadRequestException(
+          resultObl.failureReason ||
+          'Yêu cầu chi hoàn tiền PayOS cho đơn hàng bị từ chối hoặc chưa đủ điều kiện thụ hưởng.',
+        );
+      }
+    }
+
+    const updated = await this.ordersRepo.findOrderById(targetOrderId);
+    const formattedOrder = toOrderResponseDto(updated || order);
+
+    if (updated?.paymentStatus === 'REFUNDED') {
+      const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
+      if (customerUserId && this.notificationsService) {
+        const refundVnd = Number(order.totalAmount).toLocaleString('vi-VN');
+        await this.notificationsService
+          .createAndDispatchNotification({
+            userId: customerUserId,
+            type: 'ORDER_REFUNDED',
+            title: 'Hoàn tiền đơn hàng thành công',
+            body: `Đơn hàng #${order.orderCode} đã được hoàn tiền thành công (${refundVnd} ₫).`,
+            data: {
+              orderId: order.orderId.toString(),
+              orderCode: order.orderCode,
+              refundAmount: Number(order.totalAmount),
+            },
+            idempotencyKey: `order_refund:${order.orderId.toString()}`,
+          })
+          .catch(() => { });
+      }
+
+      if (this.eventsGateway) {
+        const refundPayload = {
+          order: formattedOrder,
+          storeId: order.storeId.toString(),
+          customerId: order.customerId ? order.customerId.toString() : null,
+        };
+        this.eventsGateway.emitToStore(order.storeId.toString(), 'ORDER_REFUNDED', refundPayload);
+        if (order.customerId) {
+          this.eventsGateway.emitToCustomer(order.customerId.toString(), 'ORDER_REFUNDED', refundPayload);
+        }
+      }
+
+      await this.invalidateDashboardCaches(order.storeId, customerUserId);
+    }
+
+    return formattedOrder;
+  }
+
+  async updateOrderStatus(orderId: string | number | bigint, newStatus: string, user?: any, reason?: string) {
+    if (!/^[1-9]\d{0,18}$/.test(String(orderId ?? '').trim())) {
+      throw new BadRequestException('Mã đơn hàng orderId không hợp lệ');
+    }
     const targetOrderId = BigInt(orderId);
     const order = await this.ordersRepo.findOrderById(targetOrderId);
 
@@ -656,15 +1090,37 @@ export class OrdersService {
     }
 
     let updated: any;
+    let resolvedCancelReason: string | undefined;
     if (newStatus === 'COMPLETED') {
       updated = await this.ordersRepo.completeOrderAtomicTx(targetOrderId);
     } else if (['CANCELLED', 'REJECTED'].includes(newStatus)) {
+      resolvedCancelReason =
+        typeof reason === 'string' && reason.trim().length > 0
+          ? reason.trim()
+          : newStatus === 'REJECTED'
+            ? 'Cửa hàng từ chối tiếp nhận đơn'
+            : 'Cập nhật hủy đơn';
       updated = await this.ordersRepo.cancelOrderAtomicTx(
         targetOrderId,
-        newStatus === 'REJECTED' ? 'Cửa hàng từ chối tiếp nhận đơn' : 'Cập nhật hủy đơn',
+        resolvedCancelReason,
         user?.userId || user?.id,
         newStatus as 'CANCELLED' | 'REJECTED',
+        { mode: 'MANUAL' },
       );
+      if ((updated as any)?.skipped) {
+        throw new ConflictException({
+          success: false,
+          errorCode: (updated as any).skippedReason || 'ORDER_CANCELLATION_SKIPPED',
+          message: 'Không thể cập nhật hủy đơn hàng do trạng thái đơn đã thay đổi',
+        });
+      }
+      const cancelledLinkIds = (updated as any)?.__cancelledPayosLinkIds;
+      if (Array.isArray(cancelledLinkIds) && cancelledLinkIds.length > 0) {
+        await this.paymentsService?.cancelRemotePayosLinksBestEffort?.(
+          cancelledLinkIds,
+          resolvedCancelReason,
+        );
+      }
     } else {
       updated = await this.ordersRepo.transitionOrderStatusAtomicTx(
         targetOrderId,
@@ -675,7 +1131,15 @@ export class OrdersService {
     }
 
     const formattedOrder = toOrderResponseDto(updated);
-    const statusPayload = { order: formattedOrder, storeId: order.storeId.toString(), customerId: order.customerId ? order.customerId.toString() : null };
+    const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
+    await this.invalidateDashboardCaches(order.storeId, customerUserId);
+
+    const statusPayload = {
+      order: formattedOrder,
+      ...(resolvedCancelReason ? { reason: formattedOrder.failureNote || resolvedCancelReason } : {}),
+      storeId: order.storeId.toString(),
+      customerId: order.customerId ? order.customerId.toString() : null,
+    };
     this.eventsGateway.emitToStore(order.storeId.toString(), 'ORDER_STATUS_CHANGED', statusPayload);
     if (order.customerId) {
       this.eventsGateway.emitToCustomer(order.customerId.toString(), 'ORDER_STATUS_CHANGED', statusPayload);
@@ -683,7 +1147,6 @@ export class OrdersService {
 
     // Send FCM Push Notification
     if (this.notificationsService) {
-      const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
       this.notificationsService.sendOrderStatusChanged(formattedOrder, customerUserId, newStatus).catch((err) => {
         this.logger.warn(`Failed to send order status changed push notification: ${err.message}`);
       });
@@ -704,8 +1167,7 @@ export class OrdersService {
       this.eventsGateway.emitToStore(order.storeId.toString(), 'ORDER_READY_FOR_DELIVERY', readyPayload);
     }
 
-    const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
-    await this.invalidateDashboardCaches(order.storeId, customerUserId);
+    await this.notifyStoreOwnerRefundRequired(order, updated, formattedOrder);
 
     return formattedOrder;
   }
@@ -713,8 +1175,8 @@ export class OrdersService {
 
   async claimOrder(orderId: string | number | bigint, user: any) {
     if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
-    if (!['STAFF_DELIVERY', 'STORE_OWNER', 'STORE_MANAGER', 'STAFF_ORDER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
-      throw new ForbiddenException('Chỉ tài xế hoặc quản lý cửa hàng mới có quyền nhận đơn hàng');
+    if (!['STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
+      throw new ForbiddenException('Chỉ chủ cửa hàng hoặc quản trị viên mới có quyền nhận giao đơn hàng');
     }
     if (!user.storeId && !['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
       throw new ForbiddenException('Tài khoản thiếu thông tin cửa hàng liên kết (storeId)');
@@ -732,46 +1194,109 @@ export class OrdersService {
     const updated = await this.ordersRepo.claimOrderAtomicTx(targetOrderId, storeId, driverId);
     const formatted = toOrderResponseDto(updated);
 
-    // Emit socket events
-    const payload = { order: formatted, storeId: storeId.toString(), driverId: driverId.toString() };
-    this.eventsGateway.emitToStore(storeId.toString(), 'ORDER_CLAIMED', payload);
-    this.eventsGateway.emitToStore(storeId.toString(), 'ORDER_STATUS_CHANGED', payload);
-
     const customerUserId = order.customer?.userId || (order.customer as any)?.user?.userId;
     await this.invalidateDashboardCaches(storeId, customerUserId);
 
+    // Emit socket events after cache invalidation
+    const payload = { order: formatted, storeId: storeId.toString(), driverId: driverId.toString() };
+    this.eventsGateway.emitToStore(storeId.toString(), 'ORDER_CLAIMED', payload);
+    this.eventsGateway.emitToStore(storeId.toString(), 'ORDER_STATUS_CHANGED', payload);
+    if (order.customerId) {
+      this.eventsGateway.emitToCustomer(order.customerId.toString(), 'ORDER_STATUS_CHANGED', payload);
+    }
+
+    return formatted;
+  }
+
+  async takeoverLegacyDelivery(orderId: string | number | bigint, user: any) {
+    if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
+    if (!['STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
+      throw new ForbiddenException('Chỉ chủ cửa hàng mới có quyền tiếp nhận lại đơn hàng đang giao');
+    }
+    const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role);
+    if (!isAdmin && !user.storeId) {
+      throw new ForbiddenException('Tài khoản thiếu thông tin cửa hàng liên kết (storeId)');
+    }
+
+    const targetOrderId = BigInt(orderId);
+    const actorUserId = BigInt(user.userId || user.id);
+    const expectedStoreId = user.storeId ? BigInt(user.storeId) : null;
+
+    const updated = await this.ordersRepo.takeoverShippingOrderTx(
+      targetOrderId,
+      expectedStoreId,
+      actorUserId,
+      isAdmin,
+    );
+    const formatted = toOrderResponseDto(updated);
+    this.eventsGateway.emitToStore(updated.storeId.toString(), 'ORDER_CLAIMED', {
+      order: formatted,
+      storeId: updated.storeId.toString(),
+      driverId: actorUserId.toString(),
+      reclaimedFromLegacyDriver: true,
+    });
     return formatted;
   }
 
   async completeDelivery(orderId: string | number | bigint, dto: DeliverOrderDto, user: any) {
     if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
-    if (!['STAFF_DELIVERY', 'STORE_OWNER', 'STORE_MANAGER', 'STAFF_ORDER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
-      throw new ForbiddenException('Không có quyền hoàn tất đơn giao hàng');
+    if (!['STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
+      throw new ForbiddenException('Chỉ chủ cửa hàng hoặc quản trị viên mới có quyền hoàn tất giao hàng');
+    }
+    if (user.role === 'STORE_OWNER' && !user.storeId) {
+      throw new ForbiddenException('Tài khoản chủ cửa hàng thiếu thông tin cửa hàng liên kết (storeId)');
     }
 
-    const targetOrderId = BigInt(orderId);
+    const rawOrderId = String(orderId ?? '').trim();
+    if (!/^[1-9]\d{0,18}$/.test(rawOrderId)) {
+      throw new BadRequestException('Mã đơn hàng orderId không hợp lệ');
+    }
+    const targetOrderId = BigInt(rawOrderId);
     const updated = await this.ordersRepo.completeDeliveryAtomicTx(targetOrderId, user, dto);
+
+    // Ý 1: Cancel lingering remote PayOS QR link if an unpaid PAYOS order was settled with COD at doorstep
+    const cancelledLinkIds = (updated as any)?.__cancelledPayosLinkIds;
+    if (Array.isArray(cancelledLinkIds) && cancelledLinkIds.length > 0) {
+      await this.paymentsService?.cancelRemotePayosLinksBestEffort?.(
+        cancelledLinkIds,
+        'Đơn hàng đã thanh toán tiền mặt (COD) khi giao hàng',
+      );
+    }
+
     const formatted = toOrderResponseDto(updated);
 
-    const payload = { order: formatted, storeId: updated.storeId.toString(), driverId: user.userId || user.id };
-    this.eventsGateway.emitToStore(updated.storeId.toString(), 'ORDER_STATUS_CHANGED', payload);
-    this.eventsGateway.emitToStore(updated.storeId.toString(), 'ORDER_DELIVERED', payload);
-    this.eventsGateway.emitToCustomer(updated.customerId.toString(), 'ORDER_STATUS_CHANGED', payload);
-
     await this.invalidateDashboardCaches(updated.storeId, updated.customerId ? updated.customer?.userId : undefined);
+
+    const payload = { order: formatted, storeId: updated.storeId.toString(), driverId: user.userId || user.id };
+    try {
+      this.eventsGateway?.emitToStore?.(updated.storeId.toString(), 'ORDER_STATUS_CHANGED', payload);
+      this.eventsGateway?.emitToStore?.(updated.storeId.toString(), 'ORDER_DELIVERED', payload);
+      if (updated.customerId) {
+        this.eventsGateway?.emitToCustomer?.(updated.customerId.toString(), 'ORDER_STATUS_CHANGED', payload);
+      }
+    } catch (emitErr: any) {
+      this.logger.warn(
+        `Failed post-commit websocket emit in completeDelivery for order ${orderId}: ${emitErr?.message || emitErr}`,
+      );
+    }
 
     return formatted;
   }
 
   async failDelivery(orderId: string | number | bigint, dto: DeliveryFailureDto, user: any) {
     if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
-    if (!['STAFF_DELIVERY', 'STORE_OWNER', 'STORE_MANAGER', 'STAFF_ORDER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
-      throw new ForbiddenException('Không có quyền báo giao hàng thất bại');
+    if (!['STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role)) {
+      throw new ForbiddenException('Chỉ chủ cửa hàng hoặc quản trị viên mới có quyền cập nhật giao hàng thất bại');
+    }
+    if (user.role === 'STORE_OWNER' && !user.storeId) {
+      throw new ForbiddenException('Tài khoản chủ cửa hàng thiếu thông tin cửa hàng liên kết (storeId)');
     }
 
     const targetOrderId = BigInt(orderId);
     const updated = await this.ordersRepo.failDeliveryAtomicTx(targetOrderId, user, dto);
     const formatted = toOrderResponseDto(updated);
+
+    await this.invalidateDashboardCaches(updated.storeId, updated.customerId ? updated.customer?.userId : undefined);
 
     const payload = {
       order: formatted,
@@ -783,8 +1308,9 @@ export class OrdersService {
     };
     this.eventsGateway.emitToStore(updated.storeId.toString(), 'ORDER_DELIVERY_FAILED', payload);
     this.eventsGateway.emitToStore(updated.storeId.toString(), 'ORDER_STATUS_CHANGED', payload);
-
-    await this.invalidateDashboardCaches(updated.storeId, updated.customerId ? updated.customer?.userId : undefined);
+    if (updated.customerId) {
+      this.eventsGateway.emitToCustomer(updated.customerId.toString(), 'ORDER_STATUS_CHANGED', payload);
+    }
 
     return formatted;
   }
@@ -808,11 +1334,27 @@ export class OrdersService {
   /**
    * Tạo đơn hàng Storefront trực tiếp từ Web, gọi Repository transaction và phát Event an toàn (Task 1.1)
    */
-  async createStorefrontOrder(body: CreateStorefrontOrderDto, customerUserId?: string | bigint) {
+  async createStorefrontOrder(
+    body: CreateStorefrontOrderDto,
+    customerUserId?: string | bigint,
+    idempotency?: {
+      actorScope?: string;
+      idempotencyKey: string;
+      requestHash?: string;
+      recordId?: bigint;
+      lockToken?: string;
+    },
+  ) {
     const { storeId: rawStoreId, items, customerName, customerPhone, deliveryAddress, paymentMethod, orderNote } = body;
+
+    const normalizedPaymentMethod = String(paymentMethod || '').toUpperCase();
+    if (!customerUserId && normalizedPaymentMethod === 'PAYOS') {
+      throw new ForbiddenException('Vui lòng đăng nhập tài khoản khách hàng để thanh toán đơn hàng qua PayOS');
+    }
 
     let storeId: bigint;
     try {
+      if (!/^[1-9]\d{0,18}$/.test(String(rawStoreId))) throw new Error();
       storeId = BigInt(rawStoreId);
     } catch {
       throw new BadRequestException('Mã cửa hàng storeId không hợp lệ');
@@ -827,6 +1369,40 @@ export class OrdersService {
       }
     }
 
+    let deliverySnapshot:
+      | {
+          distanceMeters?: number;
+          deliveryDistanceSource?: string;
+          shippingLatitude?: number;
+          shippingLongitude?: number;
+          deliveryAddressId?: bigint;
+        }
+      | undefined;
+
+    if (
+      this.deliveryEligibilityService &&
+      typeof this.ordersRepo.findStoreBasicById === 'function'
+    ) {
+      const store = await this.ordersRepo.findStoreBasicById(storeId);
+      if (!store) {
+        throw new NotFoundException('Cửa hàng không tồn tại');
+      }
+      const customerProfile =
+        customerUserBigInt && typeof this.ordersRepo.findCustomerProfileByUserId === 'function'
+          ? await this.ordersRepo.findCustomerProfileByUserId(customerUserBigInt)
+          : null;
+
+      deliverySnapshot = await this.deliveryEligibilityService.verifyForStorefrontOrder({
+        store,
+        customerId: customerProfile?.customerId ?? null,
+        addressIdRaw: body.addressId,
+        latitude: body.latitude,
+        longitude: body.longitude,
+        deliveryAddress,
+        requestId: idempotency?.idempotencyKey,
+      });
+    }
+
     const createdOrder = await this.ordersRepo.createStorefrontOrderTx({
       storeId,
       items,
@@ -836,7 +1412,12 @@ export class OrdersService {
       paymentMethod,
       orderNote,
       customerUserId: customerUserBigInt,
+      deliverySnapshot,
+      idempotency,
     });
+    const isRecoveredIdempotentReplay = Boolean(
+      (createdOrder as any)?.__reusedFromCheckoutIdempotency,
+    );
 
     // Event emission after transaction successfully committed
     const orderPayload = {
@@ -881,15 +1462,16 @@ export class OrdersService {
       customerId: createdOrder.customerId ? createdOrder.customerId.toString() : null,
     };
 
-    this.eventsGateway.emitToStore(storeId.toString(), 'ORDER_CREATED', orderPayload);
-    if (createdOrder.customerId) {
-      this.eventsGateway.emitToCustomer(createdOrder.customerId.toString(), 'ORDER_CREATED', orderPayload);
+    if (!isRecoveredIdempotentReplay) {
+      await this.invalidateDashboardCaches(
+        storeId,
+        createdOrder.customerId ? customerUserBigInt?.toString() : undefined,
+      );
+      this.eventsGateway?.emitToStore(storeId.toString(), 'ORDER_CREATED', orderPayload);
+      if (createdOrder.customerId) {
+        this.eventsGateway?.emitToCustomer(createdOrder.customerId.toString(), 'ORDER_CREATED', orderPayload);
+      }
     }
-
-    await this.invalidateDashboardCaches(
-      storeId,
-      createdOrder.customerId ? customerUserBigInt?.toString() : undefined,
-    );
 
     return {
       success: true,
@@ -920,6 +1502,69 @@ export class OrdersService {
         })),
         createdAt: createdOrder.createdAt,
       },
+    };
+  }
+
+  async getPodViewUrl(orderIdStr: string, user: any) {
+    if (!orderIdStr || !/^\d+$/.test(orderIdStr)) {
+      throw new BadRequestException('Mã đơn hàng không hợp lệ');
+    }
+    const orderId = BigInt(orderIdStr);
+    const order = await this.ordersRepo.findOrderById(orderId);
+    if (!order) {
+      throw new NotFoundException('Đơn hàng không tồn tại');
+    }
+
+    // BOLA validation
+    if (user.role === 'CUSTOMER') {
+      const customerUserId = order.customer?.userId;
+      const matchesUserId = customerUserId && customerUserId.toString() === user.userId?.toString();
+      const matchesProfileId =
+        user.customerProfileId &&
+        order.customerId != null &&
+        order.customerId.toString() === user.customerProfileId.toString();
+      if (!matchesUserId && !matchesProfileId) {
+        throw new ForbiddenException('Bạn không có quyền xem thông tin đơn hàng của người khác');
+      }
+    } else if (user.role === 'STORE_OWNER') {
+      if (!user.storeId || order.storeId.toString() !== user.storeId.toString()) {
+        throw new ForbiddenException('Đơn hàng không thuộc cửa hàng bạn đang quản lý');
+      }
+    } else if (!['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user.role)) {
+      throw new ForbiddenException('Bạn không có quyền truy cập thông tin bằng chứng đơn hàng');
+    }
+
+    const podRef = order.podImageUrl || order.evidenceImageUrl;
+    if (!podRef) {
+      throw new NotFoundException('Đơn hàng chưa có ảnh bằng chứng giao hàng (POD)');
+    }
+
+    const isDirectStorage = !podRef.startsWith('http://') && !podRef.startsWith('https://');
+    let viewUrl = podRef;
+    let expiresAt: string;
+
+    if (isDirectStorage && this.objectStorageService) {
+      const presigned = await this.objectStorageService.generatePresignedViewUrl(podRef, 900);
+      viewUrl = presigned.viewUrl;
+      expiresAt = presigned.expiresAt;
+    } else {
+      expiresAt = new Date(Date.now() + 900 * 1000).toISOString();
+    }
+
+    return {
+      orderId: order.orderId.toString(),
+      orderStatus: order.orderStatus,
+      viewUrl,
+      expiresAt,
+      deliveredAt: order.deliveredAt || null,
+      isPrivateStorage: isDirectStorage,
+      driver: order.assignedDriver
+        ? {
+          userId: order.assignedDriver.userId.toString(),
+          fullName: order.assignedDriver.fullName,
+          phone: order.assignedDriver.phone,
+        }
+        : null,
     };
   }
 }

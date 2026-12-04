@@ -1,0 +1,96 @@
+@startuml cls-19-warranty-tickets
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Hardware Warranty Intake, 1-to-1 Swap & Lock ([SEQ 19])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class RolesGuard <<guard>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class WarrantyController <<controller>> {
+  - warrantyService : WarrantyService
+  + getTickets(query, req) : Promise<any>
+  + getTicketById(id : string, req) : Promise<any>
+  + createTicket(body : CreateWarrantyTicketDto, req) : Promise<any>
+  + approveSwap(id : string, body : ApproveSwapTicketDto, req) : Promise<any>
+  + lockDevice(id : string, body : ResolveRejectTicketDto, req) : Promise<any>
+  + resolveTicket(id : string, body : ResolveRejectTicketDto, req) : Promise<any>
+  + rejectTicket(id : string, body : ResolveRejectTicketDto, req) : Promise<any>
+}
+class WarrantyService <<service>> {
+  - warrantyRepo : WarrantyRepository
+  - eventsGateway : EventsGateway?
+  - notificationsService : NotificationsService?
+  + createTicket(dto, user) : Promise<any>
+  + approveSwap(ticketId, dto, user) : Promise<any>
+  + lockDevice(ticketId, user, adminNote?) : Promise<any>
+  + calculateWarrantyDeduction(depositAmount, faultGroup, customPercent?) : any
+}
+class EventsGateway <<service>> {
+  + emitToAdmin(event, payload) : void
+  + emitToSystemStaff(event, payload) : void
+  + emitToStore(storeId, event, payload) : void
+}
+class NotificationsService <<service>> {
+  + createAndDispatchNotification(params) : Promise<any>
+}
+class WarrantyRepository <<repository>> {
+  - prisma : PrismaService
+  + findAvailableReplacementButton(requestedDeviceId?, excludeButtonId?) : Promise<IoTButton | null>
+  + approveSwapAtomicTx(ticketId, replacementButtonId, adminUserId, adminNote?) : Promise<any>
+  + lockDeviceAtomicTx(ticketId, adminUserId, adminNote?) : Promise<any>
+}
+class WarrantyTicket <<entity>> {
+  - ticketId : bigint
+  - ticketCode : string
+  - buttonId : bigint
+  - replacementButtonId : bigint?
+  - rentalId : bigint?
+  - faultGroup : string
+  - depositAmount : Decimal
+  - deductionPercent : int
+  - deductionAmount : Decimal
+  - refundAmount : Decimal
+  - status : WarrantyStatus
+}
+class IoTButton <<entity>> {
+  - buttonId : bigint
+  - deviceId : string
+  - inventoryState : string
+  - status : string
+}
+class DepositRefund <<entity>> {
+  - refundId : bigint
+  - warrantyTicketId : bigint?
+  - amount : Decimal
+  - deductionAmount : Decimal
+  - status : string
+}
+enum WarrantyStatus <<enumeration>> {
+  PENDING
+  APPROVED_SWAP
+  RESOLVED
+  REJECTED
+}
+
+RolesGuard ..|> CanActivate
+WarrantyController --> "1" WarrantyService
+WarrantyService --> "1" WarrantyRepository
+WarrantyService --> "0..1" EventsGateway
+WarrantyService --> "0..1" NotificationsService
+WarrantyService ..> WarrantyTicket
+WarrantyTicket --> "1..2" IoTButton : button / replacementButton
+WarrantyTicket "1" o-- "0..1" DepositRefund : depositRefund
+WarrantyTicket --> "1" WarrantyStatus : status
+
+note left of WarrantyService
+  BR-WAR-01 (WarrantyRepository): Pre-reads ticket, then locks iot_button ASC FIRST and warranty_tickets SECOND (deadlock-free); transfers ButtonProduct configs & auto-rejects duplicate PENDING tickets.
+  BR-WAR-02 (WarrantyService): lockDeviceAtomicTx queues DepositRefund(PENDING_APPROVAL) & sets button_rentals=RETURNED if 0 buttons remain.
+end note
+
+caption [CLS 19 Proposed] Hardware Warranty Intake, 1-to-1 Swap & Lock (verified against src/warranty & prisma/schema.prisma)
+@enduml

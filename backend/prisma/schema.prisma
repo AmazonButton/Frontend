@@ -13,8 +13,32 @@ model Role {
   roleName    String       @map("role_name")
   description String?
   storeStaffs StoreStaff[]
+  platformMemberships PlatformMembership[]
 
   @@map("roles")
+}
+
+/// Platform-level role assignment (SYSTEM_STAFF / ADMIN / SYSTEM_ADMIN / SUPER_ADMIN),
+/// independent from store_staff. Rows are never deleted; revocation keeps history.
+model PlatformMembership {
+  membershipId    BigInt    @id @default(autoincrement()) @map("membership_id")
+  userId          BigInt    @map("user_id")
+  user            User      @relation("UserPlatformMemberships", fields: [userId], references: [userId], onDelete: Restrict)
+  roleId          BigInt    @map("role_id")
+  role            Role      @relation(fields: [roleId], references: [roleId], onDelete: Restrict)
+  status          String    @default("ACTIVE") @db.VarChar(20)
+  grantedByUserId BigInt?   @map("granted_by_user_id")
+  grantedBy       User?     @relation("UserGrantedPlatformMemberships", fields: [grantedByUserId], references: [userId], onDelete: SetNull)
+  grantedAt       DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  revokedByUserId BigInt?   @map("revoked_by_user_id")
+  revokedBy       User?     @relation("UserRevokedPlatformMemberships", fields: [revokedByUserId], references: [userId], onDelete: SetNull)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+  reason          String?   @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId, status], map: "idx_platform_memberships_user_status")
+  @@map("platform_memberships")
 }
 
 model User {
@@ -25,24 +49,35 @@ model User {
   passwordHash               String?   @map("password_hash")
   fullName                   String    @map("full_name")
   phone                      String?   @unique(map: "uq_users_phone")
-  phoneVerifiedAt            DateTime? @map("phone_verified_at") @db.Timestamptz(6)
   emailVerifiedAt            DateTime? @map("email_verified_at") @db.Timestamptz(6)
-  firebaseUid                String?   @unique @map("firebase_uid") @db.VarChar(128)
   authProvider               String?   @default("LOCAL") @map("auth_provider") @db.VarChar(32)
   providerSubject            String?   @map("provider_subject") @db.VarChar(255)
   avatarUrl                  String?   @map("avatar_url") @db.VarChar(512)
+  avatarPublicId             String?   @map("avatar_public_id") @db.VarChar(255)
   kycStatus                  String    @default("UNVERIFIED") @map("kyc_status") @db.VarChar(32)
+  verifiedLegalName          String?   @map("verified_legal_name") @db.VarChar(255)
+  verifiedDocumentHash       String?   @unique(map: "uq_users_verified_document_hash") @map("verified_document_hash") @db.VarChar(64)
+  verifiedDocumentEncrypted  String?   @map("verified_document_encrypted") @db.Text
+  verifiedDocumentMasked     String?   @map("verified_document_masked") @db.VarChar(32)
+  verifiedDateOfBirth        String?   @map("verified_date_of_birth") @db.VarChar(32)
+  verifiedNationality        String?   @map("verified_nationality") @db.VarChar(16)
+  kycVerifiedAt              DateTime? @map("kyc_verified_at") @db.Timestamptz(6)
+  kycRevokedAt               DateTime? @map("kyc_revoked_at") @db.Timestamptz(6)
   status                     String    @default("ACTIVE")
   passwordResetToken         String?   @map("password_reset_token")
   passwordResetExpiresAt     DateTime? @map("password_reset_expires_at")
   emailVerificationToken     String?   @map("email_verification_token")
   emailVerificationExpiresAt DateTime? @map("email_verification_expires_at")
   passwordChangedAt          DateTime? @map("password_changed_at")
+  tokensInvalidBefore        DateTime? @map("tokens_invalid_before") @db.Timestamptz(6)
   createdAt                  DateTime  @default(now()) @map("created_at")
   updatedAt                  DateTime  @default(now()) @updatedAt @map("updated_at")
 
   ownedStores                  Store[]                       @relation("StoreOwner")
   storeStaffs                  StoreStaff[]
+  platformMemberships          PlatformMembership[]          @relation("UserPlatformMemberships")
+  grantedPlatformMemberships   PlatformMembership[]          @relation("UserGrantedPlatformMemberships")
+  revokedPlatformMemberships   PlatformMembership[]          @relation("UserRevokedPlatformMemberships")
   customerProfile              CustomerProfile?
   priceHistories               ProductPriceHistory[]
   orderStatusHistories         OrderStatusHistory[]
@@ -54,11 +89,15 @@ model User {
   driverShifts                 DriverShift[]                 @relation("DriverShifts")
   confirmedShifts              DriverShift[]                 @relation("ConfirmedShifts")
   fcmTokens                    UserFcmToken[]
-  identityVerificationSessions IdentityVerificationSession[]
+  identityVerificationSessions IdentityVerificationSession[] @relation("UserIdentitySessions")
+  reviewedIdentitySessions     IdentityVerificationSession[] @relation("KycSessionReviewer")
   notifications                Notification[]
   apiIdempotencyKeys           ApiIdempotencyKey[]
   authIdentities               UserAuthIdentity[]
   collectedCashReceipts         StoreCashReceipt[]
+  reportedWarrantyTickets       WarrantyTicket[]              @relation("UserReportedWarrantyTickets")
+  settledPaymentRefunds         PaymentRefundObligation[]     @relation("PaymentRefundSettledBy")
+  initiatedPaymentRefundAttempts PaymentRefundPayoutAttempt[] @relation("PaymentRefundInitiatedBy")
 
   @@unique([authProvider, providerSubject], map: "uq_users_auth_provider_subject")
   @@map("users")
@@ -73,7 +112,11 @@ model Store {
   email          String?  @db.VarChar(255)
   phone          String   @db.VarChar(20)
   address        String
-  commissionRate Decimal? @default(8.0) @map("commission_rate") @db.Decimal(5, 2)
+  logoUrl        String?  @map("logo_url") @db.VarChar(512)
+  logoPublicId   String?  @map("logo_public_id") @db.VarChar(255)
+  latitude       Decimal? @map("latitude") @db.Decimal(10, 7)
+  longitude      Decimal? @map("longitude") @db.Decimal(10, 7)
+  commissionRate Decimal? @default(1.0) @map("commission_rate") @db.Decimal(5, 2)
   status         String   @default("ACTIVE") @db.VarChar(20)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -97,6 +140,7 @@ model Store {
   fulfillmentRentals          ButtonRental[]                @relation("StoreFulfillmentRentals")
   cashVouchers                StoreCashVoucher[]
   payerBillingCharges         BillingCharge[]               @relation("StoreBillingCharges")
+  warrantyTickets             WarrantyTicket[]
 
   @@map("store")
 }
@@ -135,6 +179,7 @@ model CustomerProfile {
   customerBankAccounts   CustomerBankAccount[]
   rentalRefunds          DepositRefund[]
   bankVerificationProofs CustomerBankVerificationProof[]
+  warrantyTickets        WarrantyTicket[]
 
   @@map("customer_profile")
 }
@@ -301,12 +346,17 @@ model IoTButton {
   custodyStore        Store?           @relation("StoreCustodyButtons", fields: [custodyStoreId], references: [storeId], onDelete: SetNull)
   inventoryState      String           @default("IN_PLATFORM_WAREHOUSE") @map("inventory_state") @db.VarChar(30)
   canOrder            Boolean          @default(true) @map("can_order")
+  customerChildLock   Boolean          @default(false) @map("customer_child_lock")
+  ipAddress           String?          @map("ip_address") @db.VarChar(64)
+  firmwareVersion     String?          @map("firmware_version") @db.VarChar(100)
 
-  buttonProducts  ButtonProduct[]
-  orders          Order[]
-  idempotencyKeys IotIdempotencyKey[]
-  deviceMovements DeviceMovement[]
-  rentalReturns   RentalReturn[]
+  buttonProducts              ButtonProduct[]
+  orders                      Order[]
+  idempotencyKeys             IotIdempotencyKey[]
+  deviceMovements             DeviceMovement[]
+  rentalReturns               RentalReturn[]
+  warrantyTickets             WarrantyTicket[]  @relation("ButtonWarrantyTickets")
+  replacementWarrantyTickets  WarrantyTicket[]  @relation("ReplacementButtonWarrantyTickets")
 
   @@unique([buttonId, customerId, storeId], name: "uq_iot_button_context")
   @@index([storeId, status, batteryLevel], map: "idx_iot_button_store_status_battery")
@@ -344,7 +394,7 @@ model Order {
   discountAmount        Decimal          @default(0) @map("discount_amount") @db.Decimal(15, 2)
   shippingFee           Decimal          @default(0) @map("shipping_fee") @db.Decimal(15, 2)
   totalAmount           Decimal          @default(0) @map("total_amount") @db.Decimal(15, 2)
-  commissionRate        Decimal?         @default(8.0) @map("commission_rate") @db.Decimal(5, 2)
+  commissionRate        Decimal?         @default(1.0) @map("commission_rate") @db.Decimal(5, 2)
   commissionAmount      Decimal?         @default(0) @map("commission_amount") @db.Decimal(15, 2)
   netAmount             Decimal?         @default(0) @map("net_amount") @db.Decimal(15, 2)
   shippingRecipientName String           @map("shipping_recipient_name") @db.VarChar(255)
@@ -363,15 +413,24 @@ model Order {
   failureReasonCode     String?          @map("failure_reason_code") @db.VarChar(50)
   failureNote           String?          @map("failure_note")
   evidenceImageUrl      String?          @map("evidence_image_url") @db.VarChar(1000)
-  shippingLatitude      Decimal?         @map("shipping_latitude") @db.Decimal(10, 7)
-  shippingLongitude     Decimal?         @map("shipping_longitude") @db.Decimal(10, 7)
+  shippingLatitude       Decimal?         @map("shipping_latitude") @db.Decimal(10, 7)
+  shippingLongitude      Decimal?         @map("shipping_longitude") @db.Decimal(10, 7)
+  deliveryAddressId      BigInt?          @map("delivery_address_id")
+  deliveryDistanceMeters Int?             @map("delivery_distance_meters")
+  deliveryDistanceSource String?          @map("delivery_distance_source") @db.VarChar(50)
+  checkoutActorScope     String?          @map("checkout_actor_scope") @db.VarChar(128)
+  checkoutIdempotencyKey String?          @map("checkout_idempotency_key") @db.VarChar(128)
+  checkoutRequestHash    String?          @map("checkout_request_hash") @db.Char(64)
 
-  items               OrderItem[]
-  statusHistories     OrderStatusHistory[]
-  paymentTransactions PaymentTransaction[]
-  iotIdempotencyKeys  IotIdempotencyKey[]
+  items                    OrderItem[]
+  statusHistories          OrderStatusHistory[]
+  paymentTransactions      PaymentTransaction[]
+  iotIdempotencyKeys       IotIdempotencyKey[]
+  paymentOrderReceipts     PaymentOrderReceipt[]
+  paymentRefundObligations PaymentRefundObligation[]
 
   @@unique([buttonId, iotRequestId], map: "uq_orders_button_request")
+  @@unique([checkoutActorScope, checkoutIdempotencyKey], map: "uq_orders_checkout_idempotency")
   @@index([storeId, orderStatus, createdAt(sort: Desc)], map: "idx_orders_store_status_created")
   @@index([customerId, orderStatus, createdAt(sort: Desc)], map: "idx_orders_customer_status_created")
   @@index([assignedDriverId, orderStatus], map: "idx_orders_driver_status")
@@ -426,9 +485,11 @@ model PaymentTransaction {
   checkoutUrl          String?       @map("checkout_url")
   qrCode               String?       @map("qr_code")
   status               String        @default("PENDING")
-  paidAt               DateTime?     @map("paid_at")
-  createdAt            DateTime      @default(now()) @map("created_at")
-  updatedAt            DateTime      @default(now()) @updatedAt @map("updated_at")
+  paidAt                   DateTime?                 @map("paid_at")
+  createdAt                DateTime                  @default(now()) @map("created_at")
+  updatedAt                DateTime                  @default(now()) @updatedAt @map("updated_at")
+  orderReceipts            PaymentOrderReceipt[]
+  refundObligations        PaymentRefundObligation[]
 
   @@index([orderId, status], map: "idx_payment_tx_order_status")
   @@index([rentalId, status], map: "idx_payment_tx_rental_status")
@@ -503,6 +564,7 @@ model SubscriptionPlan {
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
 
   subscriptions StoreSubscription[]
+  billingCharges BillingCharge[]
 
   @@map("subscription_plans")
 }
@@ -551,6 +613,11 @@ model ButtonRental {
   package             RentalPackage   @relation(fields: [packageId], references: [packageId], onDelete: Restrict)
   fulfillmentStoreId  BigInt?         @map("fulfillment_store_id")
   fulfillmentStore    Store?          @relation("StoreFulfillmentRentals", fields: [fulfillmentStoreId], references: [storeId], onDelete: SetNull)
+  paymentMethod       String          @default("PAYOS") @map("payment_method") @db.VarChar(30)
+  recipientName       String?         @map("recipient_name") @db.VarChar(150)
+  recipientPhone      String?         @map("recipient_phone") @db.VarChar(30)
+  deliveryAddress     String?         @map("delivery_address") @db.Text
+  note                String?         @db.Text
   buttonQuantity      Int             @default(1) @map("button_quantity")
   depositPerButton    Decimal         @default(0) @map("deposit_per_button") @db.Decimal(15, 2)
   rentPerButton       Decimal         @default(0) @map("rent_per_button") @db.Decimal(15, 2)
@@ -562,7 +629,7 @@ model ButtonRental {
   totalRentAmount     Decimal         @map("total_rent_amount") @db.Decimal(15, 2)
   depositAmount       Decimal         @default(0) @map("deposit_amount") @db.Decimal(15, 2)
   startDate           DateTime        @map("start_date")
-  endDate             DateTime        @map("end_date")
+  endDate             DateTime?       @map("end_date")
   paidThrough         DateTime?       @map("paid_through")
   effectiveExpiresAt  DateTime?       @map("effective_expires_at")
   returnedAt          DateTime?       @map("returned_at")
@@ -576,6 +643,7 @@ model ButtonRental {
   returns             RentalReturn[]
   refunds             DepositRefund[]
   cashVouchers        StoreCashVoucher[]
+  warrantyTickets     WarrantyTicket[]
 
   @@unique([rentalId, customerId], map: "uq_rental_customer_cash_binding")
   @@index([customerId, status], map: "idx_button_rentals_customer_status")
@@ -828,25 +896,32 @@ model DriverShift {
 }
 
 model IdentityVerificationSession {
-  id              BigInt    @id @default(autoincrement()) @map("id")
-  userId          BigInt    @map("user_id")
-  diditSessionId  String    @unique @map("didit_session_id") @db.VarChar(128)
-  workflowId      String    @map("workflow_id") @db.VarChar(128)
-  vendorData      String    @map("vendor_data") @db.VarChar(128)
-  status          String    @default("PENDING") @map("status") @db.VarChar(32) // PENDING, IN_REVIEW, APPROVED, DECLINED, EXPIRED, ABANDONED, DELETED
-  verificationUrl String    @map("verification_url") @db.VarChar(1024)
-  metadata        Json?     @map("metadata")
-  expiresAt       DateTime? @map("expires_at") @db.Timestamptz(6)
-  completedAt     DateTime? @map("completed_at") @db.Timestamptz(6)
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   BigInt    @id @default(autoincrement()) @map("id")
+  userId               BigInt    @map("user_id")
+  diditSessionId       String    @unique @map("didit_session_id") @db.VarChar(128)
+  workflowId           String    @map("workflow_id") @db.VarChar(128)
+  vendorData           String    @map("vendor_data") @db.VarChar(128)
+  status               String    @default("PENDING") @map("status") @db.VarChar(32) // PENDING, IN_REVIEW, APPROVED, DECLINED, EXPIRED, ABANDONED, DELETED, REVOKED
+  verificationUrl      String    @map("verification_url") @db.VarChar(1024)
+  metadata             Json?     @map("metadata")
+  verifiedDocumentHash String?   @map("verified_document_hash") @db.VarChar(64)
+  reviewReason         String?   @map("review_reason") @db.VarChar(64)
+  reviewedByUserId     BigInt?   @map("reviewed_by_user_id")
+  reviewedAt           DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote           String?   @map("review_note") @db.Text
+  expiresAt            DateTime? @map("expires_at") @db.Timestamptz(6)
+  completedAt          DateTime? @map("completed_at") @db.Timestamptz(6)
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user          User                @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  webhookEvents DiditWebhookEvent[]
+  user           User                @relation("UserIdentitySessions", fields: [userId], references: [userId], onDelete: Cascade)
+  reviewedByUser User?               @relation("KycSessionReviewer", fields: [reviewedByUserId], references: [userId], onDelete: SetNull)
+  webhookEvents  DiditWebhookEvent[]
 
   @@index([userId])
   @@index([status])
+  @@index([verifiedDocumentHash], map: "idx_identity_verification_sessions_doc_hash")
   @@map("identity_verification_sessions")
 }
 
@@ -1079,9 +1154,12 @@ model BillingCharge {
   paymentLinkId           String?              @map("payment_link_id") @db.VarChar(128)
   checkoutUrl             String?              @map("checkout_url") @db.VarChar(1024)
   providerTransactionCode String?              @unique(map: "uq_billing_charges_provider_tx") @map("provider_transaction_code") @db.VarChar(128)
+  planId                  BigInt?              @map("plan_id")
+  planSnapshot            Json?                @map("plan_snapshot")
   createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  plan                    SubscriptionPlan?    @relation(fields: [planId], references: [planId], onDelete: SetNull)
   lines                   BillingChargeLine[]
   cashVouchers            StoreCashVoucher[]
   paymentReceipts         BillingPaymentReceipt[]
@@ -1090,6 +1168,7 @@ model BillingCharge {
   @@index([targetType, targetId, status], map: "idx_billing_charges_target")
   @@index([status, createdAt(sort: Desc)], map: "idx_billing_charges_status_created")
   @@index([payerStoreId], map: "idx_billing_charges_payer_store")
+  @@index([planId], map: "idx_billing_charges_plan")
   @@map("billing_charges")
 }
 
@@ -1172,6 +1251,9 @@ model BillingOverpaymentObligation {
   amount                Decimal   @db.Decimal(15, 2)
   receiptClassification String    @default("OVERPAYMENT_RECEIPT") @map("receipt_classification") @db.VarChar(32)
   status                String    @default("PENDING_RECONCILIATION") @db.VarChar(32)
+  resolvedAt            DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedByUserId      BigInt?   @map("resolved_by_user_id")
+  resolutionNote        String?   @map("resolution_note") @db.VarChar(500)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   receipt BillingPaymentReceipt @relation(fields: [receiptId, amount, receiptClassification], references: [id, amount, classification], onDelete: Restrict, onUpdate: Restrict, map: "billing_overpayment_obligations_receipt_binding_fkey")
@@ -1206,6 +1288,7 @@ model RentalDeposit {
   heldAmount            Decimal       @default(0) @map("held_amount") @db.Decimal(15, 2)
   refundReservedAmount  Decimal       @default(0) @map("refund_reserved_amount") @db.Decimal(15, 2)
   refundedAmount        Decimal       @default(0) @map("refunded_amount") @db.Decimal(15, 2)
+  deductedAmount        Decimal       @default(0) @map("deducted_amount") @db.Decimal(15, 2)
   updatedAt             DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("rental_deposits")
@@ -1239,6 +1322,8 @@ model DepositRefund {
   refundCode          String               @unique @map("refund_code") @db.VarChar(64)
   returnId            BigInt?              @unique(map: "uq_deposit_refunds_return_id") @map("return_id")
   returnRequest       RentalReturn?        @relation(fields: [returnId], references: [returnId], onDelete: SetNull)
+  warrantyTicketId    BigInt?              @unique(map: "uq_deposit_refunds_warranty_ticket_id") @map("warranty_ticket_id")
+  warrantyTicket      WarrantyTicket?      @relation(fields: [warrantyTicketId], references: [ticketId], onDelete: SetNull)
   rentalId            BigInt               @map("rental_id")
   rental              ButtonRental         @relation(fields: [rentalId], references: [rentalId], onDelete: Restrict)
   customerId          BigInt               @map("customer_id")
@@ -1251,6 +1336,7 @@ model DepositRefund {
   recipientAccountHolderName      String?              @map("recipient_account_holder_name") @db.VarChar(255)
   recipientAccountNumberMasked    String?              @map("recipient_account_number_masked") @db.VarChar(32)
   amount                          Decimal              @map("amount") @db.Decimal(15, 2)
+  deductionAmount                 Decimal              @default(0) @map("deduction_amount") @db.Decimal(15, 2)
   status              String               @default("PENDING_APPROVAL") @map("status") @db.VarChar(30)
   approvedByUserId    BigInt?              @map("approved_by_user_id")
   rejectionReason     String?              @map("rejection_reason") @db.VarChar(255)
@@ -1283,6 +1369,7 @@ model CustomerBankAccount {
 
   refunds                DepositRefund[]
   verificationProofs     CustomerBankVerificationProof[]
+  paymentRefundObligations PaymentRefundObligation[]
 
   @@unique([customerId, accountNumberHash], name: "uq_customer_bank_acc_hash")
   @@index([customerId, isDefault], map: "idx_customer_bank_default")
@@ -1308,6 +1395,7 @@ model CustomerBankVerificationProof {
   paymentOrderCode    BigInt?   @unique(map: "uq_cust_bank_payment_order_code") @map("payment_order_code")
   paymentLinkId       String?   @map("payment_link_id") @db.VarChar(128)
   paymentCheckoutUrl  String?   @map("payment_checkout_url") @db.Text
+  paymentQrCode       String?   @map("payment_qr_code") @db.Text
 
   // Business Verification Status (Decoupled)
   verificationStatus      String    @default("PENDING") @map("verification_status") @db.VarChar(32)
@@ -1474,4 +1562,181 @@ model RentalAuditLog {
   @@index([targetType, targetId], map: "idx_rental_audit_target")
   @@index([action, createdAt], map: "idx_rental_audit_action_created")
   @@map("rental_audit_logs")
+}
+
+model WarrantyTicket {
+  ticketId            BigInt           @id @default(autoincrement()) @map("ticket_id")
+  ticketCode          String           @unique @map("ticket_code") @db.VarChar(32)
+  buttonId            BigInt           @map("button_id")
+  button              IoTButton        @relation("ButtonWarrantyTickets", fields: [buttonId], references: [buttonId], onDelete: Restrict)
+  replacementButtonId BigInt?          @map("replacement_button_id")
+  replacementButton   IoTButton?       @relation("ReplacementButtonWarrantyTickets", fields: [replacementButtonId], references: [buttonId], onDelete: SetNull)
+  storeId             BigInt?          @map("store_id")
+  store               Store?           @relation(fields: [storeId], references: [storeId], onDelete: SetNull)
+  customerId          BigInt?          @map("customer_id")
+  customer            CustomerProfile? @relation(fields: [customerId], references: [customerId], onDelete: SetNull)
+  rentalId            BigInt?          @map("rental_id")
+  rental              ButtonRental?    @relation(fields: [rentalId], references: [rentalId], onDelete: SetNull)
+  reportedByUserId    BigInt           @map("reported_by_user_id")
+  reportedByUser      User             @relation("UserReportedWarrantyTickets", fields: [reportedByUserId], references: [userId], onDelete: Restrict)
+
+  faultGroup          String           @map("fault_group") @db.VarChar(20)
+  faultCode           String           @map("fault_code") @db.VarChar(50)
+  depositAmount       Decimal          @default(100000) @map("deposit_amount") @db.Decimal(15, 2)
+  deductionPercent    Int              @default(0) @map("deduction_percent")
+  deductionAmount     Decimal          @default(0) @map("deduction_amount") @db.Decimal(15, 2)
+  refundAmount        Decimal          @default(100000) @map("refund_amount") @db.Decimal(15, 2)
+
+  inspectionNote      String?          @map("inspection_note") @db.Text
+  adminNote           String?          @map("admin_note") @db.Text
+  status              String           @default("PENDING") @map("status") @db.VarChar(30)
+  depositRefund       DepositRefund?
+
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([storeId, status], map: "idx_warranty_tickets_store_status")
+  @@index([buttonId, createdAt(sort: Desc)], map: "idx_warranty_tickets_button")
+  @@index([rentalId], map: "idx_warranty_tickets_rental")
+  @@index([reportedByUserId], map: "idx_warranty_tickets_reporter")
+  @@map("warranty_tickets")
+}
+
+model RoleTransitionBatch {
+  batchId            String    @id @map("batch_id") @db.VarChar(64)
+  targetDatabase     String    @map("target_database") @db.VarChar(255)
+  databaseName       String    @map("database_name") @db.VarChar(128)
+  manifestVersion    String    @map("manifest_version") @db.VarChar(100)
+  manifestHash       String    @map("manifest_hash") @db.VarChar(64)
+  actorUserId        BigInt    @map("actor_user_id")
+  status             String    @default("EXECUTED") @db.VarChar(30)
+  rollbackPayload    Json      @map("rollback_payload")
+  executedAt         DateTime  @default(now()) @map("executed_at") @db.Timestamptz(6)
+  rolledBackAt       DateTime? @map("rolled_back_at") @db.Timestamptz(6)
+  rolledBackByUserId BigInt?   @map("rolled_back_by_user_id")
+
+  @@index([status, executedAt(sort: Desc)], map: "idx_role_transition_batches_status_exec")
+  @@map("role_transition_batches")
+}
+
+model PaymentOrderReceipt {
+  receiptId              BigInt    @id @default(autoincrement()) @map("receipt_id")
+  orderId                BigInt    @map("order_id")
+  order                  Order     @relation(fields: [orderId], references: [orderId], onDelete: Restrict)
+  paymentTransactionId   BigInt?   @map("payment_transaction_id")
+  paymentTransaction     PaymentTransaction? @relation(fields: [paymentTransactionId], references: [paymentTransactionId], onDelete: Restrict)
+  provider               String    @default("PAYOS") @db.VarChar(32)
+  channel                String    @default("ORDER_PAYMENT_LINK") @db.VarChar(64)
+  providerTransactionRef String    @map("provider_transaction_ref") @db.VarChar(128)
+  paymentLinkId          String?   @map("payment_link_id") @db.VarChar(128)
+  amount                 Decimal   @db.Decimal(15, 2)
+  currency               String    @default("VND") @db.VarChar(10)
+  classification         String    @db.VarChar(32)
+  sourceBankRaw          String?   @map("source_bank_raw") @db.VarChar(64)
+  sourceBankBin          String?   @map("source_bank_bin") @db.VarChar(10)
+  sourceAccountMasked    String?   @map("source_account_masked") @db.VarChar(32)
+  sourceAccountHash      String?   @map("source_account_hash") @db.VarChar(64)
+  sourceAccountEncrypted String?   @map("source_account_encrypted") @db.Text
+  sourceAccountName      String?   @map("source_account_name") @db.VarChar(255)
+  sourceEvidenceStatus   String    @default("MISSING") @map("source_evidence_status") @db.VarChar(32)
+  rawPayloadChecksum     String?   @map("raw_payload_checksum") @db.Char(64)
+  receivedAt             DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  refundObligation PaymentRefundObligation?
+
+  @@unique([provider, channel, providerTransactionRef], map: "uq_payment_order_receipt_provider_ref")
+  @@unique([receiptId, orderId], map: "uq_payment_order_receipt_order_binding")
+  @@index([orderId, classification], map: "idx_payment_order_receipt_order_cls")
+  @@index([paymentTransactionId], map: "idx_payment_order_receipt_tx")
+  @@map("payment_order_receipts")
+}
+
+model PaymentRefundObligation {
+  obligationId                BigInt    @id @default(autoincrement()) @map("obligation_id")
+  orderId                     BigInt    @map("order_id")
+  order                       Order     @relation(fields: [orderId], references: [orderId], onDelete: Restrict)
+  sourcePaymentTransactionId  BigInt?   @map("source_payment_transaction_id")
+  sourcePaymentTransaction    PaymentTransaction? @relation(fields: [sourcePaymentTransactionId], references: [paymentTransactionId], onDelete: Restrict)
+  receiptId                   BigInt    @unique(map: "uq_payment_refund_obligation_receipt") @map("receipt_id")
+  receipt                     PaymentOrderReceipt @relation(fields: [receiptId], references: [receiptId], onDelete: Restrict)
+  obligationType              String    @map("obligation_type") @db.VarChar(32)
+  refundAmount                Decimal   @map("refund_amount") @db.Decimal(15, 2)
+  currency                    String    @default("VND") @db.VarChar(10)
+  status                      String    @default("PENDING_RECIPIENT_VERIFICATION") @db.VarChar(40)
+  recipientVerificationStatus String    @default("SOURCE_INSUFFICIENT") @map("recipient_verification_status") @db.VarChar(40)
+  verificationNote            String?   @map("verification_note") @db.VarChar(500)
+  customerBankAccountId       BigInt?   @map("customer_bank_account_id")
+  customerBankAccount         CustomerBankAccount? @relation(fields: [customerBankAccountId], references: [id], onDelete: Restrict)
+  targetBankBin               String?   @map("target_bank_bin") @db.VarChar(10)
+  targetAccountEncrypted      String?   @map("target_account_encrypted") @db.Text
+  targetAccountHash           String?   @map("target_account_hash") @db.VarChar(64)
+  targetAccountMasked         String?   @map("target_account_masked") @db.VarChar(32)
+  targetAccountName           String?   @map("target_account_name") @db.VarChar(255)
+  snapshotLockedAt            DateTime? @map("snapshot_locked_at") @db.Timestamptz(6)
+  activePayoutAttemptId       BigInt?   @map("active_payout_attempt_id")
+  settledAttemptId            BigInt?   @map("settled_attempt_id")
+  settledByUserId             BigInt?   @map("settled_by_user_id")
+  settledByUser               User?     @relation("PaymentRefundSettledBy", fields: [settledByUserId], references: [userId], onDelete: SetNull)
+  refundedAt                  DateTime? @map("refunded_at") @db.Timestamptz(6)
+  failureReason               String?   @map("failure_reason") @db.VarChar(500)
+  createdAt                   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  payoutAttempts  PaymentRefundPayoutAttempt[] @relation("PaymentRefundObligationAttempts")
+  verifiedVoucher PaymentRefundVerifiedVoucher?
+
+  @@index([orderId, status], map: "idx_payment_refund_obligation_order_status")
+  @@index([status, createdAt], map: "idx_payment_refund_obligation_status_created")
+  @@map("payment_refund_obligations")
+}
+
+model PaymentRefundPayoutAttempt {
+  attemptId             BigInt    @id @default(autoincrement()) @map("attempt_id")
+  obligationId          BigInt    @map("obligation_id")
+  obligation            PaymentRefundObligation @relation("PaymentRefundObligationAttempts", fields: [obligationId], references: [obligationId], onDelete: Restrict)
+  attemptNumber         Int       @map("attempt_number")
+  payoutProvider        String    @default("PAYOS") @map("payout_provider") @db.VarChar(32)
+  payoutReference       String    @map("payout_reference") @db.VarChar(128)
+  providerPayoutId      String?   @map("provider_payout_id") @db.VarChar(128)
+  providerTransactionId String?   @map("provider_transaction_id") @db.VarChar(128)
+  status                String    @default("PREPARING") @db.VarChar(32)
+  initiatedByUserId     BigInt?   @map("initiated_by_user_id")
+  initiatedByUser       User?     @relation("PaymentRefundInitiatedBy", fields: [initiatedByUserId], references: [userId], onDelete: SetNull)
+  dispatchedAt          DateTime? @map("dispatched_at") @db.Timestamptz(6)
+  reconciledAt          DateTime? @map("reconciled_at") @db.Timestamptz(6)
+  nextReconcileAt       DateTime? @map("next_reconcile_at") @db.Timestamptz(6)
+  reconcileAttempts     Int       @default(0) @map("reconcile_attempts")
+  responseCode          String?   @map("response_code") @db.VarChar(64)
+  failureReason         String?   @map("failure_reason") @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  verifiedVoucher PaymentRefundVerifiedVoucher?
+
+  @@unique([obligationId, attemptNumber], map: "uq_pay_refund_attempt_num")
+  @@unique([payoutProvider, payoutReference], map: "uq_pay_refund_attempt_provider_ref")
+  @@index([status, nextReconcileAt], map: "idx_pay_refund_attempt_reconcile")
+  @@map("payment_refund_payout_attempts")
+}
+
+model PaymentRefundVerifiedVoucher {
+  voucherId             BigInt    @id @default(autoincrement()) @map("voucher_id")
+  payoutProvider        String    @default("PAYOS") @map("payout_provider") @db.VarChar(32)
+  providerPayoutId      String    @map("provider_payout_id") @db.VarChar(128)
+  providerTransactionId String    @map("provider_transaction_id") @db.VarChar(128)
+  payoutReference       String    @map("payout_reference") @db.VarChar(128)
+  obligationId          BigInt    @unique @map("obligation_id")
+  obligation            PaymentRefundObligation @relation(fields: [obligationId], references: [obligationId], onDelete: Restrict)
+  attemptId             BigInt    @unique @map("attempt_id")
+  attempt               PaymentRefundPayoutAttempt @relation(fields: [attemptId], references: [attemptId], onDelete: Restrict)
+  verifiedAmount        Decimal   @map("verified_amount") @db.Decimal(15, 2)
+  targetBankBin         String    @map("target_bank_bin") @db.VarChar(10)
+  targetAccountHash     String    @map("target_account_hash") @db.VarChar(64)
+  verifiedAt            DateTime  @default(now()) @map("verified_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([payoutProvider, providerTransactionId], map: "uq_refund_voucher_provider_tx")
+  @@unique([payoutProvider, providerPayoutId, payoutReference], map: "uq_refund_voucher_payout_ref")
+  @@map("payment_refund_verified_vouchers")
 }

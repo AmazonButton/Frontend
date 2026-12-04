@@ -1,3 +1,5 @@
+import { normalizeBankBin } from '../common/utils/bank-identifier.util';
+import { resolveStoreBankReturnUrls } from './store-bank-return-url';
 import {
   Injectable,
   Logger,
@@ -125,9 +127,20 @@ export class BankVerificationService implements OnModuleInit {
   }
 
   /**
+   * Sinh mã nội dung chuyển khoản tương thích PayOS (tối đa 9 ký tự, không dấu gạch dưới).
+   * Ví dụ: 'VERIFY_TRYXW9' -> 'STRYXW9'
+   */
+  getTransferDescription(referenceCode: string, isPayos = true): string {
+    if (!isPayos) return referenceCode;
+    const cleanSuffix = referenceCode.replace(/^VERIFY_/i, '').replace(/[^A-Z0-9]/gi, '');
+    return `S${cleanSuffix}`.slice(0, 9);
+  }
+
+  /**
    * Tạo yêu cầu xác minh tài khoản ngân hàng chính chủ bằng 2.000 VND
    */
   async createVerificationRequest(userId: bigint, dto: CreateVerificationRequestDto, userRole?: string) {
+    const redirectUrls = resolveStoreBankReturnUrls(dto);
     const rawStoreId = BigInt(dto.storeId);
 
     // 1. Kiểm tra quyền sở hữu Store (chỉ OWNER hoặc ADMIN)
@@ -197,18 +210,18 @@ export class BankVerificationService implements OnModuleInit {
     let payosOrderCode: number | null = null;
     let payosCheckoutUrl: string | null = null;
     let payosQrCode: string | null = null;
+    let payosDescription: string | null = null;
 
     if (clientId && apiKey && checksumKey) {
       try {
         const orderCodeNum = Math.floor(Date.now() / 1000) * 1000 + Math.floor(Math.random() * 1000);
-        const frontendOrigin = process.env.FRONTEND_URL || 'https://buttontdash.vercel.app';
-        const returnUrl = process.env.PAYOS_STORE_BANK_RETURN_URL || `${frontendOrigin}/store/finance?status=success`;
-        const cancelUrl = process.env.PAYOS_STORE_BANK_CANCEL_URL || `${frontendOrigin}/store/finance?status=cancelled`;
+        const { returnUrl, cancelUrl } = redirectUrls;
         // Issue 7 Fix: PayOS non-integrated bank channel description limit is 9 chars.
         // Store referenceCode (VERIFY_XXXX) is 11+ chars which exceeds the limit.
         // Session identification now relies on stored DB IDs (orderCode/paymentLinkId), NOT description parsing (Issue 3 fix).
-        // Use compact description: 'S' + last 8 chars of referenceCode for <= 9 chars.
-        const description = `S${referenceCode.slice(-8)}`.slice(0, 9);
+        // Use compact description: 'S' + alphanumeric random code (<= 9 chars, no underscore).
+        const description = this.getTransferDescription(referenceCode, true);
+        payosDescription = description;
 
         const signature = signPaymentRequest(
           {
@@ -278,7 +291,8 @@ export class BankVerificationService implements OnModuleInit {
     const recipientAccountNumber = process.env.PLATFORM_BANK_ACCOUNT_NUMBER || '0339898989';
     const recipientAccountHolder = process.env.PLATFORM_BANK_ACCOUNT_HOLDER || 'CONG TY CP SMART ORDER';
 
-    const defaultQrUrl = `https://img.vietqr.io/image/${recipientBankBin}-${recipientAccountNumber}-compact2.png?amount=${expectedAmount}&addInfo=${encodeURIComponent(referenceCode)}&accountName=${encodeURIComponent(recipientAccountHolder)}`;
+    const transferDescription = payosOrderCode && payosDescription ? payosDescription : referenceCode;
+    const defaultQrUrl = `https://img.vietqr.io/image/${recipientBankBin}-${recipientAccountNumber}-compact2.png?amount=${expectedAmount}&addInfo=${encodeURIComponent(transferDescription)}&accountName=${encodeURIComponent(recipientAccountHolder)}`;
 
     return {
       verificationId: transaction.id.toString(),
@@ -288,6 +302,7 @@ export class BankVerificationService implements OnModuleInit {
       accountName: bankAccount.accountName,
       amount: expectedAmount,
       referenceCode,
+      transferDescription,
       expiresAt: expiresAt.toISOString(),
       recipientBankBin,
       recipientBankName,
@@ -295,7 +310,7 @@ export class BankVerificationService implements OnModuleInit {
       recipientAccountHolder,
       qrCodeUrl: defaultQrUrl,
       checkoutUrl: payosCheckoutUrl || undefined,
-      instructions: `Vui lòng chuyển chính xác ${expectedAmount.toLocaleString()} VND đến số tài khoản ${recipientAccountNumber} (${recipientBankName}) với nội dung "${referenceCode}" để xác minh chính chủ. Số tiền sẽ được hoàn trả tự động sau khi xác minh thành công.`,
+      instructions: `Vui lòng chuyển chính xác ${expectedAmount.toLocaleString()} VND đến số tài khoản ${recipientAccountNumber} (${recipientBankName}) với nội dung "${transferDescription}" để xác minh chính chủ. Số tiền sẽ được hoàn trả tự động sau khi xác minh thành công.`,
     };
   }
 
@@ -349,10 +364,6 @@ export class BankVerificationService implements OnModuleInit {
       throw new NotFoundException('Tài khoản ngân hàng không tồn tại');
     }
 
-    if (account.verificationStatus !== 'OWNERSHIP_VERIFIED') {
-      throw new BadRequestException('Chỉ tài khoản đã xác minh chính chủ mới có thể đặt làm mặc định');
-    }
-
     await this.repository.setDefaultBankAccount(rawStoreId, BigInt(bankAccountId));
     return {
       success: true,
@@ -387,7 +398,14 @@ export class BankVerificationService implements OnModuleInit {
       throw new BadRequestException('Không thể xóa tài khoản đang có yêu cầu xác minh chưa hoàn tất');
     }
 
-    await this.repository.deleteBankAccount(rawStoreId, BigInt(bankAccountId));
+    try {
+      await this.repository.deleteBankAccount(rawStoreId, BigInt(bankAccountId));
+    } catch (err: any) {
+      if (err?.message === 'ACTIVE_FINANCIAL_OBLIGATION_EXISTS') {
+        throw new BadRequestException('Không thể xóa tài khoản đang có lệnh rút tiền hoặc hoàn tiền chưa hoàn tất');
+      }
+      throw err;
+    }
     return {
       success: true,
       message: 'Xóa tài khoản ngân hàng thành công',
@@ -465,9 +483,14 @@ export class BankVerificationService implements OnModuleInit {
         resolvedRef = await this.repository.findReferenceCodeByOrderCode(dto.data.orderCode);
       }
       if (!resolvedRef && description) {
-        const match = description.match(/VERIFY_[A-Z0-9]{4,10}/i);
-        if (match) {
-          resolvedRef = match[0].toUpperCase();
+        const verifyMatch = description.match(/VERIFY_[A-Z0-9]{4,10}/i);
+        if (verifyMatch) {
+          resolvedRef = verifyMatch[0].toUpperCase();
+        } else {
+          const compactMatch = description.match(/(?:^|[^A-Z0-9])S([A-Z0-9]{6,8})(?=[^A-Z0-9]|$)/i);
+          if (compactMatch) {
+            resolvedRef = await this.repository.findReferenceCodeByCompactSuffix(compactMatch[1]);
+          }
         }
       }
       if (!resolvedRef && dto.data.paymentLinkId) {
@@ -516,9 +539,14 @@ export class BankVerificationService implements OnModuleInit {
     } else {
       // Direct raw-body signed webhook where the entire top-level body is authenticated
       if (!referenceCode && description) {
-        const match = description.match(/VERIFY_[A-Z0-9]{4,10}/i);
-        if (match) {
-          referenceCode = match[0].toUpperCase();
+        const verifyMatch = description.match(/VERIFY_[A-Z0-9]{4,10}/i);
+        if (verifyMatch) {
+          referenceCode = verifyMatch[0].toUpperCase();
+        } else {
+          const compactMatch = description.match(/(?:^|[^A-Z0-9])S([A-Z0-9]{6,8})(?=[^A-Z0-9]|$)/i);
+          if (compactMatch) {
+            referenceCode = await this.repository.findReferenceCodeByCompactSuffix(compactMatch[1]);
+          }
         }
       }
 
@@ -581,7 +609,7 @@ export class BankVerificationService implements OnModuleInit {
             : txResult.reason === 'SENDER_ACCOUNT_UNVERIFIABLE'
             ? 'Không thể xác thực tài khoản ngân hàng của người chuyển'
             : txResult.reason === 'SENDER_BANK_UNVERIFIABLE'
-            ? 'Không thể xác thực ngân hàng của người chuyển'
+            ? 'Đã nhận tiền nhưng chưa nhận diện được mã ngân hàng nguồn. Khoản tiền đang chờ đối soát thủ công.'
             : txResult.reason === 'EXPIRED'
             ? 'Yêu cầu xác minh đã hết hạn'
             : 'Xác minh giao dịch thất bại',
@@ -650,7 +678,7 @@ export class BankVerificationService implements OnModuleInit {
 
     // Lấy thông tin đích hoàn tiền từ snapshot của obligation (người gửi thực tế)
     const targetEncrypted = obligation.targetAccountEncrypted || obligation.receipt?.senderAccountNumberEncrypted;
-    const targetBin = obligation.targetBankBin || obligation.receipt?.senderBankBin;
+    const targetBin = normalizeBankBin(obligation.targetBankBin || obligation.receipt?.senderBankBin);
 
     if (!targetEncrypted || !targetBin) {
       this.logger.warn(`Obligation #${obligation.id} (${refundRef}) thiếu thông tin tài khoản đích của người gửi, không thể tự động chi.`);
@@ -704,7 +732,7 @@ export class BankVerificationService implements OnModuleInit {
         accountNumber: plainAccountNumber,
         amount: amountToRefund,
         referenceId: refundRef,
-        description: `Hoan tien xac minh tai khoan ${amountToRefund} VND`.slice(0, 50),
+        description: `Hoan tien ${refundRef}`.slice(0, 25),
       });
 
       if (['SUCCESS', 'PENDING', 'PENDING_RECONCILIATION'].includes(refundResult.status)) {
@@ -770,7 +798,8 @@ export class BankVerificationService implements OnModuleInit {
           plainAcc = CryptoVaultUtil.decryptAccountNumber(obligation.target_account_encrypted).trim();
         }
 
-        if (!plainAcc || !obligation.target_bank_bin) {
+        const payoutBankBin = normalizeBankBin(obligation.target_bank_bin);
+        if (!plainAcc || !payoutBankBin) {
           await this.repository.recordObligationTerminalFailure(
             obligation.id,
             leaseToken,
@@ -818,7 +847,7 @@ export class BankVerificationService implements OnModuleInit {
             const criteria: PayosPayoutExpectedCriteria = {
               amount: Number(obligation.refund_amount),
               payoutReference: obligation.refund_reference,
-              targetBankBin: obligation.target_bank_bin,
+              targetBankBin: normalizeBankBin(obligation.target_bank_bin),
               targetAccountHash,
               expectedPayoutId: concretePayoutId || undefined,
             };
@@ -868,11 +897,11 @@ export class BankVerificationService implements OnModuleInit {
         }
 
         const refundResult = await this.provider.createRefund({
-          bankBin: obligation.target_bank_bin,
+          bankBin: payoutBankBin,
           accountNumber: plainAcc,
           amount: Number(obligation.refund_amount),
           referenceId: obligation.refund_reference,
-          description: `Hoan tien xac minh ${obligation.id}`.slice(0, 50),
+          description: `Hoan tien ${obligation.refund_reference}`.slice(0, 25),
         });
 
         // Bất kể code=00 hay nhận lệnh thành công, KHÔNG ghi nhận REFUNDED ngay
@@ -939,8 +968,35 @@ export class BankVerificationService implements OnModuleInit {
               : [];
             if (matched.length === 1 && matched[0]?.id) {
               concretePayoutId = String(matched[0].id).trim();
-              const detailRes = await this.payosPayoutService.getPayout(concretePayoutId);
-              if (detailRes?.data) detailData = detailRes.data;
+              const hasInlineTx =
+                Array.isArray(matched[0]?.transactions) &&
+                matched[0].transactions.length > 0 &&
+                (matched[0].approvalState || matched[0].state);
+              if (hasInlineTx) {
+                detailData = matched[0];
+              } else {
+                const detailRes = await this.payosPayoutService.getPayout(concretePayoutId);
+                if (detailRes?.data) detailData = detailRes.data;
+              }
+            } else if (
+              matched.length === 0 &&
+              !obligation.provider_payout_id &&
+              obligation.updated_at &&
+              Date.now() - new Date(obligation.updated_at).getTime() > 5 * 60 * 1000 &&
+              Number(obligation.attempt_count || 0) < 3
+            ) {
+              await this.prisma.$executeRaw`
+                UPDATE store_bank_refund_obligations
+                SET refund_status = 'PENDING_REFUND',
+                    next_reconcile_at = NULL,
+                    lease_token = NULL,
+                    lease_expires_at = NULL,
+                    updated_at = NOW()
+                WHERE id = ${obligation.id}
+                  AND refund_status = 'PENDING_RECONCILIATION'
+                  AND provider_payout_id IS NULL
+              `.catch(() => {});
+              continue;
             } else {
               await scheduleBackoff(60000);
               continue;
@@ -970,7 +1026,7 @@ export class BankVerificationService implements OnModuleInit {
         const criteria: PayosPayoutExpectedCriteria = {
           amount: Number(obligation.refund_amount),
           payoutReference: obligation.refund_reference,
-          targetBankBin: obligation.target_bank_bin,
+          targetBankBin: normalizeBankBin(obligation.target_bank_bin),
           targetAccountHash,
           expectedPayoutId: concretePayoutId || undefined,
         };
@@ -1102,9 +1158,29 @@ export class BankVerificationService implements OnModuleInit {
     const recipientAccountHolder = process.env.PLATFORM_BANK_ACCOUNT_HOLDER || 'CONG TY CP SMART ORDER';
     const expectedAmount = Number(tx.expectedAmount);
     const referenceCode = tx.referenceCode;
-    const qrCodeUrl = `https://img.vietqr.io/image/${recipientBankBin}-${recipientAccountNumber}-compact2.png?amount=${expectedAmount}&addInfo=${encodeURIComponent(referenceCode)}&accountName=${encodeURIComponent(recipientAccountHolder)}`;
-    const instructions = `Vui lòng chuyển chính xác ${expectedAmount.toLocaleString()} VND đến số tài khoản ${recipientAccountNumber} (${recipientBankName}) với nội dung "${referenceCode}" để xác minh chính chủ. Số tiền sẽ được hoàn trả tự động sau khi xác minh thành công.`;
-    const actualAmount = tx.receivedAmount ? Number(tx.receivedAmount) : (tx.actualAmount ? Number(tx.actualAmount) : null);
+    const hasPayos = Boolean(
+      tx.providerTransactionId ||
+      this.storeCheckoutUrls.get(tx.id?.toString()) ||
+      this.storeCheckoutUrls.get(tx.referenceCode),
+    );
+    const transferDescription = hasPayos ? this.getTransferDescription(referenceCode, true) : referenceCode;
+
+    const qrCodeUrl = `https://img.vietqr.io/image/${recipientBankBin}-${recipientAccountNumber}-compact2.png?amount=${expectedAmount}&addInfo=${encodeURIComponent(transferDescription)}&accountName=${encodeURIComponent(recipientAccountHolder)}`;
+    const instructions = `Vui lòng chuyển chính xác ${expectedAmount.toLocaleString()} VND đến số tài khoản ${recipientAccountNumber} (${recipientBankName}) với nội dung "${transferDescription}" để xác minh chính chủ. Số tiền sẽ được hoàn trả tự động sau khi xác minh thành công.`;
+    const actualAmount = tx.receivedAmount != null ? Number(tx.receivedAmount) : (tx.actualAmount != null ? Number(tx.actualAmount) : null);
+    const obligationAmt = tx.refundObligation?.amount != null ? Number(tx.refundObligation.amount) : actualAmount;
+    const refundedAmt =
+      tx.refundedAmount != null
+        ? Number(tx.refundedAmount)
+        : tx.refundStatus === 'REFUNDED' && actualAmount != null
+          ? actualAmount
+          : 0;
+    const pendingRefundAmt =
+      tx.refundStatus === 'REFUNDED'
+        ? 0
+        : obligationAmt != null
+          ? Math.max(0, obligationAmt - refundedAmt)
+          : null;
     const checkoutUrl =
       this.storeCheckoutUrls.get(tx.id?.toString()) ||
       this.storeCheckoutUrls.get(tx.referenceCode) ||
@@ -1121,10 +1197,17 @@ export class BankVerificationService implements OnModuleInit {
       accountNumberMasked: masked,
       accountName: tx.bankAccount?.accountName || '',
       referenceCode,
+      transferDescription,
       expectedAmount,
+      requestedAmount: expectedAmount,
       actualAmount,
       receivedAmount: actualAmount,
-      paymentOrderCode: tx.providerTransactionId || null,
+      refundObligationAmount: obligationAmt,
+      refundedAmount: refundedAmt,
+      pendingRefundAmount: pendingRefundAmt,
+      providerTransactionId: tx.providerTransactionId || null,
+      reconciliationStatus: tx.refundStatus || tx.status || 'PENDING',
+      confirmedAt: tx.verifiedAt || null,
       status: tx.status,
       refundStatus: tx.refundStatus,
       failureReason: tx.failureReason || null,
@@ -1153,10 +1236,8 @@ export class BankVerificationService implements OnModuleInit {
       await this.verifyStoreOwnership(userId, tx.bankAccount.storeId, userRole);
     }
 
-    let confirmedPaymentAmount: number | null = null;
-
     // Active Fallback Query: Nếu tx đang PENDING và có providerTransactionId (PayOS orderCode)
-    if (['PENDING', 'EXPIRED', 'FAILED'].includes(tx.status) && tx.providerTransactionId && !(Number(tx.receivedAmount) > 0)) {
+    if (tx.status === 'PENDING' && tx.providerTransactionId) {
       const clientId = process.env.PAYOS_CLIENT_ID?.trim();
       const apiKey = process.env.PAYOS_API_KEY?.trim();
       if (clientId && apiKey) {
@@ -1180,11 +1261,6 @@ export class BankVerificationService implements OnModuleInit {
             const payosData: any = await res.json();
             if (payosData?.code === '00' && payosData?.data?.status === 'PAID') {
               const data = payosData.data;
-              // Preserve confirmed payment even when ownership/refund processing fails.
-              if (String(data.orderCode) === String(tx.providerTransactionId)
-                && Number.isSafeInteger(data.amountPaid) && data.amountPaid > 0) {
-                confirmedPaymentAmount = data.amountPaid;
-              }
               const txList = Array.isArray(data.transactions) ? data.transactions : [];
 
               // Point 2 Fix: Process each real transaction in transactions[] without synthesizing fake amount/time/ref.
@@ -1241,12 +1317,7 @@ export class BankVerificationService implements OnModuleInit {
       }
     }
 
-    const result = this.formatVerificationTransaction(tx);
-    const received = confirmedPaymentAmount ?? result.actualAmount;
-    return { ...result,
-      paymentStatus: typeof received === 'number' && received > 0 ? 'PAID' : 'PENDING',
-      paymentReceivedAmount: received,
-    };
+    return this.formatVerificationTransaction(tx);
   }
 
   async listStoreVerificationTransactions(

@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
+import crypto from 'crypto';
 import {
   Controller,
   Get,
@@ -26,7 +27,9 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { MediaService } from './media.service';
+import { ObjectStorageService } from './object-storage.service';
 import { ProductsRepository } from '../products/products.repository';
+import { PresignedUploadDto } from './dto/presigned-upload.dto';
 
 @ApiTags('Media & Cloud Storage')
 @ApiBearerAuth('JWT-auth')
@@ -35,11 +38,12 @@ import { ProductsRepository } from '../products/products.repository';
 export class MediaController {
   constructor(
     @Inject(MediaService) private readonly mediaService: MediaService,
+    @Inject(ObjectStorageService) private readonly objectStorageService: ObjectStorageService,
     @Inject(ProductsRepository) private readonly productsRepo: ProductsRepository,
     @Inject(PrismaService) private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
-  @Roles('STORE_OWNER', 'STORE_MANAGER', 'STORE_STAFF', 'STAFF_ORDER', 'STAFF_INVENTORY', 'STAFF_DELIVERY', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
+  @Roles('STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
   @Get('signature')
   @ApiOperation({
     summary: 'Tạo chữ ký số Cloudinary (Presigned Signature) để Frontend React upload trực tiếp',
@@ -49,10 +53,10 @@ export class MediaController {
   getUploadSignature(@Query('folder') folder?: string, @Request() req?: any) {
     const user = req?.user;
     let targetFolder = folder || 'smart-order';
-    if (user && user.role === 'STAFF_DELIVERY' && user.storeId) {
-      targetFolder = `stores/${user.storeId}/pod`;
-    }
-    if (user && user.storeId && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+    if (user && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+      if (!user.storeId) {
+        throw new ForbiddenException('Tài khoản chủ cửa hàng thiếu thông tin storeId');
+      }
       const allowedPrefix = `stores/${user.storeId}/`;
       if (folder) {
         if (!folder.startsWith(allowedPrefix)) {
@@ -72,7 +76,7 @@ export class MediaController {
     };
   }
 
-  @Roles('STORE_OWNER', 'STORE_MANAGER', 'STORE_STAFF', 'STAFF_ORDER', 'STAFF_INVENTORY', 'STAFF_DELIVERY', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
+  @Roles('STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
   @Post('upload')
   @ApiOperation({
     summary: 'Tải ảnh lên Cloudinary qua Server (Hỗ trợ kiểm tra Magic Bytes chống mã độc)',
@@ -107,7 +111,11 @@ export class MediaController {
   ) {
     const user = req?.user;
     let targetFolder = folder || 'smart-order';
-    if (user && user.storeId && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+    const isAdmin = user && ['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role);
+    if (!isAdmin) {
+      if (!user?.storeId) {
+        throw new ForbiddenException('Tài khoản chủ cửa hàng thiếu thông tin storeId');
+      }
       const allowedPrefix = `stores/${user.storeId}/`;
       if (folder) {
         if (!folder.startsWith(allowedPrefix)) {
@@ -127,7 +135,7 @@ export class MediaController {
     };
   }
 
-  @Roles('STORE_OWNER', 'STORE_MANAGER', 'STORE_STAFF', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
+  @Roles('STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
   @Post('destroy')
   @ApiOperation({ summary: 'Xóa tệp ảnh trên Cloudinary khi thay thế hoặc hủy ảnh' })
   async destroyAsset(@Body('publicId') publicId: string, @Request() req?: any) {
@@ -148,7 +156,11 @@ export class MediaController {
     }
 
     const user = req?.user;
-    if (user && user.storeId && user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+    const isAdmin = user && ['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role);
+    if (!isAdmin) {
+      if (!user?.storeId) {
+        throw new ForbiddenException('Tài khoản chủ cửa hàng thiếu thông tin storeId');
+      }
       const allowedPrefix = `stores/${user.storeId}/`;
       if (!cleanPublicId.startsWith(allowedPrefix)) {
         throw new ForbiddenException('Bạn chỉ có quyền xóa tài nguyên trong thư mục của cửa hàng mình');
@@ -172,7 +184,7 @@ export class MediaController {
     };
   }
 
-  @Roles('STORE_OWNER', 'STORE_MANAGER', 'STAFF_ORDER', 'STAFF_DELIVERY', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
+  @Roles('STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
   @Post('upload-pod')
   @ApiOperation({
     summary: 'Tải ảnh bằng chứng giao hàng (POD) lên Cloudinary (Giới hạn 1.5MB, thư mục stores/{storeId}/pod)',
@@ -192,9 +204,11 @@ export class MediaController {
     if (!file) {
       throw new BadRequestException('Vui lòng chọn tệp hình ảnh để tải lên');
     }
-    if (!user || !user.storeId) {
+    const isAdmin = user && ['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role);
+    if (!user || (!isAdmin && !user.storeId)) {
       throw new ForbiddenException('Tài khoản thiếu thông tin cửa hàng để lưu trữ POD');
     }
+    let resolvedStoreId = user.storeId ? user.storeId.toString() : null;
     if (orderId) {
       if (!/^\d+$/.test(orderId)) {
         throw new BadRequestException('Mã đơn hàng không hợp lệ');
@@ -205,20 +219,13 @@ export class MediaController {
       if (!order) {
         throw new NotFoundException('Đơn hàng không tồn tại');
       }
-      if (order.storeId.toString() !== user.storeId.toString()) {
-        throw new ForbiddenException('Đơn hàng không thuộc cửa hàng bạn đang làm việc');
+      if (!isAdmin && order.storeId.toString() !== user.storeId.toString()) {
+        throw new ForbiddenException('Đơn hàng không thuộc cửa hàng bạn đang quản lý');
       }
-      if (user.role === 'STAFF_DELIVERY') {
-        if (!order.assignedDriverId || order.assignedDriverId.toString() !== user.userId.toString()) {
-          throw new ForbiddenException('Bạn không phải tài xế được chỉ định cho đơn hàng này');
-        }
-        if (order.orderStatus !== 'SHIPPING') {
-          throw new BadRequestException(`Chỉ có thể tải ảnh POD khi đơn hàng đang ở trạng thái SHIPPING (hiện tại: ${order.orderStatus})`);
-        }
-      }
+      resolvedStoreId = resolvedStoreId || order.storeId.toString();
     }
 
-    const targetFolder = `stores/${user.storeId}/pod`;
+    const targetFolder = `stores/${resolvedStoreId}/pod`;
     const result = await this.mediaService.uploadImageBuffer(file, targetFolder);
     return {
       success: true,
@@ -231,4 +238,60 @@ export class MediaController {
     };
   }
 
+  @Roles('STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN')
+  @Post('pod/presigned-upload')
+  @ApiOperation({
+    summary: 'Tạo URL ký sẵn (Presigned URL) để App/Web tải trực tiếp ảnh POD lên Cloud Storage (R2/S3)',
+    description: 'Chủ cửa hàng gọi API này để lấy URL tải ảnh POD trực tiếp cho đơn hàng của cửa hàng mình.',
+  })
+  async getPodPresignedUpload(
+    @Body() dto: PresignedUploadDto,
+    @Request() req: any,
+  ) {
+    const user = req?.user;
+    if (!user) {
+      throw new ForbiddenException('Không xác định được danh tính người dùng');
+    }
+
+    const orderId = dto.orderId;
+    const order = await this.prisma.order.findUnique({
+      where: { orderId: BigInt(orderId) },
+    });
+    if (!order) {
+      throw new NotFoundException('Đơn hàng không tồn tại');
+    }
+
+    if (user.role !== 'SUPER_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
+      if (!user.storeId || order.storeId.toString() !== user.storeId.toString()) {
+        throw new ForbiddenException('Đơn hàng không thuộc cửa hàng bạn đang quản lý');
+      }
+    }
+
+    const contentType = dto.contentType || 'image/webp';
+    if (!['image/webp', 'image/jpeg', 'image/png'].includes(contentType)) {
+      throw new BadRequestException('Định dạng ảnh POD chỉ hỗ trợ image/webp, image/jpeg hoặc image/png');
+    }
+
+    const now = new Date();
+    const yyyy = now.getUTCFullYear();
+    const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+    const randomHex = crypto.randomBytes(6).toString('hex');
+    const ext = contentType === 'image/jpeg' ? 'jpg' : contentType === 'image/png' ? 'png' : 'webp';
+    const objectKey = `stores/${order.storeId}/pod/${yyyy}/${mm}/order_${orderId}_${randomHex}.${ext}`;
+
+    const presignedData = await this.objectStorageService.generatePresignedUploadUrl(
+      objectKey,
+      contentType,
+      300,
+    );
+
+    return {
+      success: true,
+      message: 'Tạo Presigned URL tải ảnh POD thành công',
+      data: {
+        ...presignedData,
+        orderId: dto.orderId,
+      },
+    };
+  }
 }

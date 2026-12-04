@@ -534,6 +534,7 @@ async function runAnalyticsDashboardE2ESuite() {
     const RentalsService = (await import('../src/rentals/rentals.service')).RentalsService;
     const mockRentalsRepo: any = {
       listAvailablePackages: async () => [],
+      countCustomerPriorRentals: async () => 0,
       createRental: async (data: any) => ({
         rentalId: 101n,
         rentalCode: data.rentalCode,
@@ -562,6 +563,16 @@ async function runAnalyticsDashboardE2ESuite() {
         billingPolicy: 'LEGACY_CUSTOMER_RENT',
         status: 'ACTIVE',
         endDate: new Date(Date.now() + 30 * 86400000),
+        buttons: [
+          {
+            buttonId: 1n,
+            buttonCode: 'BTN-101',
+            name: 'Test Button',
+            status: 'ACTIVE',
+            inventoryState: 'IN_CUSTOMER_CUSTODY',
+            canOrder: true,
+          },
+        ],
       }),
       createRentalExtensionCharge: async () => ({ chargeId: 201n, totalAmount: 50000 }),
       createReturnRequestTx: async () => ({ returnId: 1n }),
@@ -601,12 +612,14 @@ async function runAnalyticsDashboardE2ESuite() {
     check((await cacheService.get('customer:dashboard:7')) !== null, 'Rental create: customerProfile ID 7 was NOT cleared (no user ID corruption)');
 
     // 9c. All 5 rental mutations invalidate customer:dashboard and customer:rentals
-    // 2) extendRentalContract
-    await cacheService.set('customer:dashboard:99', { marker: 'old' }, 30);
-    await cacheService.set('customer:rentals:99', { marker: 'old' }, 30);
-    await rentalsService.extendRentalContract('101', { additionalMonths: 1 } as any, { role: 'CUSTOMER', userId: '99', customerProfileId: '7' });
-    check((await cacheService.get('customer:dashboard:99')) === null, 'Rental extend: customer 99 dashboard cache cleared');
-    check((await cacheService.get('customer:rentals:99')) === null, 'Rental extend: customer 99 rentals cache cleared');
+    // 2) extendRentalContract is disabled in deposit-only mode
+    let extendRejected = false;
+    try {
+      await rentalsService.extendRentalContract('101', { additionalMonths: 1 } as any, { role: 'CUSTOMER', userId: '99', customerProfileId: '7' });
+    } catch {
+      extendRejected = true;
+    }
+    check(extendRejected === true, 'Rental extend: disabled in deposit-only mode');
 
     // 3) requestRentalReturn
     await cacheService.set('customer:dashboard:99', { marker: 'old' }, 30);
@@ -665,9 +678,8 @@ async function runAnalyticsDashboardE2ESuite() {
     await cacheService.set('dash:store:88:summary', { marker: 'keep' }, 30);
 
     await devSvc.updateBattery('1', 10, {
-      role: 'STAFF_BUTTON',
+      role: 'SYSTEM_STAFF',
       userId: '500',
-      storeId: '42',
     });
 
     check((await cacheService.get('customer:dashboard:99')) === null, 'Device updateBattery: owner customer 99 dashboard cleared');
@@ -689,6 +701,8 @@ async function runAnalyticsDashboardE2ESuite() {
         status: 'ACTIVE',
       }),
       findActiveStoreById: async () => ({ storeId: 43n, status: 'ACTIVE' }),
+      findActiveProductInStore: async () => ({ productId: 500n, storeId: 43n, status: 'ACTIVE' }),
+      setButtonProducts: async () => { },
       remapStore: async (_bId: any, newStoreId: any) => { currentStore = newStoreId; },
       update: async (_bId: any, data: any) => ({
         buttonId: 2n,
@@ -699,14 +713,14 @@ async function runAnalyticsDashboardE2ESuite() {
         ...data,
       }),
     };
-    const devRemapSvc = new DevicesService(mockRemapRepo, {} as any, undefined, cacheService);
+    const devRemapSvc = new DevicesService(mockRemapRepo, { emitDeviceEvent: () => { } } as any, undefined, cacheService);
 
     await cacheService.set('dash:store:42:summary', { marker: 'old' }, 30);
     await cacheService.set('dash:store:43:summary', { marker: 'old' }, 30);
     await cacheService.set('dash:store:88:summary', { marker: 'keep' }, 30);
     await cacheService.set('customer:dashboard:99', { marker: 'old' }, 30);
 
-    await devRemapSvc.customerUpdateConfig('2', { storeId: '43' }, { role: 'CUSTOMER', userId: '99', customerProfileId: '7' });
+    await devRemapSvc.customerUpdateConfig('2', { storeId: '43', productId: '500' }, { role: 'CUSTOMER', userId: '99', customerProfileId: '7' });
 
     check((await cacheService.get('dash:store:42:summary')) === null, 'Device remap: old store 42 cache cleared');
     check((await cacheService.get('dash:store:43:summary')) === null, 'Device remap: new store 43 cache cleared');
@@ -717,8 +731,8 @@ async function runAnalyticsDashboardE2ESuite() {
     await cacheService.set('customer:dashboard:99', { marker: 'keep-unmodified' }, 30);
     let forbiddenThrown = false;
     try {
-      // Staff from unauthorized store tries to mutate device
-      await devSvc.updateBattery('1', 10, { role: 'STAFF_BUTTON', userId: '500', storeId: '88' });
+      // Unrelated Store Owner from store 88 tries to mutate device in store 42
+      await devSvc.updateBattery('1', 10, { role: 'STORE_OWNER', userId: '500', storeId: '88' });
     } catch {
       forbiddenThrown = true;
     }
@@ -765,23 +779,25 @@ async function runAnalyticsDashboardE2ESuite() {
   // 9i. Direct refundFailedWithdrawal: invalidates wallet cache after commit
   {
     const StoreWalletService = (await import('../src/store-wallet/store-wallet.service')).StoreWalletService;
+    const mockQueryRaw = async (query: any) => {
+      const text = (
+        Array.isArray(query)
+          ? query.join(' ')
+          : (query?.strings?.join(' ') || query?.sql || query?.text || String(query))
+      ).toLowerCase();
+      if (text.includes('store_withdrawals')) {
+        return [{ withdrawal_id: 88n, status: 'PROCESSING', amount: 50000, wallet_id: 10n, withdrawal_code: 'W-88' }];
+      }
+      if (text.includes('store_wallets')) {
+        return [{ wallet_id: 10n, balance: 100000, frozen_balance: 50000 }];
+      }
+      return [];
+    };
     const mockWalletPrisma: any = {
       $transaction: async (cb: any) => {
         return cb({
-          $queryRaw: async (query: any) => {
-            const text = (
-              Array.isArray(query)
-                ? query.join(' ')
-                : (query?.strings?.join(' ') || query?.sql || query?.text || String(query))
-            ).toLowerCase();
-            if (text.includes('store_withdrawals')) {
-              return [{ withdrawal_id: 88n, status: 'PROCESSING', amount: 50000, wallet_id: 10n, withdrawal_code: 'W-88' }];
-            }
-            if (text.includes('store_wallets')) {
-              return [{ wallet_id: 10n, balance: 100000, frozen_balance: 50000 }];
-            }
-            return [];
-          },
+          $queryRaw: mockQueryRaw,
+          $queryRawUnsafe: mockQueryRaw,
           walletTransaction: { findFirst: async () => null, create: async () => ({}) },
           storeWallet: { update: async () => ({}) },
           storeWithdrawal: { update: async () => ({ withdrawalId: 88n, status: 'FAILED' }), findUnique: async () => ({ withdrawalId: 88n, status: 'FAILED' }) },
@@ -812,6 +828,14 @@ async function runAnalyticsDashboardE2ESuite() {
       updateUserStatus: async () => ({ userId: 99n, status: 'INACTIVE' }),
       findOrCreateRole: async () => ({ roleId: 2n }),
       updateStaffRole: async () => ({}),
+      grantPlatformMembershipTx: async ({ userId, roleCode }: any) => ({
+        membershipId: 1n,
+        userId,
+        role: { roleCode },
+        status: 'ACTIVE',
+        grantedAt: new Date(),
+        reason: 'Cache invalidation test',
+      }),
     };
     const adminUserSvc = new AdminService(
       mockAdminUserRepo,
@@ -827,7 +851,7 @@ async function runAnalyticsDashboardE2ESuite() {
     check((await cacheService.get('admin:operations:users')) === null, 'Admin toggleUserStatus: admin operations cache invalidated');
 
     await cacheService.set('admin:dashboard:roles', { marker: 'old' }, 30);
-    await adminUserSvc.updateUserRole('99', 'STORE_MANAGER');
+    await adminUserSvc.updateUserRole('99', 'SYSTEM_STAFF');
     check((await cacheService.get('admin:dashboard:roles')) === null, 'Admin updateUserRole: admin dashboard cache invalidated');
   }
 

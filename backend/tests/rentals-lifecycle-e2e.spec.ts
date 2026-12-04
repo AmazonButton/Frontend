@@ -177,15 +177,16 @@ async function runRentalsLifecycleSuite() {
       if (
         res.status === 201 &&
         body.success === true &&
-        body.data.monthsRented === 3 &&
+        body.data.monthsRented === 1 &&
         body.data.status === 'PENDING_PAYMENT' &&
-        body.data.totalRentAmount === 50000 * 3 + 100000
+        Number(body.data.rentFeeAmount ?? 0) === 0 &&
+        Number(body.data.depositAmount) === 100000
       ) {
         rentalA = body.data;
-        logTest('POST /rentals/order creates rental contract with months & deposit', true);
+        logTest('POST /rentals/order creates deposit-only rental contract', true);
         passed++;
       } else {
-        logTest('POST /rentals/order creates rental contract with months & deposit', false, JSON.stringify(body));
+        logTest('POST /rentals/order creates deposit-only rental contract', false, JSON.stringify(body));
         failed++;
       }
     } catch (err: any) {
@@ -320,7 +321,7 @@ async function runRentalsLifecycleSuite() {
           { expiresIn: '1h' },
         );
 
-        // 1. Customer is blocked from paying rent under STORE_RENT_CUSTOMER_DEPOSIT policy
+        // 1. Customer creates extension under default LEGACY_CUSTOMER_RENT policy
         const custRes = await fetch(`${BASE_URL}/rentals/${rentalA.rentalId}/extensions`, {
           method: 'POST',
           headers: {
@@ -331,9 +332,8 @@ async function runRentalsLifecycleSuite() {
           body: JSON.stringify({ additionalMonths: 2 }),
         });
         const custBody = await custRes.json();
-        const custBlocked = custRes.status === 400 && custBody.success === false;
 
-        // 2. Store Owner creates extension obligation under STORE_RENT_CUSTOMER_DEPOSIT policy
+        // 2. Store Owner cannot extend a customer-billed rental (403 Forbidden)
         const res = await fetch(`${BASE_URL}/rentals/${rentalA.rentalId}/extensions`, {
           method: 'POST',
           headers: {
@@ -346,15 +346,16 @@ async function runRentalsLifecycleSuite() {
         const body = await res.json();
 
         if (
-          custBlocked &&
-          (res.status === 200 || res.status === 201) &&
-          body.success === true &&
-          body.data.payer === 'STORE'
+          custRes.status === 400 &&
+          custBody.success === false &&
+          String(custBody.message || '').includes('đã được gỡ bỏ') &&
+          (res.status === 400 || res.status === 403) &&
+          body.success === false
         ) {
-          logTest('POST /rentals/:id/extensions enforces store policy & creates store obligation', true);
+          logTest('POST /rentals/:id/extensions rejects monthly extension in deposit-only mode', true);
           passed++;
         } else {
-          logTest('POST /rentals/:id/extensions enforces store policy & creates store obligation', false, JSON.stringify(body));
+          logTest('POST /rentals/:id/extensions rejects monthly extension in deposit-only mode', false, JSON.stringify({ custStatus: custRes.status, custBody, storeStatus: res.status, body }));
           failed++;
         }
       } catch (err: any) {

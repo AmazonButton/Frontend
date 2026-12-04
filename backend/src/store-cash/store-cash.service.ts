@@ -14,6 +14,9 @@ import {
   cashPaginationQuerySchema,
 } from './dto/store-cash.dto';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
+import { EventsGateway } from '../websocket/events.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class StoreCashService {
@@ -22,6 +25,9 @@ export class StoreCashService {
   constructor(
     @Inject(StoreCashRepository) private readonly repository: StoreCashRepository,
     @Optional() @Inject(DashboardCacheService) private readonly dashboardCache?: DashboardCacheService,
+    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
+    @Optional() @Inject(NotificationsService) private readonly notificationsService?: NotificationsService,
+    @Optional() @Inject(PrismaService) private readonly prisma?: PrismaService,
   ) {}
 
   /** Customer creates a single-use QR voucher token for paying cash at a specific store. */
@@ -72,6 +78,66 @@ export class StoreCashService {
 
     // Invalidate dashboard & wallet caches post-commit using exact system prefixes
     await this.invalidateAffectedCaches(storeIdStr, result.context);
+
+    if (!result.idempotent) {
+      try {
+        const rental = this.prisma
+          ? await this.prisma.buttonRental.findUnique({
+              where: { rentalId },
+              include: { customer: true, fulfillmentStore: true },
+            })
+          : null;
+        const occurredAt = new Date().toISOString();
+        const eventId = `cash-receipt-${result.receipt.id.toString()}`;
+        const amount = Number(result.receipt.amount || 0);
+        const payload = {
+          eventId,
+          rentalId: rentalIdStr,
+          rentalCode: rental?.rentalCode || '',
+          storeId: storeIdStr,
+          paymentMethod: (rental as any)?.paymentMethod || 'CASH_STORE',
+          status: rental?.status || (dto.handover === 'IMMEDIATE' ? 'ACTIVE' : 'PENDING_HANDOVER'),
+          totalAmount: amount,
+          occurredAt,
+        };
+        this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_CASH_COLLECTED', payload);
+        if (rental?.customerId) {
+          this.eventsGateway?.emitToCustomer(rental.customerId.toString(), 'RENTAL_CASH_COLLECTED', payload);
+        }
+        if (dto.handover === 'IMMEDIATE') {
+          this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_HANDOVER_COMPLETED', payload);
+          if (rental?.customerId) {
+            this.eventsGateway?.emitToCustomer(rental.customerId.toString(), 'RENTAL_HANDOVER_COMPLETED', payload);
+          }
+        }
+        if (this.notificationsService) {
+          if (rental?.fulfillmentStore?.ownerUserId) {
+            await this.notificationsService
+              .dispatchRentalEventNotification({
+                eventType: 'RENTAL_CASH_COLLECTED',
+                userId: rental.fulfillmentStore.ownerUserId,
+                rentalCode: rental.rentalCode,
+                amount,
+                eventId,
+                channel: 'IN_APP',
+              })
+              .catch(() => {});
+          }
+          if (rental?.customer?.userId) {
+            await this.notificationsService
+              .dispatchRentalEventNotification({
+                eventType: dto.handover === 'IMMEDIATE' ? 'RENTAL_HANDOVER_COMPLETED' : 'PAYMENT_RECEIVED',
+                userId: rental.customer.userId,
+                rentalCode: rental.rentalCode,
+                amount,
+                eventId,
+                channel: 'IN_APP',
+              })
+              .catch(() => {});
+          }
+        }
+      } catch { /* Receipt committed; notifications/WS must never fail cash collection response. */ }
+    }
 
     return {
       success: true,
@@ -164,6 +230,41 @@ export class StoreCashService {
         pageSize: result.pageSize,
         total: result.total,
         totalPages: Math.ceil(result.total / result.pageSize),
+      },
+    };
+  }
+
+  async resolveOverpayment(obligationIdStr: string, body: any, user: any) {
+    const obligationId = validatePathId(obligationIdStr, 'id');
+    if (!user?.userId) {
+      throw new ForbiddenException('Yêu cầu quyền quản trị hợp lệ');
+    }
+    const actorUserId = validatePathId(String(user.userId), 'userId');
+    const allowedStatuses = ['RESOLVED', 'REFUNDED', 'WRITTEN_OFF'] as const;
+    const status = String(body?.status || 'RESOLVED').trim().toUpperCase();
+    if (!allowedStatuses.includes(status as any)) {
+      throw new ForbiddenException(`Trạng thái giải quyết không hợp lệ: ${status}`);
+    }
+    const note = typeof body?.resolutionNote === 'string' ? body.resolutionNote.trim() : '';
+    if (!note || note.length > 1000) {
+      throw new ForbiddenException('resolutionNote là bắt buộc và không được vượt quá 1000 ký tự');
+    }
+
+    const updated = await this.repository.resolveOverpaymentObligation(obligationId, actorUserId, {
+      status: status as 'RESOLVED' | 'REFUNDED' | 'WRITTEN_OFF',
+      resolutionNote: note,
+    });
+
+    await this.invalidateAffectedCaches('0', null);
+    return {
+      success: true,
+      message: `Đã xử lý nghĩa vụ tiền thừa #${obligationId} thành ${updated.status}`,
+      data: {
+        obligationId: updated.id.toString(),
+        status: updated.status,
+        resolvedAt: updated.resolvedAt,
+        resolvedByUserId: updated.resolvedByUserId?.toString() || null,
+        resolutionNote: updated.resolutionNote,
       },
     };
   }

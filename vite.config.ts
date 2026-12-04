@@ -53,6 +53,7 @@ export default defineConfig(({ mode }) => {
         '/api/v1/auth/forgot-password': createDevApiProxy(mailBackendUrl, { proxyTimeout: 45000, timeout: 50000 }),
         '/api/v1/auth/register': createDevApiProxy(mailBackendUrl),
         '/api/v1/auth/resend-verification': createDevApiProxy(mailBackendUrl),
+        '/api/v1/stores/bank-accounts/lookup': createDevApiProxy(mailBackendUrl),
         '/api': createDevApiProxy(backendUrl),
         '/socket.io': {
           target: backendUrl,
@@ -71,6 +72,7 @@ export default defineConfig(({ mode }) => {
         '/api/v1/auth/forgot-password': createDevApiProxy(mailBackendUrl, { proxyTimeout: 45000, timeout: 50000 }),
         '/api/v1/auth/register': createDevApiProxy(mailBackendUrl),
         '/api/v1/auth/resend-verification': createDevApiProxy(mailBackendUrl),
+        '/api/v1/stores/bank-accounts/lookup': createDevApiProxy(mailBackendUrl),
         '/api': createDevApiProxy(backendUrl),
         '/socket.io': {
           target: backendUrl,

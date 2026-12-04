@@ -249,84 +249,26 @@ export class NotificationsService {
         break;
     }
 
+    const reasonText =
+      (newStatus === 'REJECTED' || newStatus === 'CANCELLED') &&
+      typeof order?.failureNote === 'string' &&
+      order.failureNote.trim().length > 0
+        ? order.failureNote.trim()
+        : undefined;
+
     await this.sendPushToUser(customerUserId, {
       title: 'Cap nhat trang thai don hang',
-      body: `Don hang #${orderCode} ${statusText}.`,
+      body: reasonText
+        ? `Don hang #${orderCode} ${statusText}. Ly do: ${reasonText}`
+        : `Don hang #${orderCode} ${statusText}.`,
       data: {
         type: 'ORDER_STATUS_CHANGED',
         orderId,
         orderCode,
         status: newStatus,
+        ...(reasonText ? { reason: reasonText } : {}),
       },
     });
-  }
-
-  /**
-   * Admin gui canh bao loi / bao hanh toi tai khoan dang su dung nut bam
-   */
-  async sendDeviceWarrantyWarning(body: {
-    deviceId: string;
-    faultGroup?: string;
-    faultCode?: string;
-    title?: string;
-    message?: string;
-  }) {
-    const cleanId = String(body?.deviceId || '').trim();
-    if (!cleanId) {
-      return { success: false, message: 'Thieu ma thiet bi (deviceId)' };
-    }
-
-    const button = await this.prisma.ioTButton.findFirst({
-      where: {
-        OR: [
-          { deviceId: cleanId },
-          { buttonCode: cleanId },
-        ],
-      },
-      include: {
-        customer: { select: { userId: true } },
-        store: { select: { ownerUserId: true, name: true } },
-      },
-    });
-
-    if (!button) {
-      return { success: false, message: `Khong tim thay nut ${cleanId}` };
-    }
-
-    const targetUserId = button.customer?.userId || button.store?.ownerUserId;
-    if (!targetUserId) {
-      return {
-        success: false,
-        message: `Nut ${button.deviceId} hien dang o kho tong, chua co tai khoan su dung.`,
-      };
-    }
-
-    const title = body?.title?.trim() || `Cảnh báo bảo hành nút ${button.deviceId}`;
-    const msg =
-      body?.message?.trim() ||
-      `Thiết bị ${button.deviceId} ghi nhận vấn đề (${body?.faultCode || body?.faultGroup || 'WARRANTY'}). Vui lòng kiểm tra hoặc liên hệ cửa hàng hỗ trợ.`;
-
-    const pushResult = await this.sendPushToUser(targetUserId, {
-      title,
-      body: msg,
-      data: {
-        type: 'DEVICE_WARRANTY_WARNING',
-        deviceId: button.deviceId,
-        faultGroup: body?.faultGroup || '',
-        faultCode: body?.faultCode || '',
-      },
-    });
-
-    return {
-      success: true,
-      message: `Đã gửi cảnh báo tới tài khoản đang dùng nút ${button.deviceId}.`,
-      data: {
-        deviceId: button.deviceId,
-        targetUserId: targetUserId.toString(),
-        targetType: button.customer?.userId ? 'CUSTOMER' : 'STORE_OWNER',
-        pushResult,
-      },
-    };
   }
 
   private formatNotification(item: any) {
@@ -455,12 +397,30 @@ export class NotificationsService {
    * 12. Phát thông báo sự kiện cho hệ thống thuê nút & hạn gói 60k (Pillar 5)
    */
   async dispatchRentalEventNotification(params: {
-    eventType: 'RENTAL_EXPIRED' | 'STORE_SUBSCRIPTION_EXPIRED' | 'RENTAL_RETURN_REQUESTED' | 'DEPOSIT_REFUND_APPROVED' | 'PAYMENT_RECEIVED' | 'DEPOSIT_REFUND_COMPLETED';
+    eventType:
+      | 'RENTAL_EXPIRED'
+      | 'RENTAL_EXPIRING_SOON'
+      | 'RENTAL_OVERDUE'
+      | 'RENTAL_ACTIVATED'
+      | 'RENTAL_EXTENDED'
+      | 'RENTAL_CANCELLED'
+      | 'STORE_SUBSCRIPTION_EXPIRED'
+      | 'RENTAL_RETURN_REQUESTED'
+      | 'DEPOSIT_REFUND_APPROVED'
+      | 'PAYMENT_RECEIVED'
+      | 'DEPOSIT_REFUND_COMPLETED'
+      | 'RENTAL_CREATED'
+      | 'RENTAL_CASH_VISIT_CREATED'
+      | 'RENTAL_PAYMENT_CONFIRMED'
+      | 'RENTAL_CASH_COLLECTED'
+      | 'RENTAL_HANDOVER_COMPLETED';
     userId: bigint | number;
     rentalCode?: string;
     buttonCode?: string;
     storeName?: string;
     amount?: number;
+    overdueDays?: number;
+    expiresAt?: Date | string;
     recipientRole?: 'CUSTOMER' | 'STORE_OWNER' | 'ADMIN';
     eventId?: string | bigint;
     channel?: string;
@@ -470,9 +430,31 @@ export class NotificationsService {
     let body = 'Có cập nhật mới từ hệ thống Smart Order';
 
     switch (params.eventType) {
+      case 'RENTAL_ACTIVATED':
+        title = 'Gói thuê nút đã được kích hoạt';
+        body = `Hợp đồng thuê nút ${params.rentalCode || ''} đã chính thức kích hoạt sau khi bàn giao thiết bị${params.expiresAt ? ` (hạn đến ${new Date(params.expiresAt).toLocaleDateString('vi-VN')})` : ''}.`;
+        break;
+      case 'RENTAL_EXTENDED':
+        title = 'Gia hạn gói thuê nút thành công';
+        body = `Hợp đồng thuê nút ${params.rentalCode || ''} đã được gia hạn thành công${params.expiresAt ? ` (hạn mới đến ${new Date(params.expiresAt).toLocaleDateString('vi-VN')})` : ''}.`;
+        break;
+      case 'RENTAL_EXPIRING_SOON':
+        title = 'Nhắc nhở: Gói thuê nút sắp hết hạn';
+        body = `Hợp đồng thuê nút ${params.rentalCode || ''} sắp hết hạn${params.expiresAt ? ` vào ${new Date(params.expiresAt).toLocaleDateString('vi-VN')}` : ''}. Vui lòng gia hạn gói tiếp theo hoặc gửi yêu cầu trả nút để nhận hoàn tiền cọc.`;
+        break;
       case 'RENTAL_EXPIRED':
         title = 'Cảnh báo: Nút bấm thông minh đã hết hạn thuê';
-        body = `Hợp đồng thuê nút ${params.rentalCode || ''} (Mã nút: ${params.buttonCode || ''}) đã hết hạn. Nút bấm đã tạm dừng quyền đặt hàng. Vui lòng gia hạn 30.000đ/tháng để tiếp tục sử dụng.`;
+        body = `Hợp đồng thuê nút ${params.rentalCode || ''} ${params.buttonCode ? `(Mã nút: ${params.buttonCode}) ` : ''}đã hết hạn và tạm khóa đặt hàng. Vui lòng gia hạn gói hoặc gửi yêu cầu trả nút để nhận hoàn tiền cọc.`;
+        break;
+      case 'RENTAL_OVERDUE': {
+        const days = Math.max(1, Number(params.overdueDays || 1));
+        title = `Quá hạn ${days} ngày: Vui lòng gia hạn hoặc trả nút`;
+        body = `Hợp đồng thuê nút ${params.rentalCode || ''} đã quá hạn ${days} ngày. Vui lòng gia hạn gói ngay để mở lại nút hoặc gửi yêu cầu trả nút bấm để thu hồi và hoàn tiền cọc.`;
+        break;
+      }
+      case 'RENTAL_CANCELLED':
+        title = 'Đã hủy hợp đồng thuê & tạo hoàn tiền 100%';
+        body = `Hợp đồng thuê ${params.rentalCode || ''} đã được hủy trước khi bàn giao. Yêu cầu hoàn lại toàn bộ ${params.amount ? params.amount.toLocaleString('vi-VN') + 'đ (tiền thuê + tiền cọc)' : 'tiền thuê và tiền cọc'} đã được khởi tạo.`;
         break;
       case 'STORE_SUBSCRIPTION_EXPIRED':
         title = 'Cảnh báo: Gian hàng hết hạn gói duy trì kệ (60.000đ/tháng)';
@@ -493,6 +475,26 @@ export class NotificationsService {
       case 'PAYMENT_RECEIVED':
         title = 'Thanh toán thành công';
         body = `Khoản thanh toán ${params.amount ? params.amount.toLocaleString('vi-VN') + 'đ' : ''} đã được xác nhận thành công.`;
+        break;
+      case 'RENTAL_CREATED':
+        title = 'Có đơn cọc nút IoT mới';
+        body = `Khách hàng vừa tạo hợp đồng cọc nút #${params.rentalCode || ''} (${params.amount ? params.amount.toLocaleString('vi-VN') + 'đ' : 'PayOS'}).`;
+        break;
+      case 'RENTAL_CASH_VISIT_CREATED':
+        title = 'Khách đăng ký thuê nút (trả tiền mặt tại quầy)';
+        body = `Hợp đồng ${params.rentalCode || ''}: Khách sẽ đến cửa hàng thanh toán tiền mặt${params.amount ? ' ' + params.amount.toLocaleString('vi-VN') + 'đ' : ''} và nhận nút.`;
+        break;
+      case 'RENTAL_PAYMENT_CONFIRMED':
+        title = 'Khách đã thanh toán chuyển khoản, chờ nhận nút';
+        body = `Hợp đồng ${params.rentalCode || ''} đã thanh toán${params.amount ? ' ' + params.amount.toLocaleString('vi-VN') + 'đ' : ''} qua PayOS và đang chờ cửa hàng bàn giao nút.`;
+        break;
+      case 'RENTAL_CASH_COLLECTED':
+        title = 'Đã ghi nhận thu tiền mặt';
+        body = `Đã ghi nhận thu tiền mặt${params.amount ? ' ' + params.amount.toLocaleString('vi-VN') + 'đ' : ''} cho hợp đồng ${params.rentalCode || ''}.`;
+        break;
+      case 'RENTAL_HANDOVER_COMPLETED':
+        title = 'Đã bàn giao nút cho khách';
+        body = `Hợp đồng thuê nút ${params.rentalCode || ''} đã bàn giao thiết bị thành công.`;
         break;
     }
 

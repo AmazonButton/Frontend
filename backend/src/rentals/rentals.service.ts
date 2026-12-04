@@ -8,18 +8,26 @@ import {
   Logger,
   forwardRef,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { RentalsRepository } from './rentals.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRentalOrderDto } from './dto/rentals.dto';
+import { CreateStoreRentalDto } from './dto/store-rental.dto';
 import { RentalResponseDto } from './dto/rental-response.dto';
 import { RentalExtensionDto } from './dto/rental-extension.dto';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
-import { PayOSPayoutService } from '../payments/payos-payout.service';
+import { PayOSPayoutService, PayOSPayoutPreDispatchException } from '../payments/payos-payout.service';
+import { PaymentsService } from '../payments/payments.service';
 import { BillingChargesService } from '../billing-charges/billing-charges.service';
-import { verifyDepositRefundPayoutEvidence } from './deposit-payout-verifier';
+import {
+  verifyDepositRefundPayoutEvidence,
+  verifyDepositRefundPayoutRejectionEvidence,
+} from './deposit-payout-verifier';
 import { calculateRentalPricing } from './rental-pricing';
 import { invalidateRentalMutationCaches } from './rental-cache-invalidation';
 import { toRentalRefundDto, toRentalRefundOperationDto } from './dto/rental-refund-response.dto';
+import { EventsGateway } from '../websocket/events.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class RentalsService {
@@ -31,6 +39,9 @@ export class RentalsService {
     @Optional() private readonly cacheService?: DashboardCacheService,
     @Optional() @Inject(PayOSPayoutService) private readonly payosPayoutService?: PayOSPayoutService,
     @Optional() @Inject(forwardRef(() => BillingChargesService)) private readonly billingChargesService?: any,
+    @Optional() @Inject(PaymentsService) private readonly paymentsService?: PaymentsService,
+    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
+    @Optional() @Inject(NotificationsService) private readonly notificationsService?: NotificationsService,
   ) {
     if (repoOrPrisma && ('listAvailablePackages' in repoOrPrisma || 'findRentalById' in repoOrPrisma || 'findDepositRefundById' in repoOrPrisma)) {
       this.rentalsRepo = repoOrPrisma as RentalsRepository;
@@ -99,24 +110,59 @@ export class RentalsService {
     }
 
     const months = Math.max(1, Math.min(12, Math.floor(Number(dto.monthsRented ?? 1))));
-    const buttonQuantity = (pkg as any).buttonQuantity ?? 1;
+    const pkgButtonQty = Math.max(1, Math.floor(Number((pkg as any).buttonQuantity ?? 1)));
+    const buttonQuantity =
+      dto.buttonQuantity != null ? Math.floor(Number(dto.buttonQuantity)) : pkgButtonQty;
+    const rawPkgDeposit = new Prisma.Decimal(pkg.depositFee || 0);
+    if (!rawPkgDeposit.mod(pkgButtonQty).isZero()) {
+      throw new BadRequestException(
+        `Tiền cọc của gói (${rawPkgDeposit}) không thể chia đều cho ${pkgButtonQty} nút`,
+      );
+    }
+    const perButtonDeposit = rawPkgDeposit.div(pkgButtonQty);
+    const contractDepositFee = perButtonDeposit.mul(buttonQuantity);
     const pricing = calculateRentalPricing({
       buttonQuantity,
       months,
-      monthlyPackagePrice: pkg.monthlyPrice,
-      packageDepositFee: pkg.depositFee || 0,
+      monthlyPackagePrice: 0,
+      packageDepositFee: contractDepositFee,
     });
 
+    const rawStoreId = dto.pickupStoreId ?? dto.collectingStoreId;
+    let fulfillmentStoreId: bigint | null = null;
+    if (rawStoreId !== undefined && rawStoreId !== null && String(rawStoreId).trim() !== '') {
+      let parsedStoreId: bigint;
+      try {
+        parsedStoreId = BigInt(rawStoreId);
+      } catch {
+        throw new BadRequestException('Mã cửa hàng nhận nút không hợp lệ');
+      }
+      const store = await this.rentalsRepo.findActiveStoreById(parsedStoreId);
+      if (!store || store.status !== 'ACTIVE') {
+        throw new BadRequestException('Cửa hàng nhận nút không tồn tại hoặc đang tạm dừng hoạt động');
+      }
+      fulfillmentStoreId = parsedStoreId;
+    }
+
+    const paymentMethod: 'PAYOS' | 'CASH_STORE' =
+      dto.paymentMethod === 'CASH_STORE' ? 'CASH_STORE' : 'PAYOS';
+
     const startDate = new Date();
-    const endDate = new Date(startDate.getTime() + months * 30 * 24 * 60 * 60 * 1000);
+    const endDate = null;
     const rentalCode = `RNT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
     const created = await this.rentalsRepo.createRental({
       rentalCode,
       customerId: rawCustomerId,
       packageId: rawPackageId,
-      monthsRented: months,
-      totalRentAmount: pricing.totalAmount,
+      fulfillmentStoreId,
+      paymentMethod,
+      recipientName: dto.recipientName?.trim() || null,
+      recipientPhone: dto.recipientPhone?.trim() || null,
+      deliveryAddress: dto.deliveryAddress?.trim() || null,
+      note: dto.note?.trim() || null,
+      monthsRented: 1,
+      totalRentAmount: 0,
       depositAmount: pricing.depositTotal,
       buttonQuantity,
       depositPerButton: pricing.depositPerButton,
@@ -129,7 +175,36 @@ export class RentalsService {
       pricing,
     });
 
-    await this.invalidateRentalCaches(created.customer?.userId);
+    await this.invalidateRentalCaches(created.customer?.userId, fulfillmentStoreId ?? undefined);
+
+    if (paymentMethod === 'CASH_STORE' && created.fulfillmentStoreId) {
+      const occurredAt = new Date().toISOString();
+      const eventId = `rental-cash-visit-${created.rentalId.toString()}`;
+      const storeIdStr = created.fulfillmentStoreId.toString();
+      this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_CASH_VISIT_CREATED', {
+        eventId,
+        rentalId: created.rentalId.toString(),
+        rentalCode: created.rentalCode,
+        storeId: storeIdStr,
+        paymentMethod: 'CASH_STORE',
+        status: created.status,
+        totalAmount: Number(created.totalRentAmount || 0),
+        occurredAt,
+      });
+      if ((created as any).fulfillmentStore?.ownerUserId && this.notificationsService) {
+        await this.notificationsService
+          .dispatchRentalEventNotification({
+            eventType: 'RENTAL_CASH_VISIT_CREATED',
+            userId: (created as any).fulfillmentStore.ownerUserId,
+            rentalCode: created.rentalCode,
+            amount: Number(created.totalRentAmount || 0),
+            eventId,
+            channel: 'IN_APP',
+          })
+          .catch(() => { });
+      }
+    }
+
     return RentalResponseDto.fromEntity(created);
   }
 
@@ -137,6 +212,39 @@ export class RentalsService {
     const rawCustomerId = BigInt(customerId);
     const items = await this.rentalsRepo.listCustomerRentals(rawCustomerId);
     return items.map(RentalResponseDto.fromEntity);
+  }
+
+  async listStoreRentals(
+    storeIdStr: string,
+    user: any,
+    query: { page?: number; pageSize?: number; status?: string; paymentMethod?: string } = {},
+  ) {
+    let storeId: bigint;
+    try {
+      storeId = BigInt(storeIdStr);
+    } catch {
+      throw new BadRequestException('Mã cửa hàng không hợp lệ');
+    }
+
+    const role = user?.role || user?.roleCode;
+    const isAdmin = ['ADMIN', 'SYSTEM_ADMIN', 'SUPER_ADMIN'].includes(role);
+    if (!isAdmin) {
+      const userStoreId = user?.storeId ? BigInt(user.storeId) : null;
+      if (!userStoreId || userStoreId !== storeId) {
+        throw new ForbiddenException('Bạn không có quyền xem danh sách hợp đồng thuê nút của cửa hàng khác');
+      }
+    }
+
+    const store = await this.rentalsRepo.findActiveStoreById(storeId);
+    if (!store) {
+      throw new NotFoundException('Cửa hàng không tồn tại');
+    }
+
+    const result = await this.rentalsRepo.listStoreRentals(storeId, query);
+    return {
+      items: result.items.map(RentalResponseDto.fromEntity),
+      pagination: result.pagination,
+    };
   }
 
   private async authorizeRentalAccess(rentalId: bigint, user: any) {
@@ -151,8 +259,8 @@ export class RentalsService {
       return { rental, actorType: 'ADMIN' as const, storeId: null };
     }
 
-    // Check Store Owner / Manager / Staff
-    const isStoreRole = ['STORE_OWNER', 'STORE_MANAGER', 'STAFF'].includes(role);
+    // Check Store Owner only (legacy store_staff removed)
+    const isStoreRole = role === 'STORE_OWNER';
     const userStoreId = user?.storeId ? BigInt(user.storeId) : null;
 
     if (isStoreRole && userStoreId) {
@@ -245,6 +353,17 @@ export class RentalsService {
   }
 
   async extendRentalContract(
+    rentalIdStr: string | bigint,
+    _dto: RentalExtensionDto,
+    user: any,
+  ): Promise<any> {
+    await this.authorizeRentalAccess(BigInt(rentalIdStr), user);
+    throw new BadRequestException(
+      'Chức năng gia hạn gói thuê tháng đã được gỡ bỏ. Nút bấm sử dụng theo mô hình chỉ thu tiền cọc.',
+    );
+  }
+
+  async _legacyExtendRentalContract(
     rentalIdStr: string | bigint,
     dto: RentalExtensionDto,
     user: any,
@@ -350,11 +469,127 @@ export class RentalsService {
 
   async requestRentalReturn(rentalIdStr: string | bigint, user: any): Promise<RentalResponseDto> {
     const rentalId = BigInt(rentalIdStr);
-    const rentalForReturn = await this.verifyRentalOwnership(rentalId, user);
-
-    const updated = await this.rentalsRepo.updateRentalStatus(rentalId, 'RETURN_REQUESTED');
-    await this.invalidateRentalCaches(rentalForReturn.customer?.userId);
+    const rental = await this.verifyRentalOwnership(rentalId, user);
+    if (!['ACTIVE', 'EXPIRED', 'TERMINATED'].includes(rental.status) || !rental.buttons?.length) {
+      throw new BadRequestException('Chỉ có thể gửi yêu cầu trả nút sau khi đã nhận bàn giao thiết bị');
+    }
+    const eligibleButton = rental.buttons.find((b: any) => b.inventoryState === 'IN_CUSTOMER_CUSTODY');
+    if (!eligibleButton) {
+      throw new BadRequestException('Thiết bị chưa ở trạng thái khách hàng đang giữ để hoàn trả');
+    }
+    await this.rentalsRepo.createReturnRequestTx(rentalId, eligibleButton.buttonId);
+    const updated = await this.rentalsRepo.findRentalById(rentalId);
+    await this.invalidateRentalCaches(rental.customer?.userId, rental.fulfillmentStoreId);
     return RentalResponseDto.fromEntity(updated);
+  }
+
+  async cancelRentalBeforeHandover(
+    rentalIdStr: string | bigint,
+    user: any,
+    reason?: string,
+  ) {
+    if (!rentalIdStr || !/^\d+$/.test(String(rentalIdStr))) {
+      throw new BadRequestException('Mã hợp đồng thuê không hợp lệ');
+    }
+    const rentalId = BigInt(rentalIdStr);
+    const role = user?.role || user?.roleCode;
+    const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(role);
+    const rawUserId = user?.userId || user?.id || user?.sub;
+    const customerProfileId = user?.customerProfileId ? BigInt(user.customerProfileId) : null;
+
+    if (!isAdmin && !customerProfileId && !rawUserId) {
+      throw new ForbiddenException('Bạn không có quyền hủy hợp đồng thuê này');
+    }
+
+    const res = await this.rentalsRepo.cancelRentalBeforeHandoverTx(
+      rentalId,
+      {
+        userId: rawUserId ? BigInt(rawUserId) : null,
+        customerProfileId,
+        isAdmin,
+      },
+      reason,
+    );
+
+    if (res.cancelledLinkIds && res.cancelledLinkIds.length > 0) {
+      await this.paymentsService?.cancelRemotePayosLinksBestEffort?.(
+        res.cancelledLinkIds,
+        reason || 'Hủy hợp đồng thuê trước khi bàn giao thiết bị',
+      );
+    }
+
+    let finalDepositRefund = res.depositRefund;
+    if (
+      !res.alreadyCancelled &&
+      res.depositRefund?.refundId &&
+      typeof this.rentalsRepo.approveDepositRefundTx === 'function'
+    ) {
+      try {
+        const payoutRes = await this.rentalsRepo.approveDepositRefundTx(
+          res.depositRefund.refundId,
+          user,
+        );
+        if (payoutRes?.status) {
+          finalDepositRefund = { ...res.depositRefund, status: payoutRes.status };
+        }
+      } catch {
+        // Keep PENDING_APPROVAL if customer bank account is not yet VERIFIED
+      }
+    }
+
+    await this.invalidateRentalCaches(res.rental?.customer?.userId, res.rental?.fulfillmentStoreId);
+
+    if (!res.alreadyCancelled && res.rental) {
+      const occurredAt = new Date().toISOString();
+      const eventId = `rental-cancelled-${res.rental.rentalId?.toString()}`;
+      const cancelPayload = {
+        eventId,
+        rentalId: res.rental.rentalId?.toString(),
+        rentalCode: res.rental.rentalCode,
+        storeId: res.rental.fulfillmentStoreId ? res.rental.fulfillmentStoreId.toString() : null,
+        paymentMethod: (res.rental as any).paymentMethod || 'PAYOS',
+        status: 'CANCELLED',
+        totalAmount: Number(res.rental.totalRentAmount || 0),
+        refundAmount: finalDepositRefund ? Number(finalDepositRefund.amount || 0) : 0,
+        refundStatus: finalDepositRefund?.status ?? null,
+        occurredAt,
+      };
+      if (res.rental.customerId) {
+        this.eventsGateway?.emitToCustomer(res.rental.customerId.toString(), 'RENTAL_CANCELLED', cancelPayload);
+      }
+      if (res.rental.fulfillmentStoreId) {
+        this.eventsGateway?.emitToStore(res.rental.fulfillmentStoreId.toString(), 'RENTAL_CANCELLED', cancelPayload);
+      }
+      if (res.rental?.customer?.userId && this.notificationsService && finalDepositRefund) {
+        await this.notificationsService
+          .dispatchRentalEventNotification({
+            eventType: 'RENTAL_CANCELLED',
+            userId: res.rental.customer.userId,
+            rentalCode: res.rental.rentalCode,
+            amount: Number(finalDepositRefund.amount || 0),
+            eventId,
+            channel: 'IN_APP',
+          })
+          .catch(() => { });
+      }
+      if ((res.rental as any).fulfillmentStore?.ownerUserId && this.notificationsService) {
+        await this.notificationsService
+          .dispatchRentalEventNotification({
+            eventType: 'RENTAL_CANCELLED',
+            userId: (res.rental as any).fulfillmentStore.ownerUserId,
+            rentalCode: res.rental.rentalCode,
+            eventId,
+            channel: 'IN_APP',
+          })
+          .catch(() => { });
+      }
+    }
+
+    return {
+      rental: RentalResponseDto.fromEntity(res.rental),
+      depositRefund: finalDepositRefund ? toRentalRefundDto(finalDepositRefund) : null,
+      alreadyCancelled: res.alreadyCancelled,
+    };
   }
 
   async assignFulfillmentAndDevicesAdmin(
@@ -429,15 +664,25 @@ export class RentalsService {
       throw new NotFoundException('Không tìm thấy hợp đồng thuê');
     }
 
+    if (status === 'CANCELLED' && ['PENDING_PAYMENT', 'PENDING_HANDOVER'].includes(rental.status)) {
+      const res = await this.cancelRentalBeforeHandover(
+        rentalIdStr,
+        { role: 'ADMIN' },
+        'Admin hủy hợp đồng thuê trước khi bàn giao thiết bị',
+      );
+      return res.rental;
+    }
+
     const ALLOWED_ADMIN_STATUS_TRANSITIONS: Record<string, string[]> = {
       PENDING_PAYMENT: ['CANCELLED'],
+      PENDING_HANDOVER: ['CANCELLED'],
       ACTIVE: ['TERMINATED'],
       EXPIRED: ['TERMINATED'],
     };
     const allowed = ALLOWED_ADMIN_STATUS_TRANSITIONS[rental.status] || [];
     if (!allowed.includes(status)) {
       throw new BadRequestException(
-        `Chuyển đổi trạng thái từ ${rental.status} sang ${status} không được phép. Trạng thái PENDING_HANDOVER yêu cầu đối soát thanh toán; trạng thái ACTIVE yêu cầu quy trình bàn giao thiết bị.`
+        `Chuyển đổi trạng thái từ ${rental.status} sang ${status} không được phép.`
       );
     }
 
@@ -462,17 +707,134 @@ export class RentalsService {
 
     const createdReturn = await this.rentalsRepo.createReturnRequestTx(rentalId, buttonId);
     await this.invalidateRentalCaches(rental.customer?.userId);
-    return { returnId: String(createdReturn.returnId), returnCode: createdReturn.returnCode,
-      rentalId: String(rentalId), buttonId: String(buttonId), status: createdReturn.status, createdAt: createdReturn.createdAt };
+    return {
+      returnId: String(createdReturn.returnId), returnCode: createdReturn.returnCode,
+      rentalId: String(rentalId), buttonId: String(buttonId), status: createdReturn.status, createdAt: createdReturn.createdAt
+    };
+  }
+
+  async listReturnRequests(user: any, query?: { status?: string; search?: string; page?: any; pageSize?: any; limit?: any }) {
+    if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
+    const isPlatformOps = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN', 'SYSTEM_STAFF'].includes(user.role);
+    let scopedStoreId: bigint | undefined;
+
+    if (!isPlatformOps) {
+      if (user.role !== 'STORE_OWNER' || !user.storeId) {
+        throw new ForbiddenException('Bạn không có quyền xem danh sách phiếu trả nút');
+      }
+      scopedStoreId = BigInt(user.storeId);
+    }
+
+    const rawPage = Number(query?.page);
+    const rawPageSize = Number(query?.pageSize) || Number(query?.limit);
+    const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? Math.min(500, rawPage) : 1;
+    const pageSize = Number.isSafeInteger(rawPageSize) && rawPageSize >= 1 ? Math.min(100, rawPageSize) : 20;
+    const skip = (page - 1) * pageSize;
+
+    const { items, total } = await this.rentalsRepo.listReturnRequestsPaginated({
+      storeId: scopedStoreId,
+      status: query?.status || 'ALL',
+      search: query?.search,
+      skip,
+      take: pageSize,
+    });
+
+    const mapped = items.map((r: any) => {
+      const storeMeta = r.button?.custodyStore || r.rental?.fulfillmentStore || r.button?.store || null;
+      const refund = Array.isArray(r.refunds) && r.refunds[0] ? r.refunds[0] : null;
+      return {
+        returnId: String(r.returnId),
+        returnCode: r.returnCode,
+        rentalId: String(r.rentalId),
+        rentalCode: r.rental?.rentalCode || null,
+        rentalStatus: r.rental?.status || null,
+        buttonId: String(r.buttonId),
+        deviceId: r.button?.deviceId || null,
+        buttonCode: r.button?.buttonCode || null,
+        customName: r.button?.buttonName || null,
+        inventoryState: r.button?.inventoryState || null,
+        status: r.status,
+        inspectionNote: r.inspectionNote || null,
+        receivedAt: r.receivedAt || null,
+        inspectedAt: r.inspectedAt || null,
+        createdAt: r.createdAt,
+        customerName: r.rental?.customer?.user?.fullName || null,
+        customerPhone: r.rental?.customer?.user?.phone || null,
+        store: storeMeta
+          ? {
+            storeId: String(storeMeta.storeId),
+            name: storeMeta.name,
+            code: storeMeta.code,
+          }
+          : null,
+        depositAmount: r.rental?.depositPerButton !== undefined ? Number(r.rental.depositPerButton) : null,
+        depositRefund: refund
+          ? {
+            refundId: String(refund.refundId),
+            refundCode: refund.refundCode,
+            status: refund.status,
+            refundAmount: Number(refund.amount),
+          }
+          : null,
+      };
+    });
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    return {
+      items: mapped,
+      pagination: {
+        page,
+        pageSize,
+        totalItems: total,
+        totalPages,
+      },
+    };
   }
 
   async confirmReturnReceipt(
     returnIdStr: string | bigint,
     user: any,
     inspectionNote?: string,
+    options?: {
+      condition?: 'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE';
+      deductionPercent?: number;
+      autoPayout?: boolean;
+    },
   ) {
     const returnId = BigInt(returnIdStr);
-    const result = await this.rentalsRepo.confirmReturnReceiptTx(returnId, user, inspectionNote);
+    const result = await this.rentalsRepo.confirmReturnReceiptTx(
+      returnId,
+      user,
+      inspectionNote,
+      options,
+    );
+
+    let finalRefund = result.depositRefund;
+    let autoPayoutStatus: string = finalRefund?.status || 'PENDING_APPROVAL';
+
+    if (
+      options?.autoPayout !== false &&
+      result.depositRefund?.refundId &&
+      typeof this.rentalsRepo.approveDepositRefundTx === 'function'
+    ) {
+      try {
+        const payoutResult = await this.rentalsRepo.approveDepositRefundTx(
+          result.depositRefund.refundId,
+          user,
+        );
+        if (payoutResult?.status) {
+          autoPayoutStatus = payoutResult.status;
+          finalRefund = {
+            ...result.depositRefund,
+            status: payoutResult.status,
+          };
+        }
+      } catch (err: any) {
+        // Nếu khách chưa có tài khoản ngân hàng VERIFIED, giữ PENDING_APPROVAL để chi sau khi xác minh
+        autoPayoutStatus = err?.message || 'PENDING_APPROVAL';
+      }
+    }
+
     if (this.cacheService) {
       try {
         const rentalId = result.depositRefund?.rentalId;
@@ -480,12 +842,17 @@ export class RentalsService {
         await invalidateRentalMutationCaches(this.cacheService, rental?.customer?.userId, [result.button?.custodyStoreId, rental?.fulfillmentStoreId]);
       } catch { /* Post-commit best effort. */ }
     }
-    return { returnId: String(result.returnId), status: result.status, movementLogged: result.movementLogged,
+    return {
+      returnId: String(result.returnId), status: result.status, movementLogged: result.movementLogged,
       rentalCompleted: result.rentalCompleted,
-      button: { buttonId: String(result.button.buttonId), customerId: result.button.customerId?.toString() ?? null,
+      autoPayoutStatus,
+      button: {
+        buttonId: String(result.button.buttonId), customerId: result.button.customerId?.toString() ?? null,
         rentalId: result.button.rentalId?.toString() ?? null, custodyStoreId: result.button.custodyStoreId?.toString() ?? null,
-        inventoryState: result.button.inventoryState, canOrder: result.button.canOrder },
-      depositRefund: toRentalRefundDto(result.depositRefund) };
+        inventoryState: result.button.inventoryState, canOrder: result.button.canOrder
+      },
+      depositRefund: toRentalRefundDto(finalRefund)
+    };
   }
 
   async approveDepositRefund(
@@ -526,7 +893,24 @@ export class RentalsService {
       throw new BadRequestException('Dịch vụ chi hộ PayOSPayoutService chưa sẵn sàng để đối soát');
     }
 
-    const payoutInfo = await this.payosPayoutService.getPayout(providerRef);
+    let payoutInfo: any;
+    try {
+      payoutInfo = await this.payosPayoutService.getPayout(providerRef);
+    } catch (err: any) {
+      if (
+        process.env.PAYOS_PAYOUT_DELEGATE_TO_WORKER === 'true' &&
+        err instanceof PayOSPayoutPreDispatchException
+      ) {
+        return {
+          success: false,
+          status: refund.status,
+          message: 'Đang chờ Worker IP tĩnh (Node-3) đối soát giao dịch hoàn cọc với PayOS.',
+          data: toRentalRefundDto(refund),
+        };
+      }
+      throw err;
+    }
+
     if (!payoutInfo || payoutInfo.code !== '00') {
       throw new BadRequestException(`Không tìm thấy hoặc không thể tra cứu giao dịch chi trả trên cổng thanh toán: ${payoutInfo?.desc || 'Lỗi không xác định'}`);
     }
@@ -536,6 +920,24 @@ export class RentalsService {
       providerReferenceId: providerRef,
     });
     if (!verification.isVerified) {
+      const rejection = verifyDepositRefundPayoutRejectionEvidence(payoutInfo.data, {
+        ...refund,
+        providerReferenceId: providerRef,
+      });
+      if (rejection.isVerified) {
+        const rollback = await this.rentalsRepo.failDepositRefundPayoutTx(
+          refundId,
+          rejection.reason || 'PAYOUT_REJECTED',
+          actor,
+        );
+        await this.invalidateRefundCaches(refundId);
+        return {
+          success: false,
+          status: 'FAILED',
+          message: `${rejection.reason}. Đã hoàn tác quỹ dự phòng về số dư cọc giữ (held_amount).`,
+          data: rollback?.refund ? toRentalRefundDto(rollback.refund) : toRentalRefundDto(refund),
+        };
+      }
       if (verification.reason?.includes('chưa hoàn tất')) {
         return {
           success: false,
@@ -550,6 +952,61 @@ export class RentalsService {
     const result = await this.rentalsRepo.confirmDepositRefundPayoutTx(refundId, verification.providerRef, actor);
     await this.invalidateRefundCaches(refundId);
     return toRentalRefundOperationDto(result);
+  }
+
+  async processPayoutWebhook(body: any): Promise<{ handled: boolean; status?: string }> {
+    const payoutData = body?.data || body;
+    const txList = Array.isArray(payoutData?.transactions) ? payoutData.transactions : [];
+    const candidateRefs = Array.from(
+      new Set(
+        [
+          payoutData?.id,
+          payoutData?.referenceId,
+          payoutData?.reference,
+          ...txList.map((t: any) => t?.referenceId || t?.reference || t?.id),
+        ]
+          .filter(Boolean)
+          .map((v) => String(v).trim()),
+      ),
+    );
+    if (candidateRefs.length === 0) {
+      return { handled: false };
+    }
+
+    const prisma = (this.rentalsRepo as any)?.prisma;
+    if (!prisma?.depositRefund?.findFirst) {
+      return { handled: false };
+    }
+    const refund = await prisma.depositRefund.findFirst({
+      where: {
+        OR: [
+          { providerReferenceId: { in: candidateRefs } },
+          { refundCode: { in: candidateRefs } },
+        ],
+      },
+    });
+    if (!refund) {
+      return { handled: false };
+    }
+    if (refund.status === 'REFUNDED' || refund.status === 'FAILED') {
+      return { handled: true, status: refund.status };
+    }
+
+    const verification = verifyDepositRefundPayoutEvidence(payoutData, refund);
+    if (verification.isVerified) {
+      await this.rentalsRepo.confirmDepositRefundPayoutTx(refund.refundId, verification.providerRef);
+      await this.invalidateRefundCaches(refund.refundId);
+      return { handled: true, status: 'REFUNDED' };
+    }
+
+    const rejection = verifyDepositRefundPayoutRejectionEvidence(payoutData, refund);
+    if (rejection.isVerified) {
+      await this.rentalsRepo.failDepositRefundPayoutTx(refund.refundId, rejection.reason || 'PAYOUT_WEBHOOK_FAILED');
+      await this.invalidateRefundCaches(refund.refundId);
+      return { handled: true, status: 'FAILED' };
+    }
+
+    return { handled: true, status: refund.status };
   }
 
   private async invalidateRefundCaches(refundId: bigint) {
@@ -576,7 +1033,363 @@ export class RentalsService {
     const rentalId = BigInt(rentalIdStr);
     const result = await this.rentalsRepo.handoverRentalButtonsTx(rentalId, user, handoverDate);
     const rental = await this.rentalsRepo.findRentalById(rentalId);
-    await this.invalidateRentalCaches(rental?.customer?.userId);
+    await this.invalidateRentalCaches(rental?.customer?.userId, rental?.fulfillmentStoreId);
+    if (rental) {
+      const occurredAt = new Date().toISOString();
+      const eventId = `rental-handover-${rental.rentalId?.toString()}`;
+      const handoverPayload = {
+        eventId,
+        rentalId: rental.rentalId?.toString(),
+        rentalCode: rental.rentalCode,
+        storeId: rental.fulfillmentStoreId ? rental.fulfillmentStoreId.toString() : null,
+        paymentMethod: (rental as any).paymentMethod || 'PAYOS',
+        status: rental.status,
+        totalAmount: Number(rental.totalRentAmount || 0),
+        effectiveExpiresAt: rental.effectiveExpiresAt ?? null,
+        occurredAt,
+      };
+      if (rental.customerId) {
+        this.eventsGateway?.emitToCustomer(rental.customerId.toString(), 'RENTAL_HANDOVER_COMPLETED', handoverPayload);
+      }
+      if (rental.fulfillmentStoreId) {
+        this.eventsGateway?.emitToStore(rental.fulfillmentStoreId.toString(), 'RENTAL_HANDOVER_COMPLETED', handoverPayload);
+      }
+      if (rental.customer?.userId && this.notificationsService) {
+        await this.notificationsService
+          .dispatchRentalEventNotification({
+            eventType: 'RENTAL_ACTIVATED',
+            userId: rental.customer.userId,
+            rentalCode: rental.rentalCode,
+            expiresAt: rental.effectiveExpiresAt ?? undefined,
+            eventId,
+            channel: 'IN_APP',
+          })
+          .catch(() => { });
+      }
+      if ((rental as any).fulfillmentStore?.ownerUserId && this.notificationsService) {
+        await this.notificationsService
+          .dispatchRentalEventNotification({
+            eventType: 'RENTAL_HANDOVER_COMPLETED',
+            userId: (rental as any).fulfillmentStore.ownerUserId,
+            rentalCode: rental.rentalCode,
+            eventId,
+            channel: 'IN_APP',
+          })
+          .catch(() => { });
+      }
+    }
+    return result;
+  }
+
+  async createStoreRental(storeIdStr: string, dto: CreateStoreRentalDto, user: any) {
+    let storeId: bigint;
+    let rawPackageId: bigint;
+    try {
+      storeId = BigInt(storeIdStr);
+      rawPackageId = BigInt(dto.packageId);
+    } catch {
+      throw new BadRequestException('Mã cửa hàng hoặc gói thuê không hợp lệ');
+    }
+    if (!user?.userId) {
+      throw new ForbiddenException('Tài khoản nhân viên không hợp lệ');
+    }
+    const actorUserId = BigInt(user.userId);
+
+    await this.rentalsRepo.verifyStoreRentalActorAccess(storeId, actorUserId);
+
+    const customer = await this.rentalsRepo.findCustomerProfileByPhoneOrEmail(
+      dto.customerPhone,
+      dto.customerEmail,
+    );
+    if (!customer) {
+      throw new NotFoundException({
+        success: false,
+        message: 'Khách hàng chưa có tài khoản hoạt động trên hệ thống. Vui lòng hướng dẫn khách đăng ký tài khoản trước khi thuê nút.',
+        errorCode: 'CUSTOMER_ACCOUNT_REQUIRED',
+      });
+    }
+
+    const pkg = await this.rentalsRepo.findPackageById(rawPackageId);
+    if (!pkg || !pkg.isActive) {
+      throw new NotFoundException('Gói thuê nút không tồn tại hoặc đã tạm dừng cung cấp');
+    }
+
+    const pkgButtonQty = Math.max(1, Math.floor(Number((pkg as any).buttonQuantity ?? 1)));
+    const buttonQuantity =
+      dto.buttonQuantity != null ? Math.floor(Number(dto.buttonQuantity)) : pkgButtonQty;
+    const rawPkgDeposit = new Prisma.Decimal(pkg.depositFee || 0);
+    if (!rawPkgDeposit.mod(pkgButtonQty).isZero()) {
+      throw new BadRequestException(
+        `Tiền cọc của gói (${rawPkgDeposit}) không thể chia đều cho ${pkgButtonQty} nút`,
+      );
+    }
+    const perButtonDeposit = rawPkgDeposit.div(pkgButtonQty);
+    const contractDepositFee = perButtonDeposit.mul(buttonQuantity);
+    const pricing = calculateRentalPricing({
+      buttonQuantity,
+      months: 1,
+      monthlyPackagePrice: 0,
+      packageDepositFee: contractDepositFee,
+    });
+
+    const paymentMethod: 'PAYOS' | 'CASH_STORE' =
+      dto.paymentMethod === 'PAYOS' ? 'PAYOS' : 'CASH_STORE';
+
+    if (paymentMethod === 'CASH_STORE') {
+      const walletBalance = await this.rentalsRepo.getStoreWalletBalance(storeId);
+      if (walletBalance < Number(pricing.depositTotal)) {
+        throw new BadRequestException(
+          'Số dư khả dụng ví cửa hàng không đủ để cấn trừ tiền cọc thu tại quầy',
+        );
+      }
+    }
+
+    const startDate = new Date();
+    const rentalCode = `RNT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+
+    const created = await this.rentalsRepo.createRental({
+      rentalCode,
+      customerId: customer.customerId,
+      packageId: rawPackageId,
+      fulfillmentStoreId: storeId,
+      paymentMethod,
+      recipientName: dto.recipientName?.trim() || customer.user?.fullName || null,
+      recipientPhone: dto.recipientPhone?.trim() || customer.phone || customer.user?.phone || null,
+      deliveryAddress: dto.deliveryAddress?.trim() || null,
+      note: dto.note?.trim() || null,
+      monthsRented: 1,
+      totalRentAmount: 0,
+      depositAmount: pricing.depositTotal,
+      buttonQuantity,
+      depositPerButton: pricing.depositPerButton,
+      rentPerButton: pricing.rentPerButton,
+      monthlyRentPerButtonSnapshot: pricing.monthlyRentPerButton,
+      pricingReviewRequired: false,
+      startDate,
+      endDate: null,
+      status: 'PENDING_PAYMENT',
+      pricing,
+      policy: 'STORE_RENT_CUSTOMER_DEPOSIT',
+    });
+
+    if (paymentMethod === 'CASH_STORE') {
+      const settled = await this.rentalsRepo.collectCounterCashForStoreRentalTx(
+        storeId,
+        created.rentalId,
+        actorUserId,
+      );
+      await this.invalidateRentalCaches(customer.userId, storeId);
+      const occurredAt = new Date().toISOString();
+      const rentalDto = RentalResponseDto.fromEntity(settled.rental);
+      const eventPayload = {
+        eventId: `store-rental-created-${created.rentalId.toString()}`,
+        rentalId: created.rentalId.toString(),
+        rentalCode: created.rentalCode,
+        storeId: storeIdStr,
+        paymentMethod: 'CASH_STORE',
+        paymentStatus: 'PAID',
+        status: 'PENDING_HANDOVER',
+        depositAmount: Number(pricing.depositTotal),
+        totalAmount: Number(pricing.depositTotal),
+        occurredAt,
+      };
+      this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_CREATED', eventPayload);
+      this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_PAID', eventPayload);
+      this.eventsGateway?.emitToCustomer(customer.customerId.toString(), 'RENTAL_CREATED', eventPayload);
+      this.eventsGateway?.emitToCustomer(customer.customerId.toString(), 'RENTAL_PAID', eventPayload);
+
+      return {
+        ...rentalDto,
+        paymentStatus: 'PAID',
+        qrCode: null,
+        checkoutUrl: null,
+      };
+    }
+
+    const payosPayment = await this.createRentalPaymentRequest(
+      created.rentalId,
+      {
+        userId: customer.userId?.toString(),
+        customerProfileId: customer.customerId.toString(),
+        role: 'CUSTOMER',
+      },
+      dto.returnUrl,
+      dto.cancelUrl,
+    );
+    await this.invalidateRentalCaches(customer.userId, storeId);
+
+    const occurredAt = new Date().toISOString();
+    const eventPayload = {
+      eventId: `store-rental-created-${created.rentalId.toString()}`,
+      rentalId: created.rentalId.toString(),
+      rentalCode: created.rentalCode,
+      storeId: storeIdStr,
+      paymentMethod: 'PAYOS',
+      paymentStatus: 'PENDING',
+      status: 'PENDING_PAYMENT',
+      depositAmount: Number(pricing.depositTotal),
+      totalAmount: Number(pricing.depositTotal),
+      occurredAt,
+    };
+    this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_CREATED', eventPayload);
+    this.eventsGateway?.emitToCustomer(customer.customerId.toString(), 'RENTAL_CREATED', eventPayload);
+
+    return {
+      ...RentalResponseDto.fromEntity(created),
+      paymentStatus: 'PENDING',
+      qrCode: payosPayment?.qrCode ?? null,
+      checkoutUrl: payosPayment?.checkoutUrl ?? null,
+      paymentLinkId: payosPayment?.paymentLinkId ?? null,
+    };
+  }
+
+  async handoverAndActivateStoreRental(
+    storeIdStr: string,
+    rentalIdStr: string,
+    buttonIdsRaw: Array<string | number>,
+    user: any,
+  ) {
+    let storeId: bigint;
+    let rentalId: bigint;
+    let buttonIds: bigint[];
+    try {
+      storeId = BigInt(storeIdStr);
+      rentalId = BigInt(rentalIdStr);
+      buttonIds = (buttonIdsRaw || []).map((id) => BigInt(id));
+    } catch {
+      throw new BadRequestException('Mã cửa hàng, hợp đồng hoặc nút bấm không hợp lệ');
+    }
+    if (!user?.userId) {
+      throw new ForbiddenException('Tài khoản nhân viên không hợp lệ');
+    }
+    const actorUserId = BigInt(user.userId);
+
+    const updated = await this.rentalsRepo.handoverAndActivateStoreRentalTx(
+      storeId,
+      rentalId,
+      buttonIds,
+      actorUserId,
+    );
+
+    await this.invalidateRentalCaches(updated?.customer?.userId, storeId);
+
+    const occurredAt = new Date().toISOString();
+    const eventId = `rental-activated-${rentalId.toString()}`;
+    const payload = {
+      eventId,
+      rentalId: rentalId.toString(),
+      rentalCode: updated?.rentalCode || '',
+      storeId: storeIdStr,
+      status: 'ACTIVE',
+      occurredAt,
+    };
+    this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_ACTIVATED', payload);
+    this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_HANDOVER_COMPLETED', payload);
+    if (updated?.customerId) {
+      this.eventsGateway?.emitToCustomer(updated.customerId.toString(), 'RENTAL_ACTIVATED', payload);
+      this.eventsGateway?.emitToCustomer(updated.customerId.toString(), 'RENTAL_HANDOVER_COMPLETED', payload);
+    }
+    if (updated?.customer?.userId && this.notificationsService) {
+      await this.notificationsService
+        .dispatchRentalEventNotification({
+          eventType: 'RENTAL_HANDOVER_COMPLETED',
+          userId: updated.customer.userId,
+          rentalCode: updated.rentalCode,
+          eventId,
+          channel: 'IN_APP',
+        })
+        .catch(() => {});
+    }
+
+    return RentalResponseDto.fromEntity(updated);
+  }
+
+  async lookupStoreCustomer(storeIdStr: string, query: string, user: any) {
+    let storeId: bigint;
+    try {
+      storeId = BigInt(storeIdStr);
+    } catch {
+      throw new BadRequestException('Mã cửa hàng không hợp lệ');
+    }
+    if (!user?.userId) {
+      throw new ForbiddenException('Tài khoản nhân viên không hợp lệ');
+    }
+    await this.rentalsRepo.verifyStoreRentalActorAccess(storeId, BigInt(user.userId));
+
+    const trimmed = String(query || '').trim();
+    if (!trimmed) {
+      throw new BadRequestException('Vui lòng nhập số điện thoại hoặc email khách hàng cần tra cứu');
+    }
+    const isEmail = trimmed.includes('@');
+    const customer = await this.rentalsRepo.findCustomerProfileByPhoneOrEmail(
+      isEmail ? undefined : trimmed,
+      isEmail ? trimmed : undefined,
+    );
+    if (!customer) {
+      throw new NotFoundException({
+        success: false,
+        message: 'Khách hàng chưa có tài khoản hoạt động trên hệ thống. Vui lòng hướng dẫn khách đăng ký tài khoản trước.',
+        errorCode: 'CUSTOMER_ACCOUNT_REQUIRED',
+      });
+    }
+
+    return {
+      customerId: customer.customerId.toString(),
+      userId: customer.userId.toString(),
+      fullName: customer.user?.fullName || null,
+      phone: customer.phone || customer.user?.phone || null,
+      email: customer.user?.email || null,
+      status: customer.user?.status || 'ACTIVE',
+    };
+  }
+
+  async refundStoreDeposit(
+    storeIdStr: string,
+    rentalIdStr: string,
+    note: string | undefined,
+    user: any,
+  ) {
+    let storeId: bigint;
+    let rentalId: bigint;
+    try {
+      storeId = BigInt(storeIdStr);
+      rentalId = BigInt(rentalIdStr);
+    } catch {
+      throw new BadRequestException('Mã cửa hàng hoặc hợp đồng thuê không hợp lệ');
+    }
+    if (!user?.userId) {
+      throw new ForbiddenException('Tài khoản nhân viên không hợp lệ');
+    }
+
+    const result = await this.rentalsRepo.refundStoreDepositTx(
+      storeId,
+      rentalId,
+      BigInt(user.userId),
+      note,
+    );
+
+    await this.invalidateRentalCaches(undefined, storeId);
+
+    if (!result.alreadyProcessed) {
+      const occurredAt = new Date().toISOString();
+      const payload = {
+        eventId: `store-rental-refunded-${rentalId.toString()}-${result.refundId}`,
+        rentalId: result.rentalId,
+        rentalCode: result.rentalCode,
+        refundId: result.refundId,
+        storeId: storeIdStr,
+        status: result.status,
+        refundStatus: result.refundStatus,
+        paymentStatus: result.paymentStatus,
+        amount: result.amount,
+        occurredAt,
+      };
+      this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_REFUNDED', payload);
+      if (result.customerId) {
+        this.eventsGateway?.emitToCustomer(result.customerId, 'RENTAL_REFUNDED', payload);
+      }
+    }
+
     return result;
   }
 }

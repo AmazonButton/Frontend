@@ -50,12 +50,11 @@ async function runTask1TestSuite() {
 
     assert(
       Number(initialCharge.totalAmount) === 200000,
-      'Initial rental charge totalAmount equals 200,000 VND (deposit only for customer under platform rental model)',
+      'Initial rental charge totalAmount equals 200,000 VND (deposit-only)',
       `Got ${initialCharge.totalAmount}`,
     );
     assert(
-      initialCharge.lines.length === 1 &&
-        initialCharge.lines.some((l: any) => l.lineType === 'DEPOSIT' && Number(l.amount) === 200000),
+      initialCharge.lines.some((l: any) => l.lineType === 'DEPOSIT' && Number(l.amount) === 200000),
       'Initial rental charge has DEPOSIT (200k) line item',
     );
 

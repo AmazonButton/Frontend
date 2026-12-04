@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, UseGuards, Request, ForbiddenException, BadRequestException, Query, Param, Inject, Optional, forwardRef } from '@nestjs/common';
 import { StoreSubscriptionsService } from './store-subscriptions.service';
 import { SubscribePlanDto } from './dto/subscription.dto';
+import { RenewSubscriptionChargeDto } from './dto/renew-subscription-charge.dto';
 import { StoreSubscriptionQueryDto } from './dto/store-subscription-query.dto';
 import { StoreQueryDto } from '../store-wallet/dto/wallet.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -16,7 +17,7 @@ export class StoreSubscriptionsController {
   constructor(
     private readonly subscriptionsService: StoreSubscriptionsService,
     @Optional() @Inject(forwardRef(() => BillingChargesService)) private readonly billingChargesService?: any,
-  ) {}
+  ) { }
 
   private extractStoreId(req: any, query?: { storeId?: string }): bigint {
     const isSuperAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(req.user?.role);
@@ -37,8 +38,8 @@ export class StoreSubscriptionsController {
   ) {
     const storeId = this.extractStoreId(req, query);
     const result = await this.subscriptionsService.listStoreSubscriptions(storeId, {
-      page: query?.page ? Number(query.page) : 1,
-      pageSize: query?.pageSize ? Number(query.pageSize) : 20,
+      page: Math.max(1, Number(query?.page) || 1),
+      pageSize: Math.min(100, Math.max(1, Number(query?.pageSize) || 20)),
       status: query?.status,
     });
 
@@ -100,7 +101,7 @@ export class StoreSubscriptionsController {
   @Post('renew-charge')
   async createRenewCharge(
     @Request() req: any,
-    @Body() body: { returnUrl?: string; cancelUrl?: string },
+    @Body() body: RenewSubscriptionChargeDto,
     @Query() query?: StoreQueryDto,
   ) {
     const storeId = this.extractStoreId(req, query);
@@ -108,10 +109,48 @@ export class StoreSubscriptionsController {
       throw new BadRequestException('Dịch vụ thu tiền BillingChargesService chưa sẵn sàng');
     }
 
+    if (!body?.planId) {
+      throw new BadRequestException('Mã gói dịch vụ (planId) là bắt buộc để tạo thanh toán PayOS');
+    }
+
+    let planIdBigInt: bigint;
+    try {
+      planIdBigInt = BigInt(body.planId);
+    } catch {
+      throw new BadRequestException('Mã gói dịch vụ (planId) không hợp lệ');
+    }
+
+    const plan = await this.subscriptionsService.getPlanForCheckout(planIdBigInt, { allowFreeTrial: true });
+
+    // Xử lý riêng cho gói dùng thử / 0đ: Không gọi PayOS vì cổng thanh toán không hỗ trợ giao dịch 0đ.
+    const isTrial = Number(plan.price) === 0 || plan.planCode.toUpperCase().includes('TRIAL');
+    if (isTrial && Number(plan.price) === 0) {
+      const hasUsed = await this.subscriptionsService.hasUsedTrialSubscription(storeId);
+      if (hasUsed) {
+        throw new BadRequestException(
+          'Cửa hàng đã từng sử dụng gói dùng thử 7 ngày. Mỗi tài khoản chỉ được dùng thử 1 lần duy nhất.',
+        );
+      }
+
+      const sub = await this.subscriptionsService.subscribeWithWallet(storeId, plan.planId);
+      return {
+        success: true,
+        message: `Kích hoạt thành công gói dùng thử 7 ngày miễn phí (${plan.planName})!`,
+        data: {
+          isTrial: true,
+          subscription: sub,
+        },
+      };
+    }
+
     const charge = await this.billingChargesService.createStoreSubscriptionCharge({
       storeId,
-      amount: 60000,
-      durationDays: 30,
+      planId: plan.planId,
+      planCode: plan.planCode,
+      planName: plan.planName,
+      amount: Number(plan.price),
+      durationDays: plan.durationDays,
+      maxProducts: plan.maxProducts,
     });
 
     const paymentLink = await this.billingChargesService.createPayosPaymentRequestForCharge(
@@ -123,7 +162,7 @@ export class StoreSubscriptionsController {
 
     return {
       success: true,
-      message: 'Tạo liên kết thanh toán phí duy trì gian hàng 60.000đ/tháng thành công',
+      message: `Tạo liên kết thanh toán gói ${plan.planName} (${Number(plan.price).toLocaleString('vi-VN')}đ / ${plan.durationDays} ngày) thành công`,
       data: paymentLink,
     };
   }

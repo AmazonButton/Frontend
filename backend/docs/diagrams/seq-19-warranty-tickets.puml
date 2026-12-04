@@ -1,0 +1,72 @@
+@startuml seq-19-warranty-tickets
+!include style.iuml
+autonumber
+title SEQ 19 — Hardware Warranty Intake, Deadlock-Free 1-to-1 Swap & Device Lock
+
+actor "StaffOrOwner" as P1
+actor "SystemStaff" as P2
+participant ":JwtAuthGuard" as P3
+participant ":RolesGuard" as P4
+participant ":WarrantyController" as P5
+participant ":WarrantyService" as P6
+participant ":WarrantyRepository" as P7
+participant "db:PostgreSQL" as P8
+participant ":EventsGateway" as P9
+participant ":NotificationsService" as P10
+
+P1 -> P3 : POST /api/v1/warranty/tickets(@Roles('STORE_OWNER','SYSTEM_STAFF','ADMIN','SYSTEM_ADMIN','SUPER_ADMIN'))
+P3 -> P4 : check roles
+P4 -> P5 : createTicket(dto, req)
+P5 -> P6 : createTicket(dto, req.user)
+P6 -> P7 : findButtonByDeviceId(dto.deviceId)
+P7 -> P8 : SELECT iot_button JOIN store, customer, rental WHERE device_id = $1
+P8 --> P7 : button (verify storeId BOLA for STORE_OWNER)
+P7 --> P6 : button
+P6 -> P6 : calculateWarrantyDeduction(depositAmount [default 200000], faultGroup: GROUP_A/B=0%, C=30%, D=70..100%)
+P6 -> P7 : createTicket(ticketData with rentalId snapshot)
+P7 -> P8 : SELECT warranty_tickets WHERE button_id=$1 AND status='PENDING';\nINSERT INTO warranty_tickets(PENDING) [uq_warranty_tickets_pending_button]
+P8 --> P7 : createdTicket (or 409 DUPLICATE_PENDING_WARRANTY_TICKET)
+P7 --> P6 : ticket
+P6 ->> P9 : emitToAdmin/SystemStaff/Store('WARRANTY_TICKET_CREATED', resultDto)
+P6 --> P5 : WarrantyTicketResponseDto
+P5 --> P4 : 201 Created
+P4 --> P3 : 201 Created
+P3 --> P1 : 201 Ticket PENDING
+
+alt GROUP_A: PATCH /api/v1/warranty/tickets/:id/approve-swap
+  P2 -> P3 : PATCH /api/v1/warranty/tickets/:id/approve-swap(@Roles('SYSTEM_STAFF','ADMIN','SYSTEM_ADMIN','SUPER_ADMIN'))
+  P3 -> P4 : role allowed
+  P4 -> P5 : approveSwap(id, dto, req)
+  P5 -> P6 : approveSwap(id, dto, req.user)
+  P6 -> P7 : findTicketById & findAvailableReplacementButton(dto.replacementDeviceId, ticket.buttonId)
+  P7 -> P8 : SELECT warranty_tickets; SELECT iot_button (IN_PLATFORM_WAREHOUSE / IN_STORE / ALLOCATED_TO_STORE if explicit)
+  P8 --> P7 : ticket(PENDING, GROUP_A) & replacementButton
+  P7 --> P6 : ticket, replacement
+  P6 -> P7 : approveSwapAtomicTx(ticketId, replacementButtonId, adminUserId, dto.adminNote)
+  P7 -> P8 : BEGIN;\n1) Pre-read warranty_tickets (non-locking) to resolve buttonId;\n2) LOCK iot_button IN (firstBtnId, secondBtnId) ORDER BY button_id ASC FOR UPDATE [deadlock-safe];\n3) LOCK warranty_tickets WHERE ticket_id=$1 FOR UPDATE;\n4) opt LOCK button_rentals FOR UPDATE; UPDATE iot_button(old->DEFECTIVE_RETURN, new->inherit);\n5) DELETE new button_product & transfer old button_product; auto-reject duplicate PENDING tickets;\n6) INSERT 2x device_movements; UPDATE warranty_tickets SET status='APPROVED_SWAP'; COMMIT
+  P8 --> P7 : committed (1-1 swapped)
+  P7 --> P6 : updatedTicket
+  P6 ->> P9 : emitToAdmin/SystemStaff/Store('WARRANTY_TICKET_UPDATED')
+  P6 ->> P10 : createAndDispatchNotification(reportedByUserId, 'WARRANTY_SWAP_APPROVED')
+  P6 --> P5 : WarrantyTicketResponseDto
+  P5 --> P4 : 200 OK
+  P4 --> P3 : 200 OK
+  P3 --> P2 : 200 APPROVED_SWAP
+else GROUP_C/D: PATCH /api/v1/warranty/tickets/:id/lock-device
+  P2 -> P3 : PATCH /api/v1/warranty/tickets/:id/lock-device(@Roles('SYSTEM_STAFF','ADMIN','SYSTEM_ADMIN','SUPER_ADMIN'))
+  P3 -> P4 : role allowed
+  P4 -> P5 : lockDevice(id, dto, req)
+  P5 -> P6 : lockDevice(id, req.user, dto.adminNote)
+  P6 -> P7 : lockDeviceAtomicTx(ticketId, adminUserId, adminNote)
+  P7 -> P8 : BEGIN;\n1) Pre-read warranty_tickets (non-locking) to resolve buttonId;\n2) LOCK iot_button WHERE button_id=$1 FOR UPDATE [deadlock-safe order FIRST];\n3) LOCK warranty_tickets WHERE ticket_id=$1 FOR UPDATE;\n4) UPDATE iot_button(DISABLED, DEFECTIVE_RETURN, rental_id=NULL); auto-reject duplicate PENDING tickets;\n5) opt remaining rental buttons == 0 -> UPDATE button_rentals SET status='RETURNED';\n6) opt SELECT rental_deposits FOR UPDATE -> INSERT deposit_refunds(PENDING_APPROVAL);\n7) INSERT device_movements; UPDATE warranty_tickets SET status='RESOLVED'; COMMIT
+  P8 --> P7 : committed (button locked, refund queued)
+  P7 --> P6 : resolvedTicket
+  P6 ->> P9 : emitToAdmin/SystemStaff/Store('WARRANTY_TICKET_UPDATED')
+  P6 --> P5 : WarrantyTicketResponseDto
+  P5 --> P4 : 200 OK
+  P4 --> P3 : 200 OK
+  P3 --> P2 : 200 RESOLVED
+end
+
+caption [SEQ 19 Proposed] Hardware Warranty Intake & Deadlock-Free Swap/Lock (verified against src/warranty/warranty.repository.ts)
+@enduml

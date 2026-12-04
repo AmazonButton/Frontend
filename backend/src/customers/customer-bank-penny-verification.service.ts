@@ -1,3 +1,4 @@
+import { normalizeBankBin, bankEvidenceKey } from '../common/utils/bank-identifier.util';
 import {
   Injectable,
   Logger,
@@ -33,6 +34,7 @@ import {
   verifyPayosPayoutEvidence,
   verifyPayosPayoutRejectionEvidence,
 } from "../payments/payos-payout-verifier";
+import { EventsGateway } from "../websocket/events.gateway";
 
 @Injectable()
 export class CustomerBankPennyVerificationService {
@@ -41,7 +43,7 @@ export class CustomerBankPennyVerificationService {
   );
   private readonly inFlightLinkCreations = new Map<
     string,
-    Promise<{ paymentLinkId: string; checkoutUrl: string }>
+    Promise<{ paymentLinkId: string; checkoutUrl: string; qrCode: string | null }>
   >();
 
   constructor(
@@ -49,7 +51,10 @@ export class CustomerBankPennyVerificationService {
     @Optional()
     @Inject(PayOSPayoutService)
     private readonly payosPayoutService?: PayOSPayoutService,
-  ) {}
+    @Optional()
+    @Inject(EventsGateway)
+    private readonly eventsGateway?: EventsGateway,
+  ) { }
 
   /**
    * Tra cứu payment link đã tạo từ PayOS theo orderCode (Phục hồi sau timeout / retry)
@@ -58,7 +63,7 @@ export class CustomerBankPennyVerificationService {
     orderCode: number,
     clientId: string,
     apiKey: string,
-  ): Promise<{ paymentLinkId: string; checkoutUrl: string } | null> {
+  ): Promise<{ paymentLinkId: string; checkoutUrl: string; qrCode: string | null } | null> {
     try {
       const queryController = new AbortController();
       const queryTimeout = setTimeout(() => queryController.abort(), 6000);
@@ -95,6 +100,7 @@ export class CustomerBankPennyVerificationService {
         return {
           paymentLinkId,
           checkoutUrl,
+          qrCode: null,
         };
       }
     } catch (e: any) {
@@ -136,6 +142,7 @@ export class CustomerBankPennyVerificationService {
         sessionReference: "",
         orderCode: "0",
         checkoutUrl: "",
+        qrCode: null,
         amount: 0,
         sessionStatus: "CONSUMED",
         verificationStatus: "VERIFIED",
@@ -210,8 +217,8 @@ export class CustomerBankPennyVerificationService {
         const isTargetMatch = Array.isArray(err?.meta?.target)
           ? err.meta.target.includes("payment_order_code")
           : typeof err?.meta?.target === "string" &&
-            (err.meta.target.includes("payment_order_code") ||
-              err.meta.target.includes("uq_cust_bank_payment_order_code"));
+          (err.meta.target.includes("payment_order_code") ||
+            err.meta.target.includes("uq_cust_bank_payment_order_code"));
         const isOrderCodeUniqueViolation =
           err?.code === "P2002" &&
           (isTargetMatch ||
@@ -236,6 +243,7 @@ export class CustomerBankPennyVerificationService {
         sessionReference: session.proofReference,
         orderCode: session.paymentOrderCode!.toString(),
         checkoutUrl: session.paymentCheckoutUrl,
+        qrCode: session.paymentQrCode || null,
         amount: 2000,
         sessionStatus: session.sessionStatus,
         verificationStatus: session.verificationStatus,
@@ -313,9 +321,15 @@ export class CustomerBankPennyVerificationService {
 
           const resData: any = await response.json();
           if (resData?.code === "00" && resData?.data?.checkoutUrl) {
+            const rawQr =
+              typeof resData.data.qrCode === "string" &&
+                resData.data.qrCode.trim().length > 0
+                ? resData.data.qrCode.trim()
+                : null;
             return {
               paymentLinkId: resData.data.paymentLinkId,
               checkoutUrl: resData.data.checkoutUrl,
+              qrCode: rawQr,
             };
           }
 
@@ -360,7 +374,7 @@ export class CustomerBankPennyVerificationService {
       this.inFlightLinkCreations.set(leaseKey, linkPromise);
     }
 
-    let linkResult: { paymentLinkId: string; checkoutUrl: string };
+    let linkResult: { paymentLinkId: string; checkoutUrl: string; qrCode: string | null };
     try {
       linkResult = await linkPromise;
     } finally {
@@ -369,10 +383,12 @@ export class CustomerBankPennyVerificationService {
 
     // 4. [Step 4] Lưu kết quả payment link vào phiên bằng CAS
     let finalCheckoutUrl = linkResult.checkoutUrl;
+    let finalQrCode = linkResult.qrCode || null;
     const casSuccess = await this.customersRepo.attachPaymentLinkToSessionCAS(
       session.id,
       linkResult.paymentLinkId,
       linkResult.checkoutUrl,
+      linkResult.qrCode,
     );
     if (!casSuccess) {
       // Instance thua CAS hoặc link đã được gắn trước đó bởi instance khác: lấy lại link đã lưu trong DB
@@ -380,6 +396,9 @@ export class CustomerBankPennyVerificationService {
         await this.customersRepo.findVerificationSessionById(session.id);
       if (currentSession?.paymentCheckoutUrl) {
         finalCheckoutUrl = currentSession.paymentCheckoutUrl;
+      }
+      if (currentSession?.paymentQrCode) {
+        finalQrCode = currentSession.paymentQrCode;
       }
     }
 
@@ -389,6 +408,7 @@ export class CustomerBankPennyVerificationService {
       sessionReference: session.proofReference,
       orderCode: session.paymentOrderCode!.toString(),
       checkoutUrl: finalCheckoutUrl,
+      qrCode: finalQrCode,
       amount: 2000,
       sessionStatus: session.sessionStatus,
       verificationStatus: session.verificationStatus,
@@ -680,6 +700,7 @@ export class CustomerBankPennyVerificationService {
         isExpired,
         rejectionReason: latestSession.rejectionReason,
         checkoutUrl: latestSession.paymentCheckoutUrl || null,
+        qrCode: latestSession.paymentQrCode || null,
       };
 
       // Chuẩn hóa thông điệp người dùng
@@ -831,9 +852,10 @@ export class CustomerBankPennyVerificationService {
           accountNumberMasked: s.bankAccount?.accountNumberMasked || null,
           accountName: s.bankAccount?.accountName || null,
           checkoutUrl: s.paymentCheckoutUrl || null,
+          qrCode: s.paymentQrCode || null,
           sessionStatus:
             s.sessionStatus === "ACTIVE" &&
-            new Date(s.expiresAt).getTime() < Date.now()
+              new Date(s.expiresAt).getTime() < Date.now()
               ? "EXPIRED"
               : s.sessionStatus,
           verificationStatus: s.verificationStatus,
@@ -1037,7 +1059,7 @@ export class CustomerBankPennyVerificationService {
   }> {
     const isAmountConflict = Number(existingTx.amount) !== current.amount;
     const isSourceBinConflict =
-      (existingTx.sourceBankBin || null) !== (current.sourceBankBin || null);
+      bankEvidenceKey(existingTx.sourceBankBin) !== bankEvidenceKey(current.sourceBankBin);
     const isSourceAccountConflict =
       (existingTx.sourceAccountHash || null) !== (current.sourceAccountHash || null);
 
@@ -1084,7 +1106,7 @@ export class CustomerBankPennyVerificationService {
 
       this.logger.error(
         `[CRITICAL AUDIT] Giao dịch trùng reference [${current.providerTransactionRef}] nhưng mâu thuẫn dữ liệu ` +
-          `(${current.isConcurrencyLoss ? "phát hiện sau va chạm đồng thời" : "phát hiện trước khi ghi"}): ${conflictDetails}`,
+        `(${current.isConcurrencyLoss ? "phát hiện sau va chạm đồng thời" : "phát hiện trước khi ghi"}): ${conflictDetails}`,
       );
 
       if (typeof this.customersRepo?.flagConflictingInboundTransaction === "function") {
@@ -1166,8 +1188,8 @@ export class CustomerBankPennyVerificationService {
 
     const receivedAt = params.transactionDateTime
       ? (params.transactionDateTime instanceof Date
-          ? params.transactionDateTime
-          : parsePayosDateTime(String(params.transactionDateTime)))
+        ? params.transactionDateTime
+        : parsePayosDateTime(String(params.transactionDateTime)))
       : new Date();
 
     // 3. Tra cứu phiên xác nhận tương ứng (tái sử dụng session đã tìm thấy nếu có)
@@ -1226,7 +1248,7 @@ export class CustomerBankPennyVerificationService {
     );
     const hasSufficientEvidence =
       !isMissingRef &&
-      Boolean(sourceBankBin && sourceAccountNumber && !isMaskedAccount);
+      Boolean(normalizeBankBin(sourceBankBin) && sourceAccountNumber && !isMaskedAccount);
 
     let sourceAccountMasked: string | null = null;
     let sourceAccountHash: string | null = null;
@@ -1299,8 +1321,21 @@ export class CustomerBankPennyVerificationService {
 
       this.logger.log(
         `Ghi nhận giao dịch PayOS [${providerTransactionRef}] amount=${amount} ` +
-          `matchDecision=${result.matchDecision} shouldActivate=${result.shouldActivate}`,
+        `matchDecision=${result.matchDecision} shouldActivate=${result.shouldActivate}`,
       );
+
+      if (result.shouldActivate && session?.customerId) {
+        this.eventsGateway?.emitToCustomer(
+          session.customerId.toString(),
+          "BANK_VERIFICATION_UPDATED",
+          {
+            customerId: session.customerId.toString(),
+            customerBankAccountId: session.accountId?.toString?.() ?? null,
+            verificationStatus: "VERIFIED",
+            sessionReference: session.proofReference ?? null,
+          },
+        );
+      }
 
       return {
         success: true,
@@ -1316,8 +1351,8 @@ export class CustomerBankPennyVerificationService {
       const isTargetInboundRef =
         Array.isArray(metaTarget)
           ? metaTarget.length === 3 &&
-            ['provider', 'channel', 'provider_transaction_ref'].every((field) =>
-              metaTarget.map((value: string) => value === 'providerTransactionRef' ? 'provider_transaction_ref' : value).includes(field))
+          ['provider', 'channel', 'provider_transaction_ref'].every((field) =>
+            metaTarget.map((value: string) => value === 'providerTransactionRef' ? 'provider_transaction_ref' : value).includes(field))
           : typeof metaTarget === "string"
             ? metaTarget === "uq_cust_bank_inbound_provider_channel_ref"
             : false;
@@ -1333,7 +1368,7 @@ export class CustomerBankPennyVerificationService {
       if (isUniqueInboundCollision) {
         this.logger.warn(
           `[recordInboundPaymentEvidence] Va chạm đồng thời (Concurrent Race) trên constraint uq_cust_bank_inbound_provider_channel_ref ` +
-            `cho reference [${providerTransactionRef}]. Tiến hành đối chiếu bản ghi thắng cuộc.`,
+          `cho reference [${providerTransactionRef}]. Tiến hành đối chiếu bản ghi thắng cuộc.`,
         );
         const existingTx =
           await this.customersRepo.findInboundTransactionByProviderRef(
@@ -1383,7 +1418,7 @@ export class CustomerBankPennyVerificationService {
     if (!isLivePayoutEnabled || !hasAllPayoutKeys) {
       this.logger.log(
         `[DRY-RUN] FEATURE_CUSTOMER_REFUND_PAYOUT_ENABLED=${isLivePayoutEnabled}, hasAllPayoutKeys=${hasAllPayoutKeys}. ` +
-          `Worker will not claim refund obligations.`,
+        `Worker will not claim refund obligations.`,
       );
       return { processed: 0, succeeded: 0, failed: 0 };
     }
@@ -1395,8 +1430,9 @@ export class CustomerBankPennyVerificationService {
       return { processed: 0, succeeded: 0, failed: 0 };
     }
 
+    const coolingHours = Number(process.env.CUSTOMER_REFUND_COOLING_OFF_HOURS || 12);
     const obligations =
-      await this.customersRepo.findPendingRefundObligations(limit);
+      await this.customersRepo.findPendingRefundObligations(limit, coolingHours);
     let processed = 0;
     let succeeded = 0;
     let failed = 0;
@@ -1418,7 +1454,8 @@ export class CustomerBankPennyVerificationService {
           }
         }
 
-        if (!targetAccountNumber || !obligation.targetBankBin) {
+        const payoutBankBin = normalizeBankBin(obligation.targetBankBin);
+        if (!targetAccountNumber || !payoutBankBin) {
           this.logger.warn(
             `Obligation #${obligation.id} thiếu BIN hoặc số tài khoản đích. Chuyển sang PENDING_MANUAL_REFUND.`,
           );
@@ -1446,7 +1483,7 @@ export class CustomerBankPennyVerificationService {
         let payoutResult: any;
         try {
           payoutResult = await this.payosPayoutService.createPayout({
-            toBin: obligation.targetBankBin,
+            toBin: payoutBankBin,
             toAccountNumber: targetAccountNumber,
             amount: Number(obligation.refundAmount),
             description: `Hoan coc xac minh ${obligation.id}`.slice(0, 25),
@@ -1465,7 +1502,19 @@ export class CustomerBankPennyVerificationService {
               payoutErr instanceof InternalServerErrorException ||
               payoutErr instanceof BadRequestException);
 
-          if (isDefinitelyNotSent) {
+          const isTransientPreDispatch =
+            payoutErr instanceof PayOSPayoutPreDispatchException &&
+            /(429|TOO_MANY_REQUESTS|BALANCE_NOT_ENOUGH|PAYOUT_INSUFFICIENT_FUNDS|INSUFFICIENT)/i.test(
+              payoutErr?.message || '',
+            );
+
+          if (isTransientPreDispatch && typeof this.customersRepo.resetTransientPreDispatchAttemptTx === 'function') {
+            await this.customersRepo.resetTransientPreDispatchAttemptTx(
+              obligation.id,
+              attempt.id,
+              payoutErr.message,
+            );
+          } else if (isDefinitelyNotSent) {
             await this.customersRepo.finalizePayoutAttemptTx({
               obligationId: obligation.id,
               attemptId: attempt.id,
@@ -1489,14 +1538,14 @@ export class CustomerBankPennyVerificationService {
           obligation.targetAccountHash ||
           (targetAccountNumber
             ? CryptoVaultUtil.computeDeterministicAccountHash(
-                targetAccountNumber,
-              )
+              targetAccountNumber,
+            )
             : null);
 
         const expectedCriteria = {
           amount: Number(obligation.refundAmount),
           payoutReference: attempt.payoutReference,
-          targetBankBin: obligation.targetBankBin,
+          targetBankBin: normalizeBankBin(obligation.targetBankBin),
           targetAccountHash,
           expectedPayoutId: attempt.providerPayoutId || undefined,
         };
@@ -1514,6 +1563,21 @@ export class CustomerBankPennyVerificationService {
             providerPayoutId: verification.providerPayoutId,
             responseCode: "00",
           });
+          const refundedCustomerId = obligation.inboundTransaction?.proof?.customerId;
+          if (refundedCustomerId) {
+            this.eventsGateway?.emitToCustomer(
+              refundedCustomerId.toString(),
+              "BANK_VERIFICATION_UPDATED",
+              {
+                customerId: refundedCustomerId.toString(),
+                customerBankAccountId:
+                  obligation.inboundTransaction?.proof?.accountId?.toString?.() ?? null,
+                refundStatus: "REFUNDED",
+                obligationId: obligation.id?.toString?.() ?? null,
+                refundAmount: Number(obligation.refundAmount || 0),
+              },
+            );
+          }
           succeeded++;
         } else {
           // Xác minh bằng chứng thất bại terminal nghiêm ngặt (Fail-Closed)
@@ -1608,11 +1672,27 @@ export class CustomerBankPennyVerificationService {
 
               if (matchingPayouts.length === 1 && matchingPayouts[0]?.id) {
                 concretePayoutId = String(matchingPayouts[0].id).trim();
-                // Lấy chi tiết detail bằng ID cụ thể
-                const detailRes =
-                  await this.payosPayoutService.getPayout(concretePayoutId);
-                if (detailRes?.code === "00" && detailRes?.data) {
-                  payoutDetailData = detailRes.data;
+                if (!attempt.providerPayoutId && (this.customersRepo as any)?.prisma?.customerBankRefundPayoutAttempt?.updateMany) {
+                  await (this.customersRepo as any).prisma.customerBankRefundPayoutAttempt
+                    .updateMany({
+                      where: { id: attempt.id, providerPayoutId: null },
+                      data: { providerPayoutId: concretePayoutId },
+                    })
+                    .catch(() => { });
+                }
+                const hasInlineTx =
+                  Array.isArray(matchingPayouts[0]?.transactions) &&
+                  matchingPayouts[0].transactions.length > 0 &&
+                  (matchingPayouts[0].approvalState || matchingPayouts[0].state);
+                if (hasInlineTx) {
+                  payoutDetailData = matchingPayouts[0];
+                } else {
+                  // Lấy chi tiết detail bằng ID cụ thể
+                  const detailRes =
+                    await this.payosPayoutService.getPayout(concretePayoutId);
+                  if (detailRes?.code === "00" && detailRes?.data) {
+                    payoutDetailData = detailRes.data;
+                  }
                 }
               } else if (matchingPayouts.length > 1) {
                 this.logger.warn(
@@ -1666,20 +1746,20 @@ export class CustomerBankPennyVerificationService {
             targetAccountNumber = CryptoVaultUtil.decryptAccountNumber(
               obligation.targetAccountEncrypted,
             );
-          } catch {}
+          } catch { }
         }
         const targetAccountHash =
           obligation?.targetAccountHash ||
           (targetAccountNumber
             ? CryptoVaultUtil.computeDeterministicAccountHash(
-                targetAccountNumber,
-              )
+              targetAccountNumber,
+            )
             : null);
 
         const expectedCriteria = {
           amount: Number(obligation?.refundAmount || 0),
           payoutReference: attempt.payoutReference,
-          targetBankBin: obligation?.targetBankBin,
+          targetBankBin: normalizeBankBin(obligation?.targetBankBin),
           targetAccountHash,
           expectedPayoutId: concretePayoutId || undefined,
         };
@@ -1737,7 +1817,7 @@ export class CustomerBankPennyVerificationService {
             this.computeBackoffMs(attempt.reconcileAttempts || 0),
             e.message,
           )
-          .catch(() => {});
+          .catch(() => { });
       }
     }
 
@@ -1790,7 +1870,7 @@ export class CustomerBankPennyVerificationService {
       observationIds: params.observationIds.map((id) => BigInt(id)),
       confirmedTransactionRef: params.confirmedTransactionRef.trim(),
       amount: params.amount,
-      sourceBankBin: params.sourceBankBin.trim(),
+      sourceBankBin: bankEvidenceKey(params.sourceBankBin)!,
       sourceAccountMasked,
       sourceAccountHash,
       sourceAccountEncrypted,

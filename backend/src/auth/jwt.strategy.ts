@@ -3,9 +3,22 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { TokenBlacklist } from './token-blacklist';
+import { isTokenInvalidatedByTimestamps, resolveAuthority } from './authority.policy';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  private static readonly USER_CACHE_TTL_MS = 30_000;
+  private static readonly USER_CACHE_MAX_SIZE = 2_000;
+  private static readonly userCache = new Map<string, { user: any; expiresAt: number }>();
+
+  static invalidateUserCache(userId: string | number | bigint) {
+    JwtStrategy.userCache.delete(userId.toString());
+  }
+
+  static clearUserCache() {
+    JwtStrategy.userCache.clear();
+  }
+
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -31,102 +44,77 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     const rawToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
 
-    // Multi-Instance Distributed Blacklist Check via PostgreSQL
-    if (rawToken) {
-      const tokenHash = TokenBlacklist.hashToken(rawToken);
-      const revokedInDb = await this.prisma.revokedToken.findUnique({
-        where: { tokenHash },
-      });
-      if (revokedInDb) {
-        throw new UnauthorizedException('Phiên đăng nhập đã kết thúc do bạn đã đăng xuất. Vui lòng đăng nhập lại.');
-      }
-    }
-
-    // Check local memory cache & user-wide logout timestamp
+    // 1. Check local memory cache & user-wide logout timestamp first (0ms)
     if (TokenBlacklist.isRevoked(payload.userId, payload.iat, rawToken || undefined)) {
       throw new UnauthorizedException('Phiên đăng nhập đã kết thúc do bạn đã đăng xuất. Vui lòng đăng nhập lại.');
     }
 
+    const userKey = payload.userId.toString();
+    const now = Date.now();
+    const cached = JwtStrategy.userCache.get(userKey);
+    const hasFreshCachedUser = Boolean(cached && cached.expiresAt > now);
+
+    const revokedCheckPromise = rawToken
+      ? this.prisma.revokedToken.findUnique({
+          where: { tokenHash: TokenBlacklist.hashToken(rawToken) },
+          select: { tokenHash: true },
+        })
+      : Promise.resolve(null);
+
     try {
-      const targetUserId = BigInt(payload.userId);
-      const user = await this.prisma.user.findUnique({
-        where: { userId: targetUserId },
-        include: {
-          customerProfile: true,
-          ownedStores: true,
-          storeStaffs: { include: { role: true, store: true } },
-        },
-      });
+      let user: any;
+      if (hasFreshCachedUser) {
+        const revokedInDb = await revokedCheckPromise;
+        if (revokedInDb) {
+          throw new UnauthorizedException('Phiên đăng nhập đã kết thúc do bạn đã đăng xuất. Vui lòng đăng nhập lại.');
+        }
+        user = cached!.user;
+      } else {
+        const targetUserId = BigInt(payload.userId);
+        const [revokedInDb, fetchedUser] = await Promise.all([
+          revokedCheckPromise,
+          this.prisma.user.findUnique({
+            where: { userId: targetUserId },
+            include: {
+              customerProfile: true,
+              ownedStores: true,
+              storeStaffs: { include: { role: true, store: true } },
+              platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
+            },
+          }),
+        ]);
+        if (revokedInDb) {
+          throw new UnauthorizedException('Phiên đăng nhập đã kết thúc do bạn đã đăng xuất. Vui lòng đăng nhập lại.');
+        }
+        user = fetchedUser;
+        if (user && user.status === 'ACTIVE') {
+          if (JwtStrategy.userCache.size >= JwtStrategy.USER_CACHE_MAX_SIZE) {
+            const firstKey = JwtStrategy.userCache.keys().next().value;
+            if (firstKey !== undefined) JwtStrategy.userCache.delete(firstKey);
+          }
+          JwtStrategy.userCache.set(userKey, {
+            user,
+            expiresAt: now + JwtStrategy.USER_CACHE_TTL_MS,
+          });
+        } else {
+          JwtStrategy.userCache.delete(userKey);
+        }
+      }
 
       if (!user || user.status !== 'ACTIVE') {
         throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa');
       }
 
-      if (user.passwordChangedAt && payload.iat) {
-        const passwordChangedSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
-        if (payload.iat <= passwordChangedSec) {
-          throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi hoặc mật khẩu đã đổi. Vui lòng đăng nhập lại.');
-        }
+      if (isTokenInvalidatedByTimestamps(payload.iat, user.passwordChangedAt, user.tokensInvalidBefore)) {
+        throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi hoặc mật khẩu đã đổi. Vui lòng đăng nhập lại.');
       }
 
-      let role = payload.role || 'CUSTOMER';
-      let storeId = payload.storeId || null;
-      let customerProfileId = user.customerProfile?.customerId?.toString() || payload.customerProfileId || null;
-
-      const superAdminEmails = (process.env.SUPER_ADMIN_EMAILS || 'admin@smartorder.local')
-        .split(',')
-        .map((e) => e.trim().toLowerCase());
-      const isExplicitSuperAdmin =
-        superAdminEmails.includes((user.email || '').toLowerCase()) ||
-        user.username === 'admin';
-      const activePlatformStaff = user.storeStaffs?.find(
-        (s: any) =>
-          s.status === 'ACTIVE' &&
-          (s.role?.roleCode === 'SUPER_ADMIN' || s.role?.roleCode === 'SYSTEM_ADMIN' || s.role?.roleCode === 'ADMIN'),
-      );
-
-      if (isExplicitSuperAdmin) {
-        role = 'SUPER_ADMIN';
-      } else if (activePlatformStaff) {
-        role = activePlatformStaff.role?.roleCode || payload.role || 'SYSTEM_ADMIN';
-      } else if (user.ownedStores && user.ownedStores.length > 0) {
-        storeId = user.ownedStores[0].storeId.toString();
-        role = 'STORE_OWNER';
-      } else if (user.storeStaffs && user.storeStaffs.length > 0) {
-        // P1 Fix: Involuntary Role Override Prevention
-        // If user logged in as a CUSTOMER without explicitly requesting staff store scope, maintain CUSTOMER role!
-        if (payload.role === 'CUSTOMER' && !payload.storeId) {
-          role = 'CUSTOMER';
-          storeId = null;
-        } else {
-          // If payload had a storeId, ensure it matches an active membership
-          const activeMembership = payload.storeId
-            ? user.storeStaffs.find(
-                (s: any) => s.storeId.toString() === payload.storeId.toString() && s.status === 'ACTIVE',
-              )
-            : user.storeStaffs.find((s: any) => s.status === 'ACTIVE');
-
-          if (activeMembership) {
-            storeId = activeMembership.storeId.toString();
-            role = activeMembership.role?.roleCode || payload.role || 'STORE_STAFF';
-          } else {
-            // Stale authority revocation: Staff member has records in DB, but NONE are ACTIVE (e.g. TERMINATED/INACTIVE)
-            storeId = null;
-            role = 'CUSTOMER';
-          }
-        }
-      } else {
-        // P2 Fix (auth/jwt-strategy-payload-role-fallback):
-        // Khi user không còn membership trong DB, hạ role về CUSTOMER.
-        // Chỉ cho phép fallback từ token payload khi chạy dưới môi trường test độc lập (NODE_ENV === 'test').
-        if (process.env.NODE_ENV === 'test') {
-          role = payload.role || 'CUSTOMER';
-          storeId = payload.storeId || null;
-        } else {
-          role = 'CUSTOMER';
-          storeId = null;
-        }
-      }
+      const customerProfileId = user.customerProfile?.customerId?.toString() || payload.customerProfileId || null;
+      const authority = resolveAuthority(user, {
+        payloadRole: payload.role,
+        payloadStoreId: payload.storeId,
+        allowTestPayloadFallback: true,
+      });
 
       return {
         id: user.userId.toString(),
@@ -135,8 +123,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         username: user.username,
         fullName: user.fullName,
         avatarUrl: user.avatarUrl || null,
-        role,
-        storeId,
+        role: authority.role,
+        storeId: authority.storeId,
+        platformRole: authority.platformRole,
+        capabilities: authority.capabilities,
         customerProfileId,
       };
     } catch (err: any) {

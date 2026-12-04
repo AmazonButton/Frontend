@@ -617,17 +617,17 @@ async function runDeepFixesTestSuite() {
     const handoverDate = new Date('2026-11-05T10:00:00Z');
     const handoverResult = await rentalsRepo.handoverRentalButtonsTx(BigInt(11), { userId: '1' }, handoverDate);
 
-    const expectedExpiry = new Date(handoverDate.getTime() + 30 * 24 * 60 * 60 * 1000);
     assert(
       handoverResult.status === 'ACTIVE' &&
-        handoverResult.effectiveExpiresAt.getTime() === expectedExpiry.getTime(),
-      'Bàn giao thiết bị: Kích hoạt ACTIVE và tính đủ 30 ngày từ thời điểm bàn giao thực tế',
+        handoverResult.effectiveExpiresAt === null,
+      'Bàn giao thiết bị: Kích hoạt ACTIVE theo mô hình chỉ thu tiền cọc (không có hạn thuê tháng)',
     );
   }
 
   // Test 4.2: Gia hạn đồng thời 2 kỳ không ghi đè thời hạn (Pessimistic row locking on rental)
   {
-    let currentExpiry = new Date('2026-11-30T00:00:00Z');
+    const baseExpiry = new Date(Date.now() + 30 * 24 * 3600 * 1000);
+    let currentExpiry = new Date(baseExpiry.getTime());
     let monthsRented = 1;
 
     const mockPrismaExtension: any = {
@@ -751,7 +751,7 @@ async function runDeepFixesTestSuite() {
       paymentLinkId: 'plink_ext_102',
     });
 
-    const diffDays = Math.round((ext2.rentalUpdated.effectiveExpiresAt.getTime() - new Date('2026-11-30T00:00:00Z').getTime()) / (24 * 3600 * 1000));
+    const diffDays = Math.round((ext2.rentalUpdated.effectiveExpiresAt.getTime() - baseExpiry.getTime()) / (24 * 3600 * 1000));
     assert(
       diffDays === 60 && ext2.rentalUpdated.monthsRented === 3,
       'Gia hạn tuần tự dưới khóa: Cộng dồn đủ 60 ngày cho 2 khoản gia hạn (không bị ghi đè thời hạn)',
@@ -1004,6 +1004,11 @@ async function runDeepFixesTestSuite() {
     let savedBankAccountId: any = null;
 
     const mockPayosPayout: any = {
+      getPayouts: async () => ({
+        code: '00',
+        desc: 'success',
+        data: { payouts: [] },
+      }),
       createPayout: async () => {
         payoutCalled = true;
         return {
@@ -1150,10 +1155,17 @@ async function runDeepFixesTestSuite() {
     const { RentalsService } = require('../src/rentals/rentals.service');
     const service = new RentalsService(mockRepoR03);
 
-    const extResult = await service.extendRentalContract('301', { additionalMonths: 2 }, { userId: '10' });
+    let extRejected = false;
+    try {
+      await service.extendRentalContract('301', { additionalMonths: 2 }, { userId: '10' });
+    } catch (e: any) {
+      if (String(e?.message || '').includes('đã được gỡ bỏ')) {
+        extRejected = true;
+      }
+    }
     assert(
-      extResult.chargeId === '301' && extResult.status === 'PENDING_HANDOVER',
-      'R03: Gọi extendRentalContract chỉ tạo billing_charge PENDING, KHÔNG sửa quyền thuê của hợp đồng',
+      extRejected === true,
+      'R03: Gọi extendRentalContract bị từ chối trong mô hình chỉ thu tiền cọc',
     );
   }
 
@@ -1326,8 +1338,8 @@ async function runDeepFixesTestSuite() {
           if (sql.includes('FROM button_rentals WHERE rental_id = $1 FOR UPDATE')) {
             return [{
               rental_id: BigInt(701),
-              status: 'ACTIVE',
-              effective_expires_at: new Date('2025-01-01T00:00:00Z'), // Đã hết hạn
+              status: 'PENDING_HANDOVER',
+              effective_expires_at: null,
             }];
           }
           return [];
@@ -1339,7 +1351,7 @@ async function runDeepFixesTestSuite() {
     await assertThrows(
       async () => repo.createOrderFallbackTx({ buttonId: BigInt(701) }, 'COD', 15000),
       BadRequestException,
-      'R07: Fallback thống nhất với SP từ chối đặt hàng khi effective_expires_at <= NOW()',
+      'R07: Fallback từ chối đặt hàng khi hợp đồng thuê không ở trạng thái ACTIVE',
     );
   }
 
@@ -1520,6 +1532,11 @@ async function runDeepFixesTestSuite() {
       },
     };
     const mockPayosPayoutR02_2c: any = {
+      getPayouts: async () => ({
+        code: '00',
+        desc: 'success',
+        data: { payouts: [] },
+      }),
       createPayout: async () => ({
         code: '00',
         desc: 'success',
@@ -1599,6 +1616,11 @@ async function runDeepFixesTestSuite() {
 
     let payoutAttempted = false;
     const mockPayosPayout: any = {
+      getPayouts: async () => ({
+        code: '00',
+        desc: 'success',
+        data: { payouts: [] },
+      }),
       createPayout: async () => {
         payoutAttempted = true;
         return { code: '00' };

@@ -114,11 +114,72 @@ for (const root of ['src', 'frontend/src']) {
     assert.equal(app.calls[0][2], 'test-uuid');
     resolve({ ...escrow, status: 'PENDING_RECONCILIATION', canPayout: false }); await Promise.all([first, second]); await app.flush();
     assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
+    assert.equal(app.syncCalls, 0);
+    await app.button('Đồng bộ trạng thái').props.onClick(); await app.flush();
+    assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
     await app.button('Đồng bộ trạng thái').props.onClick(); await app.flush();
     assert.match(app.text, /Hoàn tiền cho khách thành công/);
     assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), false);
     assert.equal(app.button('Đã hoàn tiền').props['aria-selected'], true);
     assert.deepEqual(app.listReads.at(-1), [1, 'REFUNDED']);
+  });
+  test(`${root}: customer cancellation and store rejection both permit payout without a verified-bank gate`, async () => {
+    for (const orderStatus of ['CANCELLED', 'REJECTED']) {
+      const item = { ...escrow, orderId: '101', order: { orderId: '101', orderStatus, paymentStatus: 'PAID', storeId: 'store' }, recipientVerificationStatus: 'UNVERIFIED' };
+      const app = screen(item, () => ({ ...item, status: 'REFUNDED', canPayout: false }));
+      await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+      assert.equal(app.button('Hoàn tiền cho khách').props.disabled, false);
+      await app.button('Hoàn tiền cho khách').props.onClick(); await app.flush();
+      assert.equal(app.calls.length, 1);
+      assert.match(app.text, /Hoàn tiền cho khách thành công/);
+    }
+  });
+  test(`${root}: default list includes refunds awaiting sender reconciliation without enabling payout`, async () => {
+    const app = screen({ ...escrow, status: 'PENDING_RECIPIENT_VERIFICATION', canPayout: false, targetAccountName: null, targetAccountMasked: null, blockedReasonMessage: 'Chưa đủ thông tin tài khoản chuyển tiền' });
+    await app.flush();
+    assert.equal(app.listReads[0][1], undefined);
+    assert.equal(app.button('Chi PayOS').props.disabled, true);
+    assert.match(app.button('Chi PayOS').props.title, /Chưa đủ thông tin/);
+    app.button('Chi PayOS').props.onClick();
+    assert.equal(app.calls.length, 0);
+    app.button('Xem chi tiết').props.onClick(); await app.flush();
+    assert.equal(app.button('Hoàn tiền cho khách').props.disabled, true);
+    assert.match(app.text, /Chưa đủ thông tin tài khoản chuyển tiền/);
+    assert.equal(app.calls.length, 0);
+  });
+  test(`${root}: sender account remains visible while recipient reconciliation blocks payout`, async () => {
+    const app = screen({ ...escrow, status: 'PENDING_RECIPIENT_VERIFICATION', canPayout: false, targetAccountName: null, targetAccountMasked: null, targetBankBin: null, receipt: { sourceAccountMasked: '******456', sourceBankBin: '970422' } });
+    await app.flush();
+    assert.match(app.text, /Tài khoản đã chuyển tiền/);
+    assert.match(app.text, /\*{6}456/);
+    assert.match(app.text, /970422/);
+    assert.match(app.text, /Chưa xác định tài khoản nhận hoàn/);
+    assert.equal(app.calls.length, 0);
+    app.button('Xem chi tiết').props.onClick(); await app.flush();
+    assert.equal(app.button('Hoàn tiền cho khách').props.disabled, true);
+  });
+  test(`${root}: payout awaiting recipient resolution does not sync a nonexistent payout`, async () => {
+    const app = screen(escrow, () => ({ ...escrow, status: 'PENDING_RECIPIENT_VERIFICATION', canPayout: false }));
+    await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+    await app.button('Hoàn tiền cho khách').props.onClick(); await app.flush();
+    assert.equal(app.calls.length, 1);
+    assert.equal(app.syncCalls, 0);
+    assert.equal(app.button('Hoàn tiền cho khách').props.disabled, true);
+    assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
+    await app.button('Đồng bộ trạng thái').props.onClick(); await app.flush();
+    assert.equal(app.syncCalls, 0);
+    assert.equal(app.calls.length, 1);
+  });
+  test(`${root}: pending payout releases the UI without waiting for another sync request`, async () => {
+    const app = screen(escrow, () => ({ ...escrow, status: 'PROCESSING_PAYOUT', canPayout: false }), () => new Promise(() => {}));
+    await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+    app.button('Hoàn tiền cho khách').props.onClick(); await app.flush();
+    assert.equal(app.calls.length, 1);
+    assert.equal(app.syncCalls, 0);
+    assert.equal(app.button('Đóng').props.disabled, false);
+    assert.equal(app.button('Hoàn tiền cho khách').props.disabled, true);
+    assert.match(app.text, /Đang chờ kết quả PayOS/);
+    assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
   });
   test(`${root}: wallet shortfall follows backend canPayout and offers topup`, async () => {
     const app = screen({ ...escrow, fundingSource: 'STORE_WALLET', canPayout: false, shortfallAmount: 300000, blockedReasonMessage: 'Ví thiếu tiền' });

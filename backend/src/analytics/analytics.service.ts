@@ -3,13 +3,15 @@ import { AnalyticsRepository } from './analytics.repository';
 import { DashboardAnalyticsQueryDto } from './dto/dashboard-analytics-query.dto';
 import { buildAnalyticsDateRange } from './utils/analytics-date-range.util';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
+import { buildCashflowDateRange, CASHFLOW_TIMEZONE_OFFSET } from '../common/cashflow/cashflow-date.util';
+import { CashflowQueryDto } from '../common/cashflow/cashflow-query.dto';
 
 @Injectable()
 export class AnalyticsService {
   constructor(
     @Inject(AnalyticsRepository) private readonly analyticsRepo: AnalyticsRepository,
     @Optional() @Inject(DashboardCacheService) private readonly cacheService?: DashboardCacheService,
-  ) {}
+  ) { }
 
   private resolveStoreId(user: any, requestedStoreId?: string | number | bigint): bigint {
     const isPlatformAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role);
@@ -87,6 +89,11 @@ export class AnalyticsService {
         toDate: query?.toDate || null,
         groupBy,
       },
+      timezone: '+07:00',
+      periodBoundary: {
+        from: dateRange.fromDate ? dateRange.fromDate.toISOString() : null,
+        toExclusive: dateRange.toDateExclusive ? dateRange.toDateExclusive.toISOString() : null,
+      },
       totalOrders: summary.totalOrders,
       totalRevenue: summary.gmv,
       activeButtons: devices.activeDevices,
@@ -135,16 +142,16 @@ export class AnalyticsService {
     const storeId = this.resolveStoreId(user, query?.storeId);
     const dateRange = buildAnalyticsDateRange(query?.fromDate, query?.toDate, 'day');
     return this.analyticsRepo.getProductAnalytics(storeId, dateRange, {
-      limit: query?.limit ? Number(query.limit) : 10,
-      categoryId: query?.categoryId ? BigInt(query.categoryId) : undefined,
+      limit: Math.min(100, Math.max(1, Number(query?.limit) || 10)),
+      categoryId: query?.categoryId && /^[1-9]\d{0,18}$/.test(String(query.categoryId)) ? BigInt(query.categoryId) : undefined,
     });
   }
 
   async getInventoryAnalytics(user: any, query?: any) {
     const storeId = this.resolveStoreId(user, query?.storeId);
     return this.analyticsRepo.getInventoryAnalytics(storeId, {
-      page: query?.page ? Number(query.page) : 1,
-      pageSize: query?.pageSize ? Number(query.pageSize) : 20,
+      page: Math.max(1, Number(query?.page) || 1),
+      pageSize: Math.min(100, Math.max(1, Number(query?.pageSize) || 20)),
       filter: query?.filter,
     });
   }
@@ -153,8 +160,8 @@ export class AnalyticsService {
     const storeId = this.resolveStoreId(user, query?.storeId);
     const dateRange = buildAnalyticsDateRange(query?.fromDate, query?.toDate, 'day');
     return this.analyticsRepo.getCustomerAnalytics(storeId, dateRange, {
-      page: query?.page ? Number(query.page) : 1,
-      pageSize: query?.pageSize ? Number(query.pageSize) : 20,
+      page: Math.max(1, Number(query?.page) || 1),
+      pageSize: Math.min(100, Math.max(1, Number(query?.pageSize) || 20)),
     });
   }
 
@@ -165,10 +172,18 @@ export class AnalyticsService {
     }
     const storeId = this.resolveStoreId(user, query?.storeId);
     const dateRange = buildAnalyticsDateRange(query?.fromDate, query?.toDate, 'day');
-    return this.analyticsRepo.getFinanceAnalytics(storeId, dateRange, {
-      page: query?.page ? Number(query.page) : 1,
-      pageSize: query?.pageSize ? Number(query.pageSize) : 20,
+    const finance = await this.analyticsRepo.getFinanceAnalytics(storeId, dateRange, {
+      page: Math.max(1, Number(query?.page) || 1),
+      pageSize: Math.min(100, Math.max(1, Number(query?.pageSize) || 20)),
     });
+    return {
+      ...finance,
+      timezone: '+07:00',
+      periodBoundary: {
+        from: dateRange.fromDate ? dateRange.fromDate.toISOString() : null,
+        toExclusive: dateRange.toDateExclusive ? dateRange.toDateExclusive.toISOString() : null,
+      },
+    };
   }
 
   async getOperationsAnalytics(user: any, query?: any) {
@@ -186,5 +201,66 @@ export class AnalyticsService {
   async getAlertsAnalytics(user: any, query?: any) {
     const storeId = this.resolveStoreId(user, query?.storeId);
     return this.analyticsRepo.getAlertsAnalytics(storeId);
+  }
+
+  async getStoreCashflow(storeId?: string | number | bigint, user?: any, query?: CashflowQueryDto) {
+    const targetStoreId = this.resolveStoreId(user, query?.storeId ?? storeId);
+    const groupBy = query?.groupBy || 'month';
+    const dateRange = buildCashflowDateRange(query?.fromDate, query?.toDate, groupBy);
+    const bypassCache = query?.refresh === 'true' || query?.refresh === '1';
+    const cacheKey = `cashflow:store:${targetStoreId.toString()}:${query?.fromDate || 'none'}:${query?.toDate || 'none'}:${groupBy}`;
+
+    const load = async () => {
+      const data = await this.analyticsRepo.getStoreCashflowData(targetStoreId, dateRange, groupBy);
+      return {
+        storeId: targetStoreId.toString(),
+        filter: {
+          fromDate: query?.fromDate || null,
+          toDate: query?.toDate || null,
+          groupBy,
+        },
+        timezone: CASHFLOW_TIMEZONE_OFFSET,
+        periodBoundary: {
+          from: dateRange.fromDate ? dateRange.fromDate.toISOString() : null,
+          toExclusive: dateRange.toDateExclusive ? dateRange.toDateExclusive.toISOString() : null,
+        },
+        asOf: new Date().toISOString(),
+        ...data,
+      };
+    };
+
+    if (!bypassCache && this.cacheService && typeof this.cacheService.getOrSet === 'function') {
+      return this.cacheService.getOrSet(cacheKey, 30, load);
+    }
+    return load();
+  }
+
+  async getStoreCashflowLedger(storeId?: string | number | bigint, user?: any, query?: CashflowQueryDto) {
+    const targetStoreId = this.resolveStoreId(user, query?.storeId ?? storeId);
+    const dateRange = buildCashflowDateRange(query?.fromDate, query?.toDate, 'month');
+    return this.analyticsRepo.getStoreCashflowLedger(targetStoreId, dateRange, {
+      page: query?.page,
+      pageSize: query?.pageSize,
+      type: query?.type,
+    });
+  }
+
+  async getStoreCashflowWithdrawals(storeId?: string | number | bigint, user?: any, query?: CashflowQueryDto) {
+    const targetStoreId = this.resolveStoreId(user, query?.storeId ?? storeId);
+    const dateRange = buildCashflowDateRange(query?.fromDate, query?.toDate, 'month');
+    return this.analyticsRepo.getStoreCashflowWithdrawals(targetStoreId, dateRange, {
+      page: query?.page,
+      pageSize: query?.pageSize,
+      status: query?.status,
+    });
+  }
+
+  async getStoreCashflowStoreCash(storeId?: string | number | bigint, user?: any, query?: CashflowQueryDto) {
+    const targetStoreId = this.resolveStoreId(user, query?.storeId ?? storeId);
+    const dateRange = buildCashflowDateRange(query?.fromDate, query?.toDate, 'month');
+    return this.analyticsRepo.getStoreCashflowStoreCash(targetStoreId, dateRange, {
+      page: query?.page,
+      pageSize: query?.pageSize,
+    });
   }
 }

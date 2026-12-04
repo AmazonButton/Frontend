@@ -1,0 +1,62 @@
+@startuml seq-33-phone-google-auth-media
+!include style.iuml
+autonumber
+title SEQ 33 — Google OAuth & Avatar/Store Logo Upload
+
+actor "User / StoreOwner" as P1
+participant ":AuthRateLimitGuard" as P2
+participant ":JwtAuthGuard" as P3
+participant ":RolesGuard" as P4
+participant ":AuthController" as P5
+participant ":StoresController" as P6
+participant ":AuthService" as P7
+participant ":StoresService" as P8
+participant ":AuthRepository" as P10
+participant ":StoresRepository" as P11
+participant "ext:Google_Supabase" as P12
+participant ":MediaService" as P13
+participant "cloud:Cloudinary" as P14
+participant "db:PostgreSQL" as P15
+
+P1 -> P2 : POST /api/v1/auth/google-login(GoogleLoginDto)
+P2 -> P5 : googleLogin(dto)
+P5 -> P7 : googleLogin(body)
+P7 -> P12 : googleOAuthClient.verifyIdToken() / tokeninfo / Supabase /auth/v1/user
+P12 --> P7 : verifiedEmailUser { email, sub, hd }
+P7 -> P10 : check providerSubject, Gmail/Workspace hd domain authority & anti-pre-account-takeover
+P10 -> P15 : find/link/create User + createRefreshToken (7d JWT in googleLogin)
+P15 --> P10 : session
+P7 --> P5 : AuthSession
+P5 --> P1 : 200 Google Login OK
+
+P1 -> P3 : POST /api/v1/auth/avatar (JWT + FileInterceptor <= 3MB)
+P3 -> P5 : uploadAvatar(req, file)
+P5 -> P7 : uploadAvatar(userId, file)
+P7 -> P13 : uploadImageBuffer(file, { folder: 'avatars', maxBytes: 3MB })
+P13 -> P14 : validateImageMagicBytes -> Cloudinary upload_stream
+P14 --> P13 : { url, publicId }
+P13 --> P7 : uploaded
+P7 -> P10 : updateProfile(userId, { avatarUrl, avatarPublicId })
+P10 -> P15 : UPDATE users SET avatar_url, avatar_public_id
+P7 ->> P13 : deleteAssetBestEffort(previousPublicId)
+P7 --> P5 : { avatarUrl }
+P5 --> P1 : 200 Avatar Updated
+
+P1 -> P3 : POST /api/v1/stores/me/logo (JWT + FileInterceptor <= 3MB)
+P3 -> P4 : verify @Roles('STORE_OWNER','STORE_MANAGER','ADMIN','SYSTEM_ADMIN','SUPER_ADMIN')
+P4 -> P6 : uploadStoreLogo(req, file)
+P6 -> P8 : uploadStoreLogo(req.user, file)
+P8 -> P11 : findStoreForUser(user)
+P11 -> P15 : SELECT store
+P8 -> P13 : uploadImageBuffer(file, { folder: 'stores/{id}/logo', maxBytes: 3MB })
+P13 -> P14 : validateImageMagicBytes -> Cloudinary upload_stream
+P14 --> P13 : { url, publicId }
+P8 -> P11 : updateStore(storeId, { logoUrl, logoPublicId })
+P11 -> P15 : UPDATE store SET logo_url, logo_public_id
+P8 ->> P13 : deleteAssetBestEffort(previousLogoPublicId)
+P8 -> P8 : invalidateStoreCaches(storeId)
+P8 --> P6 : StoreMeResponseDto
+P6 --> P1 : 200 Store Logo Updated
+
+caption [SEQ 33] Google OAuth & Avatar/Store Logo Upload (verified against src/auth & src/stores)
+@enduml

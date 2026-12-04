@@ -1,7 +1,7 @@
-export const RENTAL_STORE_EVENTS = ['RENTAL_CREATED', 'RENTAL_CASH_VISIT_CREATED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_CASH_COLLECTED', 'RENTAL_HANDOVER_COMPLETED', 'RENTAL_CANCELLED'] as const;
+export const RENTAL_STORE_EVENTS = ['RENTAL_CREATED', 'RENTAL_CASH_VISIT_CREATED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_CASH_COLLECTED', 'RENTAL_HANDOVER_COMPLETED', 'RENTAL_CANCELLED', 'RENTAL_REFUNDED', 'RENTAL_RETURN_REQUESTED'] as const;
 
 export function rentalEventMessage(type: string) {
-  return ({ RENTAL_CREATED: 'Có đơn đặt cọc nút bấm mới', RENTAL_CASH_VISIT_CREATED: 'Khách sẽ đến cửa hàng thanh toán tiền mặt và nhận nút', RENTAL_PAYMENT_CONFIRMED: 'Khách đã thanh toán chuyển khoản, chờ nhận nút', RENTAL_CASH_COLLECTED: 'Đã ghi nhận thu tiền mặt', RENTAL_HANDOVER_COMPLETED: 'Đã bàn giao nút cho khách', RENTAL_CANCELLED: 'Hợp đồng thuê nút đã hủy' } as Record<string, string>)[type] || 'Hợp đồng thuê nút vừa được cập nhật';
+  return ({ RENTAL_REFUNDED: 'Trạng thái hoàn cọc thuê nút đã cập nhật', RENTAL_RETURN_REQUESTED: 'Khách gửi yêu cầu trả nút', RENTAL_CREATED: 'Có đơn đặt cọc nút bấm mới', RENTAL_CASH_VISIT_CREATED: 'Khách sẽ đến cửa hàng thanh toán tiền mặt và nhận nút', RENTAL_PAYMENT_CONFIRMED: 'Khách đã thanh toán chuyển khoản, chờ nhận nút', RENTAL_CASH_COLLECTED: 'Đã ghi nhận thu tiền mặt', RENTAL_HANDOVER_COMPLETED: 'Đã bàn giao nút cho khách', RENTAL_CANCELLED: 'Hợp đồng thuê nút đã hủy' } as Record<string, string>)[type] || 'Hợp đồng thuê nút vừa được cập nhật';
 }
 
 export function rentalOrderPayload(data: { packageId: string | number; monthsRented: number; pickupStoreId?: string; paymentMethod?: string; recipientName?: string; recipientPhone?: string; deliveryAddress?: string; note?: string }) {

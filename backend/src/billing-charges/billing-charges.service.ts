@@ -4,12 +4,14 @@ import { Prisma } from '@prisma/client';
 import { calculateRentalPricing } from '../rentals/rental-pricing';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
 import { invalidateRentalMutationCaches } from '../rentals/rental-cache-invalidation';
+import { EventsGateway } from '../websocket/events.gateway';
 
 @Injectable()
 export class BillingChargesService {
   constructor(
     @Inject(BillingChargesRepository) private readonly repository: BillingChargesRepository,
     @Optional() @Inject(DashboardCacheService) private readonly cacheService?: DashboardCacheService,
+    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
   ) {}
 
   async createInitialRentalCharge(params: {
@@ -31,9 +33,18 @@ export class BillingChargesService {
     });
     return this.repository.createChargeWithLines({
       rentalId: params.rentalId, customerId: params.customerId, purpose: 'RENTAL_INITIAL',
-      targetType: 'RENTAL', targetId: params.rentalId, totalAmount: pricing.depositTotal.toNumber(),
+      targetType: 'RENTAL', targetId: params.rentalId, totalAmount: pricing.totalAmount.toNumber(),
       paymentMethod: params.paymentMethod || 'PAYOS',
       lines: [
+        {
+          lineType: pricing.lines.rent.lineType,
+          amount: pricing.lines.rent.amount.toNumber(),
+          description: pricing.lines.rent.description,
+          quantity: pricing.lines.rent.quantity,
+          unitPrice: pricing.lines.rent.unitPrice.toNumber(),
+          durationUnit: pricing.lines.rent.durationUnit,
+          durationCount: pricing.lines.rent.durationCount,
+        },
         {
           lineType: pricing.lines.deposit.lineType,
           amount: pricing.lines.deposit.amount.toNumber(),
@@ -50,14 +61,34 @@ export class BillingChargesService {
 
   async createStoreSubscriptionCharge(params: {
     storeId: bigint;
+    planId?: bigint;
+    planCode?: string;
+    planName?: string;
     amount?: number;
     durationDays?: number;
+    maxProducts?: number;
     paymentMethod?: string;
+    planSnapshot?: Record<string, any>;
   }) {
     const amount = params.amount || 60000;
+    const durationDays = params.durationDays || 30;
+    const planName = params.planName || 'Gói duy trì gian hàng';
+
+    const snapshot = params.planSnapshot || (params.planId ? {
+      planId: params.planId.toString(),
+      planCode: params.planCode,
+      planName: params.planName,
+      price: amount,
+      durationDays: durationDays,
+      maxProducts: params.maxProducts,
+      snapshotAt: new Date().toISOString(),
+    } : null);
 
     const chargeInput: CreateChargeInput = {
       storeId: params.storeId,
+      payerStoreId: params.storeId,
+      planId: params.planId,
+      planSnapshot: snapshot,
       purpose: 'STORE_SUBSCRIPTION',
       targetType: 'STORE',
       targetId: params.storeId,
@@ -66,14 +97,45 @@ export class BillingChargesService {
         {
           lineType: 'STORE_SUBSCRIPTION',
           amount,
-          description: `Phí duy trì gian hàng (${params.durationDays || 30} ngày)`,
+          description: `Phí duy trì gian hàng - ${planName} (${durationDays} ngày)`,
           durationUnit: 'DAY',
-          durationCount: params.durationDays || 30,
+          durationCount: durationDays,
           quantity: 1,
           unitPrice: amount,
         },
       ],
       paymentMethod: params.paymentMethod || 'PAYOS',
+    };
+
+    return this.repository.createChargeWithLines(chargeInput);
+  }
+
+  async createStoreWalletTopupCharge(params: {
+    storeId: bigint;
+    amount: number;
+  }) {
+    const cleanAmount = Math.trunc(Number(params.amount));
+    if (!Number.isSafeInteger(cleanAmount) || cleanAmount < 10000 || cleanAmount > 50000000) {
+      throw new BadRequestException('Số tiền nạp ví phải là số nguyên từ 10.000đ đến 50.000.000đ');
+    }
+
+    const chargeInput: CreateChargeInput = {
+      storeId: params.storeId,
+      payerStoreId: params.storeId,
+      purpose: 'STORE_WALLET_TOPUP',
+      targetType: 'STORE',
+      targetId: params.storeId,
+      totalAmount: cleanAmount,
+      lines: [
+        {
+          lineType: 'STORE_WALLET_TOPUP',
+          amount: cleanAmount,
+          description: `Nạp tiền vào ví cửa hàng (${cleanAmount.toLocaleString('vi-VN')}đ)`,
+          quantity: 1,
+          unitPrice: cleanAmount,
+        },
+      ],
+      paymentMethod: 'PAYOS',
     };
 
     return this.repository.createChargeWithLines(chargeInput);
@@ -93,7 +155,8 @@ export class BillingChargesService {
       throw new NotFoundException(`Khoản thu #${chargeId} không tồn tại`);
     }
 
-    if (charge.status === 'PAID' && !['RENTAL_INITIAL', 'RENTAL_EXTENSION'].includes(charge.purpose)) {
+    const receiptLedgerEnabled = ['RENTAL_INITIAL', 'RENTAL_EXTENSION', 'STORE_SUBSCRIPTION'].includes(charge.purpose);
+    if (charge.status === 'PAID' && !receiptLedgerEnabled) {
       return {
         alreadySettled: true,
         status: 'PAID',
@@ -115,7 +178,8 @@ export class BillingChargesService {
       throw new NotFoundException(`Khoản thu #${chargeId} không tồn tại`);
     }
 
-    if (charge.status === 'PAID' && !['RENTAL_INITIAL', 'RENTAL_EXTENSION'].includes(charge.purpose)) {
+    const receiptLedgerEnabled = ['RENTAL_INITIAL', 'RENTAL_EXTENSION', 'STORE_SUBSCRIPTION'].includes(charge.purpose);
+    if (charge.status === 'PAID' && !receiptLedgerEnabled) {
       return {
         alreadySettled: true,
         status: 'PAID',
@@ -157,21 +221,32 @@ export class BillingChargesService {
           throw new BadRequestException(`Giao dịch trên PayOS chưa hoàn tất thanh toán (trạng thái: ${result.data?.status || result.desc})`);
         }
 
-        const receiptLedgerEnabled = ['RENTAL_INITIAL', 'RENTAL_EXTENSION'].includes(charge.purpose);
-        const providerTx = receiptLedgerEnabled
-          ? result.data.transactions?.find((item: any) => item.reference === providerTransactionCode.trim())
-          : result.data.transactions?.[0];
-        if (receiptLedgerEnabled && (!providerTx ||
-            (result.data.paymentLinkId || result.data.id) !== charge.paymentLinkId)) {
-          throw new BadRequestException('Verified transaction reference and payment link binding are required');
-        }
-        const reportedTxCode = (providerTx?.reference || result.data.id?.toString() || '').trim();
-        if (providerTransactionCode && reportedTxCode && providerTransactionCode !== reportedTxCode) {
+        const trimmedCode = providerTransactionCode.trim();
+        const txs = Array.isArray(result.data.transactions) ? result.data.transactions : [];
+        const matchedTx = txs.find((item: any) => String(item?.reference || '').trim() === trimmedCode);
+
+        if (receiptLedgerEnabled) {
+          if (!matchedTx || (result.data.paymentLinkId || result.data.id) !== charge.paymentLinkId) {
+            throw new BadRequestException('Verified transaction reference and payment link binding are required');
+          }
+        } else if (txs.length > 0 && !matchedTx) {
           throw new BadRequestException(
-            `Mã giao dịch cung cấp (${providerTransactionCode}) không khớp với mã giao dịch thực tế từ PayOS (${reportedTxCode})`
+            `Mã giao dịch cung cấp (${trimmedCode}) không khớp với danh sách giao dịch thực tế từ PayOS`,
           );
         }
-        actualProviderTxCode = reportedTxCode || providerTransactionCode.trim();
+
+        const providerTx = matchedTx ?? (txs.length === 0 ? undefined : txs[0]);
+        const reportedTxCode = (
+          providerTx?.reference ||
+          (txs.length === 0 ? result.data.id?.toString() || result.data.orderCode?.toString() : '') ||
+          ''
+        ).trim();
+        if (!reportedTxCode || (trimmedCode !== reportedTxCode && String(result.data.orderCode || '') !== trimmedCode)) {
+          throw new BadRequestException(
+            `Mã giao dịch cung cấp (${trimmedCode}) không khớp với mã giao dịch thực tế từ PayOS (${reportedTxCode || 'N/A'})`
+          );
+        }
+        actualProviderTxCode = reportedTxCode;
 
         const reportedAmount = Number(providerTx?.amount ?? result.data.amount);
         if (!Number.isFinite(reportedAmount) || reportedAmount <= 0) {
@@ -207,11 +282,63 @@ export class BillingChargesService {
 
   private async settleAndInvalidate(chargeId: bigint, receipt: any, actor: any, charge: any) {
     const result = await this.repository.settleChargeAtomicTx(chargeId, receipt, actor);
-    if (this.cacheService && charge.targetType === 'RENTAL') {
+    if (charge.targetType === 'RENTAL') {
       try {
         const rental = await this.repository.findRentalWithCustomer(charge.targetId);
-        await invalidateRentalMutationCaches(this.cacheService, rental?.customer?.userId, [rental?.fulfillmentStoreId]);
-      } catch { /* Financial transaction already committed; never report a failed payment due to cache. */ }
+        if (this.cacheService) {
+          await invalidateRentalMutationCaches(this.cacheService, rental?.customer?.userId, [rental?.fulfillmentStoreId]);
+        }
+        const settlementAny = result as any;
+        const occurredAt = new Date().toISOString();
+        const eventId = `charge-${charge.chargeId.toString()}-${occurredAt}`;
+        const statusNow = settlementAny?.updatedStatus || rental.status;
+        if (rental?.customerId) {
+          const eventName =
+            charge.purpose === 'RENTAL_EXTENSION' ? 'RENTAL_EXTENDED' : 'RENTAL_PAYMENT_CONFIRMED';
+          this.eventsGateway?.emitToCustomer(rental.customerId.toString(), eventName, {
+            eventId,
+            rentalId: rental.rentalId?.toString(),
+            rentalCode: rental.rentalCode,
+            storeId: rental.fulfillmentStoreId ? rental.fulfillmentStoreId.toString() : null,
+            paymentMethod: (rental as any).paymentMethod || charge.paymentMethod || 'PAYOS',
+            purpose: charge.purpose,
+            status: statusNow,
+            paidThrough: settlementAny?.updatedPaidThrough ?? rental.paidThrough ?? null,
+            totalAmount: Number(charge.totalAmount || 0),
+            amount: Number(charge.totalAmount || 0),
+            occurredAt,
+          });
+        }
+        if (rental?.fulfillmentStoreId) {
+          this.eventsGateway?.emitToStore(rental.fulfillmentStoreId.toString(), 'RENTAL_PAYMENT_CONFIRMED', {
+            eventId,
+            rentalId: rental.rentalId?.toString(),
+            rentalCode: rental.rentalCode,
+            storeId: rental.fulfillmentStoreId.toString(),
+            paymentMethod: (rental as any).paymentMethod || charge.paymentMethod || 'PAYOS',
+            purpose: charge.purpose,
+            status: statusNow,
+            totalAmount: Number(charge.totalAmount || 0),
+            occurredAt,
+          });
+        }
+      } catch { /* Financial transaction already committed; never report a failed payment due to cache/socket. */ }
+    } else if (charge.purpose === 'STORE_WALLET_TOPUP' && charge.targetId) {
+      if (this.cacheService) {
+        try {
+          await Promise.all([
+            this.cacheService.invalidatePrefix(`dash:store:${charge.targetId.toString()}:`),
+            this.cacheService.invalidatePrefix('admin:dashboard:'),
+            this.cacheService.invalidatePrefix('admin:operations'),
+          ]);
+        } catch { /* Financial transaction already committed. */ }
+      }
+      this.eventsGateway?.emitToStore(charge.targetId.toString(), 'WALLET_UPDATED', {
+        storeId: charge.targetId.toString(),
+        reason: 'WALLET_TOPUP',
+        chargeId: chargeId.toString(),
+        amount: Number(charge.totalAmount || 0),
+      });
     }
     return result;
   }
@@ -304,6 +431,9 @@ export class BillingChargesService {
 
     if (charge.status === 'PAID') {
       throw new BadRequestException('Khoản thu đã được thanh toán hoàn tất');
+    }
+    if (charge.status !== 'PENDING') {
+      throw new BadRequestException(`Không thể tạo liên kết thanh toán cho khoản thu ở trạng thái ${charge.status}`);
     }
 
     // Idempotent return: if charge is already PENDING and has active payment link, return it

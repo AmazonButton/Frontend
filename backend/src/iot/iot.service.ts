@@ -25,37 +25,7 @@ export class IotService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(OrdersService) private readonly ordersService: OrdersService,
-  ) {}
-
-  private async emitDeviceFaultAlert(
-    device: any,
-    params: {
-      faultCode: string;
-      faultGroup?: string;
-      batteryLevel?: number;
-      rssi?: number;
-      message?: string;
-    },
-  ) {
-    const payload = {
-      id: `alert-${device.deviceId}-${Date.now()}`,
-      deviceId: device.deviceId,
-      buttonName: device.buttonName || device.deviceId,
-      storeId: device.storeId ? device.storeId.toString() : undefined,
-      faultCode: params.faultCode,
-      faultGroup: params.faultGroup || (params.faultCode === 'CHILD_SPAM_DETECTED' ? 'GROUP_B' : 'GROUP_A'),
-      batteryLevel: params.batteryLevel,
-      rssi: params.rssi,
-      message: params.message || `Nút ${device.deviceId} báo lỗi ${params.faultCode}`,
-      createdAt: new Date().toISOString(),
-    };
-    const gateway = this.ordersService?.['eventsGateway'];
-    gateway?.emitToAdmin?.('DEVICE_FAULT_ALERT', payload);
-    if (device.storeId) {
-      gateway?.emitToStore?.(device.storeId.toString(), 'DEVICE_FAULT_ALERT', payload);
-    }
-    return payload;
-  }
+  ) { }
 
   async handleEvent(device: any, body: any) {
     const rawEvent = body.eventType || body.action || 'SINGLE_PRESS';
@@ -71,17 +41,18 @@ export class IotService {
       throw new BadRequestException('Thiết bị không xác định hợp lệ (Thiếu buttonId/deviceId)');
     }
     const deviceId = BigInt(rawDeviceId);
-    const reqKey = `${rawDeviceId}:${requestId}`;
+    const reqKey = `${deviceId.toString()}:${requestId}`;
 
     // 0. Early Idempotency Check (Network Re-transmission & In-Flight Concurrency)
-    if (processedRequests.has(reqKey) || processedRequests.has(requestId)) {
-      const cached = processedRequests.get(reqKey) || processedRequests.get(requestId);
+    if (processedRequests.has(reqKey)) {
+      const cached = processedRequests.get(reqKey);
+      const cachedOrderId = cached?.order?.orderId || cached?.orderId;
       return {
         success: true,
         isDuplicate: true,
         message: 'Yêu cầu trùng lặp đã được ngăn chặn (Idempotency Key)',
         data: {
-          orderId: cached?.orderId ? cached.orderId.toString() : undefined,
+          orderId: cachedOrderId ? cachedOrderId.toString() : undefined,
           isDuplicate: true,
         },
       };
@@ -98,7 +69,29 @@ export class IotService {
       };
     }
 
-    // 1. Hardware switch debounce / anti-jamming check (for NEW distinct presses)
+    // 1. Handle Heartbeat BEFORE cooldown or inFlightRequests (no order creation, no idempotency lock needed)
+    if (eventType === 'HEARTBEAT') {
+      const hbPayload = {
+        deviceId: device.deviceId,
+        batteryLevel: battery,
+        wifiRSSI: rssi,
+        lastSeenAt: new Date(),
+      };
+      if (device.storeId) {
+        this.ordersService['eventsGateway']?.emitToStore(device.storeId.toString(), 'DEVICE_HEARTBEAT', hbPayload);
+      }
+      if (device.customerId) {
+        this.ordersService['eventsGateway']?.emitToCustomer(device.customerId.toString(), 'DEVICE_HEARTBEAT', hbPayload);
+      }
+      return {
+        success: true,
+        code: 'DEVICE_HEARTBEAT_ACK',
+        message: 'Ghi nhận nhịp tim thiết bị thành công!',
+        data: { deviceId: device.deviceId },
+      };
+    }
+
+    // 2. Hardware switch debounce / anti-jamming check (for NEW distinct presses)
     const now = Date.now();
     const lastPressTime = this.deviceCooldowns.get(device.deviceId || rawDeviceId.toString()) || 0;
     if (now - lastPressTime < this.debounceCooldownMs) {
@@ -115,98 +108,91 @@ export class IotService {
     this.deviceCooldowns.set(device.deviceId || rawDeviceId.toString(), now);
     this.inFlightRequests.add(reqKey);
 
-    // 2. Handle Heartbeat (No order creation, no idempotency lock needed)
-    if (eventType === 'HEARTBEAT') {
-      if (body.battery !== undefined && body.battery !== null && device.buttonId) {
-        await this.prisma.ioTButton.update({
-          where: { buttonId: BigInt(device.buttonId) },
-          data: { batteryLevel: Number(battery) },
-        }).catch(() => null);
-      }
-      if (Number(battery) <= 20) {
-        await this.emitDeviceFaultAlert(device, {
-          faultCode: 'LOW_BATTERY',
-          faultGroup: 'GROUP_A',
-          batteryLevel: Number(battery),
-          rssi,
-          message: `Nút ${device.deviceId} báo pin yếu (${battery}%)`,
+    try {
+      // 3. Handle CANCEL action requested via double press
+      if (eventType === 'CANCEL') {
+        const pendingOrder = await this.prisma.order.findFirst({
+          where: { buttonId: device.buttonId, orderStatus: 'PENDING' },
+          orderBy: { orderDate: 'desc' },
         });
-      }
-      const hbPayload = {
-        deviceId: device.deviceId,
-        batteryLevel: battery,
-        wifiRSSI: rssi,
-        lastSeenAt: new Date(),
-      };
-      if (device.storeId) {
-        this.ordersService['eventsGateway'].emitToStore(device.storeId.toString(), 'DEVICE_HEARTBEAT', hbPayload);
-      }
-      if (device.customerId) {
-        this.ordersService['eventsGateway'].emitToCustomer(device.customerId.toString(), 'DEVICE_HEARTBEAT', hbPayload);
-      }
-      return {
-        success: true,
-        code: 'DEVICE_HEARTBEAT_ACK',
-        message: 'Ghi nhận nhịp tim thiết bị thành công!',
-        data: { deviceId: device.deviceId },
-      };
-    }
 
-    // 2b. Handle Fault Alert reported directly by device
-    if (eventType === 'FAULT_ALERT') {
-      const faultCode = (body.faultCode || 'HARDWARE_FAULT').toUpperCase();
-      const alert = await this.emitDeviceFaultAlert(device, {
-        faultCode,
-        faultGroup: faultCode === 'CHILD_SPAM_DETECTED' ? 'GROUP_B' : 'GROUP_A',
-        batteryLevel: body.battery !== undefined ? Number(battery) : undefined,
-        rssi,
-        message: body.message || `Nút ${device.deviceId} gửi cảnh báo lỗi (${faultCode})`,
-      });
-      return {
-        success: true,
-        code: 'DEVICE_FAULT_ALERT_RECEIVED',
-        message: 'Đã ghi nhận cảnh báo lỗi từ nút bấm và chuyển về Admin.',
-        data: alert,
-      };
-    }
+        if (pendingOrder) {
+          const cancelWindowSeconds = Number(device.cancelWindowSeconds || 60);
+          const elapsedSeconds = (Date.now() - new Date(pendingOrder.createdAt).getTime()) / 1000;
+          if (elapsedSeconds > cancelWindowSeconds) {
+            return {
+              success: false,
+              action: 'CANCEL_ORDER',
+              code: 'CANCEL_WINDOW_EXPIRED',
+              message: `Đã hết thời gian cho phép hủy đơn hàng (${cancelWindowSeconds} giây kể từ khi đặt đơn).`,
+            };
+          }
 
-    // 3. Handle CANCEL action requested via double press
-    if (eventType === 'CANCEL') {
-      const pendingOrder = await this.prisma.order.findFirst({
-        where: { buttonId: device.buttonId, orderStatus: 'PENDING' },
-        orderBy: { orderDate: 'desc' },
-      });
-
-      if (pendingOrder) {
-        const cancelWindowSeconds = Number(device.cancelWindowSeconds || 60);
-        const elapsedSeconds = (Date.now() - new Date(pendingOrder.createdAt).getTime()) / 1000;
-        if (elapsedSeconds > cancelWindowSeconds) {
+          const cancelled = await this.ordersService.cancelOrder(
+            pendingOrder.orderId,
+            'Khách bấm nút vật lý để hủy đơn',
+          );
           return {
-            success: false,
+            success: true,
             action: 'CANCEL_ORDER',
-            code: 'CANCEL_WINDOW_EXPIRED',
-            message: `Đã hết thời gian cho phép hủy đơn hàng (${cancelWindowSeconds} giây kể từ khi đặt đơn).`,
+            code: 'ORDER_CANCELLED',
+            message: 'Đã hủy đơn hàng đang chờ thành công!',
+            data: cancelled,
           };
         }
 
-        const cancelled = await this.ordersService.cancelOrder(
-          pendingOrder.orderId,
-          'Khách bấm nút vật lý để hủy đơn',
-        );
         return {
           success: true,
           action: 'CANCEL_ORDER',
-          code: 'ORDER_CANCELLED',
-          message: 'Đã hủy đơn hàng đang chờ thành công!',
-          data: cancelled,
+          code: 'NO_ACTIVE_ORDER',
+          message: 'Không có đơn hàng nào đang chờ xử lý cần hủy.',
         };
+      }
+
+    // 3b. Handle physical FACTORY_RESET (10s button hold)
+    if (eventType === 'FACTORY_RESET') {
+      const prevCustomerId = device.customerId ? device.customerId.toString() : null;
+      const targetState = device.custodyStoreId ? 'ALLOCATED_TO_STORE' : 'IN_PLATFORM_WAREHOUSE';
+
+      await this.prisma.$transaction(async (tx) => {
+        await tx.buttonProduct.deleteMany({ where: { buttonId: device.buttonId } });
+        await tx.ioTButton.update({
+          where: { buttonId: device.buttonId },
+          data: {
+            customerId: null,
+            addressId: null,
+            deployedTemplateId: null,
+            customerChildLock: false,
+            inventoryState: targetState,
+          },
+        });
+      });
+
+      const resetPayload = {
+        deviceId: device.deviceId,
+        buttonId: device.buttonId.toString(),
+        inventoryState: targetState,
+        timestamp: new Date().toISOString(),
+      };
+      const gateway = this.ordersService['eventsGateway'];
+      if (gateway) {
+        if (device.storeId) {
+          gateway.emitToStore(device.storeId.toString(), 'DEVICE_FACTORY_RESET', resetPayload);
+        }
+        if (prevCustomerId) {
+          gateway.emitToCustomer(prevCustomerId, 'DEVICE_FACTORY_RESET', resetPayload);
+        }
       }
 
       return {
         success: true,
-        action: 'CANCEL_ORDER',
-        code: 'NO_ACTIVE_ORDER',
-        message: 'Không có đơn hàng nào đang chờ xử lý cần hủy.',
+        code: 'DEVICE_FACTORY_RESET_OK',
+        message: 'Thiết bị đã được khôi phục về trạng thái trắng và gỡ liên kết người dùng!',
+        data: {
+          deviceId: device.deviceId,
+          inventoryState: targetState,
+          timestamp: resetPayload.timestamp,
+        },
       };
     }
 
@@ -256,6 +242,15 @@ export class IotService {
       throw new InternalServerErrorException('Lỗi hệ thống khi xác thực tính duy nhất của yêu cầu (Fail-Closed)');
     }
 
+    // Check low battery / hardware faults and dispatch alerts
+    await this.checkAndDispatchDeviceAlerts(device, {
+      battery,
+      eventType,
+      faultCode: body.faultCode,
+      rssi,
+      pressCount: body.pressCount,
+    });
+
     // 5. Emit real-time tactile pressing animation to web UI
     const pressingPayload = {
       deviceId: device.deviceId,
@@ -263,10 +258,10 @@ export class IotService {
       message: 'Nút vật lý đang được bấm...',
     };
     if (device.customerId) {
-      this.ordersService['eventsGateway'].emitToCustomer(device.customerId.toString(), 'BUTTON_PRESSING', pressingPayload);
+      this.ordersService['eventsGateway']?.emitToCustomer(device.customerId.toString(), 'BUTTON_PRESSING', pressingPayload);
     }
     if (device.storeId) {
-      this.ordersService['eventsGateway'].emitToStore(device.storeId.toString(), 'BUTTON_PRESSING', pressingPayload);
+      this.ordersService['eventsGateway']?.emitToStore(device.storeId.toString(), 'BUTTON_PRESSING', pressingPayload);
     }
 
     // 6. Create Order with atomic completion & failure recovery in PostgreSQL
@@ -276,6 +271,8 @@ export class IotService {
         requestId,
         paymentMethod: body.paymentMethod || 'COD',
         shippingFee: body.shippingFee || 0,
+        battery,
+        rssi,
       });
 
       const targetCreatedOrderId = (orderResult as any)?.order?.orderId || (orderResult as any)?.orderId;
@@ -295,7 +292,6 @@ export class IotService {
         this.logger.warn(`[IoT Idempotency] Worker lease expired or fenced out before COMPLETED (requestId: ${requestId}, leaseToken: ${leaseToken})`);
       }
 
-      processedRequests.set(requestId, orderResult);
       processedRequests.set(reqKey, orderResult);
 
       return {
@@ -304,53 +300,246 @@ export class IotService {
         data: orderResult,
       };
     } catch (orderErr: any) {
-      // Order creation failed: mark key as FAILED to unlock retry (checked against lease_token)
-      this.logger.warn(`Order creation failed for requestId ${requestId}: ${orderErr.message}. Marking key as FAILED for retry.`);
-      try {
-        await this.prisma.$executeRawUnsafe(
-          `UPDATE iot_idempotency_keys
-           SET status = 'FAILED', updated_at = NOW()
-           WHERE device_id = $1 AND request_id = $2 AND lease_token = $3 AND status = 'PROCESSING'`,
-          deviceId,
-          requestId,
-          leaseToken,
-        );
-      } catch (updateErr: any) {
-        this.logger.error(`Failed to update key status to FAILED: ${updateErr.message}`);
+      const errRes = typeof orderErr?.getResponse === 'function' ? orderErr.getResponse() : null;
+      const errCode = errRes?.errorCode || errRes?.code || orderErr?.errorCode;
+      const isNoResidueRejection = [
+        'ADDRESS_OUTSIDE_DELIVERY_AREA',
+        'DELIVERY_ROUTE_NOT_FOUND',
+        'STORE_COORDINATES_MISSING',
+        'ADDRESS_COORDINATES_MISSING',
+        'DELIVERY_ADDRESS_REQUIRED',
+        'DELIVERY_DISTANCE_UNAVAILABLE',
+        'STORE_SUBSCRIPTION_EXPIRED',
+        'STORE_INACTIVE',
+        'STORE_CUSTOMER_BLOCKED',
+      ].includes(errCode);
+
+      if (isNoResidueRejection) {
+        // Spec requirement: When rejected by delivery eligibility or inactive/expired store, leave NO idempotency residue
+        this.deviceCooldowns.delete(device.deviceId || rawDeviceId.toString());
+        try {
+          await this.prisma.$executeRawUnsafe(
+            `DELETE FROM iot_idempotency_keys
+             WHERE device_id = $1 AND request_id = $2 AND lease_token = $3`,
+            deviceId,
+            requestId,
+            leaseToken,
+          );
+        } catch (delErr: any) {
+          this.logger.error(`Failed to delete idempotency residue on delivery rejection: ${delErr.message}`);
+        }
+      } else {
+        // Order creation failed: mark key as FAILED to unlock retry (checked against lease_token)
+        this.logger.warn(`Order creation failed for requestId ${requestId}: ${orderErr.message}. Marking key as FAILED for retry.`);
+        try {
+          await this.prisma.$executeRawUnsafe(
+            `UPDATE iot_idempotency_keys
+             SET status = 'FAILED', updated_at = NOW()
+             WHERE device_id = $1 AND request_id = $2 AND lease_token = $3 AND status = 'PROCESSING'`,
+            deviceId,
+            requestId,
+            leaseToken,
+          );
+        } catch (updateErr: any) {
+          this.logger.error(`Failed to update key status to FAILED: ${updateErr.message}`);
+        }
       }
+
+      // Emit real-time WebSocket + In-App/FCM notification so Mobile & Web notify the customer immediately
+      try {
+        const errMsg =
+          (typeof errRes?.message === 'string' && errRes.message.trim()) ||
+          orderErr?.message ||
+          'Đặt hàng từ nút bấm thất bại.';
+        const resolvedCode = String(errCode || 'IOT_ORDER_FAILED');
+        const failPayload = {
+          deviceId: device.deviceId || rawDeviceId.toString(),
+          buttonName: device.buttonName || 'Smart Order Button',
+          errorCode: resolvedCode,
+          code: resolvedCode,
+          message: errMsg,
+          timestamp: new Date().toISOString(),
+        };
+        const gateway = this.ordersService['eventsGateway'];
+        if (device.customerId && gateway) {
+          gateway.emitToCustomer(device.customerId.toString(), 'ORDER_CREATION_FAILED', failPayload);
+        }
+        if (
+          device.storeId &&
+          gateway &&
+          ['STORE_SUBSCRIPTION_EXPIRED', 'STORE_INACTIVE'].includes(resolvedCode)
+        ) {
+          gateway.emitToStore(device.storeId.toString(), 'ORDER_CREATION_FAILED', failPayload);
+        }
+
+        let customerUserId = device.customer?.userId;
+        if (!customerUserId && device.customerId) {
+          const cust = await this.prisma.customerProfile.findUnique({
+            where: { customerId: BigInt(device.customerId) },
+            select: { userId: true },
+          });
+          customerUserId = cust?.userId;
+        }
+        const notifSvc = this.ordersService['notificationsService'];
+        if (customerUserId && notifSvc?.createAndDispatchNotification) {
+          const title =
+            resolvedCode === 'DELIVERY_ADDRESS_REQUIRED'
+              ? 'Nút bấm thiếu địa chỉ giao hàng'
+              : resolvedCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA'
+              ? 'Địa chỉ giao hàng ngoài phạm vi 5 km'
+              : 'Đặt hàng từ nút bấm thất bại';
+          await notifSvc
+            .createAndDispatchNotification({
+              userId: customerUserId,
+              type: 'ORDER_CREATION_FAILED',
+              title,
+              body: errMsg,
+              data: failPayload,
+              idempotencyKey: `iot_err:${deviceId.toString()}:${requestId}`,
+            })
+            .catch(() => {});
+        }
+      } catch (notifyErr: any) {
+        this.logger.warn(`Failed to dispatch IoT error notification: ${notifyErr?.message || notifyErr}`);
+      }
+
       throw orderErr;
+    }
     } finally {
       this.inFlightRequests.delete(reqKey);
     }
   }
 
   async handleTelemetry(device: any, body: any) {
-    const { battery = 100, rssi = -50 } = body;
-    if (body.battery !== undefined && body.battery !== null && device.buttonId) {
-      await this.prisma.ioTButton.update({
-        where: { buttonId: BigInt(device.buttonId) },
-        data: { batteryLevel: Number(battery) },
-      }).catch(() => null);
-    }
-    if (Number(battery) <= 20) {
-      await this.emitDeviceFaultAlert(device, {
-        faultCode: 'LOW_BATTERY',
-        faultGroup: 'GROUP_A',
-        batteryLevel: Number(battery),
-        rssi,
-        message: `Nút ${device.deviceId} báo pin yếu (${battery}%)`,
-      });
-    }
+    const { battery = 100, rssi = -50, voltage, ipAddress, firmwareVersion } = body;
+    const cleanIp = typeof ipAddress === 'string' && ipAddress.trim() ? ipAddress.trim().slice(0, 64) : undefined;
+    const cleanFw =
+      typeof firmwareVersion === 'string' && firmwareVersion.trim()
+        ? firmwareVersion.trim().slice(0, 100)
+        : undefined;
+
+    await this.checkAndDispatchDeviceAlerts(device, {
+      battery,
+      voltage,
+      eventType: 'TELEMETRY',
+      rssi,
+      ipAddress: cleanIp,
+      firmwareVersion: cleanFw,
+    });
+
     return {
       success: true,
       message: 'Ghi nhận thông số telemetry thành công',
       data: {
         deviceId: device.deviceId,
         battery,
+        voltage: voltage !== undefined ? Number(voltage) : undefined,
         rssi,
+        ...(cleanIp ? { ipAddress: cleanIp } : {}),
+        ...(cleanFw ? { firmwareVersion: cleanFw } : {}),
         timestamp: new Date(),
       },
     };
+  }
+
+  /**
+   * Helper phát hiện cảnh báo lỗi phần cứng & pin yếu (< 20%)
+   * Tự động phát WebSocket DEVICE_FAULT_ALERT tới Admin/Store/Customer
+   * và ghi record vào Notification database.
+   */
+  async checkAndDispatchDeviceAlerts(
+    device: any,
+    info: {
+      battery?: number;
+      voltage?: number;
+      eventType?: string;
+      faultCode?: string;
+      rssi?: number;
+      pressCount?: number;
+      ipAddress?: string;
+      firmwareVersion?: string;
+    },
+  ) {
+    try {
+      const numBattery = info.battery !== undefined ? Number(info.battery) : 100;
+
+      // 1. Cập nhật batteryLevel, ipAddress & firmwareVersion trên iot_button
+      if (device?.buttonId) {
+        const updateData: Record<string, any> = {};
+        if (info.battery !== undefined) updateData.batteryLevel = numBattery;
+        if (info.ipAddress) updateData.ipAddress = info.ipAddress;
+        if (info.firmwareVersion) updateData.firmwareVersion = info.firmwareVersion;
+        if (Object.keys(updateData).length > 0) {
+          await this.prisma.ioTButton.update({
+            where: { buttonId: BigInt(device.buttonId) },
+            data: updateData,
+          }).catch(() => { });
+        }
+      }
+
+      const isLowBattery = numBattery > 0 && numBattery < 20;
+      const isFaultEvent =
+        ['BUTTON_STUCK', 'HARDWARE_FAULT', 'CHILD_SPAM_DETECTED'].includes(info.eventType || '') ||
+        Boolean(info.faultCode);
+
+      if (!isLowBattery && !isFaultEvent) {
+        return;
+      }
+
+      const faultType = isLowBattery ? 'LOW_BATTERY' : (info.faultCode || info.eventType || 'UNKNOWN_FAULT');
+      const alertData = {
+        deviceId: device?.deviceId || String(device?.buttonId || ''),
+        batteryLevel: numBattery,
+        rssi: Number(info.rssi || -50),
+        pressCount: Number(info.pressCount || 1),
+        faultType,
+        occurredAt: new Date(),
+      };
+
+      // Realtime WebSocket broadcast
+      const gateway = this.ordersService['eventsGateway'];
+      if (gateway) {
+        if (typeof gateway.emitToAdmin === 'function') {
+          gateway.emitToAdmin('DEVICE_FAULT_ALERT', alertData);
+        }
+        if (device?.storeId && typeof gateway.emitToStore === 'function') {
+          gateway.emitToStore(device.storeId.toString(), 'DEVICE_FAULT_ALERT', alertData);
+        }
+        if (device?.customerId && typeof gateway.emitToCustomer === 'function') {
+          gateway.emitToCustomer(device.customerId.toString(), 'DEVICE_FAULT_ALERT', alertData);
+        }
+      }
+
+      // Persist Notification to DB for store owner
+      if (device?.storeId) {
+        const store = await this.prisma.store.findUnique({
+          where: { storeId: BigInt(device.storeId) },
+          select: { ownerUserId: true, name: true },
+        });
+
+        if (store?.ownerUserId) {
+          const notifTitle = isLowBattery
+            ? `[Cảnh báo] Nút bấm ${device.buttonCode || device.deviceId} pin yếu (${numBattery}%)`
+            : `[Cảnh báo sự cố] Nút bấm ${device.buttonCode || device.deviceId}: ${faultType}`;
+          const notifBody = isLowBattery
+            ? `Nút bấm tại cửa hàng ${store.name || ''} sắp hết pin (${numBattery}% < 20%). Vui lòng kiểm tra sạc hoặc gửi bảo hành.`
+            : `Phát hiện sự cố trên nút bấm: ${faultType}. Vui lòng kiểm tra tình trạng thiết bị.`;
+
+          await this.prisma.notification.create({
+            data: {
+              userId: store.ownerUserId,
+              type: faultType,
+              title: notifTitle,
+              body: notifBody,
+              data: alertData,
+              idempotencyKey: `alert:${device.deviceId || device.buttonId}:${faultType}:${Math.floor(Date.now() / 300000)}`,
+            },
+          }).catch(() => { });
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(`Lỗi khi xử lý cảnh báo thiết bị IoT: ${err.message}`);
+    }
   }
 
   async getConfig(device: any) {

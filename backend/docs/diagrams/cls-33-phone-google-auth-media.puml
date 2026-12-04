@@ -1,0 +1,73 @@
+@startuml cls-33-phone-google-auth-media
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Google Auth & Signed Media Upload ([SEQ 33])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class AuthRateLimitGuard <<guard>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class AuthController <<controller>> {
+  - authService : AuthService
+  + googleLogin(dto, req)
+}
+class StoresController <<controller>> {
+  - storesService : StoresService
+  + uploadStoreLogo(file, req)
+  + removeStoreLogo(req)
+}
+class AuthService <<service>> {
+  + googleLogin(dto, ip, ua)
+}
+class MediaService <<service>> {
+  - MAX_SIZE_BYTES : int
+  + validateImageMagicBytes(buf) : string
+  + uploadImageBuffer(buf, folder)
+  + deleteAsset(publicId)
+}
+class ObjectStorageService <<service>> {
+  - bucketName : string
+  + generatePresignedUploadUrl(key)
+  + checkObjectExists(key) : boolean
+}
+class User <<entity>> {
+  - userId : bigint
+  - phone : string
+  - provider : AuthProvider
+  + linkGoogleAccount(sub : string)
+}
+class RefreshToken <<entity>> {
+  - tokenHash : string
+  - expiresAt : Date
+  + issueTokenPair()
+}
+class MediaAsset <<entity>> {
+  - publicId : string
+  - mimeType : string
+  - secureUrl : string
+  + validateSafeMime() : boolean
+}
+enum AuthProvider <<enumeration>> {
+  LOCAL
+  GOOGLE
+}
+
+AuthRateLimitGuard ..|> CanActivate
+AuthController --> "1" AuthService
+StoresController ..> MediaService
+MediaService --> "1" ObjectStorageService
+AuthService ..> User
+MediaService ..> MediaAsset
+User "1" *-- "0..*" RefreshToken : tokens
+User --> "1" AuthProvider : provider
+
+note bottom of MediaService
+  BR-MED-01 (MediaService): Rejects spoofed extensions via magic-bytes check (JPEG/PNG/WEBP); blocks SVG XSS
+end note
+
+caption AuthService xác minh token Google OAuth còn MediaService kiểm tra chữ ký nhị phân magic bytes trước khi lưu trữ đám mây.
+@enduml

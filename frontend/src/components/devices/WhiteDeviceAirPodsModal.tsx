@@ -20,6 +20,7 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const customer = user?.role === 'CUSTOMER';
+  const storeOwner = user?.role === 'STORE_OWNER';
   const [step, setStep] = useState<'DISCOVER' | 'IDENTIFIED' | 'PAIRING' | 'WIFI_CONFIG' | 'SELECT_PRODUCT' | 'BOUND_SUCCESS'>('DISCOVER');
   const [record, setRecord] = useState<any>(null);
   const [manualCode, setManualCode] = useState('');
@@ -71,10 +72,20 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
     alive.current = isOpen; generation.current++;
     if (isOpen) {
       setStep('DISCOVER'); setRecord(null); setSession(null); setPairCode(''); setError(''); setNotice(''); setCatalog([]); setScannedNetworks([]); setManualSsidMode(false); setSsid(''); setWifiPassword(''); setShowWifiPassword(false); setWifiVerifiedIp(''); setWifiCheckError(''); setBleBattery(null); setBusy(''); setUncertain(false); locked.current = false; confirmationSent.current = false;
-      setHasEligibleDeposit(customer ? null : true);
+      setHasEligibleDeposit(customer || storeOwner ? null : true);
       setAddresses([]); setSelectedAddressId(''); setShowNewAddressForm(false);
       setNewRecipientName(user?.fullName || ''); setNewPhone(user?.phone || ''); setNewAddressDetail('');
       try { setManualCode(readConnectionDraft(localStorage, user) || ''); } catch { setManualCode(''); }
+      if (storeOwner) {
+        api.get('/devices').then(res => {
+          if (!alive.current) return;
+          const raw = res?.data?.data?.items ?? res?.data?.data ?? res?.data?.items ?? res?.data ?? [];
+          const list = Array.isArray(raw) ? raw : [];
+          setHasEligibleDeposit(list.length > 0);
+        }).catch(() => {
+          if (alive.current) setHasEligibleDeposit(false);
+        });
+      }
       if (customer) {
         Promise.all([
           api.get('/rentals/my-rentals').catch(() => null),
@@ -110,6 +121,17 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   };
   const publish = (saved: any) => { onDeviceBound?.(saved); window.dispatchEvent(new CustomEvent(DEVICE_SYNC_EVENT, { detail: { deviceId: saved.deviceId, storeId: saved.storeId, customerId: saved.customerId, device: saved } })); };
   const ensureDepositEligible = async () => {
+    if (storeOwner) {
+      if (hasEligibleDeposit === true) return true;
+      const res = await api.get('/devices');
+      const raw = res?.data?.data?.items ?? res?.data?.data ?? res?.data?.items ?? res?.data ?? [];
+      const ok = Array.isArray(raw) && raw.length > 0;
+      setHasEligibleDeposit(ok);
+      if (!ok) {
+        throw new Error('Cửa hàng chưa được Admin cấp phát nút bấm nào vào kho.');
+      }
+      return true;
+    }
     if (!customer) return true;
     if (hasEligibleDeposit === true) return true;
     const rentalRes = await api.get('/rentals/my-rentals');
@@ -387,6 +409,12 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
       {notice && <p role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm leading-6 dark:border-sky-900 dark:bg-sky-950/30">{notice}</p>}
       {error && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{error}</p>}
       {step === 'DISCOVER' && <div className="space-y-4">
+        {storeOwner && hasEligibleDeposit === false && (
+          <div role="alert" className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="font-semibold">Cửa hàng chưa được cấp phát nút bấm</p>
+            <p className="text-xs leading-5">Cửa hàng chưa được Admin cấp phát nút bấm nào vào kho. Vui lòng chờ Admin cấp phát nút trước khi quét và kết nối.</p>
+          </div>
+        )}
         {customer && hasEligibleDeposit === false && (
           <div role="alert" className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
             <p className="font-semibold">Chưa có gói cọc nút bấm đủ điều kiện</p>
@@ -395,8 +423,8 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
           </div>
         )}
         {customer && <Link to="/customer/pair-device" onClick={onClose} className={secondary}>Khôi phục / kiểm tra ghép nối đã gửi</Link>}
-        <button type="button" disabled={!!busy || (customer && hasEligibleDeposit === false)} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button>
-        <form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy || (customer && hasEligibleDeposit === false)} autoComplete="off" /></label><button disabled={!!busy || (customer && hasEligibleDeposit === false)} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form>
+        <button type="button" disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button>
+        <form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} autoComplete="off" /></label><button disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form>
       </div>}
       {step === 'PAIRING' && <div className="space-y-4"><p className="text-sm leading-6">Nút đang thuộc cửa hàng cấp phát. Ghép nối bằng mã do cửa hàng cung cấp để giữ đúng nút và đúng cửa hàng.</p><label className="block text-sm">Mã ghép nối hoặc nội dung QR<input name="whitedeviceairpodsmodal-input-2" value={pairCode} onChange={e => setPairCode(e.target.value)} className={field} disabled={!!busy || uncertain} autoComplete="off" /></label><button type="button" disabled={!!busy || !pairCode.trim() || uncertain} onClick={() => void pairCustomer()} className={primary}>Kiểm tra mã ghép nối</button>{uncertain && <Link to={'/customer/pair-device?deviceId=' + encodeURIComponent(record.deviceId)} onClick={onClose} className={secondary}>Mở trang kiểm tra ghép nối</Link>}</div>}
       {step === 'IDENTIFIED' && !customer && <div className="space-y-4"><CheckCircle2 className="h-9 w-9 text-[#287DA8]" /><h3 className="font-semibold">Đã đối chiếu ID với kho cửa hàng</h3><p className="text-sm leading-6 text-slate-500">Kết nối này chỉ nhận diện nút trong lô được cấp, không kích hoạt, không đổi Wi-Fi hoặc sản phẩm của khách.</p><button type="button" className={primary} onClick={onClose}>Hoàn tất nhận diện</button></div>}

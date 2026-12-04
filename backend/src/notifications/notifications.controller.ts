@@ -15,8 +15,6 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { Roles } from '../common/decorators/roles.decorator';
 import { NotificationsService } from './notifications.service';
 import { RegisterFcmTokenDto } from './dto/register-fcm-token.dto';
 import { UnregisterFcmTokenDto } from './dto/unregister-fcm-token.dto';
@@ -98,17 +96,5 @@ export class NotificationsController {
   ) {
     const userId = req.user?.id || req.user?.userId;
     return this.notificationsService.unregisterFcmToken(userId, dto.token);
-  }
-
-  @Post('device-warning')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN')
-  @ApiBearerAuth()
-  @HttpCode(200)
-  @ApiOperation({ summary: 'Admin gui canh bao van de / bao hanh toi tai khoan dang dung nut' })
-  async sendDeviceWarrantyWarning(
-    @Body() body: { deviceId: string; faultGroup?: string; faultCode?: string; title?: string; message?: string },
-  ) {
-    return this.notificationsService.sendDeviceWarrantyWarning(body);
   }
 }

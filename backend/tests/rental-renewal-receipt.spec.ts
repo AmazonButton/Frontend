@@ -227,18 +227,19 @@ async function main() {
   };
   const rentalsService = new RentalsService(mockServiceRepo as any);
 
-  // 1. Customer calling on STORE_RENT_CUSTOMER_DEPOSIT -> 400 Bad Request
+  // 1. Deposit-only mode disables monthly extension for authorized customer/store
   await assert.rejects(
     () => rentalsService.extendRentalContract('42', { additionalMonths: 1 }, { userId: 99n, role: 'CUSTOMER', customerProfileId: 7n }),
-    /STORE_RENT_CUSTOMER_DEPOSIT/,
+    /đã được gỡ bỏ/,
   );
 
-  // 2. Store Owner of matching store 15n -> Success!
-  const storeExtendResult = await rentalsService.extendRentalContract('42', { additionalMonths: 1 }, { userId: 1001n, role: 'STORE_OWNER', storeId: 15n });
-  assert.equal(storeExtendResult.payer, 'STORE');
-  assert.equal(storeExtendResult.chargeId, '888');
+  // 2. Store Owner of matching store 15n -> also receives deposit-only disabled message
+  await assert.rejects(
+    () => rentalsService.extendRentalContract('42', { additionalMonths: 1 }, { userId: 1001n, role: 'STORE_OWNER', storeId: 15n }),
+    /đã được gỡ bỏ/,
+  );
 
-  // 3. Store Owner of wrong store 20n -> 403 Forbidden
+  // 3. Store Owner of wrong store 20n -> 403 Forbidden (BOLA still enforced)
   await assert.rejects(
     () => rentalsService.extendRentalContract('42', { additionalMonths: 1 }, { userId: 1002n, role: 'STORE_OWNER', storeId: 20n }),
     /Bạn không có quyền truy cập vào hợp đồng của Cửa hàng khác/,
@@ -250,40 +251,45 @@ async function main() {
     /chưa được kích hoạt/,
   );
   // --- Group 1: Legacy bundled policy (Khách đóng cả RENT + DEPOSIT) ---
+  const createTxRepoMock = (onRental: (data: any) => void, onCharge: (data: any) => void, rentalId: bigint) =>
+    new RentalsRepository({
+      $transaction: async (fn: any) => fn({
+        buttonRental: {
+          findMany: async () => [],
+          updateMany: async () => ({ count: 0 }),
+          create: async ({ data }: any) => { onRental(data); return { rentalId, ...data }; },
+        },
+        billingCharge: {
+          updateMany: async () => ({ count: 0 }),
+          create: async ({ data }: any) => { onCharge(data); return data; },
+        },
+      }),
+    } as any);
+
   let createdRental: any, createdInitial: any;
-  const initialRepo = new RentalsRepository({
-    $transaction: async (fn: any) => fn({
-      buttonRental: { create: async ({ data }: any) => { createdRental = data; return { rentalId: 44n, ...data }; } },
-      billingCharge: { create: async ({ data }: any) => { createdInitial = data; return data; } },
-    })
-  } as any);
+  const initialRepo = createTxRepoMock((d) => { createdRental = d; }, (d) => { createdInitial = d; }, 44n);
   await initialRepo.createRental({
     rentalCode: 'fixture-legacy', customerId: 7n, packageId: 1n, buttonQuantity: 3,
     monthsRented: 3, startDate: new Date(), endDate: new Date(), status: 'PENDING_PAYMENT',
     policy: 'LEGACY_CUSTOMER_RENT',
     pricing: calculateRentalPricing({ buttonQuantity: 3, months: 3, monthlyPackagePrice: 90000, packageDepositFee: 600000 })
   });
-  assert.equal(createdRental.monthlyRentPerButtonSnapshot.toNumber(), 30000);
+  assert.equal(createdRental.monthlyRentPerButtonSnapshot.toNumber(), 0);
   assert.equal(createdRental.pricingReviewRequired, false);
-  assert.equal(createdInitial.totalAmount.toNumber(), 870000);
-  assert.equal(createdInitial.lines.create[0].amount.toNumber(), 270000);
+  assert.equal(createdInitial.totalAmount.toNumber(), 600000);
+  assert.equal(createdInitial.lines.create[0].amount.toNumber(), 0);
   assert.equal(createdInitial.lines.create[1].amount.toNumber(), 600000);
 
   // --- Group 2: New policy (CUSTOMER chỉ đóng cọc DEPOSIT; Store chịu phí thuê) ---
   let createdRentalNew: any, createdInitialNew: any;
-  const newRepo = new RentalsRepository({
-    $transaction: async (fn: any) => fn({
-      buttonRental: { create: async ({ data }: any) => { createdRentalNew = data; return { rentalId: 45n, ...data }; } },
-      billingCharge: { create: async ({ data }: any) => { createdInitialNew = data; return data; } },
-    })
-  } as any);
+  const newRepo = createTxRepoMock((d) => { createdRentalNew = d; }, (d) => { createdInitialNew = d; }, 45n);
   await newRepo.createRental({
     rentalCode: 'fixture-new', customerId: 8n, packageId: 1n, buttonQuantity: 3,
     monthsRented: 3, startDate: new Date(), endDate: new Date(), status: 'PENDING_PAYMENT',
     policy: 'STORE_RENT_CUSTOMER_DEPOSIT',
     pricing: calculateRentalPricing({ buttonQuantity: 3, months: 3, monthlyPackagePrice: 90000, packageDepositFee: 600000 })
   });
-  assert.equal(createdRentalNew.monthlyRentPerButtonSnapshot.toNumber(), 30000);
+  assert.equal(createdRentalNew.monthlyRentPerButtonSnapshot.toNumber(), 0);
   assert.equal(createdRentalNew.pricingReviewRequired, false);
   assert.equal(createdInitialNew.totalAmount.toNumber(), 600000);
   assert.equal(createdInitialNew.lines.create.length, 1);

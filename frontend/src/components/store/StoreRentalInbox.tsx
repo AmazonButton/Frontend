@@ -4,10 +4,10 @@ import { rentalStorePage } from '../../services/rental-store-sync';
 import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 import type { CustomerRentalContract } from '../../services/rentals.service';
 import { StoreRentalContractDialog } from './StoreRentalContractDialog';
-import { cancelledTransferState } from '../../services/store-rental-refund-display';
+import { cancelledRentalRefundState } from '../../services/store-rental-refund-display';
 
 const money = (value: unknown) => value != null && Number.isFinite(Number(value)) ? Number(value).toLocaleString('vi-VN') + ' ₫' : '—';
-export const StoreRentalInbox: React.FC<{ storeId: string }> = ({ storeId }) => {
+export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; onActivateContract?: (contract: CustomerRentalContract) => void; onRefundDeposit?: (contract: CustomerRentalContract) => void }> = ({ storeId, refreshKey = 0, onActivateContract, onRefundDeposit }) => {
   const [rows, setRows] = useState<CustomerRentalContract[]>([]);
   const [page, setPage] = useState(1);
   const [method, setMethod] = useState('');
@@ -30,7 +30,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string }> = ({ storeId }) => 
     } catch { if (request === sequence.current) setError('Chưa tải được hợp đồng của cửa hàng. Vui lòng thử lại.'); }
     finally { if (request === sequence.current) setLoading(false); }
   }, [storeId, page, method]);
-  useEffect(() => { void load(); return () => { sequence.current++; }; }, [load]);
+  useEffect(() => { void load(); return () => { sequence.current++; }; }, [load, refreshKey]);
   useDashboardRefresh(() => load(true), `store-rental-inbox:${storeId}:${page}:${method}`);
   const paidPendingPickupCount = rows.filter(r => r.paymentStatus === 'PAID' && r.status === 'PENDING_HANDOVER').length;
   return <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
@@ -66,14 +66,22 @@ export const StoreRentalInbox: React.FC<{ storeId: string }> = ({ storeId }) => 
           }`}>
             {row.paymentStatus === 'PAID' && row.status === 'PENDING_HANDOVER' ? 'Đã thanh toán, chờ nhận nút' : ({ PENDING_PAYMENT: row.paymentMethod === 'CASH_STORE' ? 'Chờ khách đến trả tiền mặt' : 'Chờ chuyển khoản', PENDING_HANDOVER: 'Chờ nhận nút', PAID: 'Đã thanh toán', ACTIVE: 'Đang sử dụng', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn', TERMINATED: 'Đã kết thúc' } as Record<string, string>)[row.status] || 'Đang cập nhật'}
           </span>
-          {cancelledTransferState(row) === 'paid' && <p className="mt-2 max-w-48 text-xs font-semibold text-amber-700 dark:text-amber-300">Đã chuyển khoản · Cần đối soát hoàn tiền</p>}
-          {cancelledTransferState(row) === 'refunded' && <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Đã hoàn tiền</p>}
-          {cancelledTransferState(row) === 'unconfirmed' && <p className="mt-2 max-w-48 text-xs text-zinc-500">Chưa có xác nhận chuyển khoản thành công</p>}
+          {cancelledRentalRefundState(row) === 'paid' && <p className="mt-2 max-w-48 text-xs font-semibold text-amber-700 dark:text-amber-300">Đã thu cọc · Cần đối soát hoàn tiền</p>}
+          {cancelledRentalRefundState(row) === 'refunded' && <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Đã hoàn tiền</p>}
+          {cancelledRentalRefundState(row) === 'pending' && <p className="mt-2 text-xs font-semibold text-sky-700 dark:text-sky-300">Đang xử lý hoàn cọc</p>}
+          {cancelledRentalRefundState(row) === 'unconfirmed' && <p className="mt-2 max-w-48 text-xs text-zinc-500">Chưa có xác nhận thu cọc thành công</p>}
         </td>
-        <td className="col-span-2 block pt-3 lg:table-cell lg:px-5 lg:py-4 lg:text-right"><button type="button" aria-label={`Xem hợp đồng ${row.rentalCode || row.rentalId}`} onClick={() => setSelectedId(String(row.rentalId))} className="min-h-10 w-full whitespace-nowrap rounded-xl border border-[#287DA8]/20 bg-[#287DA8]/5 px-4 py-2 text-xs font-semibold text-[#287DA8] transition hover:border-[#287DA8] hover:bg-[#287DA8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:bg-sky-950/30 dark:text-sky-300 lg:w-auto">Xem hợp đồng</button></td>
+        <td className="col-span-2 block pt-3 lg:table-cell lg:px-5 lg:py-4 lg:text-right">
+          <div className="flex flex-wrap justify-end gap-2">
+            {onActivateContract && ['PAID', 'PENDING_HANDOVER', 'PAID_PENDING_HANDOVER'].includes(String(row.status || '').toUpperCase()) && (
+              <button type="button" onClick={() => onActivateContract(row)} className="min-h-10 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Gắn nút &amp; Kích hoạt</button>
+            )}
+            <button type="button" aria-label={`Xem hợp đồng ${row.rentalCode || row.rentalId}`} onClick={() => setSelectedId(String(row.rentalId))} className="min-h-10 w-full whitespace-nowrap rounded-xl border border-[#287DA8]/20 bg-[#287DA8]/5 px-4 py-2 text-xs font-semibold text-[#287DA8] transition hover:border-[#287DA8] hover:bg-[#287DA8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:bg-sky-950/30 dark:text-sky-300 lg:w-auto">Xem hợp đồng</button>
+          </div>
+        </td>
       </tr>)}{!rows.length && <tr><td colSpan={5} className="p-6 text-center text-zinc-500">{loading ? 'Đang tải hợp đồng…' : error ? 'Chưa xác nhận được danh sách.' : 'Chưa có hợp đồng phù hợp.'}</td></tr>}</tbody>
     </table></div>
     <div className="flex items-center justify-between gap-3 border-t border-zinc-100 p-4 text-xs dark:border-zinc-800"><span>{total} hợp đồng · Trang {page}/{pages}</span><div className="flex gap-2"><button type="button" disabled={loading || page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg border p-2 disabled:opacity-40">Trước</button><button type="button" disabled={loading || page >= pages} onClick={() => setPage(page + 1)} className="rounded-lg border p-2 disabled:opacity-40">Sau</button></div></div>
-    {selectedContract && <StoreRentalContractDialog key={selectedId} contract={selectedContract} onClose={() => setSelectedId('')} />}
+    {selectedContract && <StoreRentalContractDialog key={selectedId} contract={selectedContract} onRefundDeposit={onRefundDeposit} onClose={() => setSelectedId('')} />}
   </section>;
 };

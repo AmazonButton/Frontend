@@ -1,0 +1,111 @@
+@startuml cls-24-admin-payout-reconcile
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Automated PayOS Payout & Fail-Safe Refund ([SEQ 24])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+interface OnModuleInit <<interface>> {
+  + onModuleInit() : void
+}
+class RolesGuard <<guard>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class AdminController <<controller>> {
+  - adminService : AdminService
+  + payoutViaPayOS(id : string, req) : Promise<any>
+  + syncPayoutStatus(id : string) : Promise<any>
+  + confirmTransfer(id : string, body, req) : Promise<any>
+  + rejectWithdrawal(id : string, reason : string, req) : Promise<any>
+  + createBatchPayout(dto : CreatePayosBatchPayoutDto, req) : Promise<any>
+}
+class PayoutWebhookController <<controller>> {
+  - walletService : StoreWalletService
+  + handlePayoutWebhook(body, req) : Promise<any>
+}
+class AdminService <<service>> {
+  - adminRepo : AdminRepository
+  - payosPayoutService : PayOSPayoutService?
+  + executePayOSPayout(id, actorUserId) : Promise<any>
+  + dispatchClaimedWithdrawalPayout(withdrawalId, actorUserId, opts?) : Promise<any>
+  + syncPayoutStatus(id) : Promise<any>
+  + rejectWithdrawal(id, reason, adminUser) : Promise<any>
+  + confirmWithdrawalTransfer() : never
+}
+class StoreWalletService <<service>> {
+  - repo : StoreWalletRepository
+  - payosPayoutService : PayOSPayoutService?
+  + processPayoutWebhook(data, desc?) : Promise<any>
+  + refundFailedWithdrawal(withdrawalId, reason) : Promise<any>
+  + syncWithdrawalPayoutStatus(storeId, withdrawalId) : Promise<any>
+}
+class PayOSPayoutService <<service>> {
+  - baseUrl : string = "https://api-merchant.payos.vn"
+  + createPayout(params) : Promise<any>
+  + getPayout(payoutId : string) : Promise<any>
+  + getPayouts(query) : Promise<any>
+  + createBatchPayout(params) : Promise<any>
+}
+class StoreWithdrawalPayoutWorkerService <<worker>> {
+  - adminService : AdminService
+  - prisma : PrismaService
+  + onModuleInit() : void
+  + runTick() : Promise<void>
+  + processOutboxDispatchBatch(limit : number) : Promise<number>
+}
+class AdminRepository <<repository>> {
+  - prisma : PrismaService
+  + findWithdrawalById(id : bigint) : Promise<any>
+  + claimPendingWithdrawal(...) : Promise<number>
+  + enqueueWithdrawalPayoutOutbox(...) : Promise<any>
+  + finalizeSucceededWithdrawalTransaction(id, payoutId) : Promise<any>
+  + refundFailedWithdrawalTransaction(id, reason) : Promise<any>
+}
+class StoreWalletRepository <<repository>> {
+  - prisma : PrismaService
+  + findWithdrawalByCodeOrRef(refId : string) : Promise<any>
+  + finalizePayoutSuccessTx(withdrawalId, providerPayoutId) : Promise<any>
+}
+class StoreWallet <<entity>> {
+  - walletId : bigint
+  - balance : Decimal
+  - frozenBalance : Decimal
+}
+class StoreWithdrawal <<entity>> {
+  - withdrawalId : bigint
+  - withdrawalCode : string
+  - providerPayoutId : string?
+  - providerReferenceId : string?
+  - status : WithdrawalStatus
+}
+enum WithdrawalStatus <<enumeration>> {
+  PENDING
+  PROCESSING
+  PENDING_RECONCILIATION
+  SUCCEEDED
+  FAILED
+  REJECTED
+}
+
+RolesGuard ..|> CanActivate
+StoreWithdrawalPayoutWorkerService ..|> OnModuleInit
+AdminController --> "1" AdminService
+AdminService --> "1" AdminRepository
+AdminService --> "0..1" PayOSPayoutService
+StoreWithdrawalPayoutWorkerService --> "1" AdminService
+PayoutWebhookController --> "1" StoreWalletService
+StoreWalletService --> "1" StoreWalletRepository
+StoreWalletService --> "0..1" PayOSPayoutService
+StoreWallet "1" *-- "0..*" StoreWithdrawal : withdrawals
+StoreWithdrawal --> "1" WithdrawalStatus : status
+
+note left of AdminService
+  BR-PAY-04 (AdminController / AdminService): confirmWithdrawalTransfer throws 400 BadRequest (MANUAL_TRANSFER_DEPRECATED); strictly automated PayOS Payout by SUPER_ADMIN.
+  BR-PAY-05 (AdminRepository / StoreWalletService): On FAILED/REJECTED payout, frozen balance is atomically refunded back to StoreWallet.balance.
+end note
+
+caption [CLS 24 Proposed] Automated PayOS Payout & Fail-Safe Refund (verified against src/admin & src/store-wallet)
+@enduml

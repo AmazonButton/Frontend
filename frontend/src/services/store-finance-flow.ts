@@ -109,7 +109,7 @@ export function bankVerificationPayload(storeId: string, bankBin: string, accoun
 }
 
 export function canSetFinanceDefault(account: FinanceBankAccount) {
-  return account.verificationStatus === 'OWNERSHIP_VERIFIED' && !account.isDefault;
+  return !account.isDefault;
 }
 
 export function financeVerificationExpired(request: FinanceVerification, now = Date.now()) {
@@ -132,10 +132,12 @@ export function storeBankReturnUrls(origin?: string) {
 }
 
 export function storeWalletRedirect(search: string) {
-  const result = new URLSearchParams(search).get('bank_verification');
+  const params = new URLSearchParams(search);
+  const result = params.get('bank_verification');
+  params.delete('bank_verification');
   return result === 'return' || result === 'cancel'
     ? `/store/finance?bank_verification=${result}#store-bank-accounts`
-    : `/store/analytics?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), tab: 'WALLET' }).toString()}`;
+    : `/store/analytics?${new URLSearchParams({ ...Object.fromEntries(params), tab: 'WALLET' }).toString()}`;
 }
 
 export function readFinanceVerification(value: string | null): FinanceVerification | null {

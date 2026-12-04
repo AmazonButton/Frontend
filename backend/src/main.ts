@@ -6,9 +6,11 @@ import { AppModule } from './app.module';
 import helmet from 'helmet';
 import cors from 'cors';
 import express from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import compression from 'compression';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import { extractTrustedClientIp } from './common/utils/client-ip.util';
 import { AppController } from './app.controller';
 
 async function bootstrap() {
@@ -39,12 +41,16 @@ async function bootstrap() {
       const parsed = isNaN(Number(trustProxyEnv)) ? trustProxyEnv : Number(trustProxyEnv);
       (app.getHttpAdapter().getInstance() as any).set('trust proxy', parsed);
     }
-  } else if (process.env.NODE_ENV === 'production') {
-    (app.getHttpAdapter().getInstance() as any).set('trust proxy', 1);
+  } else {
+    // Behind Cloudflare Worker -> Render LB (2 hops) vs AWS direct (1 hop)
+    (app.getHttpAdapter().getInstance() as any).set('trust proxy', process.env.RENDER === 'true' ? 2 : 1);
   }
 
   // Enable shutdown hooks for graceful termination
   app.enableShutdownHooks();
+
+  // Enable HTTP response compression (gzip/deflate) for JSON APIs
+  app.use(compression());
 
   // Express body size limit with rawBody retention for webhooks
   // Webhooks (Didit eKYC dossiers with AML/OCR) can reach ~50kb; standard routes keep strict 10kb limit (RULE-14)
@@ -70,6 +76,10 @@ async function bootstrap() {
   // Global exception filter for uniform error envelopes & security error masking
   app.useGlobalFilters(new AllExceptionsFilter());
 
+  const extractRateLimitClientIp = (req: any): string => {
+    return ipKeyGenerator(extractTrustedClientIp(req));
+  };
+
   // Global rate limiter (1000 requests per 15 minutes per IP)
   app.use(
     rateLimit({
@@ -77,6 +87,7 @@ async function bootstrap() {
       max: 1000,
       standardHeaders: true,
       legacyHeaders: false,
+      keyGenerator: extractRateLimitClientIp,
       message: {
         success: false,
         message: 'Quá nhiều yêu cầu từ địa chỉ IP của bạn. Vui lòng thử lại sau 15 phút.',
@@ -90,10 +101,14 @@ async function bootstrap() {
   // Tiered Rate Limiters: Defend sensitive authentication & order simulation endpoints against brute-force & spam
   const authLimiter = rateLimit({
     windowMs: 60 * 1000, // 1 minute window
-    max: isTestEnv ? 1000 : 15, // 15 requests / min / IP across auth mutations
+    max: isTestEnv ? 1000 : 60, // 60 requests / min / IP across auth mutations (prevents 429 during active background polling)
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => req.method === 'GET', // Exempt read-only endpoints like GET /auth/me from brute-force throttling
+    keyGenerator: extractRateLimitClientIp,
+    skip: (req) => req.method === 'GET' ||
+      req.path === '/refresh' ||
+      req.path === '/auth/refresh' ||
+      (typeof req.originalUrl === 'string' && req.originalUrl.split('?')[0].endsWith('/auth/refresh')), // Exempt read-only and token refresh endpoints
     message: {
       success: false,
       message: 'Quá nhiều yêu cầu xác thực từ IP của bạn. Vui lòng thử lại sau 1 phút.',
@@ -106,6 +121,7 @@ async function bootstrap() {
     max: isTestEnv ? 1000 : 15, // 15 requests / min / IP
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: extractRateLimitClientIp,
     message: {
       success: false,
       message: 'Quá nhiều yêu cầu mô phỏng bấm nút từ IP của bạn. Vui lòng thử lại sau 1 phút.',
@@ -113,8 +129,22 @@ async function bootstrap() {
     },
   });
 
+  const deliveryQuoteLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute window
+    max: isTestEnv ? 1000 : 90, // 90 requests / min / IP so address/cart edits stay responsive
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: extractRateLimitClientIp,
+    message: {
+      success: false,
+      message: 'Quá nhiều yêu cầu tính phí giao hàng từ IP của bạn. Vui lòng thử lại sau 1 phút.',
+      errorCode: 'DELIVERY_QUOTE_RATE_LIMIT_EXCEEDED',
+    },
+  });
+
   app.use('/api/v1/auth', authLimiter);
   app.use('/api/v1/orders/simulate-button-press', orderSimLimiter);
+  app.use('/api/v1/orders/delivery-quote', deliveryQuoteLimiter);
 
   // Enable global validation pipeline — activates all class-validator DTOs
   app.useGlobalPipes(

@@ -1,0 +1,93 @@
+@startuml seq-08-pairing-config
+!include style.iuml
+autonumber
+title SEQ 08 — Button Pairing, Provisioning & Customer Config
+
+actor "Customer" as P1
+participant ":JwtAuthGuard" as P2
+participant ":RolesGuard" as P3
+participant ":ProvisioningController" as P4
+participant ":ProvisioningService" as P5
+participant ":ProvisioningRepository" as P6
+participant ":DevicesController" as P7
+participant ":DevicesService" as P8
+participant ":DevicesRepository" as P9
+participant ":OrdersRepository" as P10
+participant ":DeliveryEligibilityService" as P11
+participant "db:PostgreSQL" as P12
+participant ":EventsGateway" as P13
+
+P1 -> P4 : POST /api/v1/provisioning/session(qrPayload / deviceId, token)
+P4 -> P5 : createSession(body)
+P5 -> P6 : findButtonByIdentifier(rawInput)
+P6 -> P12 : SELECT * FROM iot_button WHERE device_id=$1 OR button_code=$1
+P12 --> P6 : button
+P6 --> P5 : button
+P5 -> P5 : tokenHash = sha256(token); sessionId = 'sess_' + randomHex(12)
+P5 -> P6 : createSessionAtomicTx(deviceId, tokenHash, sessionId, sessionHash, buttonId, +10m)
+P6 -> P12 : BEGIN; UPDATE pairing_tokens SET status='USED' ...; INSERT INTO provisioning_sessions(ACTIVE); COMMIT
+P12 --> P6 : session saved
+P6 --> P5 : tokenRow
+P5 --> P4 : { success: true, data: sessionData }
+P4 --> P1 : 201 { sessionId }
+
+P1 -> P2 : POST /api/v1/provisioning/sessions/:id/confirmation (JWT)
+P2 -> P3 : verify @Roles('CUSTOMER')
+P3 -> P4 : confirmPairing(id, body, req.user)
+P4 -> P5 : confirmPairing(id, body, req.user)
+P5 -> P6 : confirmPairingAtomicTx(sessionId, customerId, dto)
+P6 -> P12 : BEGIN; SELECT provisioning_sessions FOR UPDATE; SELECT iot_button FOR UPDATE;\nassertDeviceEligibleForCustodyMutationInTx; check store_customer not BLOCKED;\nUPDATE iot_button(IN_CUSTOMER_CUSTODY, custody_store_id=NULL); UPSERT store_customer, button_product;\nUPDATE provisioning_sessions(CLAIMED); COMMIT
+P12 --> P6 : committed
+P6 --> P5 : result { buttonId, deviceId, buttonName, status, storeId, customerId, productId }
+P5 ->> P13 : emitToStore(result.storeId, 'DEVICE_PROVISIONED', { deviceId, buttonName, customerId })
+P5 --> P4 : { success: true, data: result }
+P4 --> P1 : 201 Device Provisioned
+
+P1 -> P2 : PUT /api/v1/devices/:id/customer-config (JWT)
+P2 -> P3 : verify @Roles('CUSTOMER', 'SUPER_ADMIN')
+P3 -> P7 : customerUpdateConfig(id, body, req.user)
+P7 -> P8 : customerUpdateConfig(id, body, req.user)
+P8 -> P9 : findByIdentifier(id) [assertDeviceAccess BOLA & status == 'ACTIVE']
+P9 -> P12 : SELECT * FROM iot_button WHERE button_id=$1 OR device_id=$1
+P12 --> P9 : before
+P9 --> P8 : before
+
+opt Pre-Mutation Store Switch & Product Validation (before remapStore)
+  alt isChangingStore == true
+    P8 -> P8 : require body.productId (else 400 PRODUCT_REQUIRED_ON_STORE_CHANGE)
+    P8 -> P9 : findActiveStoreById(newStoreId) -> verify store ACTIVE
+    P8 -> P10 : assertCustomerNotBlockedByStore(newStoreId, customerId)
+    P8 -> P9 : findActiveProductInStore(body.productId, newStoreId)
+  else same store && body.productId provided
+    P8 -> P9 : findActiveProductInStore(body.productId, targetStoreId)
+  end
+end
+
+opt Pre-Mutation Address GPS & 5km Eligibility Check
+  P8 -> P9 : resolveCustomerOwnedAddress(customerId, targetAddressId) [require lat/lng]
+  alt isChangingStore OR addressId provided
+    P8 -> P11 : evaluateQuote({ customerId, storeId: targetStoreId, addressId, coords }) [require <= 5,000m]
+    P11 --> P8 : eligible (else 400 ADDRESS_OUTSIDE_DELIVERY_AREA)
+  end
+end
+
+opt Execute Mutations (only after all 8 invariants pass)
+  opt isChangingStore
+    P8 -> P9 : remapStore(buttonId, targetStoreId, customerId)
+    P9 -> P12 : BEGIN; SELECT iot_button FOR UPDATE; DELETE button_product; UPDATE iot_button(store_id); UPSERT store_customer; COMMIT
+  end
+  opt body.buttonName OR body.addressId provided
+    P8 -> P9 : update(buttonId, { buttonName, addressId })
+  end
+  opt body.productId provided
+    P8 -> P9 : setButtonProducts(buttonId, [{ productId, quantity }])
+  end
+end
+
+P8 -> P8 : invalidateDeviceCaches(before.storeId, after.storeId, customerId)
+P8 ->> P13 : emitDeviceEvent(deviceId, storeId, customerId, 'device:configured', payload)
+P8 --> P7 : updatedButtonDto
+P7 --> P1 : 200 Config Updated
+
+caption [SEQ 08 Proposed] Button Pairing & 8-Invariant Customer Config (verified against src/devices/devices.service.ts)
+@enduml

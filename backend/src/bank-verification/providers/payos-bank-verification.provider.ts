@@ -14,7 +14,7 @@ import {
   BankRefundParams,
   BankRefundResult,
 } from './bank-verification.provider.interface';
-import { PayOSPayoutService } from '../../payments/payos-payout.service';
+import { PayOSPayoutService, PayOSPayoutPreDispatchException } from '../../payments/payos-payout.service';
 import { VIETNAM_BANKS } from '../constants/vietnam-banks.constant';
 import { verifyWebhookSignature } from '../../payments/payos.helper';
 
@@ -26,7 +26,7 @@ export class PayOSBankVerificationProvider implements BankVerificationProvider {
     @Optional()
     @Inject(PayOSPayoutService)
     private readonly payosPayoutService?: PayOSPayoutService,
-  ) {}
+  ) { }
 
   /**
    * Tra cứu tên chủ tài khoản ngân hàng từ NAPAS/VietQR (Chỉ mock khi BANK_VERIFICATION_MOCK=true)
@@ -217,7 +217,7 @@ export class PayOSBankVerificationProvider implements BankVerificationProvider {
         toBin: params.bankBin,
         toAccountNumber: params.accountNumber,
         amount: params.amount,
-        description: params.description.slice(0, 50),
+        description: params.description.slice(0, 25),
         referenceId: params.referenceId,
       });
 
@@ -236,6 +236,9 @@ export class PayOSBankVerificationProvider implements BankVerificationProvider {
         status: 'FAILED',
       };
     } catch (error: any) {
+      if (error instanceof PayOSPayoutPreDispatchException) {
+        throw error;
+      }
       this.logger.error(
         `[PayOSBankVerificationProvider] createRefund failed for referenceId: ${params.referenceId}: ${error?.message}`,
       );

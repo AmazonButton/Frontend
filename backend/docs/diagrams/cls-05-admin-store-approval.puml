@@ -1,0 +1,62 @@
+@startuml cls-05-admin-store-approval
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Admin Store Approval & Rejection ([SEQ 05])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class RolesGuard <<guard>> {
+  - reflector : Reflector
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class AdminController <<controller>> {
+  - adminService : AdminService
+  + listPendingStores(query : PaginationQueryDto) : Promise<any>
+  + approveStore(id : string, req) : Promise<any>
+  + rejectStore(id : string, reason : string, req) : Promise<any>
+}
+class AdminService <<service>> {
+  - adminRepo : AdminRepository
+  - cacheService : DashboardCacheService?
+  + listPendingStores(query : PaginationQueryDto) : Promise<any>
+  + approveStore(storeId : string, adminUser) : Promise<any>
+  + rejectStore(storeId : string, reason : string, adminUser) : Promise<any>
+  - invalidateAdminAndStoreCaches(storeId? : bigint) : Promise<void>
+}
+class DashboardCacheService <<service>> {
+  - redisClient : Redis?
+  - memoryCache : Map<string, CacheEntry>
+  + invalidatePrefix(prefix : string) : Promise<void>
+  + invalidateKey(key : string) : Promise<void>
+}
+class AdminRepository <<repository>> {
+  - prisma : PrismaService
+  + findPendingStores(page : number, pageSize : number) : Promise<any>
+  + findStoreById(storeId : bigint) : Promise<Store | null>
+  + approveStore(storeId : bigint) : Promise<Store>
+  + rejectStore(storeId : bigint) : Promise<Store>
+}
+class Store <<entity>> {
+  - storeId : bigint
+  - ownerUserId : bigint
+  - name : string
+  - code : string
+  - status : string
+}
+
+RolesGuard ..|> CanActivate
+AdminController --> "1" AdminService
+AdminService --> "1" AdminRepository
+AdminService --> "0..1" DashboardCacheService
+AdminService ..> Store
+
+note left of AdminService
+  BR-ADM-01 (AdminController): Class-level @Roles('SUPER_ADMIN'), overridden on listPendingStores/approveStore/rejectStore with @Roles('SUPER_ADMIN','SYSTEM_ADMIN','ADMIN')
+  BR-ADM-02 (AdminService): approveStore sets status='ACTIVE' (no eKYC gate, no StoreWallet init); rejectStore checks non-empty reason + PENDING -> sets 'INACTIVE'; both invalidate admin/store caches
+end note
+
+caption [CLS 05 Proposed] Admin Store Approval & Rejection (verified against src/admin/admin.controller.ts & admin.service.ts)
+@enduml

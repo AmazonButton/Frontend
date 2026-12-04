@@ -64,6 +64,10 @@ export class AuthRepository {
             store: true,
           },
         },
+        platformMemberships: {
+          where: { status: 'ACTIVE' },
+          include: { role: true },
+        },
       },
     });
   }
@@ -77,6 +81,7 @@ export class AuthRepository {
         customerProfile: { include: { addresses: true } },
         ownedStores: true,
         storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
+        platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
       },
     });
   }
@@ -320,6 +325,7 @@ export class AuthRepository {
         customerProfile: { include: { addresses: true } },
         ownedStores: true,
         storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
+        platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
       },
     });
   }
@@ -339,6 +345,7 @@ export class AuthRepository {
             customerProfile: { include: { addresses: true } },
             ownedStores: true,
             storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
+            platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
             authIdentities: true,
           },
         },
@@ -353,6 +360,7 @@ export class AuthRepository {
         customerProfile: { include: { addresses: true } },
         ownedStores: true,
         storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
+        platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
         authIdentities: true,
       },
     });
@@ -451,6 +459,7 @@ export class AuthRepository {
           customerProfile: { include: { addresses: true } },
           ownedStores: true,
           storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
+          platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
           authIdentities: true,
         },
       });
@@ -694,6 +703,57 @@ export class AuthRepository {
     });
   }
 
+  async verifyResetOtpTx(params: {
+    tokenHash: string;
+    purpose: string;
+    email: string;
+  }): Promise<{ success: boolean; reason?: string }> {
+    const normalizedEmail = params.email.toLowerCase().trim();
+
+    return this.prisma.$transaction(async (tx) => {
+      const otps = await tx.$queryRawUnsafe<any[]>(
+        `SELECT id, token_hash, attempts, max_attempts, expires_at
+         FROM auth_otps
+         WHERE LOWER(email) = LOWER($1)
+           AND purpose = $2
+           AND consumed_at IS NULL
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        normalizedEmail,
+        params.purpose,
+      );
+
+      if (!otps || otps.length === 0) {
+        return { success: false, reason: 'Mã OTP không hợp lệ hoặc đã được sử dụng.' };
+      }
+
+      const otp = otps[0];
+      if (Number(otp.attempts) >= Number(otp.max_attempts)) {
+        return { success: false, reason: 'Mã OTP đã bị vô hiệu hóa do thử sai quá nhiều lần.' };
+      }
+      if (new Date(otp.expires_at) <= new Date()) {
+        return { success: false, reason: 'Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.' };
+      }
+
+      if (otp.token_hash !== params.tokenHash) {
+        const nextAttempts = Number(otp.attempts) + 1;
+        await tx.$executeRawUnsafe(
+          `UPDATE auth_otps
+           SET attempts = attempts + 1
+           WHERE id = $1`,
+          otp.id,
+        );
+        if (nextAttempts >= Number(otp.max_attempts)) {
+          return { success: false, reason: 'Mã OTP đã bị vô hiệu hóa do thử sai quá nhiều lần.' };
+        }
+        return { success: false, reason: 'Mã OTP không hợp lệ hoặc đã được sử dụng.' };
+      }
+
+      return { success: true };
+    });
+  }
+
   async atomicResetPasswordWithOtpTx(params: {
     tokenHash: string;
     purpose: string;
@@ -804,36 +864,13 @@ export class AuthRepository {
     });
   }
 
-  async findByFirebaseUid(firebaseUid: string) {
-    return this.prisma.user.findUnique({
-      where: { firebaseUid },
-    });
-  }
-
-  async updatePhoneVerification(
-    userId: bigint,
-    phoneNumber: string,
-    firebaseUid: string,
-    verifiedAt: Date,
-  ) {
-    return this.prisma.user.update({
-      where: { userId },
-      data: {
-        phone: phoneNumber,
-        firebaseUid,
-        phoneVerifiedAt: verifiedAt,
-      },
-    });
-  }
-
   async updateProfile(
     userId: bigint,
     data: {
       fullName?: string;
-      avatarUrl?: string;
+      avatarUrl?: string | null;
+      avatarPublicId?: string | null;
       phone?: string;
-      phoneVerifiedAt?: Date | null;
-      firebaseUid?: string | null;
     },
   ) {
     return this.prisma.user.update({
@@ -841,80 +878,15 @@ export class AuthRepository {
       data: {
         ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
         ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+        ...(data.avatarPublicId !== undefined ? { avatarPublicId: data.avatarPublicId } : {}),
         ...(data.phone !== undefined ? { phone: data.phone } : {}),
-        ...(data.phoneVerifiedAt !== undefined ? { phoneVerifiedAt: data.phoneVerifiedAt } : {}),
-        ...(data.firebaseUid !== undefined ? { firebaseUid: data.firebaseUid } : {}),
       },
       include: {
         customerProfile: { include: { addresses: true } },
         ownedStores: true,
         storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
+        platformMemberships: { where: { status: 'ACTIVE' }, include: { role: true } },
       },
-    });
-  }
-
-  async findByPhone(phone: string) {
-    return this.prisma.user.findFirst({
-      where: { phone },
-      include: {
-        customerProfile: { include: { addresses: true } },
-        ownedStores: true,
-        storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
-      },
-    });
-  }
-
-  async findUserByFirebaseUidWithRelations(firebaseUid: string) {
-    return this.prisma.user.findUnique({
-      where: { firebaseUid },
-      include: {
-        customerProfile: { include: { addresses: true } },
-        ownedStores: true,
-        storeStaffs: { where: { status: 'ACTIVE' }, include: { role: true, store: true } },
-      },
-    });
-  }
-
-  async registerByPhoneTx(params: {
-    userData: {
-      username: string;
-      fullName: string;
-      email?: string | null;
-      phone: string;
-      phoneVerifiedAt: Date;
-      firebaseUid: string;
-      status: string;
-      passwordHash?: string | null;
-    };
-    customerProfileData: {
-      phone: string;
-    };
-    refreshTokenData: {
-      tokenHash: string;
-      expiresAt: Date;
-    };
-  }) {
-    return this.prisma.$transaction(async (tx) => {
-      const newUser = await tx.user.create({
-        data: params.userData,
-      });
-
-      const customerProfile = await tx.customerProfile.create({
-        data: {
-          ...params.customerProfileData,
-          userId: newUser.userId,
-        },
-      });
-
-      const refreshTokenRecord = await tx.refreshToken.create({
-        data: {
-          userId: newUser.userId,
-          tokenHash: params.refreshTokenData.tokenHash,
-          expiresAt: params.refreshTokenData.expiresAt,
-        },
-      });
-
-      return { newUser, customerProfile, refreshTokenRecord };
     });
   }
 }

@@ -38,11 +38,11 @@ for (const root of ['src', 'frontend/src']) {
     assert.equal(nodes(dialog(paid)).filter(node => node.type === 'button' && /bàn giao|hoàn tiền/i.test(text(node))).length, 0);
     const pending = { ...paid, paymentStatus: 'PENDING' };
     assert.equal(helper.cancelledTransferState(pending), 'unconfirmed');
-    assert.match(text(dialog(pending)), /Chưa có xác nhận khách đã chuyển khoản thành công/);
+    assert.match(text(dialog(pending)), /Chưa có xác nhận khách đã thanh toán tiền cọc thành công/);
     assert.doesNotMatch(text(dialog(pending)), /Khách đã thanh toán chuyển khoản/);
     assert.equal(helper.cancelledTransferState({ ...paid, status: 'ACTIVE' }), null);
     assert.equal(helper.cancelledTransferState({ ...paid, paymentMethod: 'CASH_STORE' }), null);
-    assert.doesNotMatch(text(dialog({ ...paid, paymentMethod: 'CASH_STORE' })), /Hoàn tiền thuê nút đã hủy/);
+    assert.match(text(dialog({ ...paid, paymentMethod: 'CASH_STORE' })), /Khách đã thanh toán tiền cọc tại cửa hàng/);
     assert.equal(helper.cancelledTransferState({ ...paid, chargeStatus: 'REFUNDED' }), 'refunded');
     assert.doesNotMatch(text(dialog({ ...paid, paymentStatus: 'REFUNDED' })), /Chưa thể chi trả/);
   });

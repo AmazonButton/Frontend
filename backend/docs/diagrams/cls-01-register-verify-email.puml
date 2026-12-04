@@ -1,0 +1,98 @@
+@startuml cls-01-register-verify-email
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Register & Email Verification ([SEQ 01])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+interface OnModuleInit <<interface>> {
+  + onModuleInit() : void
+}
+class AuthRateLimitGuard <<guard>> {
+  - {static} limits : Map<string, RateLimitRecord>
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class AuthController <<controller>> {
+  - authService : AuthService
+  + register(body : RegisterDto) : Promise<any>
+  + verifyEmail(body : VerifyEmailDto) : Promise<any>
+  + resendVerification(body : ResendVerificationDto) : Promise<any>
+}
+class AuthService <<service>> {
+  - authRepo : AuthRepository
+  - mailService : MailService
+  - eventsGateway : EventsGateway?
+  + register(body : RegisterDto) : Promise<any>
+  + verifyEmail(body : VerifyEmailDto) : Promise<any>
+  + resendVerification(body : ResendVerificationDto) : Promise<any>
+  - hashOtp(otpCode : string, purpose) : string
+  - getOtpPepper() : string
+}
+class MailService <<service>> {
+  - queueService : QueueService?
+  + sendRegistrationConfirmationEmail(params) : Promise<boolean>
+  + sendRegistrationOtp(email : string, otp : string) : Promise<boolean>
+  + enqueueMail(options) : Promise<string>
+}
+class QueueService <<service>> {
+  - waitingQueues : Map<string, QueueJob[]>
+  - deadLetterStore : Map<string, DeadLetterJob>
+  + onModuleInit() : Promise<void>
+  + enqueueJob(queueName, jobName, data, opts?) : Promise<string>
+}
+class EventsGateway <<service>> {
+  + emitToAdmin(event : string, payload : any) : void
+}
+class AuthRepository <<repository>> {
+  - prisma : PrismaService
+  + findByEmail(email : string) : Promise<User | null>
+  + findByUsername(username : string) : Promise<User | null>
+  + registerCustomerTx(userData, addressData?) : Promise<any>
+  + registerStoreOwnerTx(userData, storeData, roleData) : Promise<any>
+  + createAuthOtp(data) : Promise<AuthOtp>
+  + invalidateUnconsumedOtps(userId : bigint, purpose : string) : Promise<any>
+  + verifyEmailAtomicTx(params) : Promise<any>
+}
+class User <<entity>> {
+  - userId : bigint
+  - email : string?
+  - username : string
+  - passwordHash : string?
+  - emailVerifiedAt : Date?
+  - emailVerificationToken : string?
+  - emailVerificationExpiresAt : Date?
+  - status : string
+}
+class AuthOtp <<entity>> {
+  - id : bigint
+  - userId : bigint?
+  - email : string
+  - purpose : string
+  - tokenHash : string
+  - attempts : int
+  - maxAttempts : int
+  - expiresAt : Date
+  - consumedAt : Date?
+}
+
+AuthRateLimitGuard ..|> CanActivate
+QueueService ..|> OnModuleInit
+AuthController --> "1" AuthService
+AuthService --> "1" AuthRepository
+AuthService --> "1" MailService
+AuthService --> "0..1" EventsGateway
+MailService --> "0..1" QueueService
+AuthService ..> User
+User "1" *-- "0..*" AuthOtp : authOtps
+
+note left of AuthService
+  BR-AUTH-01 (AuthService): bcryptjs (12 rounds); OTP hashed via HMAC-SHA256(OTP_PEPPER, otp:purpose); register() sends confirmation email async (OTP mailed via resendVerification)
+  BR-AUTH-02 (AuthRateLimitGuard): Register 10 req/60s per IP; verify-email & resend-verification 30 req/60s per IP
+  BR-AUTH-03 (AuthRepository): Reject duplicate normalized email/username and reserved admin usernames/emails
+end note
+
+caption [CLS 01 Proposed] Register & Email Verification (verified against src/auth & prisma/schema.prisma)
+@enduml

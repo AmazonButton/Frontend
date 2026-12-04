@@ -1,0 +1,83 @@
+@startuml cls-11-payos-order-payment
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – PayOS Order Payment & Webhook Settlement ([SEQ 11])
+
+interface NestInterceptor <<interface>> {
+  + intercept(ctx, next : CallHandler)
+}
+class IdempotencyInterceptor <<interceptor>> {
+  - idempotencyService : IdempotencyService
+  + intercept(ctx, next) : Promise<Observable>
+}
+class PaymentsController <<controller>> {
+  - paymentsService : PaymentsService
+  + createLink(body : CreatePaymentLinkDto, req) : Promise<any>
+  + handleWebhook(body : PayosWebhookDto) : Promise<any>
+}
+class PaymentsService <<service>> {
+  - paymentsRepo : PaymentsRepository
+  - eventsGateway : EventsGateway?
+  - notificationsService : NotificationsService?
+  - billingChargesService : BillingChargesService?
+  - paymentRefundsService : PaymentRefundsService?
+  + createPayosPaymentLink(dto : CreatePaymentLinkDto, user) : Promise<any>
+  + handlePayosWebhook(body : PayosWebhookDto) : Promise<any>
+  - persistLinkOrCancelOnRace(params) : Promise<any>
+}
+class PaymentsRepository <<repository>> {
+  - prisma : PrismaService
+  + createPendingTransactionCheckedTx(params) : Promise<any>
+  + findTransactionByCode(code : string) : Promise<PaymentTransaction | null>
+  + confirmPaymentAtomicTx(paymentTransactionId : bigint, inbound?, options?) : Promise<any>
+  + markTransactionFailedIfPendingAtomicTx(paymentTransactionId : bigint) : Promise<any>
+}
+class Order <<entity>> {
+  - orderId : bigint
+  - orderCode : string
+  - orderStatus : string
+  - paymentStatus : string
+  - totalAmount : Decimal
+  - commissionAmount : Decimal?
+  - netAmount : Decimal?
+}
+class PaymentTransaction <<entity>> {
+  - paymentTransactionId : bigint
+  - orderId : bigint?
+  - rentalId : bigint?
+  - provider : string
+  - transactionCode : string?
+  - paymentLinkId : string?
+  - checkoutUrl : string?
+  - qrCode : string?
+  - amount : Decimal
+  - status : string
+  - paidAt : Date?
+}
+class PaymentOrderReceipt <<entity>> {
+  - receiptId : bigint
+  - orderId : bigint
+  - paymentTransactionId : bigint?
+  - providerTransactionRef : string
+  - amount : Decimal
+  - classification : string
+}
+
+IdempotencyInterceptor ..|> NestInterceptor
+PaymentsController --> "1" PaymentsService
+PaymentsService --> "1" PaymentsRepository
+PaymentsService ..> Order
+Order "0..1" *-- "0..*" PaymentTransaction : paymentTransactions
+Order "1" *-- "0..*" PaymentOrderReceipt : paymentOrderReceipts
+PaymentTransaction "0..1" o-- "0..*" PaymentOrderReceipt : orderReceipts
+
+note left of PaymentsService
+  BR-PAY-01 (PaymentsService): PayOS HMAC verification via payos.helper.verifyWebhookSignature();
+  confirmPaymentAtomicTx runs whenever signedDataCode=='00' (even on already-PAID tx) to record PaymentOrderReceipt & excess/late refund obligations.
+  BR-PAY-02: Order net revenue is credited to StoreWallet on delivery/completion in OrdersRepository, NOT in PaymentsService.
+end note
+
+caption [CLS 11 Proposed] PayOS Order Payment & Webhook Settlement (verified against src/payments/payments.service.ts & payments.repository.ts)
+@enduml

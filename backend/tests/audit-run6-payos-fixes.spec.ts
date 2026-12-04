@@ -327,6 +327,562 @@ async function runAuditRun6Tests() {
     assert(!createPayoutCalled, 'createPayout must NEVER be called when prior attempt cannot be verified');
   });
 
+  await test('4.2 [Item F] OutboxConsumer blocks createPayout on crash recovery when list is empty (danh sách rỗng)', async () => {
+    const { OutboxConsumerService } = await import('../src/rentals/outbox-consumer.service');
+
+    let createPayoutCalled = false;
+    const mockPayosService = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '00',
+        data: { payouts: [] }, // Danh sách rỗng trên PayOS!
+      }),
+      createPayout: async () => {
+        createPayoutCalled = true;
+        return { data: { id: 'payout_new_456' } };
+      },
+    };
+
+    const encValid = CryptoVaultUtil.encryptAccountNumber('12345678');
+    const hashValid = CryptoVaultUtil.computeDeterministicAccountHash('12345678');
+    const mockPrisma = {
+      $transaction: async (cb: any) => cb({
+        $queryRawUnsafe: async () => [{
+          refund_id: BigInt(5002),
+          status: 'PENDING_PAYOUT',
+          provider_reference_id: null,
+          refund_code: 'REF_DP_5002',
+          amount: 50000,
+          recipient_bin: '970422',
+          recipient_account_number_encrypted: encValid,
+          recipient_account_number_hash: hashValid,
+          recipient_account_holder_name: 'NGUYEN VAN A',
+          recipient_account_number_masked: '******78',
+        }],
+      }),
+      depositRefund: {
+        findUnique: async () => ({
+          refundId: BigInt(5002),
+          status: 'PENDING_PAYOUT',
+          refundCode: 'REF_DP_5002',
+          amount: 50000,
+          recipientBin: '970422',
+          recipientAccountNumberEncrypted: encValid,
+          recipientAccountNumberHash: hashValid,
+          recipientAccountHolderName: 'NGUYEN VAN A',
+          recipientAccountNumberMasked: '******78',
+        }),
+      },
+    };
+
+    const consumer = new OutboxConsumerService(mockPrisma as any, {} as any, {} as any, mockPayosService as any);
+    const crashedEvent = {
+      id: BigInt(9902),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5002' },
+      attempts: 0,
+      status: 'PROCESSING', // Crash recovery fingerprint!
+      claimToken: 'lease_token_crash',
+    };
+
+    let caughtError: any = null;
+    try {
+      await (consumer as any).handleSingleEvent(crashedEvent);
+    } catch (e) {
+      caughtError = e;
+    }
+
+    assert(caughtError !== null, 'Must throw error when recovering crashed event with empty payout list');
+    assert(caughtError.message.includes('chưa có bằng chứng chi trả được xác nhận trên PayOS'), `Expected crash recovery guard error, got: ${caughtError.message}`);
+    assert(!createPayoutCalled, 'createPayout must NEVER be called when crash recovery yields empty search list');
+  });
+
+  await test('4.3 [Item F] OutboxConsumer blocks createPayout on recovery when matched payout lacks technical ID (kết quả thiếu id)', async () => {
+    const { OutboxConsumerService } = await import('../src/rentals/outbox-consumer.service');
+
+    let createPayoutCalled = false;
+    const mockPayosService = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '00',
+        data: {
+          payouts: [
+            {
+              referenceId: 'REF_DP_5003',
+              id: null, // Thiếu id kỹ thuật!
+            },
+          ],
+        },
+      }),
+      createPayout: async () => {
+        createPayoutCalled = true;
+        return { data: { id: 'payout_new_789' } };
+      },
+    };
+
+    const encValid = CryptoVaultUtil.encryptAccountNumber('12345678');
+    const hashValid = CryptoVaultUtil.computeDeterministicAccountHash('12345678');
+    const mockPrisma = {
+      $transaction: async (cb: any) => cb({
+        $queryRawUnsafe: async () => [{
+          refund_id: BigInt(5003),
+          status: 'PENDING_PAYOUT',
+          provider_reference_id: null,
+          refund_code: 'REF_DP_5003',
+          amount: 50000,
+          recipient_bin: '970422',
+          recipient_account_number_encrypted: encValid,
+          recipient_account_number_hash: hashValid,
+          recipient_account_holder_name: 'NGUYEN VAN A',
+          recipient_account_number_masked: '******78',
+        }],
+      }),
+      depositRefund: {
+        findUnique: async () => ({
+          refundId: BigInt(5003),
+          status: 'PENDING_PAYOUT',
+          refundCode: 'REF_DP_5003',
+          amount: 50000,
+          recipientBin: '970422',
+          recipientAccountNumberEncrypted: encValid,
+          recipientAccountNumberHash: hashValid,
+          recipientAccountHolderName: 'NGUYEN VAN A',
+          recipientAccountNumberMasked: '******78',
+        }),
+      },
+    };
+
+    const consumer = new OutboxConsumerService(mockPrisma as any, {} as any, {} as any, mockPayosService as any);
+    const retriedEvent = {
+      id: BigInt(9903),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5003' },
+      attempts: 1,
+      status: 'PROCESSING',
+      claimToken: 'lease_token_missing_id',
+    };
+
+    let caughtError: any = null;
+    try {
+      await (consumer as any).handleSingleEvent(retriedEvent);
+    } catch (e) {
+      caughtError = e;
+    }
+
+    assert(caughtError !== null, 'Must throw error when matched payout lacks technical ID');
+    assert(caughtError.message.includes('thiếu id kỹ thuật từ cổng'), `Expected missing ID guard error, got: ${caughtError.message}`);
+    assert(!createPayoutCalled, 'createPayout must NEVER be called when matched payout is missing technical id');
+  });
+
+  await test('4.4 [Item F] OutboxConsumer blocks createPayout on recovery when detail query returns empty/null data (detail thiếu data)', async () => {
+    const { OutboxConsumerService } = await import('../src/rentals/outbox-consumer.service');
+
+    let createPayoutCalled = false;
+    const mockPayosService = {
+      getPayout: async () => ({ code: '00', data: null }), // Detail query returns null data!
+      getPayouts: async () => ({
+        code: '00',
+        data: {
+          payouts: [
+            {
+              id: 'PAYOUT_TECH_999',
+              referenceId: 'REF_DP_5004',
+            },
+          ],
+        },
+      }),
+      createPayout: async () => {
+        createPayoutCalled = true;
+        return { data: { id: 'payout_new_000' } };
+      },
+    };
+
+    const encValid = CryptoVaultUtil.encryptAccountNumber('12345678');
+    const hashValid = CryptoVaultUtil.computeDeterministicAccountHash('12345678');
+    const mockPrisma = {
+      $transaction: async (cb: any) => cb({
+        $queryRawUnsafe: async () => [{
+          refund_id: BigInt(5004),
+          status: 'PENDING_PAYOUT',
+          provider_reference_id: null,
+          refund_code: 'REF_DP_5004',
+          amount: 50000,
+          recipient_bin: '970422',
+          recipient_account_number_encrypted: encValid,
+          recipient_account_number_hash: hashValid,
+          recipient_account_holder_name: 'NGUYEN VAN A',
+          recipient_account_number_masked: '******78',
+        }],
+      }),
+      depositRefund: {
+        findUnique: async () => ({
+          refundId: BigInt(5004),
+          status: 'PENDING_PAYOUT',
+          refundCode: 'REF_DP_5004',
+          amount: 50000,
+          recipientBin: '970422',
+          recipientAccountNumberEncrypted: encValid,
+          recipientAccountNumberHash: hashValid,
+          recipientAccountHolderName: 'NGUYEN VAN A',
+          recipientAccountNumberMasked: '******78',
+        }),
+      },
+    };
+
+    const consumer = new OutboxConsumerService(mockPrisma as any, {} as any, {} as any, mockPayosService as any);
+    const retriedEvent = {
+      id: BigInt(9904),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5004' },
+      attempts: 1,
+      status: 'PROCESSING',
+      claimToken: 'lease_token_missing_detail',
+    };
+
+    let caughtError: any = null;
+    try {
+      await (consumer as any).handleSingleEvent(retriedEvent);
+    } catch (e) {
+      caughtError = e;
+    }
+
+    assert(caughtError !== null, 'Must throw error when detail query returns empty data');
+    assert(caughtError.message.includes('chi tiết thiếu dữ liệu hợp lệ'), `Expected missing detail data guard error, got: ${caughtError.message}`);
+    assert(!createPayoutCalled, 'createPayout must NEVER be called when detail query returns empty data');
+  });
+
+  await test('4.5 [Item F] OutboxConsumer blocks createPayout on retry (status=PENDING, attempts=1) when lookup returns empty list (danh sách rỗng)', async () => {
+    const { OutboxConsumerService } = await import('../src/rentals/outbox-consumer.service');
+
+    let createPayoutCalled = false;
+    const mockPayosService = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '00',
+        data: { payouts: [] }, // Danh sách rỗng trên PayOS khi retry PENDING!
+      }),
+      createPayout: async () => {
+        createPayoutCalled = true;
+        return { data: { id: 'payout_new_should_not_happen' } };
+      },
+    };
+
+    const encValid = CryptoVaultUtil.encryptAccountNumber('12345678');
+    const hashValid = CryptoVaultUtil.computeDeterministicAccountHash('12345678');
+    const mockPrisma = {
+      $transaction: async (cb: any) => cb({
+        $queryRawUnsafe: async () => [{
+          refund_id: BigInt(5005),
+          status: 'PENDING_PAYOUT',
+          provider_reference_id: null,
+          refund_code: 'REF_DP_5005',
+          amount: 50000,
+          recipient_bin: '970422',
+          recipient_account_number_encrypted: encValid,
+          recipient_account_number_hash: hashValid,
+          recipient_account_holder_name: 'NGUYEN VAN A',
+          recipient_account_number_masked: '******78',
+        }],
+      }),
+      depositRefund: {
+        findUnique: async () => ({
+          refundId: BigInt(5005),
+          status: 'PENDING_PAYOUT',
+          refundCode: 'REF_DP_5005',
+          amount: 50000,
+          recipientBin: '970422',
+          recipientAccountNumberEncrypted: encValid,
+          recipientAccountNumberHash: hashValid,
+          recipientAccountHolderName: 'NGUYEN VAN A',
+          recipientAccountNumberMasked: '******78',
+        }),
+      },
+    };
+
+    const consumer = new OutboxConsumerService(mockPrisma as any, {} as any, {} as any, mockPayosService as any);
+    // Nhánh retry thực tế theo dòng 168: status = 'PENDING', attempts = 1
+    const pendingRetryEvent = {
+      id: BigInt(9905),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5005' },
+      attempts: 1, // attempts > 0
+      status: 'PENDING', // status is PENDING, NOT PROCESSING!
+      claimToken: 'lease_token_retry_pending',
+    };
+
+    let caughtError: any = null;
+    try {
+      await (consumer as any).handleSingleEvent(pendingRetryEvent);
+    } catch (e) {
+      caughtError = e;
+    }
+
+    assert(caughtError !== null, 'Must throw error when retrying PENDING event with empty list');
+    assert(caughtError.message.includes('đang trong luồng retry/recovery (attempts=1, status=PENDING)'), `Expected pending retry error, got: ${caughtError.message}`);
+    assert(!createPayoutCalled, 'createPayout must NEVER be called when retry (status=PENDING, attempts>0) returns empty list');
+  });
+
+  await test('4.6 [Item F] OutboxConsumer blocks createPayout on first attempt when lookup fails or evidence is missing; dispatches when first attempt lookup is valid and empty', async () => {
+    const { OutboxConsumerService } = await import('../src/rentals/outbox-consumer.service');
+
+    const encValid = CryptoVaultUtil.encryptAccountNumber('12345678');
+    const hashValid = CryptoVaultUtil.computeDeterministicAccountHash('12345678');
+    const mockPrismaBuilder = (refundId: bigint, refundCode: string) => ({
+      $transaction: async (cb: any) => cb({
+        $queryRawUnsafe: async () => [{
+          refund_id: refundId,
+          status: 'PENDING_PAYOUT',
+          provider_reference_id: null,
+          refund_code: refundCode,
+          amount: 50000,
+          recipient_bin: '970422',
+          recipient_account_number_encrypted: encValid,
+          recipient_account_number_hash: hashValid,
+          recipient_account_holder_name: 'NGUYEN VAN A',
+          recipient_account_number_masked: '******78',
+        }],
+      }),
+      depositRefund: {
+        findUnique: async () => ({
+          refundId,
+          status: 'PENDING_PAYOUT',
+          refundCode,
+          amount: 50000,
+          recipientBin: '970422',
+          recipientAccountNumberEncrypted: encValid,
+          recipientAccountNumberHash: hashValid,
+          recipientAccountHolderName: 'NGUYEN VAN A',
+          recipientAccountNumberMasked: '******78',
+        }),
+        update: async () => {},
+      },
+    });
+
+    // Ca 1: Lượt đầu (attempts=0, status=PENDING) nhưng lookup bị lỗi -> Phải CHẶN createPayout!
+    let createPayoutCalledFailCase = false;
+    const mockPayosLookupFail = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => {
+        throw new Error('PayOS gateway timeout on pre-dispatch search');
+      },
+      createPayout: async () => {
+        createPayoutCalledFailCase = true;
+        return { data: { id: 'should_not_be_created' } };
+      },
+    };
+
+    const consumerFail = new OutboxConsumerService(mockPrismaBuilder(BigInt(5006), 'REF_DP_5006') as any, {} as any, {} as any, mockPayosLookupFail as any);
+    const firstAttemptEventFail = {
+      id: BigInt(9906),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5006' },
+      attempts: 0,
+      status: 'PENDING',
+      claimToken: 'lease_token_first_fail',
+    };
+
+    let caughtErrorFail: any = null;
+    try {
+      await (consumerFail as any).handleSingleEvent(firstAttemptEventFail);
+    } catch (e) {
+      caughtErrorFail = e;
+    }
+
+    assert(caughtErrorFail !== null, 'Must throw error when first attempt lookup fails');
+    assert(caughtErrorFail.message.includes('tra cứu trạng thái trên PayOS thất bại hoặc gặp lỗi kết nối'), `Expected fail error, got: ${caughtErrorFail.message}`);
+    assert(!createPayoutCalledFailCase, 'createPayout must NEVER be called on first attempt if lookup failed');
+
+    // Ca 2: Lượt đầu (attempts=0, status=PENDING) lookup thành công và danh sách rỗng -> ĐƯỢC PHÉP dispatch createPayout!
+    let createPayoutCalledSuccessCase = false;
+    const mockPayosLookupSuccess = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '00',
+        data: { payouts: [] }, // Danh sách rỗng, tra cứu thành công!
+      }),
+      createPayout: async (payload: any) => {
+        createPayoutCalledSuccessCase = true;
+        return {
+          data: {
+            id: 'PAYOUT_CLEAN_FIRST_RUN_888',
+            approvalState: 'COMPLETED',
+            amount: 50000,
+            transactions: [
+              {
+                id: 'TXN-888',
+                referenceId: payload.referenceId,
+                amount: 50000,
+                state: 'COMPLETED',
+                toBin: payload.toBin,
+                toAccountNumber: payload.toAccountNumber,
+              },
+            ],
+          },
+        };
+      },
+    };
+
+    const mockRentalsRepoClean: any = {
+      confirmDepositRefundPayoutTx: async () => {},
+    };
+
+    const consumerSuccess = new OutboxConsumerService(mockPrismaBuilder(BigInt(5007), 'REF_DP_5007') as any, mockRentalsRepoClean, {} as any, mockPayosLookupSuccess as any);
+    const firstAttemptEventSuccess = {
+      id: BigInt(9907),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5007' },
+      attempts: 0,
+      status: 'PENDING',
+      claimToken: 'lease_token_first_success',
+    };
+
+    await (consumerSuccess as any).handleSingleEvent(firstAttemptEventSuccess);
+    assert(createPayoutCalledSuccessCase, 'createPayout MUST be called when first attempt lookup is valid and clean empty list');
+  });
+
+  await test('4.7 [Item F] OutboxConsumer blocks createPayout when PayOS getPayouts returns invalid shape (e.g. data: null, data: {}, or code != 00) instead of treating it as empty list', async () => {
+    const { OutboxConsumerService } = await import('../src/rentals/outbox-consumer.service');
+    const encValid = CryptoVaultUtil.encryptAccountNumber('12345678');
+    const hashValid = CryptoVaultUtil.computeDeterministicAccountHash('12345678');
+
+    const mockPrismaBuilder = (refundId: bigint, refundCode: string) => ({
+      $transaction: async (cb: any) => cb({
+        $queryRawUnsafe: async () => [{
+          refund_id: refundId,
+          status: 'PENDING_PAYOUT',
+          provider_reference_id: null,
+          refund_code: refundCode,
+          amount: 50000,
+          recipient_bin: '970422',
+          recipient_account_number_encrypted: encValid,
+          recipient_account_number_hash: hashValid,
+          recipient_account_holder_name: 'NGUYEN VAN A',
+          recipient_account_number_masked: '******78',
+        }],
+      }),
+      depositRefund: {
+        findUnique: async () => ({
+          refundId,
+          status: 'PENDING_PAYOUT',
+          refundCode,
+          amount: 50000,
+          recipientBin: '970422',
+          recipientAccountNumberEncrypted: encValid,
+          recipientAccountNumberHash: hashValid,
+          recipientAccountHolderName: 'NGUYEN VAN A',
+          recipientAccountNumberMasked: '******78',
+        }),
+        update: async () => {},
+      },
+    });
+
+    // Ca 1: data: null -> không được chuẩn hóa thành [], phải trở thành lookup error và chặn dispatch
+    let createPayoutCalledNullCase = false;
+    const mockPayosLookupNull = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '00',
+        data: null, // Response dị thường, thiếu mảng payouts
+      }),
+      createPayout: async () => {
+        createPayoutCalledNullCase = true;
+        return { data: { id: 'should_not_be_created' } };
+      },
+    };
+
+    const consumerNull = new OutboxConsumerService(mockPrismaBuilder(BigInt(5008), 'REF_DP_5008') as any, {} as any, {} as any, mockPayosLookupNull as any);
+    const firstAttemptEventNull = {
+      id: BigInt(9908),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5008' },
+      attempts: 0,
+      status: 'PENDING',
+      claimToken: 'lease_token_first_null',
+    };
+
+    let caughtErrorNull: any = null;
+    try {
+      await (consumerNull as any).handleSingleEvent(firstAttemptEventNull);
+    } catch (e) {
+      caughtErrorNull = e;
+    }
+
+    assert(caughtErrorNull !== null, 'Must throw error when getPayouts returns data: null');
+    assert(caughtErrorNull.message.includes('tra cứu trạng thái trên PayOS thất bại hoặc gặp lỗi kết nối'), `Expected fail error, got: ${caughtErrorNull.message}`);
+    assert(!createPayoutCalledNullCase, 'createPayout must NEVER be called when getPayouts returns data: null');
+
+    // Ca 2: data: {} -> không có mảng payouts
+    let createPayoutCalledEmptyObjCase = false;
+    const mockPayosLookupEmptyObj = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '00',
+        data: {}, // Response không có payouts
+      }),
+      createPayout: async () => {
+        createPayoutCalledEmptyObjCase = true;
+        return { data: { id: 'should_not_be_created' } };
+      },
+    };
+
+    const consumerEmptyObj = new OutboxConsumerService(mockPrismaBuilder(BigInt(5009), 'REF_DP_5009') as any, {} as any, {} as any, mockPayosLookupEmptyObj as any);
+    const firstAttemptEventEmptyObj = {
+      id: BigInt(9909),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5009' },
+      attempts: 0,
+      status: 'PENDING',
+      claimToken: 'lease_token_first_empty_obj',
+    };
+
+    let caughtErrorEmptyObj: any = null;
+    try {
+      await (consumerEmptyObj as any).handleSingleEvent(firstAttemptEventEmptyObj);
+    } catch (e) {
+      caughtErrorEmptyObj = e;
+    }
+
+    assert(caughtErrorEmptyObj !== null, 'Must throw error when getPayouts returns data: {}');
+    assert(caughtErrorEmptyObj.message.includes('tra cứu trạng thái trên PayOS thất bại hoặc gặp lỗi kết nối'), `Expected fail error, got: ${caughtErrorEmptyObj.message}`);
+    assert(!createPayoutCalledEmptyObjCase, 'createPayout must NEVER be called when getPayouts returns data: {}');
+
+    // Ca 3: code != '00' (ví dụ code: '99') với data có shape payouts: [] hợp lệ để chứng minh độc lập việc từ chối business code lỗi
+    let createPayoutCalledErrorCodeCase = false;
+    const mockPayosLookupErrorCode = {
+      getPayout: async () => ({ code: '00', data: null }),
+      getPayouts: async () => ({
+        code: '99',
+        desc: 'Gateway internal timeout',
+        data: { payouts: [] },
+      }),
+      createPayout: async () => {
+        createPayoutCalledErrorCodeCase = true;
+        return { data: { id: 'should_not_be_created' } };
+      },
+    };
+
+    const consumerErrorCode = new OutboxConsumerService(mockPrismaBuilder(BigInt(5010), 'REF_DP_5010') as any, {} as any, {} as any, mockPayosLookupErrorCode as any);
+    const firstAttemptEventErrorCode = {
+      id: BigInt(9910),
+      event_type: 'DEPOSIT_REFUND_APPROVED',
+      payload: { refundId: '5010' },
+      attempts: 0,
+      status: 'PENDING',
+      claimToken: 'lease_token_first_err_code',
+    };
+
+    let caughtErrorErrorCode: any = null;
+    try {
+      await (consumerErrorCode as any).handleSingleEvent(firstAttemptEventErrorCode);
+    } catch (e) {
+      caughtErrorErrorCode = e;
+    }
+
+    assert(caughtErrorErrorCode !== null, 'Must throw error when getPayouts returns code != 00');
+    assert(caughtErrorErrorCode.message.includes('tra cứu trạng thái trên PayOS thất bại hoặc gặp lỗi kết nối'), `Expected fail error, got: ${caughtErrorErrorCode.message}`);
+    assert(!createPayoutCalledErrorCodeCase, 'createPayout must NEVER be called when getPayouts returns code != 00');
+  });
+
   // ---------------------------------------------------------------------------
   // 5. Item B: Store Inline Refund Dispatch from Claimed Obligation Snapshot
   // ---------------------------------------------------------------------------

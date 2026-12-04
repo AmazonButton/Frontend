@@ -15,7 +15,6 @@ import {
   Clock,
   AlertCircle,
   ArrowUpRight,
-  ShieldCheck,
   Sparkles,
   ExternalLink,
 } from 'lucide-react';
@@ -152,8 +151,8 @@ export const StoreWalletWorkspace: React.FC = () => {
       } else {
         setRecipient(null);
         setAccountsError(canManageBanks
-          ? 'Chưa tải được tài khoản nhận tiền đã xác minh. Chủ cửa hàng có thể kiểm tra tại mục Ngân hàng.'
-          : 'Tài khoản nhận do hệ thống chọn trong danh sách đã xác minh của cửa hàng. Xem tài khoản thực nhận tại lịch sử sau khi hệ thống ghi nhận lệnh rút.');
+          ? 'Chưa tải được tài khoản nhận tiền đã cấu hình. Chủ cửa hàng có thể kiểm tra tại mục Ngân hàng.'
+          : 'Tài khoản nhận do hệ thống chọn trong danh sách ngân hàng của cửa hàng. Xem tài khoản thực nhận tại lịch sử sau khi hệ thống ghi nhận lệnh rút.');
       }
     } catch (err: any) {
       if (!mounted.current || request !== refreshRequest.current) return;
@@ -182,7 +181,7 @@ export const StoreWalletWorkspace: React.FC = () => {
       setError('Số tiền rút phải là số nguyên, tối thiểu 50.000 ₫.'); return;
     }
     if (!previous && (!walletReady || canManageBanks && (!recipient || accountsError))) {
-      setError('Hãy tải lại ví và xác minh tài khoản nhận tiền trước khi rút.'); return;
+      setError('Hãy tải lại ví và cấu hình tài khoản nhận tiền trước khi rút.'); return;
     }
     if (previous && Date.now() - previous.createdAt >= 24 * 60 * 60 * 1000) {
       setError('Yêu cầu đã chờ quá lâu để gửi lại an toàn. Vui lòng kiểm tra lịch sử và liên hệ hỗ trợ; chưa tạo lệnh rút mới.'); return;
@@ -499,17 +498,17 @@ export const StoreWalletWorkspace: React.FC = () => {
       {canWithdraw && <div className="grid gap-6 lg:grid-cols-12">
         <section aria-labelledby="wallet-recipient-title" className="space-y-4 lg:col-span-5">
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <h2 id="wallet-recipient-title" className="flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-[#287DA8]" />Tài khoản nhận tiền đã xác minh</h2>
+            <h2 id="wallet-recipient-title" className="flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-[#287DA8]" />Tài khoản nhận tiền rút</h2>
             {accountsError ? <p role="alert" className="mt-4 text-sm text-amber-700 dark:text-amber-300">{accountsError}</p> : recipient ? <div className="mt-4 space-y-4">
               <div className="rounded-2xl bg-[#0F2347] p-5 text-white">
                 <p className="font-semibold">{recipient.bankName}</p>
                 <p className="mt-4 break-all font-mono text-xl tracking-wider">{recipient.accountNumberMasked}</p>
                 <p className="mt-3 text-sm font-semibold">{recipient.accountName}</p>
-                <p className="mt-4 flex items-center gap-2 text-xs text-emerald-300"><ShieldCheck className="h-4 w-4" />Đã xác minh chính chủ{recipient.isDefault ? ' · Mặc định' : ''}</p>
+                <p className="mt-4 flex items-center gap-2 text-xs text-emerald-300"><CreditCard className="h-4 w-4" />Đã lưu tài khoản{recipient.isDefault ? ' · Mặc định' : ''}</p>
               </div>
-              <p className="text-xs leading-5 text-zinc-500">Hệ thống dùng tài khoản đã xác minh để xử lý lệnh rút. Tài khoản nhận thực tế được ghi nhận trong lịch sử của từng lệnh.</p>
-            </div> : <p className="mt-4 text-sm leading-6 text-zinc-500">Chưa xác định được tài khoản nhận tiền. Hãy xác minh tài khoản và chọn tài khoản mặc định nếu có nhiều tài khoản đã xác minh.</p>}
-            {user?.role === 'STORE_OWNER' && <Link to="/store/finance#store-bank-accounts" className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#287DA8]">Quản lý & xác minh ngân hàng<ExternalLink className="h-4 w-4" /></Link>}
+              <p className="text-xs leading-5 text-zinc-500">Lệnh rút dùng tài khoản nhận tiền hiển thị ở đây, không yêu cầu chuyển khoản xác minh 2.000đ. Kiểm tra ngân hàng, số tài khoản và tên chủ tài khoản trước khi rút. Tài khoản nhận thực tế được ghi nhận trong lịch sử từng lệnh.</p>
+            </div> : <p className="mt-4 text-sm leading-6 text-zinc-500">Chưa xác định được tài khoản nhận tiền. Hãy lưu tài khoản ngân hàng và chọn tài khoản mặc định nếu có nhiều tài khoản.</p>}
+            {user?.role === 'STORE_OWNER' && <Link to="/store/finance#store-bank-accounts" className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#287DA8]">Thêm / thay đổi tài khoản nhận tiền<ExternalLink className="h-4 w-4" /></Link>}
             <button type="button" disabled={refreshing || withdrawing} onClick={() => refresh(false)} className="mt-3 block text-xs font-semibold text-[#287DA8] disabled:opacity-50">Tải lại tài khoản nhận tiền</button>
           </div>
         </section>
@@ -637,7 +636,7 @@ export const StoreWalletWorkspace: React.FC = () => {
 
               {canManageBanks && !recipient && !pending && (
                 <p className="text-center text-xs text-amber-600">
-                  Vui lòng xác minh tài khoản nhận tiền và kiểm tra tài khoản mặc định trước khi rút.
+                  Vui lòng cấu hình tài khoản nhận tiền và kiểm tra tài khoản mặc định trước khi rút.
                 </p>
               )}
             </div>

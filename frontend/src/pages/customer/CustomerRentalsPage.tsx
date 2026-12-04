@@ -368,7 +368,8 @@ export const CustomerRentalsPage: React.FC = () => {
   // Calculate pricing breakdown
   const pricingDetails = useMemo(() => {
     if (!selectedPackage) return { monthly: 0, deposit: 0, baseRent: 0, totalRent: 0, discount: 0, finalTotal: 0 };
-    const monthly = Number(selectedPackage.monthlyPrice || selectedPackage.monthlyFee || 0);
+    // New contracts use STORE_RENT_CUSTOMER_DEPOSIT; only the deposit is charged to the customer.
+    const monthly = 0;
     const deposit = Number(selectedPackage.depositFee ?? 200000);
     const baseRent = monthly;
     const discount = 0;
@@ -842,7 +843,7 @@ export const CustomerRentalsPage: React.FC = () => {
             ) : (
               <div className="rental-packages grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {packages.map((pkg, idx) => {
-                const monthlyPrice = Number(pkg.monthlyPrice || pkg.monthlyFee || 0);
+                const monthlyPrice = user?.role === 'CUSTOMER' ? 0 : Number(pkg.monthlyPrice ?? pkg.monthlyFee ?? 0);
                 const depositFee = Number(pkg.depositFee || 0);
                 const isHighlight = packages.length > 1 && (pkg.buttonQuantity === 2 || idx === 1);
                 const usePrimaryCta = packages.length === 1 || isHighlight;
@@ -935,7 +936,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           `${pkg.buttonQuantity} Nút bấm IoT thông minh chính hãng`,
                           'Đổi mới 1-1 miễn phí trọn đời hợp đồng',
                           'Hỗ trợ cài đặt & tích hợp đại lý tận nơi',
-                          'Hoàn cọc 100% khi kết thúc hợp đồng',
+                          'Hoàn cọc theo kết quả kiểm tra khi trả nút',
                         ]).map((f, fIdx) => (
                           <div key={fIdx} className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-zinc-300">
                             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -1043,7 +1044,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     Bạn chưa có hợp đồng thuê nút bấm nào
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
-                    Đăng ký gói thuê nút bấm thông minh chỉ từ 30.000 đ/tháng để trải nghiệm tự động hóa mua sắm 1-chạm cho cả gia đình.
+                    Đăng ký nhận nút bấm thông minh, chỉ đặt cọc 200.000đ mỗi nút, không thu phí thuê hằng tháng từ khách hàng.
                   </p>
                 </div>
                 <button
@@ -1113,7 +1114,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             </span>
                             <span className="text-slate-300 dark:text-zinc-600">•</span>
                             <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                              {contract.monthsRented} tháng
+                              {contract.billingPolicy === 'STORE_RENT_CUSTOMER_DEPOSIT' ? 'Chỉ đặt cọc' : `${contract.monthsRented} tháng`}
                             </span>
                           </div>
                           <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-100 mt-1">
@@ -1178,6 +1179,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       )}
 
                       {(() => {
+                        if (contract.billingPolicy === 'STORE_RENT_CUSTOMER_DEPOSIT') return null;
                         const expRaw = (contract as any).effectiveExpiresAt || (contract as any).paidThrough || contract.endDate;
                         const expTime = expRaw ? Date.parse(String(expRaw)) : NaN;
                         const daysDiff = Number.isFinite(expTime) ? Math.ceil((expTime - Date.now()) / 86400000) : null;
@@ -1249,7 +1251,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           </button>
                         )}
 
-                        {['ACTIVE', 'EXPIRED', 'PENDING_HANDOVER'].includes(String(contract.status || '').toUpperCase()) && (
+                        {contract.billingPolicy !== 'STORE_RENT_CUSTOMER_DEPOSIT' && ['ACTIVE', 'EXPIRED', 'PENDING_HANDOVER'].includes(String(contract.status || '').toUpperCase()) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1553,7 +1555,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 {/* 4. Tóm tắt chi phí thanh toán */}
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700/80 space-y-2 text-xs">
                   <div className="flex items-center justify-between text-slate-600 dark:text-zinc-400">
-                    <span>Phí thuê hằng tháng:</span>
+                    <span>Phí thuê khách phải trả:</span>
                     {pricingDetails.baseRent <= 0 ? (
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400">Miễn phí</span>
                     ) : (

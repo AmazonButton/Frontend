@@ -38,5 +38,5 @@ export const storePaymentRefunds = {
   },
 };
 export function refundStatus(status: string) {
-  return ({ READY_FOR_PAYOUT: 'Sẵn sàng chi trả', REFUNDED: 'Đã hoàn tiền', PROCESSING_PAYOUT: 'Đang xử lý, chờ PayOS xác nhận', PENDING_RECONCILIATION: 'Chờ PayOS đối soát', PENDING: 'Chờ xử lý', FAILED: 'Chi trả thất bại', REJECTED: 'Đã từ chối' } as Record<string, string>)[status] || status;
+  return ({ READY_FOR_PAYOUT: 'Sẵn sàng chi trả', PENDING_RECIPIENT_VERIFICATION: 'Chờ xử lý hoàn tiền', REFUNDED: 'Đã hoàn tiền', PROCESSING_PAYOUT: 'Đang xử lý, chờ PayOS xác nhận', PENDING_RECONCILIATION: 'Chờ PayOS đối soát', PENDING: 'Chờ xử lý', FAILED: 'Chi trả thất bại', REJECTED: 'Đã từ chối' } as Record<string, string>)[status] || status;
 }

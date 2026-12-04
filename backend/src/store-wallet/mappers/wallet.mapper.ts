@@ -1,10 +1,21 @@
 import { CryptoVaultUtil } from '../../common/utils/crypto-vault.util';
 
 export interface WalletResponseDto {
+  bankAccount: {
+    id: string;
+    bankName: string;
+    bankBin: string;
+    accountNumber: string;
+    accountHolderName: string;
+    verificationStatus: string;
+  } | null;
   walletId: string;
   storeId: string;
   balance: number;
+  availableBalance: number;
   frozenBalance: number;
+  asOf: string;
+  ledgerNote: string;
   bankName: string | null;
   bankAccountNumber: string | null;
   bankAccountNumberMasked: string | null;
@@ -53,15 +64,30 @@ export interface WalletTransactionResponseDto {
 
 export class WalletMapper {
   static toWalletDto(wallet: any): WalletResponseDto {
+    const account = wallet.defaultBankAccount;
+    const accountMasked = account?.accountNumberEncrypted
+      ? CryptoVaultUtil.maskAccountNumber(CryptoVaultUtil.decryptAccountNumber(account.accountNumberEncrypted))
+      : null;
     const masked = wallet.bankAccountNumber
       ? CryptoVaultUtil.maskAccountNumber(wallet.bankAccountNumber)
       : null;
 
     return {
+      bankAccount: account && accountMasked ? {
+        id: account.id.toString(),
+        bankName: account.bankName,
+        bankBin: account.bankBin,
+        accountNumber: accountMasked,
+        accountHolderName: account.accountName,
+        verificationStatus: account.verificationStatus,
+      } : null,
       walletId: wallet.walletId?.toString(),
       storeId: wallet.storeId?.toString(),
       balance: Number(wallet.balance || 0),
+      availableBalance: Number(wallet.balance || 0),
       frozenBalance: Number(wallet.frozenBalance || 0),
+      asOf: new Date().toISOString(),
+      ledgerNote: 'Số dư ví cửa hàng trên nền tảng (không phải số dư tài khoản ngân hàng thực tế)',
       bankName: wallet.bankName || null,
       bankAccountNumber: masked,
       bankAccountNumberMasked: masked,

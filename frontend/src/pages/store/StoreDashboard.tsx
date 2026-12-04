@@ -1398,7 +1398,7 @@ export const StoreDashboard: React.FC = () => {
           <div className="store-orders-search-sort">
             <div className="store-orders-search relative">
               <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
+              <input name="storedashboard-tim-kiem-don-hang-1"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1418,7 +1418,7 @@ export const StoreDashboard: React.FC = () => {
               )}
             </div>
 
-            <select
+            <select name="storedashboard-sap-xep-don-hang-2"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
               aria-label="Sắp xếp đơn hàng"
@@ -1466,7 +1466,7 @@ export const StoreDashboard: React.FC = () => {
                   variants={tableContainerVariants}
                   initial="hidden"
                   animate="show"
-                  className="divide-y divide-zinc-200/70 dark:divide-zinc-800 text-sm"
+                  className="divide-y divide-zinc-200/70 dark:divide-zinc-800 text-sm [&_td]:align-top"
                 >
                   {paginatedOrders.map((order) => {
                     const items = Array.isArray(order.items) ? order.items : [];
@@ -1486,21 +1486,21 @@ export const StoreDashboard: React.FC = () => {
                         className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 transition-colors group"
                       >
                         {/* Mã đơn / Giờ */}
-                        <td className="store-orders-code-cell">
+                        <td className="store-orders-code-cell whitespace-nowrap">
                           <div
-                            className="store-orders-code"
+                            className="flex items-center gap-1.5"
                             title={`Mã đầy đủ: #${order.orderNumber}`}
                           >
                             <span className="font-bold text-slate-900 dark:text-zinc-100">
                               #{getOrderShortCode(order.orderNumber)}
                             </span>
                             {order.orderNumber.includes('-') && (
-                              <span className="store-orders-reference">
-                                · {order.orderNumber.slice(0, order.orderNumber.lastIndexOf('-'))}
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                {order.orderNumber.split('-')[0]}
                               </span>
                             )}
                           </div>
-                          <div className="store-orders-time">
+                          <div className="store-orders-time mt-1">
                             {new Date(order.createdAt).toLocaleTimeString('vi-VN', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -1582,8 +1582,9 @@ export const StoreDashboard: React.FC = () => {
                         </td>
 
                         {/* Thao tác */}
-                        <td className="store-orders-action-cell text-right">
+                        <td className="store-orders-action-cell text-right whitespace-nowrap">
                           <fieldset disabled={Boolean(pendingStatusUpdates[order.id])} aria-busy={Boolean(pendingStatusUpdates[order.id])} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60">
+                          <div className="flex flex-col items-end gap-2">
                           {orderStatus === 'PENDING' && (
                             <div className="flex items-center gap-1.5 justify-end">
                               <motion.button
@@ -1675,29 +1676,32 @@ export const StoreDashboard: React.FC = () => {
                           {isCancelled && (
                             <span className="text-xs text-zinc-600 dark:text-zinc-400">Đã hủy</span>
                           )}
-                          {(orderStatus === 'DELIVERED' || orderStatus === 'COMPLETED' || orderStatus === 'DELIVERY_FAILED' || (order as any).podImageUrl) && (
+                          <div className="flex items-center justify-end gap-3">
+                            {(orderStatus === 'DELIVERED' || orderStatus === 'COMPLETED' || orderStatus === 'DELIVERY_FAILED' || (order as any).podImageUrl) && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPodModal(order)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#206588] dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap"
+                              >
+                                <Camera className="w-3.5 h-3.5" />
+                                Xem ảnh POD
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => handleOpenPodModal(order)}
-                              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#206588] dark:text-sky-400 hover:underline cursor-pointer"
+                              onClick={() => {
+                                const targetId = String(order.id);
+                                handledDeepOrderRef.current = targetId;
+                                setInspectedOrderId(targetId);
+                                setOpenedStatusSnapshot(String(order.orderStatus || order.status || ''));
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#206588] hover:underline cursor-pointer whitespace-nowrap"
                             >
-                              <Camera className="w-3 h-3" />
-                              Xem ảnh POD
+                              <Eye className="w-3.5 h-3.5" />
+                              Chi tiết
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const targetId = String(order.id);
-                              handledDeepOrderRef.current = targetId;
-                              setInspectedOrderId(targetId);
-                              setOpenedStatusSnapshot(String(order.orderStatus || order.status || ''));
-                            }}
-                            className="mt-1.5 ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:text-[#206588] hover:underline cursor-pointer"
-                          >
-                            <Eye className="w-3 h-3" />
-                            Chi tiết
-                          </button>
+                          </div>
+                          </div>
                           </fieldset>
                           {pendingStatusUpdates[order.id] && <span role="status" className="mt-1 block text-xs text-zinc-600 dark:text-zinc-400">Đang xác nhận…</span>}
                         </td>
@@ -1852,7 +1856,7 @@ export const StoreDashboard: React.FC = () => {
               {/* Search */}
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
+                <input name="storedashboard-tim-kiem-san-pham-thuong-hie-3"
                   type="text"
                   placeholder="Tìm kiếm sản phẩm, thương hiệu..."
                   value={inventorySearch}
@@ -1912,7 +1916,7 @@ export const StoreDashboard: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2 space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Tên sản phẩm *</label>
-                      <input
+                      <input name="storedashboard-vd-nuoc-mam-cot-nhi-ca-com-5-4"
                         type="text"
                         placeholder="VD: Nước Mắm Cốt Nhĩ Cá Cơm 500ml..."
                         value={newProdName}
@@ -1923,7 +1927,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Thương hiệu</label>
-                      <input
+                      <input name="storedashboard-vd-khai-hoan-chinsu-5"
                         type="text"
                         placeholder="VD: Khải Hoàn, Chinsu..."
                         value={newProdBrand}
@@ -1934,7 +1938,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Danh mục</label>
-                      <select
+                      <select name="storedashboard-select-6"
                         value={newProdCategory}
                         onChange={(e) => setNewProdCategory(e.target.value as any)}
                         className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none cursor-pointer"
@@ -1950,7 +1954,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Đơn vị quy cách</label>
-                      <input
+                      <input name="storedashboard-vd-chai-520ml-binh-20l-7"
                         type="text"
                         placeholder="VD: Chai 520ml, Bình 20L..."
                         value={newProdUnit}
@@ -1961,7 +1965,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Giá bán (₫)</label>
-                      <input
+                      <input name="storedashboard-vd-20-000-8"
                         type="text"
                         inputMode="numeric"
                         value={formatVndInput(newProdPrice)}
@@ -1973,7 +1977,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Tồn kho ban đầu *</label>
-                      <input
+                      <input name="storedashboard-number-9"
                         type="number"
                         min="0"
                         value={newProdStock}
@@ -1985,7 +1989,7 @@ export const StoreDashboard: React.FC = () => {
                     <div className="sm:col-span-2 space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Ảnh sản phẩm</label>
                       <div className="flex items-center gap-2">
-                        <input
+                        <input name="storedashboard-dan-lien-ket-anh-https-10"
                           type="text"
                           placeholder="Dán liên kết ảnh (https://...)"
                           value={newProdImage}
@@ -1995,7 +1999,7 @@ export const StoreDashboard: React.FC = () => {
                         <label className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 text-xs font-medium cursor-pointer flex items-center gap-1.5 shrink-0 transition-colors border border-slate-200 dark:border-zinc-700">
                           <Camera className="w-3.5 h-3.5" />
                           <span>Tải Ảnh</span>
-                          <input
+                          <input name="storedashboard-file-11"
                             type="file"
                             accept="image/*"
                             className="hidden"
@@ -2126,7 +2130,7 @@ export const StoreDashboard: React.FC = () => {
                         >
                           −
                         </button>
-                        <input
+                        <input name="storedashboard-number-12"
                           type="number"
                           min="0"
                           value={item.stock}
@@ -2560,7 +2564,7 @@ export const StoreDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <textarea
+                  <textarea name="storedashboard-ly-do-tu-choi-nhap-tay-13"
                     maxLength={1000}
                     aria-label="Lý do từ chối nhập tay"
                     value={customRejectReason}

@@ -1,0 +1,98 @@
+@startuml cls-20-store-subscription
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – Store Subscription Purchase & Renewal ([SEQ 20])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class RolesGuard <<guard>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class StoreSubscriptionsController <<controller>> {
+  - subService : StoreSubscriptionsService
+  - billingChargesService : BillingChargesService?
+  + subscribe(body : SubscribePlanDto, req) : Promise<any>
+  + createRenewCharge(body : RenewSubscriptionChargeDto, req) : Promise<any>
+  + getCurrent(req) : Promise<any>
+}
+class PaymentsController <<controller>> {
+  - paymentsService : PaymentsService
+  + handleWebhook(body : PayosWebhookDto) : Promise<any>
+}
+class PaymentsService <<service>> {
+  - billingChargesService : BillingChargesService?
+  + handlePayosWebhook(body : PayosWebhookDto) : Promise<any>
+}
+class StoreSubscriptionsService <<service>> {
+  - repo : StoreSubscriptionsRepository
+  - storeWalletService : StoreWalletService
+  - cacheService : DashboardCacheService?
+  + subscribeWithWallet(storeId : string, planId : string, idempotencyKey? : string) : Promise<any>
+  + hasUsedTrialSubscription(storeId : string) : Promise<boolean>
+  + validateStoreCanListProducts(storeId : string | bigint) : Promise<any>
+}
+class BillingChargesService <<service>> {
+  - billingRepo : BillingChargesRepository
+  + createStoreSubscriptionCharge(params) : Promise<any>
+  + createPayosPaymentRequestForCharge(chargeId, user) : Promise<any>
+  + settleCharge(chargeId, receipt, actor?) : Promise<any>
+  - settleAndInvalidate(chargeId, receipt, actor, charge) : Promise<any>
+}
+class StoreSubscriptionsRepository <<repository>> {
+  - prisma : PrismaService
+  + findPlanById(planId : bigint) : Promise<SubscriptionPlan | null>
+  + hasOwnerUsedTrial(ownerUserId : bigint) : Promise<boolean>
+  + subscribeWithWalletAtomicTx(params) : Promise<any>
+}
+class Store <<entity>> {
+  - storeId : bigint
+  - ownerUserId : bigint
+  - status : string
+}
+class StoreSubscription <<entity>> {
+  - subscriptionId : bigint
+  - storeId : bigint
+  - planId : bigint
+  - startDate : Date
+  - endDate : Date
+  - status : string
+  - paymentMethod : string
+}
+class SubscriptionPlan <<entity>> {
+  - planId : bigint
+  - planCode : string
+  - price : Decimal
+  - durationDays : int
+  - maxProducts : int
+  - isActive : boolean
+}
+class SubscriptionIdempotencyKey <<entity>> {
+  - id : bigint
+  - storeId : bigint
+  - idempotencyKey : string
+  - requestHash : string
+  - subscriptionId : bigint
+  - status : string
+}
+
+RolesGuard ..|> CanActivate
+StoreSubscriptionsController --> "1" StoreSubscriptionsService
+StoreSubscriptionsController --> "0..1" BillingChargesService
+PaymentsController --> "1" PaymentsService
+PaymentsService --> "0..1" BillingChargesService
+StoreSubscriptionsService --> "1" StoreSubscriptionsRepository
+StoreSubscriptionsService --> "1" StoreWalletService
+Store "1" *-- "0..*" StoreSubscription : subscriptions
+StoreSubscription --> "1" SubscriptionPlan : plan
+StoreSubscription "1" *-- "0..*" SubscriptionIdempotencyKey : idempotencyKeys
+
+note left of StoreSubscriptionsService
+  BR-SUB-01 (StoreSubscriptionsService): Free trial allowed ONCE per ownerUserId across all owned stores (derived from price==0 || planCode includes TRIAL); validateStoreCanListProducts checks active subscription expiry only (maxProducts quota is not enforced).
+  BR-SUB-02 (SubscriptionIdempotencyKey): Prevents double wallet debit on concurrent renewal clicks.
+end note
+
+caption [CLS 20 Proposed] Store Subscription Purchase & Renewal (verified against src/store-subscriptions & src/billing-charges)
+@enduml

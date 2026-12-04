@@ -3,6 +3,7 @@ import { QueueJob, DeadLetterJob, JobOptions, QueueStats } from './queue.interfa
 import { PrismaService } from '../../prisma/prisma.service';
 import { Queue as BullQueue, Worker as BullWorker, Job as BullJob } from 'bullmq';
 import Redis from 'ioredis';
+import { maskEmailAddress } from '../utils/pii-mask.util';
 
 @Injectable()
 export class QueueService implements OnModuleInit, OnModuleDestroy {
@@ -289,6 +290,7 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       this.redisClient = new Redis(rawRedisUrl, {
         maxRetriesPerRequest: null, // Required by BullMQ
         enableReadyCheck: false,
+        connectTimeout: 5000,
         retryStrategy: (times) => {
           if (times > 5) return null; // Fall back to in-memory if Redis is unreachable
           return Math.min(times * 200, 1000);
@@ -302,10 +304,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         }
       });
 
-      // Verify connection with 2s timeout
+      // Verify connection with 5s timeout (cold TLS Redis handshake can exceed 2s)
       const pingPromise = this.redisClient.ping();
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Redis ping timeout')), 2000),
+        setTimeout(() => reject(new Error('Redis ping timeout')), 5000),
       );
       await Promise.race([pingPromise, timeoutPromise]);
 
@@ -347,6 +349,12 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (process.env.NODE_ENV === 'production') {
+        if (process.env.RENDER === 'true') {
+          this.logger.error(
+            `Redis initialization failed on Render (${safeUrl}): ${err.message}. Starting in degraded queue mode so rolling deploy can pass healthcheck and release old instance connections.`,
+          );
+          return;
+        }
         this.logger.error(
           `Redis initialization failed (${safeUrl}): ${err.message}`,
         );
@@ -414,6 +422,9 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         {
           connection: this.redisClient.duplicate({ maxRetriesPerRequest: null }),
           concurrency: 5,
+          // Keep background Redis traffic low while avoiding long BZPOPMIN close waits in tests
+          drainDelay: process.env.NODE_ENV === 'test' ? 1 : 5,
+          stalledInterval: 120000,
         },
       );
 
@@ -474,6 +485,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     if (!queue) {
       queue = new BullQueue(queueName, {
         connection: this.redisClient.duplicate({ maxRetriesPerRequest: null }),
+        defaultJobOptions: {
+          removeOnComplete: { count: 10, age: 3600 },
+          removeOnFail: { count: 20, age: 86400 },
+        },
       });
       this.bullQueues.set(queueName, queue);
     }
@@ -515,8 +530,9 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
           },
           delay: options.delayMs,
           priority: options.priority,
-          removeOnComplete: 100,
-          removeOnFail: false,
+          // Bound retained job payloads in Redis (PostgreSQL dead_letter_jobs stores permanent failure records)
+          removeOnComplete: { count: 10, age: 3600 },
+          removeOnFail: { count: 20, age: 86400 },
         });
         return addedJob.id || jobId;
       } catch (err: any) {
@@ -637,6 +653,22 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     }
     try {
       const sanitized = Array.isArray(data) ? [...data] : { ...data };
+      const isOtpEmailPayload =
+        !Array.isArray(sanitized) &&
+        typeof sanitized.to === 'string' &&
+        typeof sanitized.subject === 'string' &&
+        /otp|xác minh|mật khẩu|password/i.test(sanitized.subject);
+
+      if (isOtpEmailPayload) {
+        return {
+          to: maskEmailAddress(sanitized.to),
+          subject: sanitized.subject,
+          text: '[REDACTED_OTP_CONTENT]',
+          html: '[REDACTED_OTP_CONTENT]',
+          redacted: true,
+        };
+      }
+
       for (const key of Object.keys(sanitized)) {
         const lower = key.toLowerCase();
         if (

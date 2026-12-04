@@ -7,10 +7,16 @@ export class StoreBankRefundWorker {
   private readonly logger = new Logger(StoreBankRefundWorker.name);
   private isProcessing = false;
 
-  constructor(private readonly bankVerificationService: BankVerificationService) {}
+  constructor(private readonly bankVerificationService: BankVerificationService) { }
 
   @Cron('*/2 * * * *') // Runs every 2 minutes
   async handleRefundOutboxCron() {
+    if (
+      process.env.PAYOS_PAYOUT_WORKER_ENABLED === 'false' ||
+      process.env.PAYOS_PAYOUT_DELEGATE_TO_WORKER === 'true'
+    ) {
+      return;
+    }
     if (this.isProcessing) return;
     this.isProcessing = true;
 
@@ -20,7 +26,7 @@ export class StoreBankRefundWorker {
       if (batchResult.processed > 0) {
         this.logger.log(
           `[StoreBankRefundWorker] Processed ${batchResult.processed} refund obligations ` +
-            `(${batchResult.succeeded} succeeded, ${batchResult.failed} failed/reconciling)`,
+          `(${batchResult.succeeded} succeeded, ${batchResult.failed} failed/reconciling)`,
         );
       }
 

@@ -1,7 +1,11 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { runWithTransactionRetry } from '../common/utils/transaction-retry.util';
+import {
+  buildActiveStoreSubscriptionPrismaFilter,
+  hasStoreActiveSubscription,
+} from '../common/utils/store-subscription-policy.util';
 
 export interface ProductImageInput {
   imageUrl: string;
@@ -16,11 +20,18 @@ export class ProductsRepository {
 
   async findMany(
     storeId?: bigint,
-    options?: { page?: number; pageSize?: number; search?: string; category?: string },
+    options?: { page?: number; pageSize?: number; search?: string; category?: string; onlyActivePublic?: boolean },
   ) {
     const whereClause: any = {};
     if (storeId) {
       whereClause.storeId = storeId;
+    }
+    if (options?.onlyActivePublic) {
+      whereClause.status = 'ACTIVE';
+      whereClause.store = {
+        status: 'ACTIVE',
+        ...buildActiveStoreSubscriptionPrismaFilter(),
+      };
     }
     if (options?.category?.trim()) {
       whereClause.category = {
@@ -43,16 +54,40 @@ export class ProductsRepository {
     const skip = (page - 1) * pageSize;
     const take = pageSize;
 
+    const now = new Date();
+    const includeClause: any = {
+      inventory: true,
+      category: true,
+      images: {
+        orderBy: { displayOrder: 'asc' },
+      },
+      discounts: options?.onlyActivePublic
+        ? {
+            where: {
+              status: 'ACTIVE',
+              startAt: { lte: now },
+              endAt: { gte: now },
+            },
+            orderBy: [{ startAt: 'desc' }],
+          }
+        : {
+            orderBy: [{ startAt: 'desc' }],
+          },
+    };
+    if (options?.onlyActivePublic) {
+      includeClause.store = {
+        select: {
+          storeId: true,
+          name: true,
+          code: true,
+        },
+      };
+    }
+
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
         where: whereClause,
-        include: {
-          inventory: true,
-          category: true,
-          images: {
-            orderBy: { displayOrder: 'asc' },
-          },
-        },
+        include: includeClause,
         orderBy: [{ createdAt: 'desc' }, { productId: 'desc' }],
         skip,
         take,
@@ -72,6 +107,9 @@ export class ProductsRepository {
         images: {
           orderBy: { displayOrder: 'asc' },
         },
+        discounts: {
+          orderBy: [{ startAt: 'desc' }],
+        },
       },
     });
   }
@@ -81,6 +119,17 @@ export class ProductsRepository {
       where: { productId },
       select: { storeId: true, basePrice: true, status: true },
     });
+  }
+
+  async findStorePublicEligibility(storeId: bigint): Promise<boolean> {
+    const store = await this.prisma.store.findUnique({
+      where: { storeId },
+      select: { storeId: true, status: true },
+    });
+    if (!store || store.status !== 'ACTIVE') {
+      return false;
+    }
+    return hasStoreActiveSubscription(this.prisma, storeId);
   }
 
   async findCategoryById(categoryId: bigint, storeId: bigint) {
@@ -191,19 +240,41 @@ export class ProductsRepository {
           });
         }
 
-      // 3. Update inventory stock atomically
+      // 3. Update inventory stock atomically under explicit inventory FOR UPDATE lock
       if (params.stock !== undefined && !isNaN(params.stock)) {
-        await tx.inventory.upsert({
-          where: { productId: params.productId },
-          update: { quantityOnHand: params.stock },
-          create: {
-            storeId: params.storeId,
-            productId: params.productId,
-            quantityOnHand: params.stock,
-            reservedQuantity: 0,
-            minStockAlert: 5,
-          },
-        });
+        if (!Number.isInteger(params.stock) || params.stock < 0) {
+          throw new BadRequestException('Số lượng tồn kho phải là số nguyên không âm');
+        }
+        await tx.$executeRawUnsafe(
+          `INSERT INTO inventory (store_id, product_id, quantity_on_hand, reserved_quantity, min_stock_alert, updated_at)
+           VALUES ($1, $2, 0, 0, 5, NOW())
+           ON CONFLICT (product_id) DO NOTHING`,
+          params.storeId,
+          params.productId,
+        );
+        const lockedInvRows = await tx.$queryRawUnsafe<
+          Array<{ inventory_id: bigint; quantity_on_hand: number; reserved_quantity: number }>
+        >(
+          `SELECT inventory_id, quantity_on_hand, reserved_quantity
+           FROM inventory
+           WHERE product_id = $1
+           FOR UPDATE`,
+          params.productId,
+        );
+        const existingInv = lockedInvRows && lockedInvRows[0];
+        if (existingInv && params.stock < Number(existingInv.reserved_quantity)) {
+          throw new BadRequestException(
+            `Không thể cập nhật tổng tồn kho (${params.stock}) nhỏ hơn số lượng đang được giữ chỗ cho đơn hàng đang xử lý (${existingInv.reserved_quantity})`,
+          );
+        }
+        await tx.$executeRawUnsafe(
+          `UPDATE inventory
+           SET quantity_on_hand = $1,
+               updated_at = NOW()
+           WHERE product_id = $2`,
+          params.stock,
+          params.productId,
+        );
       }
 
       // 4. Update product entity
@@ -274,22 +345,71 @@ export class ProductsRepository {
     availableStock: number,
     lowStockThreshold?: number,
   ) {
-    return this.prisma.inventory.upsert({
-      where: {
-        productId,
-      },
-      update: {
-        quantityOnHand: availableStock,
-        ...(lowStockThreshold !== undefined ? { minStockAlert: lowStockThreshold } : {}),
-      },
-      create: {
-        storeId,
-        productId,
-        quantityOnHand: availableStock,
-        reservedQuantity: 0,
-        minStockAlert: lowStockThreshold || 5,
-      },
-    });
+    if (!Number.isInteger(availableStock) || availableStock < 0) {
+      throw new BadRequestException('Số lượng tồn kho phải là số nguyên không âm');
+    }
+
+    return runWithTransactionRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          // Canonical lock order matching OrdersRepository.createStorefrontOrderTx & updateProductAtomicTx:
+          // product FOR UPDATE -> inventory FOR UPDATE
+          const lockedProdRows = await tx.$queryRawUnsafe<
+            Array<{ product_id: bigint; store_id: bigint }>
+          >(
+            `SELECT product_id, store_id
+             FROM product
+             WHERE product_id = $1
+             FOR UPDATE`,
+            productId,
+          );
+          if (!lockedProdRows || lockedProdRows.length === 0) {
+            throw new BadRequestException('Sản phẩm không tồn tại');
+          }
+          if (BigInt(lockedProdRows[0].store_id) !== storeId) {
+            throw new ForbiddenException({
+              success: false,
+              code: 'ACCESS_DENIED',
+              message: 'Bạn không có quyền cập nhật tồn kho của cửa hàng khác.',
+            });
+          }
+
+          await tx.$executeRawUnsafe(
+            `INSERT INTO inventory (store_id, product_id, quantity_on_hand, reserved_quantity, min_stock_alert, updated_at)
+             VALUES ($1, $2, 0, 0, $3, NOW())
+             ON CONFLICT (product_id) DO NOTHING`,
+            storeId,
+            productId,
+            lowStockThreshold ?? 5,
+          );
+
+          const lockedInvRows = await tx.$queryRawUnsafe<
+            Array<{ inventory_id: bigint; quantity_on_hand: number; reserved_quantity: number; min_stock_alert: number }>
+          >(
+            `SELECT inventory_id, quantity_on_hand, reserved_quantity, min_stock_alert
+             FROM inventory
+             WHERE product_id = $1
+             FOR UPDATE`,
+            productId,
+          );
+          const lockedInv = lockedInvRows?.[0];
+          const reservedQty = Number(lockedInv?.reserved_quantity || 0);
+          if (availableStock < reservedQty) {
+            throw new BadRequestException(
+              `Không thể cập nhật tổng tồn kho (${availableStock}) nhỏ hơn số lượng đang được giữ chỗ cho đơn hàng đang xử lý (${reservedQty})`,
+            );
+          }
+
+          return tx.inventory.update({
+            where: { productId },
+            data: {
+              quantityOnHand: availableStock,
+              ...(lowStockThreshold !== undefined ? { minStockAlert: lowStockThreshold } : {}),
+            },
+          });
+        }),
+      { operationName: 'updateInventoryStock' },
+    );
   }
 
   async recordPriceHistory(data: {
@@ -313,6 +433,7 @@ export class ProductsRepository {
       status: 'ACTIVE',
       store: {
         status: 'ACTIVE',
+        ...buildActiveStoreSubscriptionPrismaFilter(),
       },
     };
 
@@ -343,6 +464,7 @@ export class ProductsRepository {
       }));
     }
 
+    const now = new Date();
     return this.prisma.product.findMany({
       where: whereClause,
       include: {
@@ -353,12 +475,22 @@ export class ProductsRepository {
             code: true,
             address: true,
             phone: true,
+            latitude: true,
+            longitude: true,
           },
         },
         category: true,
         inventory: true,
         images: {
           orderBy: { displayOrder: 'asc' },
+        },
+        discounts: {
+          where: {
+            status: 'ACTIVE',
+            startAt: { lte: now },
+            endAt: { gte: now },
+          },
+          orderBy: [{ startAt: 'desc' }],
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -372,7 +504,7 @@ export class ProductsRepository {
         productId,
         order: {
           orderStatus: {
-            in: ['PENDING', 'CONFIRMED', 'PREPARING', 'PROCESSING', 'READY_FOR_DELIVERY', 'SHIPPING'],
+            in: ['PENDING', 'CONFIRMED', 'PREPARING', 'PROCESSING', 'READY_FOR_DELIVERY', 'SHIPPING', 'DELIVERED'],
           },
         },
       },

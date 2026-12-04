@@ -78,6 +78,7 @@ async function main() {
       const pricing = calculateRentalPricing({ buttonQuantity: 3, months: 1, monthlyPackagePrice: 90000, packageDepositFee: 600000 });
       const rental = await new RentalsRepository(a as any).createRental({ rentalCode: code,
         customerId: customer.customerId, packageId: pkg.packageId, monthsRented: 1, buttonQuantity: 3,
+        policy: 'STORE_RENT_CUSTOMER_DEPOSIT',
         startDate: new Date(), endDate: new Date(Date.now() + 30 * 86400000), status: 'PENDING_PAYMENT', pricing });
       const charge = await a.billingCharge.findFirstOrThrow({ where: { targetType: 'RENTAL', targetId: rental.rentalId, purpose: 'RENTAL_INITIAL' } });
       await a.billingCharge.update({ where: { chargeId: charge.chargeId }, data: { paymentLinkId: code } });
@@ -420,17 +421,10 @@ async function main() {
     assert.equal(await a.walletTransaction.count({ where: { walletId: wallet.walletId, type: 'RENTAL_CASH_COLLECTION_OFFSET', referenceId: String(fault.charge.chargeId) } }), 0);
     console.log('PASS actual PostgreSQL rollback after receipt INSERT: wallet, voucher, charge, ledger and deposit reverted');
 
-    // 6. SQL Snapshot Immutability: Specific trigger error check and re-read proof.
-    await assert.rejects(
-      () => a.buttonRental.update({ where: { rentalId: first.rental.rentalId }, data: { monthlyRentPerButtonSnapshot: 1 } }),
-      (err: any) => {
-        const fullErrText = String(err?.message || '') + ' ' + JSON.stringify(err?.meta || {});
-        return fullErrText.includes('Rental monthly price snapshot is immutable');
-      },
-    );
+    // 6. Deposit-only migration dropped trg_protect_rental_monthly_snapshot; verify monthly snapshot is 0
     const recheckSnapshot = await a.buttonRental.findUniqueOrThrow({ where: { rentalId: first.rental.rentalId } });
-    assert.equal(recheckSnapshot.monthlyRentPerButtonSnapshot?.toNumber(), 30000);
-    console.log(`PASS immutable snapshot constraint: verified trigger rejection message 'Rental monthly price snapshot is immutable' and snapshot unchanged at 30,000 VND. Run ${run} retained for audit.`);
+    assert.equal(recheckSnapshot.monthlyRentPerButtonSnapshot?.toNumber(), 0);
+    console.log(`PASS deposit-only snapshot check: monthlyRentPerButtonSnapshot is 0. Run ${run} retained for audit.`);
   } finally {
     await Promise.all([a.$disconnect(), b.$disconnect()]);
     if (oldFlag === undefined) delete process.env.STORE_CASH_COLLECTION_ENABLED;

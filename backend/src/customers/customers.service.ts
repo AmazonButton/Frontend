@@ -2,9 +2,12 @@ import { Injectable, Inject, Optional, NotFoundException, BadRequestException } 
 import { CustomersRepository } from './customers.repository';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
 import { buildAnalyticsDateRange } from '../analytics/utils/analytics-date-range.util';
+import { buildCashflowDateRange, CASHFLOW_TIMEZONE_OFFSET } from '../common/cashflow/cashflow-date.util';
+import { CashflowQueryDto } from '../common/cashflow/cashflow-query.dto';
 import { CreateCustomerBankAccountDto } from './dto/create-customer-bank-account.dto';
 import { VerifyCustomerBankAccountDto } from './dto/verify-customer-bank-account.dto';
 import { CryptoVaultUtil } from '../common/utils/crypto-vault.util';
+import { requirePositivePostgresBigInt } from '../common/utils/validation.util';
 
 @Injectable()
 export class CustomersService {
@@ -13,7 +16,7 @@ export class CustomersService {
     private readonly customersRepo: CustomersRepository,
     @Optional()
     private readonly cacheService?: DashboardCacheService,
-  ) {}
+  ) { }
 
   async getDashboard(user: any) {
     const userId = BigInt(user.userId || user.id);
@@ -142,14 +145,10 @@ export class CustomersService {
       throw new NotFoundException('Hồ sơ khách hàng không tồn tại');
     }
 
-    const rawAccountId = BigInt(accountId);
+    const rawAccountId = requirePositivePostgresBigInt(accountId, 'accountId');
     const account = await this.customersRepo.findCustomerBankAccountById(profile.customerId, rawAccountId);
     if (!account) {
       throw new NotFoundException('Tài khoản ngân hàng không tồn tại hoặc không thuộc sở hữu của bạn');
-    }
-
-    if (account.verificationStatus !== 'VERIFIED') {
-      throw new BadRequestException('Chỉ tài khoản ngân hàng đã xác minh mới có thể đặt làm mặc định');
     }
 
     const updated = await this.customersRepo.setDefaultCustomerBankAccount(profile.customerId, rawAccountId);
@@ -173,7 +172,7 @@ export class CustomersService {
       throw new NotFoundException('Hồ sơ khách hàng không tồn tại');
     }
 
-    const rawAccountId = BigInt(accountId);
+    const rawAccountId = requirePositivePostgresBigInt(accountId, 'accountId');
     const account = await this.customersRepo.findCustomerBankAccountById(profile.customerId, rawAccountId);
     if (!account) {
       throw new NotFoundException('Tài khoản ngân hàng không tồn tại hoặc không thuộc sở hữu của bạn');
@@ -193,7 +192,7 @@ export class CustomersService {
       throw new NotFoundException('Hồ sơ khách hàng không tồn tại');
     }
 
-    const rawAccountId = BigInt(accountId);
+    const rawAccountId = requirePositivePostgresBigInt(accountId, 'accountId');
     const account = await this.customersRepo.findCustomerBankAccountById(profile.customerId, rawAccountId);
     if (!account) {
       throw new NotFoundException('Tài khoản ngân hàng không tồn tại hoặc không thuộc sở hữu của bạn');
@@ -224,7 +223,7 @@ export class CustomersService {
       throw new NotFoundException('Hồ sơ khách hàng không tồn tại');
     }
 
-    const rawAccountId = BigInt(accountId);
+    const rawAccountId = requirePositivePostgresBigInt(accountId, 'accountId');
     const account = await this.customersRepo.findCustomerBankAccountById(profile.customerId, rawAccountId);
     if (!account) {
       throw new NotFoundException('Tài khoản ngân hàng không tồn tại hoặc không thuộc sở hữu của bạn');
@@ -295,7 +294,7 @@ export class CustomersService {
       throw new NotFoundException('Hồ sơ khách hàng không tồn tại');
     }
 
-    const rawAccountId = BigInt(accountId);
+    const rawAccountId = requirePositivePostgresBigInt(accountId, 'accountId');
     const account = await this.customersRepo.findCustomerBankAccountById(profile.customerId, rawAccountId);
     if (!account) {
       throw new NotFoundException('Tài khoản ngân hàng không tồn tại hoặc không thuộc sở hữu của bạn');
@@ -344,5 +343,47 @@ export class CustomersService {
         ? 'Tài khoản ngân hàng đã được xác minh trước đó'
         : 'Xác minh tài khoản ngân hàng thành công',
     };
+  }
+
+  async getCustomerCashflow(userIdInput: string | number | bigint | any, query?: CashflowQueryDto) {
+    const userId = BigInt(typeof userIdInput === 'object' ? (userIdInput?.userId || userIdInput?.id) : userIdInput);
+    const groupBy = query?.groupBy || 'month';
+    const dateRange = buildCashflowDateRange(query?.fromDate, query?.toDate, groupBy);
+    const bypassCache = query?.refresh === 'true' || query?.refresh === '1';
+    const cacheKey = `cashflow:customer:${userId.toString()}:${query?.fromDate || 'none'}:${query?.toDate || 'none'}:${groupBy}`;
+
+    const load = async () => {
+      const data = await this.customersRepo.getCustomerCashflowData(userId, dateRange, groupBy);
+      return {
+        filter: {
+          fromDate: query?.fromDate || null,
+          toDate: query?.toDate || null,
+          groupBy,
+        },
+        timezone: CASHFLOW_TIMEZONE_OFFSET,
+        periodBoundary: {
+          from: dateRange.fromDate ? dateRange.fromDate.toISOString() : null,
+          toExclusive: dateRange.toDateExclusive ? dateRange.toDateExclusive.toISOString() : null,
+        },
+        asOf: new Date().toISOString(),
+        ...data,
+      };
+    };
+
+    if (!bypassCache && this.cacheService && typeof this.cacheService.getOrSet === 'function') {
+      return this.cacheService.getOrSet(cacheKey, 30, load);
+    }
+    return load();
+  }
+
+  async getCustomerCashflowTransactions(userIdInput: string | number | bigint | any, query?: CashflowQueryDto) {
+    const userId = BigInt(typeof userIdInput === 'object' ? (userIdInput?.userId || userIdInput?.id) : userIdInput);
+    const dateRange = buildCashflowDateRange(query?.fromDate, query?.toDate, 'month');
+    return this.customersRepo.getCustomerCashflowTransactions(userId, dateRange, {
+      page: query?.page,
+      pageSize: query?.pageSize,
+      type: query?.type,
+      paymentMethod: query?.paymentMethod,
+    });
   }
 }

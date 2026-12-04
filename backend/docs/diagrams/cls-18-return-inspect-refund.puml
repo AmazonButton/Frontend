@@ -1,0 +1,108 @@
+@startuml cls-18-return-inspect-refund
+!include style.iuml
+skinparam linetype ortho
+hide circle
+skinparam classAttributeIconSize 0
+title UML Class Diagram – 2-Step Button Return Inspection & Deposit Refund ([SEQ 18])
+
+interface CanActivate <<interface>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+interface OnModuleInit <<interface>> {
+  + onModuleInit() : void
+}
+class RolesGuard <<guard>> {
+  + canActivate(ctx : ExecutionContext) : boolean
+}
+class RentalsController <<controller>> {
+  - rentalsService : RentalsService
+  + requestReturn(id : string, body : CreateReturnRequestDto, req) : Promise<any>
+  + confirmReturnReceipt(returnId : string, body : ConfirmReturnReceiptDto, req) : Promise<any>
+  + approveDepositRefund(refundId : string, req) : Promise<any>
+}
+class AdminRentalsController <<controller>> {
+  - rentalsService : RentalsService
+  - outboxConsumer : OutboxConsumerService?
+  + confirmPayout(refundId : string, body : AdminConfirmPayoutDto, req) : Promise<any>
+  + processOutbox() : Promise<any>
+}
+class PayoutWebhookController <<controller>> {
+  - rentalsService : RentalsService?
+  + handlePayoutWebhook(body, req) : Promise<any>
+}
+class RentalsService <<service>> {
+  - rentalsRepo : RentalsRepository
+  - payosPayoutService : PayOSPayoutService?
+  + createReturnRequest(rentalId, buttonId, user) : Promise<any>
+  + confirmReturnReceipt(returnId, user, inspectionNote?, options?) : Promise<any>
+  + approveDepositRefund(refundId, user) : Promise<any>
+  + confirmDepositRefundPayout(refundId, user, providerRef?) : Promise<any>
+  + processPayoutWebhook(data) : Promise<any>
+}
+class OutboxConsumerService <<worker>> {
+  - prisma : PrismaService
+  - rentalsRepo : RentalsRepository
+  - payosPayoutService : PayOSPayoutService
+  + onModuleInit() : void
+  + processBatch() : Promise<void>
+  + reconcilePendingDepositRefundPayouts() : Promise<void>
+}
+class RentalsRepository <<repository>> {
+  - prisma : PrismaService
+  + createReturnRequestTx(rentalId, buttonId, user) : Promise<any>
+  + confirmReturnReceiptTx(returnId, user, note?, options?) : Promise<any>
+  + approveDepositRefundTx(refundId, user) : Promise<any>
+  + confirmDepositRefundPayoutTx(refundId, ref, actor?) : Promise<any>
+  + failDepositRefundPayoutTx(refundId, reason) : Promise<any>
+}
+class ButtonRental <<entity>> {
+  - rentalId : bigint
+  - depositAmount : Decimal
+  - status : string
+}
+class RentalReturn <<entity>> {
+  - returnId : bigint
+  - returnCode : string
+  - rentalId : bigint
+  - buttonId : bigint
+  - status : string
+  - inspectionNote : string?
+}
+class DepositRefund <<entity>> {
+  - refundId : bigint
+  - refundCode : string
+  - returnId : bigint?
+  - rentalId : bigint
+  - amount : Decimal
+  - deductionAmount : Decimal
+  - status : DepositRefundStatus
+}
+enum DepositRefundStatus <<enumeration>> {
+  PENDING_APPROVAL
+  PENDING_PAYOUT
+  REFUNDED
+  FAILED
+}
+
+RolesGuard ..|> CanActivate
+OutboxConsumerService ..|> OnModuleInit
+RentalsController --> "1" RentalsService
+AdminRentalsController --> "1" RentalsService
+AdminRentalsController --> "0..1" OutboxConsumerService
+PayoutWebhookController --> "0..1" RentalsService
+RentalsService --> "1" RentalsRepository
+OutboxConsumerService --> "1" RentalsRepository
+RentalsService ..> ButtonRental
+OutboxConsumerService ..> DepositRefund
+ButtonRental "1" *-- "0..*" RentalReturn : returns
+ButtonRental "1" *-- "0..*" DepositRefund : refunds
+RentalReturn "0..1" o-- "0..1" DepositRefund : depositRefund
+DepositRefund --> "1" DepositRefundStatus : status
+
+note left of RentalsService
+  BR-DEP-01 (RentalsService): 2-step return — confirmReturnReceipt (STORE_OWNER/SYSTEM_STAFF/ADMIN+) calculates condition/deductionPercent and auto-runs approveDepositRefundTx (autoPayout !== false), with fallback to PENDING_APPROVAL if no verified bank account.
+  BR-DEP-02 (OutboxConsumerService / RentalsService): Outbox & PayoutWebhook confirm PayOS payout idempotently.
+end note
+
+caption [CLS 18 Proposed] 2-Step Button Return Inspection & Deposit Refund (verified against src/rentals & prisma/schema.prisma)
+@enduml

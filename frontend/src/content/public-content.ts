@@ -47,7 +47,7 @@ export const PUBLIC_INFORMATION_GROUPS = [
   ] },
   { title: 'Thiết bị & hợp đồng', links: [
     { to: '/help/rentals', label: 'Thuê nút & hợp đồng' },
-    { to: '/help/rentals#verification', label: 'Ngân hàng & xác minh' },
+    { to: '/help/rentals#verification', label: 'Tài khoản nhận hoàn tiền' },
     { to: '/policies/warranty', label: 'Bảo hành thiết bị' },
     { to: '/help/device-setup', label: 'Kết nối nút bấm' },
   ] },
@@ -97,7 +97,7 @@ export const PUBLIC_ARTICLES: PublicArticle[] = [
       },
       { id: 'activate', title: '02. Kiểm tra hợp đồng và bàn giao', paragraphs: ['Khách hàng xem gói và Hợp đồng của tôi tại Thuê nút bấm. Đối chiếu số thiết bị, khoản phải trả, chứng từ thu và đơn vị phụ trách trước khi xác nhận. Không lấy tổng giá niêm yết của gói làm căn cứ kết luận khách phải trả cả phí thuê lẫn tiền cọc.', 'Một số hợp đồng cũ có thể áp dụng cách thu phí khác. Cần đối chiếu chính sách được ghi nhận trên hợp đồng đó; thông tin tại đây không tự đổi nghĩa vụ của hợp đồng đã có.', 'Đã ghi nhận tiền chưa đồng nghĩa thiết bị đã được bàn giao hoặc hợp đồng đã hoạt động. Theo dõi trạng thái hợp đồng; không thanh toán lần nữa chỉ vì đang chờ bàn giao.'] },
       { id: 'return', title: '03. Trả thiết bị và theo dõi hoàn cọc', paragraphs: ['Khi ngừng sử dụng, trao đổi với cửa hàng hoặc đơn vị phụ trách hợp đồng để làm thủ tục trả thiết bị. Việc nhận lại thiết bị, kiểm tra và ghi nhận yêu cầu hoàn cọc là các bước riêng.', 'Yêu cầu hoàn cọc có thể còn chờ duyệt hoặc chờ chi trả. Chỉ xem là hoàn xong khi có kết quả chi trả được xác nhận; không coi việc đã gửi trả nút là bằng chứng tiền đã về.', 'Số tiền được hoàn phải đối chiếu với tiền cọc đã thu, hồ sơ thiết bị và kết quả xử lý hợp đồng. Trang này không tự ấn định mức hoàn, mức khấu trừ hoặc thời hạn hoàn chung.'] },
-      { id: 'verification', title: '04. Ngân hàng nhận hoàn cọc và xác minh', paragraphs: ['Nếu luồng nhận hoàn yêu cầu tài khoản đã xác minh, thực hiện tại Ngân hàng & hoàn tiền. Tra cứu được tên chủ tài khoản chưa đồng nghĩa đã xác minh quyền sở hữu.', 'Khoản chuyển xác minh ngân hàng có mục đích và lịch sử riêng, không phải tiền cọc thiết bị, tiền hàng hay phí thuê. Chỉ chuyển khi bạn chủ động mở phiên xác minh, theo đúng số tiền, người nhận, nội dung và thời hạn được hiển thị.', 'Kết quả xác minh tài khoản và kết quả hoàn khoản chuyển xác minh được theo dõi độc lập. Không phải mọi đơn mua hàng đều yêu cầu chuyển tiền xác minh ngân hàng.'], links: [{ to: '/customer/banking', label: 'Mở Ngân hàng & hoàn tiền' }] },
+      { id: 'verification', title: '04. Tài khoản ngân hàng nhận hoàn tiền', paragraphs: ['Lưu ngân hàng, số tài khoản và tên người nhận tại mục Tài khoản nhận hoàn tiền. Kiểm tra thông tin và chọn tài khoản mặc định để nhận tiền.', 'Nếu khách hủy đơn đã chuyển khoản hoặc cửa hàng từ chối đơn đã chuyển khoản, khoản hoàn được xử lý theo giao dịch thực tế. Không cần chuyển tiền xác minh ngân hàng.', 'Kết quả hoàn tiền chỉ được ghi nhận khi hệ thống xác nhận chi trả thành công.'], links: [{ to: '/customer/banking', label: 'Quản lý tài khoản nhận hoàn tiền' }] },
       { id: 'store-plans', title: '05. Hướng dẫn liên quan', paragraphs: ['Thông tin gói dịch vụ gian hàng được trình bày riêng trong hướng dẫn dành cho chủ cửa hàng.', 'Khi thiết bị có lỗi, kiểm tra quyền lợi bảo hành của thiết bị hoặc hợp đồng. Bảo hành, đổi thiết bị và hoàn cọc là các việc khác nhau.'], links: [{ to: '/help/store-partners', label: 'Hướng dẫn dành cho chủ cửa hàng' }, { to: '/help/store-partners#plans', label: 'Gói dịch vụ cửa hàng' }, { to: '/policies/warranty', label: 'Đọc thông tin bảo hành thiết bị' }] },
     ], action: { to: '/customer/rentals', label: 'Xem gói thuê nút bấm' },
   },
@@ -163,7 +163,7 @@ export const PUBLIC_ARTICLES: PublicArticle[] = [
     related: {
       id: 'rental', title: 'Bạn đang tìm thông tin về thiết bị?',
       description: 'Phí thuê nút, tiền cọc thiết bị và gói dịch vụ cửa hàng được giải thích riêng trong phần hợp đồng.',
-      links: [{ to: '/help/rentals', label: 'Tìm hiểu hợp đồng thuê' }, { id: 'verification', to: '/help/rentals#verification', label: 'Khoản chuyển xác minh ngân hàng' }],
+      links: [{ to: '/help/rentals', label: 'Tìm hiểu hợp đồng thuê' }, { id: 'verification', to: '/help/rentals#verification', label: 'Tài khoản nhận hoàn tiền' }],
     },
   },
   {

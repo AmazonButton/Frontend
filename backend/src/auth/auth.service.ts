@@ -5,37 +5,51 @@ import {
   ConflictException,
   BadRequestException,
   NotFoundException,
+  InternalServerErrorException,
   Inject,
+  Optional,
   Logger,
   HttpException,
   HttpStatus,
+  ForbiddenException,
 } from '@nestjs/common';
+import {
+  resolveAuthority,
+  getRoleCapabilities,
+  isTokenInvalidatedByTimestamps,
+  RoleCapabilities,
+} from './authority.policy';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { AuthRepository } from './auth.repository';
 import { MailService } from '../mail/mail.service';
+import { MediaService } from '../media/media.service';
 import {
   RegisterDto,
   LoginDto,
   ForgotPasswordDto,
+  VerifyResetOtpDto,
   ResetPasswordDto,
   VerifyEmailDto,
   ResendVerificationDto,
   UpdateProfileDto,
   GoogleLoginDto,
 } from './dto/auth.dto';
-import { RegisterByPhoneDto } from './dto/register-by-phone.dto';
-import { LoginByPhoneDto } from './dto/login-by-phone.dto';
-import { FirebasePhoneService } from './firebase-phone.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { OAuth2Client } from 'google-auth-library';
+import { EventsGateway } from '../websocket/events.gateway';
+import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
+
+const ACCESS_TOKEN_EXPIRES_IN = process.env.JWT_ACCESS_EXPIRES_IN || '2h';
+const REFRESH_GRACE_TTL_SECONDS = 15;
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly googleOAuthClient = new OAuth2Client();
   private resendCooldowns = new Map<string, number>();
+  private readonly refreshGraceMemory = new Map<string, { response: any; expiresAt: number }>();
 
   private getOtpPepper(): string {
     const pepper = process.env.OTP_PEPPER?.trim();
@@ -53,50 +67,24 @@ export class AuthService {
     return crypto.createHmac('sha256', pepper).update(`${otpCode.trim()}:${purpose}`).digest('hex');
   }
 
-  public resolveUserRole(user: any): { role: string; storeId: string | null } {
-    let role = 'CUSTOMER';
-    let storeId: string | null = null;
-
-    const superAdminEmails = (process.env.SUPER_ADMIN_EMAILS || 'admin@smartorder.local')
-      .split(',')
-      .map((e) => e.trim().toLowerCase());
-    const isExplicitSuperAdmin =
-      superAdminEmails.includes((user.email || '').toLowerCase()) ||
-      user.username === 'admin';
-
-    const activePlatformStaff = user.storeStaffs?.find(
-      (s: any) =>
-        s.status === 'ACTIVE' &&
-        (s.role?.roleCode === 'SUPER_ADMIN' || s.role?.roleCode === 'SYSTEM_ADMIN' || s.role?.roleCode === 'ADMIN'),
-    );
-
-    if (activePlatformStaff) {
-      role = activePlatformStaff.role.roleCode;
-    } else if (isExplicitSuperAdmin) {
-      role = 'SUPER_ADMIN';
-    } else if (user.ownedStores && user.ownedStores.length > 0) {
-      role = 'STORE_OWNER';
-      storeId = user.ownedStores[0].storeId.toString();
-    } else if (user.storeStaffs && user.storeStaffs.length > 0) {
-      const activeStaff = user.storeStaffs.find((s: any) => s.status === 'ACTIVE');
-      if (activeStaff) {
-        role = activeStaff.role?.roleCode || 'STORE_STAFF';
-        storeId = activeStaff.storeId.toString();
-      } else {
-        role = 'CUSTOMER';
-        storeId = null;
-      }
-    }
-
-    return { role, storeId };
+  public resolveUserRole(user: any): {
+    role: string;
+    storeId: string | null;
+    platformRole: string | null;
+    capabilities: RoleCapabilities;
+  } {
+    return resolveAuthority(user);
   }
 
   constructor(
     @Inject(MailService) private readonly mailService: MailService,
     @Inject(AuthRepository) private readonly authRepo: AuthRepository,
     @Inject(JwtService) private readonly jwtService: JwtService,
-    @Inject(FirebasePhoneService) private readonly firebasePhoneService: FirebasePhoneService,
-  ) {}
+    @Optional() _legacyPhoneSlot?: any,
+    @Optional() @Inject(MediaService) private readonly mediaService?: MediaService,
+    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
+    @Optional() private readonly cacheService?: DashboardCacheService,
+  ) { }
 
   /**
    * 1. Register new user (Global Customer or Store Owner)
@@ -105,6 +93,14 @@ export class AuthService {
     const email = body.email?.trim().toLowerCase();
     const username = body.username?.trim().toLowerCase();
     const { password, fullName, phone, role = 'CUSTOMER', storeName, address } = body;
+
+    if (role !== 'CUSTOMER' && role !== 'STORE_OWNER') {
+      throw new ForbiddenException({
+        success: false,
+        code: 'PUBLIC_ROLE_RESTRICTED',
+        message: 'Chỉ được phép đăng ký tài khoản CUSTOMER hoặc STORE_OWNER',
+      });
+    }
 
     if (!email || !password || !fullName || !username) {
       throw new BadRequestException({
@@ -217,8 +213,19 @@ export class AuthService {
         username,
         role: 'Chủ Cửa Hàng / Đại Lý',
         storeName,
+      }).then((sent) => {
+        if (!sent) {
+          this.logger.error(`Registration confirmation email failed for store owner ${email}`);
+        }
       }).catch((err) => {
         this.logger.warn(`Failed to dispatch registration confirmation email: ${err?.message}`);
+      });
+
+      this.eventsGateway?.emitToAdmin('STORE_REGISTERED', {
+        storeId: newStore.storeId.toString(),
+        name: newStore.name,
+        code: newStore.code,
+        ownerUserId: newUser.userId.toString(),
       });
 
       return {
@@ -270,6 +277,10 @@ export class AuthService {
       fullName,
       username,
       role: 'Khách Hàng',
+    }).then((sent) => {
+      if (!sent) {
+        this.logger.error(`Registration confirmation email failed for customer ${email}`);
+      }
     }).catch((err) => {
       this.logger.warn(`Failed to dispatch registration confirmation email: ${err?.message}`);
     });
@@ -303,7 +314,7 @@ export class AuthService {
     let verifiedUser: { email: string; name?: string; picture?: string; id?: string; hd?: string } | null = null;
 
     if (rawToken) {
-      const expectedAud = process.env.GOOGLE_CLIENT_ID;
+      const expectedAud = process.env.GOOGLE_CLIENT_ID?.trim();
 
       // Helper: Fetch with strict 5-second timeout and guaranteed timer cleanup
       const fetchWithTimeout = async (url: string, options: RequestInit = {}, timeoutMs = 5000) => {
@@ -353,10 +364,16 @@ export class AuthService {
               tData.verified_email === 'true' ||
               tData.email_verified === 'true' ||
               tData.email_verified === true;
-            const tokenAud = tData.audience || tData.issued_to;
+            const tokenAud = tData.aud || tData.audience || tData.issued_to;
             const audValid = expectedAud
               ? tokenAud === expectedAud
               : process.env.NODE_ENV !== 'production';
+
+            if (!audValid) {
+              this.logger.warn(
+                `Google tokeninfo audience mismatch (expectedAud=${expectedAud ? 'configured' : 'missing'}, tokenAud=${tokenAud || 'none'})`,
+              );
+            }
 
             if (tData.email && isEmailVerified && audValid) {
               verifiedUser = {
@@ -374,10 +391,10 @@ export class AuthService {
                   if (gData.name) verifiedUser.name = gData.name;
                   if (gData.picture) verifiedUser.picture = gData.picture;
                 }
-              } catch (_) {}
+              } catch (_) { }
             }
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       // 3. Fallback to Supabase Auth API if not verified via Google
@@ -408,7 +425,7 @@ export class AuthService {
                 };
               }
             }
-          } catch (_) {}
+          } catch (_) { }
         }
       }
     }
@@ -436,15 +453,15 @@ export class AuthService {
     const rawAvatarUrl = dto.avatarUrl || verifiedUser?.picture || null;
     const avatarUrl =
       typeof rawAvatarUrl === 'string' &&
-      (rawAvatarUrl.startsWith('http://') || rawAvatarUrl.startsWith('https://')) &&
-      rawAvatarUrl.length <= 512
+        (rawAvatarUrl.startsWith('http://') || rawAvatarUrl.startsWith('https://')) &&
+        rawAvatarUrl.length <= 512
         ? rawAvatarUrl
         : null;
 
     const googleSub = verifiedUser?.id?.toString()?.trim() || null;
     const authId =
       googleSub &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(googleSub)
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(googleSub)
         ? googleSub
         : null;
 
@@ -578,6 +595,12 @@ export class AuthService {
             storeStaffs: [],
             customerProfile: null,
           } as any;
+          this.eventsGateway?.emitToAdmin('STORE_REGISTERED', {
+            storeId: newStore.storeId.toString(),
+            name: newStore.name,
+            code: newStore.code,
+            ownerUserId: newUser.userId.toString(),
+          });
         } else {
           const { newUser, customerProfile } = await this.authRepo.createGoogleUserTx(
             {
@@ -607,7 +630,7 @@ export class AuthService {
                 addressDetail: dto.address.trim(),
                 isDefault: true,
               });
-            } catch (_) {}
+            } catch (_) { }
           }
 
           user = {
@@ -641,7 +664,7 @@ export class AuthService {
     }
 
     // Determine role & storeId
-    const { role, storeId } = this.resolveUserRole(user);
+    const { role, storeId, platformRole, capabilities } = this.resolveUserRole(user);
     const customerProfileId = user.customerProfile?.customerId ? user.customerProfile.customerId.toString() : null;
 
     // Generate JWT access token
@@ -673,6 +696,8 @@ export class AuthService {
       avatarUrl: user.avatarUrl || null,
       role,
       storeId,
+      platformRole,
+      capabilities,
       customerProfileId,
       phone: user.phone,
       authProvider: user.authProvider || 'LOCAL',
@@ -729,10 +754,14 @@ export class AuthService {
     }
 
     if (!user.passwordHash) {
+      const hasGoogle = user.authProvider === 'GOOGLE' || Boolean(user.providerSubject);
+      const message = hasGoogle
+        ? 'Tài khoản này chưa thiết lập mật khẩu (đang liên kết Google). Vui lòng đăng nhập bằng Google hoặc sử dụng Quên mật khẩu để tạo mật khẩu mới.'
+        : 'Tài khoản này chưa thiết lập mật khẩu. Vui lòng sử dụng Quên mật khẩu để tạo mật khẩu mới.';
       throw new UnauthorizedException({
         success: false,
         code: 'INVALID_CREDENTIALS',
-        message: 'Tài khoản này chưa thiết lập mật khẩu. Vui lòng đăng nhập bằng số điện thoại.',
+        message,
       });
     }
 
@@ -746,7 +775,7 @@ export class AuthService {
     }
 
     // Determine primary role & storeId
-    const { role, storeId } = this.resolveUserRole(user);
+    const { role, storeId, platformRole, capabilities } = this.resolveUserRole(user);
     const customerProfileId = user.customerProfile?.customerId ? user.customerProfile.customerId.toString() : null;
 
     const accessToken = this.jwtService.sign(
@@ -759,7 +788,7 @@ export class AuthService {
         customerProfileId,
         tokenType: 'ACCESS',
       },
-      { expiresIn: '15m' },
+      { expiresIn: ACCESS_TOKEN_EXPIRES_IN },
     );
 
     // Generate secure 40-byte raw refresh token and store SHA-256 hash in database
@@ -777,6 +806,8 @@ export class AuthService {
       avatarUrl: user.avatarUrl || null,
       role,
       storeId,
+      platformRole,
+      capabilities,
       customerProfileId,
       phone: user.phone,
     };
@@ -845,6 +876,22 @@ export class AuthService {
           throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã bị thu hồi/hết hạn');
         }
 
+        // Load user first to verify status and tokensInvalidBefore / passwordChangedAt multi-node cutoff
+        const candidateUser = await this.authRepo.findById(storedToken.userId);
+        if (!candidateUser || candidateUser.status !== 'ACTIVE') {
+          throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa');
+        }
+        const tokenCreatedSec = Math.floor(new Date(storedToken.createdAt).getTime() / 1000);
+        if (
+          isTokenInvalidatedByTimestamps(
+            tokenCreatedSec,
+            candidateUser.tokensInvalidBefore,
+            candidateUser.passwordChangedAt,
+          )
+        ) {
+          throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi do thay đổi bảo mật hoặc phân quyền.');
+        }
+
         // Atomic refresh token rotation
         newRawRefreshToken = crypto.randomBytes(40).toString('hex');
         const newHash = crypto.createHash('sha256').update(newRawRefreshToken).digest('hex');
@@ -854,7 +901,7 @@ export class AuthService {
           tokenHash: newHash,
           expiresAt,
         });
-        user = await this.authRepo.findById(storedToken.userId);
+        user = candidateUser;
       } else {
         // Fallback for JWT format tokens
         const payload = this.jwtService.verify(cleanToken);
@@ -862,6 +909,12 @@ export class AuthService {
           throw new UnauthorizedException('Token không hợp lệ: Yêu cầu Refresh Token, không chấp nhận Access Token.');
         }
         user = await this.authRepo.findById(BigInt(payload.userId));
+        if (!user || user.status !== 'ACTIVE') {
+          throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa');
+        }
+        if (isTokenInvalidatedByTimestamps(payload.iat, user.tokensInvalidBefore, user.passwordChangedAt)) {
+          throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi do thay đổi bảo mật hoặc phân quyền.');
+        }
         newRawRefreshToken = crypto.randomBytes(40).toString('hex');
         const newHash = crypto.createHash('sha256').update(newRawRefreshToken).digest('hex');
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -887,10 +940,10 @@ export class AuthService {
           customerProfileId,
           tokenType: 'ACCESS',
         },
-        { expiresIn: '15m' },
+        { expiresIn: ACCESS_TOKEN_EXPIRES_IN },
       );
 
-      return {
+      const responsePayload = {
         success: true,
         message: 'Làm mới token thành công',
         accessToken: newAccessToken,
@@ -902,6 +955,21 @@ export class AuthService {
           refreshToken: newRawRefreshToken,
         },
       };
+
+      if (storedToken) {
+        const graceKey = `auth:refresh_grace:${tokenHash}`;
+        this.refreshGraceMemory.set(graceKey, {
+          response: responsePayload,
+          expiresAt: Date.now() + REFRESH_GRACE_TTL_SECONDS * 1000,
+        });
+        if (this.refreshGraceMemory.size > 500) {
+          const firstKey = this.refreshGraceMemory.keys().next().value;
+          if (firstKey) this.refreshGraceMemory.delete(firstKey);
+        }
+        await this.cacheService?.set(graceKey, responsePayload, REFRESH_GRACE_TTL_SECONDS).catch(() => { });
+      }
+
+      return responsePayload;
     } catch (err: any) {
       if (err instanceof UnauthorizedException) throw err;
       throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn');
@@ -973,22 +1041,15 @@ export class AuthService {
       await this.authRepo.revokeRefreshToken(hash);
     }
 
-    // 4. User-wide revocation ONLY if token is VALID and NOT expired
-    if (verifiedUserId && !isExpiredToken) {
-      await this.authRepo.revokeAllUserRefreshTokens(BigInt(verifiedUserId));
-      await this.authRepo.deactivateUserFcmTokens(BigInt(verifiedUserId), fcmToken);
-      // P2 Invariant Fix (auth/logout-user-epoch-process-local):
-      // Cập nhật passwordChangedAt trong PostgreSQL để toàn bộ các cluster nodes/instances
-      // đều từ chối access tokens cấp trước thời điểm này.
-      await this.authRepo.updatePasswordChangedAt(BigInt(verifiedUserId));
-      TokenBlacklist.revokeUser(verifiedUserId);
-    } else if (verifiedUserId && isExpiredToken && fcmToken) {
+    // 4. Per-device logout: only deactivate the current device's FCM token (if provided)
+    // so other devices logged into the same account are NOT kicked out.
+    if (verifiedUserId && fcmToken) {
       await this.authRepo.deactivateUserFcmTokens(BigInt(verifiedUserId), fcmToken);
     }
 
     return {
       success: true,
-      message: 'Đăng xuất thành công. Toàn bộ phiên đăng nhập đã được vô hiệu hóa an toàn.',
+      message: 'Đăng xuất thành công. Phiên đăng nhập trên thiết bị này đã được thu hồi an toàn.',
     };
   }
 
@@ -1024,10 +1085,15 @@ export class AuthService {
       });
       await this.authRepo.setPasswordResetToken(user.userId, tokenHash, expiresAt);
 
-      // Asynchronous / non-blocking email dispatch to prevent timing enumeration
-      this.mailService.sendPasswordResetOtp(user.email, otpCode).catch((err) => {
-        this.logger.error(`Failed to send password reset email: ${err.message}`);
-      });
+      // Direct OTP dispatch with anti-enumeration response preserved
+      try {
+        const sent = await this.mailService.sendPasswordResetOtp(user.email, otpCode);
+        if (!sent) {
+          this.logger.error(`Password reset OTP delivery failed for userId=${user.userId}`);
+        }
+      } catch (err: any) {
+        this.logger.error(`Failed to send password reset email: ${err?.message}`);
+      }
     } else {
       // Dummy bcrypt hashing pad to neutralize timing enumeration when email does not exist
       await bcrypt.hash('dummy_timing_salt_anti_enumeration_pad', 12);
@@ -1036,6 +1102,40 @@ export class AuthService {
     return {
       success: true,
       message: 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.',
+    };
+  }
+
+  /**
+   * 7.1 Verify Password Reset OTP (Non-Consuming 2-Step Pre-Check)
+   */
+  async verifyResetOtp(body: VerifyResetOtpDto) {
+    const email = body.email?.trim().toLowerCase();
+    const token = body.token?.trim();
+
+    if (!email || !token) {
+      throw new BadRequestException({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ email và mã OTP',
+      });
+    }
+
+    const tokenHash = this.hashOtp(token, 'PASSWORD_RESET');
+    const verifyResult = await this.authRepo.verifyResetOtpTx({
+      tokenHash,
+      purpose: 'PASSWORD_RESET',
+      email,
+    });
+
+    if (!verifyResult.success) {
+      throw new BadRequestException({
+        success: false,
+        message: verifyResult.reason || 'Mã OTP không hợp lệ hoặc đã hết hạn',
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Mã OTP hợp lệ. Vui lòng nhập mật khẩu mới.',
     };
   }
 
@@ -1166,16 +1266,18 @@ export class AuthService {
     const email = body.email?.trim().toLowerCase();
     if (email) {
       const user = await this.authRepo.findByEmail(email);
-      if (user && user.status === 'PENDING_VERIFICATION') {
+      if (
+        user &&
+        (user.status === 'PENDING_VERIFICATION' || (user.status === 'ACTIVE' && !user.emailVerifiedAt))
+      ) {
         const otpCode = crypto.randomInt(100000, 1_000_000).toString();
         const tokenHash = this.hashOtp(otpCode, 'EMAIL_VERIFICATION');
         const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
-        // P2 Invariant Fix (auth/password-reset-otp-reissue-resets-guess-budget):
-      // Vô hiệu hóa toàn bộ mã OTP PASSWORD_RESET chưa sử dụng trước đó để tránh brute-force song song
-      await this.authRepo.invalidateUnconsumedOtps(user.userId, 'PASSWORD_RESET');
+        // Vô hiệu hóa toàn bộ mã OTP EMAIL_VERIFICATION chưa sử dụng trước đó để tránh brute-force song song
+        await this.authRepo.invalidateUnconsumedOtps(user.userId, 'EMAIL_VERIFICATION');
 
-      await this.authRepo.createAuthOtp({
+        await this.authRepo.createAuthOtp({
           userId: user.userId,
           email: user.email,
           purpose: 'EMAIL_VERIFICATION',
@@ -1214,7 +1316,7 @@ export class AuthService {
       return { success: false, data: null };
     }
 
-    const { role, storeId } = this.resolveUserRole(user);
+    const { role, storeId, platformRole, capabilities } = this.resolveUserRole(user);
 
     return {
       success: true,
@@ -1229,17 +1331,25 @@ export class AuthService {
         role,
         status: user.status,
         storeId,
+        platformRole,
+        capabilities,
+        platformMemberships: (user.platformMemberships || []).map((m: any) => ({
+          membershipId: m.membershipId?.toString(),
+          roleCode: m.role?.roleCode,
+          status: m.status,
+          grantedAt: m.grantedAt,
+        })),
         customerProfileId: user.customerProfile?.customerId?.toString() || null,
         customerProfile: user.customerProfile
           ? {
-              ...user.customerProfile,
-              iotButtons: user.customerProfile.iotButtons?.map((btn: any) => {
-                const { hmacSecret, ...safeBtn } = btn;
-                return safeBtn;
-              }),
-            }
+            ...user.customerProfile,
+            iotButtons: user.customerProfile.iotButtons?.map((btn: any) => {
+              const { hmacSecret, ...safeBtn } = btn;
+              return safeBtn;
+            }),
+          }
           : null,
-        ownedStores: user.ownedStores,
+        ownedStores: user.ownedStores?.map(({ logoPublicId: _logoPublicId, ...safeStore }: any) => safeStore),
         storeStaffs: user.storeStaffs,
         createdAt: user.createdAt,
       },
@@ -1253,19 +1363,36 @@ export class AuthService {
       throw new NotFoundException('Không tìm thấy thông tin người dùng');
     }
 
+    const previousPublicId = user.avatarPublicId || null;
     const newPhone = dto.phone !== undefined ? dto.phone.trim() : undefined;
-    const phoneChanged = newPhone !== undefined && newPhone !== user.phone;
-    const profileUpdate: any = {
-      fullName: dto.fullName !== undefined ? dto.fullName.trim() : undefined,
-      avatarUrl: dto.avatarUrl !== undefined ? dto.avatarUrl.trim() : undefined,
-      phone: newPhone,
-    };
-    if (phoneChanged) {
-      profileUpdate.phoneVerifiedAt = null;
-      profileUpdate.firebaseUid = null;
+
+    let nextAvatarUrl: string | null | undefined = undefined;
+    let nextAvatarPublicId: string | null | undefined = undefined;
+    if (dto.avatarUrl !== undefined) {
+      if (dto.avatarUrl === null) {
+        nextAvatarUrl = null;
+        nextAvatarPublicId = null;
+      } else {
+        const trimmedUrl = dto.avatarUrl.trim();
+        nextAvatarUrl = trimmedUrl;
+        if (trimmedUrl !== user.avatarUrl) {
+          nextAvatarPublicId = null;
+        }
+      }
     }
 
+    // Note: fullName is treated strictly as editable display name; verifiedLegalName and verifiedDocument* remain immutable here.
+    const profileUpdate: any = {
+      fullName: dto.fullName !== undefined ? dto.fullName.trim() : undefined,
+      avatarUrl: nextAvatarUrl,
+      avatarPublicId: nextAvatarPublicId,
+      phone: newPhone,
+    };
+
     const updated = await this.authRepo.updateProfile(rawUserId, profileUpdate);
+    if (nextAvatarPublicId === null && previousPublicId) {
+      await this.mediaService?.deleteAssetBestEffort(previousPublicId);
+    }
 
     const { role, storeId } = this.resolveUserRole(updated);
 
@@ -1291,230 +1418,83 @@ export class AuthService {
   }
 
   /**
-   * Register new customer by verified Firebase phone number
+   * Upload and persist a user avatar image directly to Cloudinary and PostgreSQL.
    */
-  async registerByPhone(dto: RegisterByPhoneDto) {
-    const { firebaseIdToken, fullName, email } = dto;
-
-    if (!firebaseIdToken || typeof firebaseIdToken !== 'string' || !firebaseIdToken.trim()) {
-      throw new BadRequestException('Firebase ID token is required');
+  async uploadAvatar(userId: string | number | bigint, file: Express.Multer.File) {
+    if (!file || !file.buffer) {
+      throw new BadRequestException('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP, tối đa 3MB)');
+    }
+    if (!this.mediaService) {
+      throw new InternalServerErrorException('Dịch vụ lưu trữ ảnh chưa được khởi tạo');
     }
 
-    if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
-      throw new BadRequestException('Họ và tên không được để trống');
+    const rawUserId = BigInt(userId);
+    const user = await this.authRepo.findById(rawUserId);
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy thông tin người dùng');
     }
 
-    // Security Invariant: Only allow CUSTOMER registration
-    const role = 'CUSTOMER';
+    const previousPublicId = user.avatarPublicId || null;
+    const uploadResult = await this.mediaService.uploadImageBuffer(file, 'avatars', {
+      maxBytes: 3 * 1024 * 1024,
+      allowedMimes: ['image/jpeg', 'image/png', 'image/webp'],
+      publicIdPrefix: `user_${rawUserId.toString()}`,
+    });
 
-    // Verify token with Firebase Admin
-    const verified = await this.firebasePhoneService.verifyFirebasePhoneToken(firebaseIdToken);
-    const { firebaseUid, phoneNumber, verifiedAt } = verified;
-
-    // Check if Firebase UID is already registered
-    const existingByUid = await this.authRepo.findByFirebaseUid(firebaseUid);
-    if (existingByUid) {
-      throw new ConflictException('Số điện thoại này đã được đăng ký tài khoản');
-    }
-
-    // Check if phone number is already registered
-    const existingByPhone = await this.authRepo.findByPhone(phoneNumber);
-    if (existingByPhone) {
-      throw new ConflictException('Số điện thoại này đã được đăng ký tài khoản');
-    }
-
-    // Check if email is provided and already taken
-    const cleanEmail = email ? email.trim().toLowerCase() : null;
-    if (cleanEmail) {
-      const existingByEmail = await this.authRepo.findByEmail(cleanEmail);
-      if (existingByEmail) {
-        throw new ConflictException('Email này đã được sử dụng bởi một tài khoản khác');
-      }
-    }
-
-    // Generate unique username
-    const cleanPhoneDigits = phoneNumber.replace(/[^0-9]/g, '');
-    const randomHex = crypto.randomBytes(3).toString('hex');
-    const username = `phone_${cleanPhoneDigits}_${randomHex}`.slice(0, 30);
-
-    // Refresh token generation
-    const rawRefreshToken = crypto.randomBytes(40).toString('hex');
-    const refreshTokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
-    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    let newUser: any;
-    let customerProfile: any;
-
+    let updated: any;
     try {
-      const result = await this.authRepo.registerByPhoneTx({
-        userData: {
-          username,
-          fullName: fullName.trim(),
-          email: cleanEmail,
-          phone: phoneNumber,
-          phoneVerifiedAt: verifiedAt,
-          firebaseUid,
-          status: 'ACTIVE',
-          passwordHash: null,
-        },
-        customerProfileData: {
-          phone: phoneNumber,
-        },
-        refreshTokenData: {
-          tokenHash: refreshTokenHash,
-          expiresAt: refreshExpiresAt,
-        },
+      updated = await this.authRepo.updateProfile(rawUserId, {
+        avatarUrl: uploadResult.secureUrl,
+        avatarPublicId: uploadResult.publicId,
       });
-      newUser = result.newUser;
-      customerProfile = result.customerProfile;
-    } catch (error: any) {
-      if (
-        error?.code === 'P2002' ||
-        error?.message?.includes('uq_users_phone') ||
-        error?.message?.includes('uq_users_firebase_uid') ||
-        error?.message?.includes('users_email_key') ||
-        error?.message?.includes('users_username_key') ||
-        error?.message?.includes('Unique constraint failed')
-      ) {
-        throw new ConflictException('Số điện thoại hoặc thông tin tài khoản đã tồn tại trong hệ thống');
-      }
-      this.logger.error(`registerByPhoneTx error: ${error?.message}`);
-      throw new BadRequestException('Không thể hoàn tất đăng ký tài khoản');
+    } catch (err) {
+      await this.mediaService.deleteAssetBestEffort(uploadResult.publicId);
+      throw err;
     }
 
-    const customerProfileId = customerProfile.customerId.toString();
-
-    // Sign JWT access token
-    const accessToken = this.jwtService.sign(
-      {
-        userId: newUser.userId.toString(),
-        email: newUser.email,
-        username: newUser.username,
-        role,
-        storeId: null,
-        customerProfileId,
-        tokenType: 'ACCESS',
-      },
-      { expiresIn: '15m' },
-    );
-
-    const userPayload = {
-      userId: newUser.userId.toString(),
-      fullName: newUser.fullName,
-      phone: newUser.phone,
-      phoneVerified: true,
-      role: 'CUSTOMER',
-      ...(newUser.email ? { email: newUser.email } : {}),
-      customerProfileId,
-    };
+    if (previousPublicId && previousPublicId !== uploadResult.publicId) {
+      await this.mediaService.deleteAssetBestEffort(previousPublicId);
+    }
 
     return {
       success: true,
-      message: 'Đăng ký bằng số điện thoại thành công',
-      accessToken,
-      token: accessToken,
-      refreshToken: rawRefreshToken,
+      message: 'Cập nhật ảnh đại diện thành công',
       data: {
-        accessToken,
-        refreshToken: rawRefreshToken,
-        user: userPayload,
+        id: updated.userId.toString(),
+        userId: updated.userId.toString(),
+        avatarUrl: updated.avatarUrl || null,
       },
-      user: userPayload,
     };
   }
 
   /**
-   * Login with verified Firebase phone number
+   * Remove user's persisted avatar URL and clean up old Cloudinary asset best-effort.
    */
-  async loginByPhone(dto: LoginByPhoneDto, ip?: string, userAgent?: string) {
-    const { firebaseIdToken } = dto;
-    if (!firebaseIdToken || typeof firebaseIdToken !== 'string' || !firebaseIdToken.trim()) {
-      throw new BadRequestException('Firebase ID token is required');
-    }
-
-    const verified = await this.firebasePhoneService.verifyFirebasePhoneToken(firebaseIdToken);
-    const { firebaseUid, phoneNumber } = verified;
-
-    let user: any = await this.authRepo.findUserByFirebaseUidWithRelations(firebaseUid);
+  async removeAvatar(userId: string | number | bigint) {
+    const rawUserId = BigInt(userId);
+    const user = await this.authRepo.findById(rawUserId);
     if (!user) {
-      user = await this.authRepo.findByPhone(phoneNumber);
-      if (user) {
-        // Strict Security Guard: Only link firebaseUid if the existing account had previously verified this phone!
-        // Prevents account takeover of an arbitrary account that entered an unverified phone number in profile.
-        if (!user.phoneVerifiedAt) {
-          throw new UnauthorizedException(
-            'Số điện thoại này chưa được xác minh trên tài khoản hiện có. Vui lòng đăng nhập bằng mật khẩu hoặc liên kết trong cài đặt tài khoản.',
-          );
-        }
-        if (!user.firebaseUid) {
-          await this.authRepo.updatePhoneVerification(user.userId, phoneNumber, firebaseUid, new Date());
-        }
-      }
+      throw new NotFoundException('Không tìm thấy thông tin người dùng');
     }
 
-    if (!user) {
-      throw new UnauthorizedException('Tài khoản chưa được đăng ký trong hệ thống, vui lòng đăng ký trước.');
+    const previousPublicId = user.avatarPublicId || null;
+    const updated = await this.authRepo.updateProfile(rawUserId, {
+      avatarUrl: null,
+      avatarPublicId: null,
+    });
+
+    if (previousPublicId) {
+      await this.mediaService?.deleteAssetBestEffort(previousPublicId);
     }
-
-    if (user.status !== 'ACTIVE') {
-      throw new UnauthorizedException({
-        success: false,
-        code: 'ACCOUNT_DISABLED',
-        message: 'Tài khoản của bạn hiện đang bị khóa. Vui lòng liên hệ quản trị viên.',
-      });
-    }
-
-    // Determine primary role & storeId
-    const { role, storeId } = this.resolveUserRole(user);
-    const customerProfileId = user.customerProfile?.customerId ? user.customerProfile.customerId.toString() : null;
-
-    // Sign JWT access token
-    const accessToken = this.jwtService.sign(
-      {
-        userId: user.userId.toString(),
-        email: user.email,
-        username: user.username,
-        role,
-        storeId,
-        customerProfileId,
-        tokenType: 'ACCESS',
-      },
-      { expiresIn: '15m' },
-    );
-
-    // Rotated refresh token
-    const rawRefreshToken = crypto.randomBytes(40).toString('hex');
-    const refreshTokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
-    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await this.authRepo.createRefreshToken(user.userId, refreshTokenHash, refreshExpiresAt);
-
-    const userPayload = {
-      id: user.userId.toString(),
-      userId: user.userId.toString(),
-      email: user.email,
-      username: user.username,
-      fullName: user.fullName,
-      avatarUrl: user.avatarUrl || null,
-      role,
-      storeId,
-      customerProfileId,
-      phone: user.phone,
-      phoneVerified: true,
-    };
 
     return {
       success: true,
-      message: 'Đăng nhập bằng số điện thoại thành công',
-      accessToken,
-      token: accessToken,
-      refreshToken: rawRefreshToken,
+      message: 'Đã gỡ ảnh đại diện thành công',
       data: {
-        token: accessToken,
-        accessToken,
-        refreshToken: rawRefreshToken,
-        user: userPayload,
+        id: updated.userId.toString(),
+        userId: updated.userId.toString(),
+        avatarUrl: null,
       },
-      user: userPayload,
     };
   }
 }

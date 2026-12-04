@@ -1,7 +1,8 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { calculateRentalPricing } from './rental-pricing';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { settleInitialRentalInTx } from '../store-cash/store-cash-settlement.transaction';
 import { lockRentalRenewalContext, priceRentalRenewal, RENEWABLE_RENTAL_STATES } from './rental-renewal.transaction';
 import { Decimal } from '@prisma/client/runtime/library';
 import { runWithTransactionRetry } from '../common/utils/transaction-retry.util';
@@ -9,7 +10,7 @@ import { handoverRentalButtonsInTx } from './rental-handover.transaction';
 
 @Injectable()
 export class RentalsRepository {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) { }
 
   async listAvailablePackages() {
     return this.prisma.rentalPackage.findMany({
@@ -22,6 +23,25 @@ export class RentalsRepository {
     return this.prisma.rentalPackage.findUnique({
       where: { packageId },
     });
+  }
+
+  async countCustomerPriorRentals(customerId: bigint): Promise<number> {
+    const customer = await this.prisma.customerProfile.findUnique({
+      where: { customerId },
+      select: { userId: true },
+    });
+
+    const where: any = {
+      status: { notIn: ['CANCELLED', 'PENDING_PAYMENT'] },
+    };
+
+    if (customer?.userId) {
+      where.customer = { userId: customer.userId };
+    } else {
+      where.customerId = customerId;
+    }
+
+    return this.prisma.buttonRental.count({ where });
   }
 
   async createRental(data: any) {
@@ -40,9 +60,9 @@ export class RentalsRepository {
     rentalData.depositPerButton = computedPricing.depositPerButton;
     rentalData.rentPerButton = computedPricing.rentPerButton;
 
-    const isLegacyPolicy = policy === 'LEGACY_CUSTOMER_RENT';
     const billingPolicy: 'LEGACY_CUSTOMER_RENT' | 'STORE_RENT_CUSTOMER_DEPOSIT' =
       policy === 'LEGACY_CUSTOMER_RENT' ? 'LEGACY_CUSTOMER_RENT' : 'STORE_RENT_CUSTOMER_DEPOSIT';
+    const isLegacyPolicy = billingPolicy === 'LEGACY_CUSTOMER_RENT';
     if (policy && policy !== 'LEGACY_CUSTOMER_RENT' && policy !== 'STORE_RENT_CUSTOMER_DEPOSIT') {
       throw new BadRequestException('Chính sách hợp đồng thuê không hợp lệ');
     }
@@ -50,24 +70,60 @@ export class RentalsRepository {
     rentalData.billingPolicyReviewRequired = false;
 
     return this.prisma.$transaction(async (tx) => {
+      // Tự động hủy (CANCELLED) các đơn nháp PENDING_PAYMENT cũ chưa thanh toán của cùng khách hàng
+      if (rentalData.customerId) {
+        const staleDrafts = await tx.buttonRental.findMany({
+          where: {
+            customerId: rentalData.customerId,
+            status: 'PENDING_PAYMENT',
+          },
+          select: { rentalId: true },
+        });
+        if (staleDrafts.length > 0) {
+          const staleIds = staleDrafts.map((d) => d.rentalId);
+          await tx.buttonRental.updateMany({
+            where: { rentalId: { in: staleIds }, status: 'PENDING_PAYMENT' },
+            data: { status: 'CANCELLED', updatedAt: new Date() },
+          });
+          await tx.billingCharge.updateMany({
+            where: {
+              targetType: 'RENTAL',
+              targetId: { in: staleIds },
+              status: 'PENDING',
+            },
+            data: { status: 'CANCELLED', updatedAt: new Date() },
+          });
+        }
+      }
+
       const created = await tx.buttonRental.create({
         data: rentalData,
         include: {
           package: true,
-          customer: {
+          fulfillmentStore: {
             select: {
-              customerId: true,
-              userId: true,
+              storeId: true,
+              name: true,
+              code: true,
+              phone: true,
+              address: true,
+              ownerUserId: true,
+            },
+          },
+          customer: {
+            include: {
+              user: true,
             },
           },
         },
       });
 
       const chargeCode = `CHG-RENTAL_INITIAL-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      let createdInitialCharge: any = null;
 
       if (isLegacyPolicy) {
-        // Hợp đồng cũ theo mô hình thu gộp: Khách đóng cả RENT + DEPOSIT
-        await tx.billingCharge.create({
+        // Hợp đồng thu gộp kỳ đầu: Khách đóng cả RENT + DEPOSIT
+        createdInitialCharge = await tx.billingCharge.create({
           data: {
             chargeCode,
             purpose: 'RENTAL_INITIAL',
@@ -76,7 +132,7 @@ export class RentalsRepository {
             currency: 'VND',
             totalAmount: computedPricing.totalAmount,
             status: 'PENDING',
-            paymentMethod: 'PAYOS',
+            paymentMethod: rentalData.paymentMethod || 'PAYOS',
             lines: {
               create: [
                 {
@@ -101,7 +157,7 @@ export class RentalsRepository {
         });
       } else {
         // Hợp đồng mới: CUSTOMER chỉ đóng cọc DEPOSIT; phí thuê RENT thuộc Store/Hệ thống
-        await tx.billingCharge.create({
+        createdInitialCharge = await tx.billingCharge.create({
           data: {
             chargeCode,
             purpose: 'RENTAL_INITIAL',
@@ -110,7 +166,7 @@ export class RentalsRepository {
             currency: 'VND',
             totalAmount: computedPricing.depositTotal,
             status: 'PENDING',
-            paymentMethod: 'PAYOS',
+            paymentMethod: rentalData.paymentMethod || 'PAYOS',
             lines: {
               create: [
                 {
@@ -126,15 +182,50 @@ export class RentalsRepository {
         });
       }
 
-      return created;
+      return {
+        ...created,
+        initialCharge: createdInitialCharge,
+      };
     });
   }
 
+  private async attachInitialCharges(rentals: any[]) {
+    if (!rentals.length) return rentals;
+    const rentalIds = rentals.map((r) => r.rentalId);
+    const charges = await this.prisma.billingCharge.findMany({
+      where: {
+        targetType: 'RENTAL',
+        targetId: { in: rentalIds },
+        purpose: 'RENTAL_INITIAL',
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const chargeByRental = new Map<string, any>();
+    for (const c of charges) {
+      const k = c.targetId.toString();
+      if (!chargeByRental.has(k)) chargeByRental.set(k, c);
+    }
+    return rentals.map((r) => ({
+      ...r,
+      initialCharge: chargeByRental.get(r.rentalId.toString()) || null,
+    }));
+  }
+
   async listCustomerRentals(customerId: bigint) {
-    return this.prisma.buttonRental.findMany({
+    const items = await this.prisma.buttonRental.findMany({
       where: { customerId },
       include: {
         package: true,
+        fulfillmentStore: {
+          select: {
+            storeId: true,
+            name: true,
+            code: true,
+            phone: true,
+            address: true,
+            ownerUserId: true,
+          },
+        },
         buttons: true,
         customer: {
           include: { user: true },
@@ -149,13 +240,86 @@ export class RentalsRepository {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return this.attachInitialCharges(items);
+  }
+
+  async listStoreRentals(
+    storeId: bigint,
+    opts: { page?: number; pageSize?: number; status?: string; paymentMethod?: string } = {},
+  ) {
+    const page = Math.max(1, Number(opts.page || 1));
+    const pageSize = Math.max(1, Math.min(100, Number(opts.pageSize || 20)));
+    const where: any = {
+      fulfillmentStoreId: storeId,
+    };
+    if (opts.status) {
+      where.status = opts.status;
+    }
+    if (opts.paymentMethod) {
+      where.paymentMethod = opts.paymentMethod;
+    }
+
+    const [total, rawItems] = await Promise.all([
+      this.prisma.buttonRental.count({ where }),
+      this.prisma.buttonRental.findMany({
+        where,
+        include: {
+          package: true,
+          fulfillmentStore: {
+            select: {
+              storeId: true,
+              name: true,
+              code: true,
+              phone: true,
+              address: true,
+              ownerUserId: true,
+            },
+          },
+          buttons: true,
+          customer: {
+            include: { user: true },
+          },
+          payments: { orderBy: { createdAt: 'desc' } },
+          deposit: true,
+          returns: { orderBy: { createdAt: 'desc' } },
+          refunds: {
+            include: { bankAccount: true },
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+
+    const items = await this.attachInitialCharges(rawItems);
+    return {
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
+    };
   }
 
   async findRentalById(rentalId: bigint) {
-    return this.prisma.buttonRental.findUnique({
+    const rental = await this.prisma.buttonRental.findUnique({
       where: { rentalId },
       include: {
         package: true,
+        fulfillmentStore: {
+          select: {
+            storeId: true,
+            name: true,
+            code: true,
+            phone: true,
+            address: true,
+            ownerUserId: true,
+          },
+        },
         buttons: true,
         customer: {
           include: { user: true },
@@ -169,6 +333,9 @@ export class RentalsRepository {
         },
       },
     });
+    if (!rental) return null;
+    const [withCharge] = await this.attachInitialCharges([rental]);
+    return withCharge;
   }
 
   async updateRentalStatus(rentalId: bigint, status: string) {
@@ -226,87 +393,87 @@ export class RentalsRepository {
   }) {
     return runWithTransactionRetry(async () => {
       return this.prisma.$transaction(async (tx) => {
-      // 1. Lock the rental row with SELECT FOR UPDATE to prevent race conditions
-      const [lockedRental] = await tx.$queryRaw<Array<{
-        rental_id: bigint;
-        rental_code: string;
-        status: string;
-        end_date: Date;
-        months_rented: number;
-        total_rent_amount: any;
-      }>>`
+        // 1. Lock the rental row with SELECT FOR UPDATE to prevent race conditions
+        const [lockedRental] = await tx.$queryRaw<Array<{
+          rental_id: bigint;
+          rental_code: string;
+          status: string;
+          end_date: Date;
+          months_rented: number;
+          total_rent_amount: any;
+        }>>`
         SELECT rental_id, rental_code, status, end_date, months_rented, total_rent_amount
         FROM button_rentals
         WHERE rental_id = ${params.rentalId}
         FOR UPDATE
       `;
 
-      if (!lockedRental) {
-        throw new NotFoundException('Hợp đồng thuê không tồn tại');
-      }
+        if (!lockedRental) {
+          throw new NotFoundException('Hợp đồng thuê không tồn tại');
+        }
 
-      if (['TERMINATED', 'CANCELLED'].includes(lockedRental.status)) {
-        throw new BadRequestException('Không thể gia hạn hợp đồng thuê đã kết thúc hoặc hủy');
-      }
+        if (['TERMINATED', 'CANCELLED'].includes(lockedRental.status)) {
+          throw new BadRequestException('Không thể gia hạn hợp đồng thuê đã kết thúc hoặc hủy');
+        }
 
-      // 2. Calculate new expiration and amount on freshly locked state
-      const currentEnd = new Date(lockedRental.end_date);
-      const newEndDate = new Date(currentEnd.getTime() + params.additionalMonths * 30 * 24 * 60 * 60 * 1000);
-      const newMonthsRented = Number(lockedRental.months_rented) + params.additionalMonths;
-      const newTotalAmount = Number(lockedRental.total_rent_amount) + params.additionalAmount;
+        // 2. Calculate new expiration and amount on freshly locked state
+        const currentEnd = new Date(lockedRental.end_date);
+        const newEndDate = new Date(currentEnd.getTime() + params.additionalMonths * 30 * 24 * 60 * 60 * 1000);
+        const newMonthsRented = Number(lockedRental.months_rented) + params.additionalMonths;
+        const newTotalAmount = Number(lockedRental.total_rent_amount) + params.additionalAmount;
 
-      // 3. Atomically update button_rental
-      const updatedRental = await tx.buttonRental.update({
-        where: { rentalId: params.rentalId },
-        data: {
-          endDate: newEndDate,
-          monthsRented: newMonthsRented,
-          totalRentAmount: new Decimal(newTotalAmount),
-          updatedAt: new Date(),
-        },
-        include: {
-          package: true,
-          buttons: true,
-          customer: {
-            include: { user: true },
-          },
-          payments: { orderBy: { createdAt: 'desc' } },
-          deposit: true,
-          returns: { orderBy: { createdAt: 'desc' } },
-          refunds: {
-            include: { bankAccount: true },
-            orderBy: { createdAt: 'desc' },
-          },
-        },
-      });
-
-      // 4. Optionally generate payment transaction in same transaction
-      if (params.createPaymentTx) {
-        // Cancel prior pending payment for this rental to satisfy uq_payment_active_per_rental
-        await tx.paymentTransaction.updateMany({
-          where: { rentalId: params.rentalId, status: 'PENDING' },
-          data: { status: 'CANCELLED' },
-        });
-
-        const txCode = `EXT-RNT-${lockedRental.rental_code}-${Date.now().toString().slice(-4)}`;
-        const paymentLinkId = `pl_ext_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
-        await tx.paymentTransaction.create({
+        // 3. Atomically update button_rental
+        const updatedRental = await tx.buttonRental.update({
+          where: { rentalId: params.rentalId },
           data: {
-            rentalId: params.rentalId,
-            amount: new Decimal(params.additionalAmount),
-            provider: 'PAYOS',
-            paymentMethod: 'QR',
-            transactionCode: txCode,
-            status: 'PENDING',
-            paymentLinkId,
-            checkoutUrl: `https://pay.payos.vn/web/${paymentLinkId}`,
-            qrCode: `vietqr://pay?bin=970422&acc=1029384756&amount=${params.additionalAmount}&desc=${txCode}`,
+            endDate: newEndDate,
+            monthsRented: newMonthsRented,
+            totalRentAmount: new Decimal(newTotalAmount),
+            updatedAt: new Date(),
+          },
+          include: {
+            package: true,
+            buttons: true,
+            customer: {
+              include: { user: true },
+            },
+            payments: { orderBy: { createdAt: 'desc' } },
+            deposit: true,
+            returns: { orderBy: { createdAt: 'desc' } },
+            refunds: {
+              include: { bankAccount: true },
+              orderBy: { createdAt: 'desc' },
+            },
           },
         });
-      }
 
-      return updatedRental;
-    });
+        // 4. Optionally generate payment transaction in same transaction
+        if (params.createPaymentTx) {
+          // Cancel prior pending payment for this rental to satisfy uq_payment_active_per_rental
+          await tx.paymentTransaction.updateMany({
+            where: { rentalId: params.rentalId, status: 'PENDING' },
+            data: { status: 'CANCELLED' },
+          });
+
+          const txCode = `EXT-RNT-${lockedRental.rental_code}-${Date.now().toString().slice(-4)}`;
+          const paymentLinkId = `pl_ext_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+          await tx.paymentTransaction.create({
+            data: {
+              rentalId: params.rentalId,
+              amount: new Decimal(params.additionalAmount),
+              provider: 'PAYOS',
+              paymentMethod: 'QR',
+              transactionCode: txCode,
+              status: 'PENDING',
+              paymentLinkId,
+              checkoutUrl: `https://pay.payos.vn/web/${paymentLinkId}`,
+              qrCode: `vietqr://pay?bin=970422&acc=1029384756&amount=${params.additionalAmount}&desc=${txCode}`,
+            },
+          });
+        }
+
+        return updatedRental;
+      });
     });
   }
 
@@ -363,6 +530,97 @@ export class RentalsRepository {
     return { total, items };
   }
 
+  async listReturnRequestsPaginated(params: {
+    storeId?: bigint;
+    status?: string;
+    search?: string;
+    skip: number;
+    take: number;
+  }) {
+    const where: any = {};
+    if (params.status && params.status !== 'ALL') {
+      where.status = params.status;
+    }
+    if (params.storeId !== undefined) {
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [
+            { rental: { fulfillmentStoreId: params.storeId } },
+            { button: { custodyStoreId: params.storeId } },
+          ],
+        },
+      ];
+    }
+    const q = params.search?.trim();
+    if (q) {
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [
+            { returnCode: { contains: q, mode: 'insensitive' } },
+            { rental: { rentalCode: { contains: q, mode: 'insensitive' } } },
+            { button: { deviceId: { contains: q, mode: 'insensitive' } } },
+            { button: { buttonCode: { contains: q, mode: 'insensitive' } } },
+          ],
+        },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      this.prisma.rentalReturn.findMany({
+        where,
+        skip: params.skip,
+        take: params.take,
+        orderBy: [{ status: 'desc' }, { createdAt: 'desc' }],
+        include: {
+          rental: {
+            select: {
+              rentalId: true,
+              rentalCode: true,
+              status: true,
+              fulfillmentStoreId: true,
+              depositPerButton: true,
+              fulfillmentStore: { select: { storeId: true, name: true, code: true } },
+              customer: {
+                select: {
+                  customerId: true,
+                  user: { select: { fullName: true, phone: true, email: true } },
+                },
+              },
+            },
+          },
+          button: {
+            select: {
+              buttonId: true,
+              deviceId: true,
+              buttonCode: true,
+              buttonName: true,
+              inventoryState: true,
+              custodyStoreId: true,
+              storeId: true,
+              custodyStore: { select: { storeId: true, name: true, code: true } },
+              store: { select: { storeId: true, name: true, code: true } },
+            },
+          },
+          refunds: {
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+            select: {
+              refundId: true,
+              refundCode: true,
+              status: true,
+              amount: true,
+            },
+          },
+        },
+      }),
+      this.prisma.rentalReturn.count({ where }),
+    ]);
+
+    return { items, total };
+  }
+
   async createReturnRequestTx(rentalId: bigint, buttonId: bigint) {
     return this.prisma.$transaction(async (tx) => {
       // 1. Kiểm tra và khóa bi quan thiết bị
@@ -380,6 +638,27 @@ export class RentalsRepository {
       }
       if (button.inventory_state === 'RETURN_IN_TRANSIT') {
         throw new BadRequestException('Nút bấm đang trong quá trình yêu cầu trả hàng');
+      }
+
+      // 1b. Canonical Lock Order (iot_button -> button_rentals): khóa hợp đồng và kiểm tra điều kiện sau bàn giao (Ý 6)
+      const lockedRentals = await tx.$queryRawUnsafe<any[]>(
+        'SELECT * FROM button_rentals WHERE rental_id = $1 FOR UPDATE',
+        rentalId,
+      );
+      if (!lockedRentals || lockedRentals.length === 0) {
+        throw new NotFoundException(`Hợp đồng thuê #${rentalId} không tồn tại`);
+      }
+      const rental = lockedRentals[0];
+
+      if (!['ACTIVE', 'EXPIRED', 'TERMINATED'].includes(rental.status)) {
+        throw new BadRequestException(
+          `Chỉ có thể gửi yêu cầu trả nút sau khi đã nhận bàn giao thiết bị (trạng thái hợp đồng hiện tại: ${rental.status})`,
+        );
+      }
+      if (button.inventory_state !== 'IN_CUSTOMER_CUSTODY') {
+        throw new BadRequestException(
+          `Thiết bị chưa được bàn giao cho khách hàng (trạng thái kho hiện tại: ${button.inventory_state}), không thể gửi yêu cầu trả nút`,
+        );
       }
 
       // 2. Chặn duplicate return request đang PENDING_RECEIPT dưới khóa
@@ -440,7 +719,12 @@ export class RentalsRepository {
     });
   }
 
-  async confirmReturnReceiptTx(returnId: bigint, storeStaffUser: any, inspectionNote?: string) {
+  async confirmReturnReceiptTx(
+    returnId: bigint,
+    storeStaffUser: any,
+    inspectionNote?: string,
+    options?: { condition?: 'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE'; deductionPercent?: number },
+  ) {
     return this.prisma.$transaction(async (tx) => {
       // 1. Khóa và kiểm tra return request dưới row lock
       const lockedReturns = await tx.$queryRawUnsafe<any[]>(
@@ -485,25 +769,34 @@ export class RentalsRepository {
       // Kiểm tra fulfillmentStoreId
       const targetStoreId = rental.fulfillmentStoreId;
       if (!targetStoreId) throw new BadRequestException('Rental has no authorized fulfillment store for returns');
+      const actorRole = storeStaffUser.role || storeStaffUser.roleCode;
       const staffStoreId = storeStaffUser.storeId ? BigInt(storeStaffUser.storeId) : null;
-      const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(storeStaffUser.role || storeStaffUser.roleCode);
+      const isPlatformOperator = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN', 'SYSTEM_STAFF'].includes(actorRole);
 
-      if (!isAdmin && (!staffStoreId || staffStoreId.toString() !== targetStoreId.toString())) {
+      if (!isPlatformOperator && (!staffStoreId || staffStoreId.toString() !== targetStoreId.toString())) {
         throw new ForbiddenException('Bạn không thuộc cửa hàng chịu trách nhiệm nhận trả thiết bị cho hợp đồng này');
       }
 
       if (!storeStaffUser.userId) throw new ForbiddenException('Authenticated return receiver required');
-      if (!isAdmin) {
+      if (actorRole === 'SYSTEM_STAFF') {
+        const staffAuth = await tx.$queryRawUnsafe<any[]>(
+          `SELECT pm.membership_id FROM platform_memberships pm
+           JOIN roles ro ON ro.role_id = pm.role_id
+           JOIN users u ON u.user_id = pm.user_id
+           WHERE pm.user_id = $1 AND pm.status = 'ACTIVE' AND u.status = 'ACTIVE'
+             AND ro.role_code IN ('SYSTEM_STAFF', 'ADMIN', 'SYSTEM_ADMIN', 'SUPER_ADMIN')`,
+          BigInt(storeStaffUser.userId),
+        );
+        if (!staffAuth.length) throw new ForbiddenException('Active SYSTEM_STAFF membership required');
+      } else if (!isPlatformOperator) {
         const authority = await tx.$queryRawUnsafe<any[]>(
           `SELECT s.store_id FROM store s JOIN users u ON u.user_id = $2
            WHERE s.store_id = $1 AND s.status = 'ACTIVE' AND u.status = 'ACTIVE'
-             AND (s.owner_user_id = u.user_id OR EXISTS (
-               SELECT 1 FROM store_staff ss JOIN roles ro ON ro.role_id = ss.role_id
-               WHERE ss.store_id = s.store_id AND ss.user_id = u.user_id AND ss.status = 'ACTIVE'
-                 AND ro.role_code IN ('STORE_MANAGER', 'STAFF_BUTTON')
-             ))`, targetStoreId, BigInt(storeStaffUser.userId),
+             AND s.owner_user_id = u.user_id`,
+          targetStoreId,
+          BigInt(storeStaffUser.userId),
         );
-        if (!authority.length) throw new ForbiddenException('Active return receiver membership required');
+        if (!authority.length) throw new ForbiddenException('Active store owner authority required');
       }
 
       const receiptStoreId = staffStoreId || targetStoreId;
@@ -559,7 +852,7 @@ export class RentalsRepository {
       const snapshotQuantity = rental.buttonQuantity;
       const snapshotPerButton = Number(rental.depositPerButton);
       if (!Number.isInteger(snapshotQuantity) || snapshotQuantity < 1 || !Number.isSafeInteger(snapshotPerButton) ||
-          snapshotPerButton * snapshotQuantity !== totalDepositCollected) {
+        snapshotPerButton * snapshotQuantity !== totalDepositCollected) {
         throw new BadRequestException('RECONCILIATION_REQUIRED: inconsistent per-button deposit snapshot');
       }
 
@@ -572,6 +865,31 @@ export class RentalsRepository {
       if (Number(lockedLedger.held_amount) < fixedPerButtonDeposit) {
         throw new BadRequestException('Số dư tiền cọc đang giữ không đủ để hoàn trả cho thiết bị này');
       }
+
+      // Tính khấu trừ theo tình trạng hư hỏng (GOOD: 0%, MINOR_DAMAGE: 30%, SEVERE_DAMAGE: 70-100%)
+      const condition = options?.condition || 'GOOD';
+      let minPct = 0;
+      let maxPct = 0;
+      let defaultPct = 0;
+      if (condition === 'MINOR_DAMAGE') {
+        minPct = 30;
+        maxPct = 30;
+        defaultPct = 30;
+      } else if (condition === 'SEVERE_DAMAGE') {
+        minPct = 70;
+        maxPct = 100;
+        defaultPct = 100;
+      }
+      const rawPct =
+        options?.deductionPercent !== undefined
+          ? Number(options.deductionPercent)
+          : defaultPct;
+      const appliedDeductionPercent = Math.min(
+        maxPct,
+        Math.max(minPct, Number.isFinite(rawPct) ? rawPct : defaultPct),
+      );
+      const deductionAmount = Math.round((fixedPerButtonDeposit * appliedDeductionPercent) / 100);
+      const refundAmount = Math.max(0, fixedPerButtonDeposit - deductionAmount);
 
       // Kiểm tra xem đã có refund claim cho return này chưa
       let depositRefund = await tx.depositRefund.findFirst({
@@ -586,7 +904,8 @@ export class RentalsRepository {
             returnId,
             rentalId: rawReturn.rental_id,
             customerId: rental.customerId,
-            amount: fixedPerButtonDeposit,
+            amount: refundAmount,
+            deductionAmount,
             status: 'PENDING_APPROVAL',
           },
         });
@@ -679,24 +998,103 @@ export class RentalsRepository {
       const ledger = lockedLedgers[0];
 
       const adminUserId = adminUser.userId ? BigInt(adminUser.userId) : null;
-      const refundAmount = Number(refund.amount);
+      const refundAmount = Number(refund.amount || 0);
+      const deductionAmount = Number(refund.deduction_amount || 0);
+      const totalCollateralToSettle = refundAmount + deductionAmount;
+      const isPreHandoverCancelRefund = !refund.return_id && !refund.warranty_ticket_id;
+      const heldLedgerAmount = Number(ledger.held_amount || 0);
+      const ledgerCollateralToSettle = isPreHandoverCancelRefund
+        ? Math.min(heldLedgerAmount, totalCollateralToSettle)
+        : totalCollateralToSettle;
+      const ledgerRefundReserved = isPreHandoverCancelRefund
+        ? Math.min(heldLedgerAmount, refundAmount)
+        : refundAmount;
 
-      if (Number(ledger.held_amount) < refundAmount) {
-        throw new BadRequestException('Số dư tiền cọc đang giữ không đủ để thực hiện yêu cầu hoàn cọc');
+      if (!isPreHandoverCancelRefund && heldLedgerAmount < totalCollateralToSettle) {
+        throw new BadRequestException('Số dư tiền cọc đang giữ không đủ để thực hiện yêu cầu hoàn/khấu trừ cọc');
       }
 
-      // 3. Atomic CAS update chuyển tiền từ held_amount sang refund_reserved_amount
-      const ledgerRowsUpdated = await tx.$executeRawUnsafe(
-        `UPDATE rental_deposits
-         SET held_amount = held_amount - $1,
-             refund_reserved_amount = refund_reserved_amount + $1,
-             updated_at = NOW()
-         WHERE rental_id = $2 AND held_amount >= $1`,
-        refundAmount,
-        refund.rental_id,
-      );
-      if (ledgerRowsUpdated === 0) {
-        throw new BadRequestException('Không thể khóa số dư hoàn cọc do tranh chấp hoặc số dư không đủ');
+      // 3. Atomic CAS update duy nhất: trừ tổng cọc tất toán khỏi held_amount và đưa phần hoàn vào refund_reserved_amount + deducted_amount
+      if (ledgerCollateralToSettle > 0) {
+        const ledgerRowsUpdated = await tx.$executeRawUnsafe(
+          `UPDATE rental_deposits
+           SET held_amount = held_amount - $1,
+               refund_reserved_amount = refund_reserved_amount + $2,
+               deducted_amount = deducted_amount + $4,
+               updated_at = NOW()
+           WHERE rental_id = $3 AND held_amount >= $1`,
+          ledgerCollateralToSettle,
+          ledgerRefundReserved,
+          refund.rental_id,
+          deductionAmount,
+        );
+        if (ledgerRowsUpdated === 0) {
+          throw new BadRequestException('Không thể khóa số dư hoàn cọc do tranh chấp hoặc số dư không đủ');
+        }
+      }
+
+      const refundIdStr = (refund.refund_id ?? refund.refundId ?? refundId).toString();
+      const rentalIdStr = (refund.rental_id ?? refund.rentalId ?? '').toString();
+      const customerIdStr = (refund.customer_id ?? refund.customerId ?? '').toString();
+
+      // Trường hợp khấu trừ 100% (refundAmount = 0, deductionAmount > 0): không cần chi trả ngân hàng, chốt REFUNDED/settled ngay
+      if (refundAmount === 0) {
+        const zeroRows = await tx.$executeRawUnsafe(
+          `UPDATE deposit_refunds
+           SET status = 'REFUNDED',
+               approved_by_user_id = $1,
+               provider_reference_id = $2,
+               refunded_at = NOW(),
+               updated_at = NOW()
+           WHERE refund_id = $3 AND status = 'PENDING_APPROVAL'`,
+          adminUserId,
+          `WARRANTY_DEDUCTION_${refundIdStr}`,
+          refundId,
+        );
+        if (zeroRows === 0) {
+          throw new BadRequestException('Trạng thái yêu cầu hoàn cọc đã bị thay đổi bởi giao dịch khác');
+        }
+
+        const updatedLedger = await tx.rentalDeposit.findUnique({
+          where: { rentalId: refund.rental_id },
+        });
+        if ((tx as any).rentalAuditLog) {
+          await (tx as any).rentalAuditLog.create({
+            data: {
+              actorType: adminUser?.role ? (['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(adminUser.role) ? 'ADMIN' : 'STAFF') : 'ADMIN',
+              actorUserId: adminUserId,
+              action: 'APPROVE_DEPOSIT_REFUND',
+              targetType: 'DEPOSIT_REFUND',
+              targetId: refundId,
+              beforeState: 'PENDING_APPROVAL',
+              afterState: 'REFUNDED',
+              amount: new Decimal(0),
+              correlationId: refund.refund_code,
+              metadata: {
+                rentalId: rentalIdStr,
+                customerId: customerIdStr,
+                amount: 0,
+                deductionAmount,
+                warrantyTicketId: refund.warranty_ticket_id?.toString() || null,
+              },
+            },
+          });
+        }
+
+        return {
+          refundId,
+          status: 'REFUNDED',
+          amount: 0,
+          deductionAmount,
+          depositLedger: {
+            rentalId: updatedLedger?.rentalId,
+            collectedAmount: Number(updatedLedger?.collectedAmount),
+            heldAmount: Number(updatedLedger?.heldAmount),
+            refundReservedAmount: Number(updatedLedger?.refundReservedAmount),
+            refundedAmount: Number(updatedLedger?.refundedAmount),
+          },
+          storeWalletDebited: false,
+        };
       }
 
       // 4. Lock & snapshot verified recipient bank account
@@ -716,15 +1114,15 @@ export class RentalsRepository {
         // Chỉ khi refund chưa gắn bank_account_id cụ thể mới tra cứu tài khoản mặc định
         const defaultAccounts = await tx.$queryRawUnsafe<any[]>(
           `SELECT * FROM customer_bank_accounts
-           WHERE customer_id = $1 AND verification_status = 'VERIFIED'
+           WHERE customer_id = $1
            ORDER BY is_default DESC, id DESC LIMIT 1 FOR UPDATE`,
           refund.customer_id,
         );
         bankAcc = defaultAccounts && defaultAccounts.length > 0 ? defaultAccounts[0] : null;
       }
 
-      if (!bankAcc || bankAcc.verification_status !== 'VERIFIED') {
-        throw new BadRequestException('Khách hàng chưa có tài khoản ngân hàng đã xác thực (VERIFIED) để nhận hoàn cọc');
+      if (!bankAcc || !bankAcc.account_number_encrypted || !bankAcc.bank_bin) {
+        throw new BadRequestException('Khách hàng chưa có tài khoản ngân hàng hợp lệ để nhận hoàn cọc');
       }
 
       // Update DepositRefund status -> PENDING_PAYOUT with immutable recipient snapshot
@@ -759,10 +1157,6 @@ export class RentalsRepository {
       });
 
       // 5. Outbox Event phát lệnh chi trả Payout
-      const refundIdStr = (refund.refund_id ?? refund.refundId ?? refundId).toString();
-      const rentalIdStr = (refund.rental_id ?? refund.rentalId ?? '').toString();
-      const customerIdStr = (refund.customer_id ?? refund.customerId ?? '').toString();
-
       await tx.outboxEvent.create({
         data: {
           eventType: 'DEPOSIT_REFUND_APPROVED',
@@ -771,6 +1165,7 @@ export class RentalsRepository {
             rentalId: rentalIdStr,
             customerId: customerIdStr,
             amount: refundAmount,
+            deductionAmount,
           },
           status: 'PENDING',
         },
@@ -790,9 +1185,11 @@ export class RentalsRepository {
             amount: new Decimal(refundAmount),
             correlationId: refund.refund_code,
             metadata: {
-              rentalId: refund.rental_id.toString(),
-              customerId: refund.customer_id.toString(),
+              rentalId: rentalIdStr,
+              customerId: customerIdStr,
               amount: refundAmount,
+              deductionAmount,
+              warrantyTicketId: refund.warranty_ticket_id?.toString() || null,
             },
           },
         });
@@ -802,6 +1199,7 @@ export class RentalsRepository {
         refundId,
         status: 'PENDING_PAYOUT',
         amount: refundAmount,
+        deductionAmount,
         depositLedger: {
           rentalId: updatedLedger?.rentalId,
           collectedAmount: Number(updatedLedger?.collectedAmount),
@@ -811,6 +1209,68 @@ export class RentalsRepository {
         },
         storeWalletDebited: false, // Invariant: StoreWallet is NEVER debited!
       };
+    });
+  }
+
+  /**
+   * Tìm các yêu cầu hoàn cọc đang PENDING_PAYOUT đã có providerReferenceId để worker static-IP đối soát định kỳ
+   */
+  async findPendingDepositRefundReconciliations(limit = 10) {
+    return this.prisma.depositRefund.findMany({
+      where: {
+        status: 'PENDING_PAYOUT',
+        providerReferenceId: { not: null },
+      },
+      include: {
+        customer: true,
+        rental: true,
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: limit,
+    });
+  }
+
+  /**
+   * Hoàn tác giữ cọc dự phòng khi PayOS payout bị từ chối dứt điểm (FAILED/CANCELLED)
+   */
+  async failDepositRefundPayoutTx(refundId: bigint, reason: string, actor?: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const lockedRefunds = await tx.$queryRawUnsafe<any[]>(
+        'SELECT * FROM deposit_refunds WHERE refund_id = $1 FOR UPDATE',
+        refundId,
+      );
+      if (!lockedRefunds || lockedRefunds.length === 0) {
+        return null;
+      }
+      const refund = lockedRefunds[0];
+      if (refund.status === 'FAILED' || refund.status === 'REFUNDED') {
+        return { alreadyFinalized: true, refund };
+      }
+      if (refund.status !== 'PENDING_PAYOUT') {
+        return { skipped: true, refund };
+      }
+
+      const refundAmount = Number(refund.amount || 0);
+      await tx.$executeRawUnsafe(
+        `UPDATE rental_deposits
+         SET refund_reserved_amount = GREATEST(0, refund_reserved_amount - $1),
+             held_amount = held_amount + $1,
+             updated_at = NOW()
+         WHERE rental_id = $2`,
+        refundAmount,
+        refund.rental_id,
+      );
+
+      const updatedRefund = await tx.depositRefund.update({
+        where: { refundId },
+        data: {
+          status: 'FAILED',
+          payoutError: `[PAYOUT_FAILED] ${reason}`.slice(0, 1000),
+          updatedAt: new Date(),
+        },
+      });
+
+      return { refunded: false, rolledBack: true, refund: updatedRefund };
     });
   }
 
@@ -984,12 +1444,18 @@ export class RentalsRepository {
       }
 
       const pricing = priceRentalRenewal(rental.monthly_rent_per_button_snapshot, quantity, months);
-      return tx.billingCharge.create({ data: {
-        chargeCode: 'CHG-RENEW-' + randomUUID(), purpose: 'RENTAL_EXTENSION', targetType: 'RENTAL',
-        targetId: rentalId, currency: 'VND', totalAmount: pricing.amount, status: 'PENDING', paymentMethod: 'PAYOS',
-        lines: { create: [{ lineType: 'RENT', amount: pricing.amount, durationUnit: 'MONTH',
-          durationCount: months, quantity, unitPrice: pricing.periodPricePerButton }] },
-      }, include: { lines: true } });
+      return tx.billingCharge.create({
+        data: {
+          chargeCode: 'CHG-RENEW-' + randomUUID(), purpose: 'RENTAL_EXTENSION', targetType: 'RENTAL',
+          targetId: rentalId, currency: 'VND', totalAmount: pricing.amount, status: 'PENDING', paymentMethod: 'PAYOS',
+          lines: {
+            create: [{
+              lineType: 'RENT', amount: pricing.amount, durationUnit: 'MONTH',
+              durationCount: months, quantity, unitPrice: pricing.periodPricePerButton
+            }]
+          },
+        }, include: { lines: true }
+      });
     }), { operationName: 'CreateRentalRenewalQuote' });
   }
 
@@ -1304,6 +1770,241 @@ export class RentalsRepository {
     });
   }
 
+  async cancelRentalBeforeHandoverTx(
+    rentalId: bigint,
+    actor: { userId?: bigint | null; customerProfileId?: bigint | null; isAdmin: boolean },
+    reason?: string,
+  ) {
+    return runWithTransactionRetry(async () => {
+      return this.prisma.$transaction(async (tx) => {
+        // Canonical lock order: iot_button (ASC) -> button_rentals -> rental_deposits
+        const lockedButtons = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM iot_button WHERE rental_id = $1 ORDER BY button_id ASC FOR UPDATE`,
+          rentalId,
+        );
+        const lockedRentals = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM button_rentals WHERE rental_id = $1 FOR UPDATE`,
+          rentalId,
+        );
+        if (!lockedRentals || lockedRentals.length === 0) {
+          throw new NotFoundException('Hợp đồng thuê không tồn tại');
+        }
+        const rental = lockedRentals[0];
+
+        if (!actor.isAdmin) {
+          const profile = await tx.customerProfile.findUnique({
+            where: { customerId: BigInt(rental.customer_id) },
+            select: { customerId: true, userId: true },
+          });
+          const matchByProfile =
+            actor.customerProfileId != null &&
+            BigInt(rental.customer_id) === BigInt(actor.customerProfileId);
+          const matchByUser =
+            actor.userId != null &&
+            profile?.userId != null &&
+            BigInt(profile.userId) === BigInt(actor.userId);
+          if (!matchByProfile && !matchByUser) {
+            throw new ForbiddenException('Bạn không có quyền hủy hợp đồng thuê này');
+          }
+        }
+
+        const lockedDeposits = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM rental_deposits WHERE rental_id = $1 FOR UPDATE`,
+          rentalId,
+        );
+        const depositLedger = lockedDeposits?.[0] || null;
+
+        if (rental.status === 'CANCELLED') {
+          const existingRental = await tx.buttonRental.findUnique({
+            where: { rentalId },
+            include: {
+              package: true,
+              buttons: true,
+              customer: { include: { user: true } },
+              payments: { orderBy: { createdAt: 'desc' } },
+              deposit: true,
+              returns: { orderBy: { createdAt: 'desc' } },
+              refunds: { include: { bankAccount: true }, orderBy: { createdAt: 'desc' } },
+            },
+          });
+          return {
+            alreadyCancelled: true,
+            rental: existingRental,
+            depositRefund: existingRental?.refunds?.[0] || null,
+            cancelledLinkIds: [] as string[],
+          };
+        }
+
+        if (!['PENDING_PAYMENT', 'PENDING_HANDOVER'].includes(rental.status)) {
+          throw new BadRequestException(
+            `Chỉ có thể hủy hợp đồng khi đang chờ thanh toán hoặc chờ bàn giao thiết bị (trạng thái hiện tại: ${rental.status}). Nếu đã nhận nút, vui lòng dùng quy trình trả nút.`,
+          );
+        }
+
+        const handedOverBtn = (lockedButtons || []).find((b: any) =>
+          ['IN_CUSTOMER_CUSTODY', 'RETURN_IN_TRANSIT'].includes(b.inventory_state),
+        );
+        if (handedOverBtn) {
+          throw new BadRequestException(
+            'Thiết bị của hợp đồng đã được bàn giao cho khách hàng, không thể hủy theo luồng trước bàn giao',
+          );
+        }
+
+        // Release any assigned devices back to store custody
+        const actorUserId = actor.userId ? BigInt(actor.userId) : null;
+        for (const btn of lockedButtons || []) {
+          const targetStoreId = btn.custody_store_id || rental.fulfillment_store_id || btn.store_id || null;
+          await tx.ioTButton.update({
+            where: { buttonId: BigInt(btn.button_id) },
+            data: {
+              customerId: null,
+              rentalId: null,
+              addressId: null,
+              ...(targetStoreId ? { custodyStoreId: BigInt(targetStoreId) } : {}),
+              inventoryState: 'ALLOCATED_TO_STORE',
+              status: 'INACTIVE',
+              canOrder: false,
+            },
+          });
+
+          await tx.deviceMovement.create({
+            data: {
+              buttonId: BigInt(btn.button_id),
+              sourceType: 'RENTAL',
+              sourceStoreId: rental.fulfillment_store_id ? BigInt(rental.fulfillment_store_id) : null,
+              destType: targetStoreId ? 'STORE' : 'PLATFORM',
+              destStoreId: targetStoreId ? BigInt(targetStoreId) : null,
+              rentalId,
+              actorUserId,
+              reason: reason?.trim() || 'Hủy hợp đồng thuê trước khi bàn giao thiết bị',
+            },
+          });
+        }
+
+        // Cancel pending billing charges & payment transactions, collecting PayOS link IDs
+        const cancelledLinkIds: string[] = [];
+        if ((tx as any).billingCharge?.findMany) {
+          const pendingCharges = await (tx as any).billingCharge.findMany({
+            where: { targetType: 'RENTAL', targetId: rentalId, status: 'PENDING' },
+            select: { chargeId: true, paymentLinkId: true },
+          });
+          if (pendingCharges?.length) {
+            await (tx as any).billingCharge.updateMany({
+              where: { targetType: 'RENTAL', targetId: rentalId, status: 'PENDING' },
+              data: { status: 'CANCELLED' },
+            });
+            for (const c of pendingCharges) {
+              if (c.paymentLinkId) cancelledLinkIds.push(String(c.paymentLinkId));
+            }
+          }
+        }
+        const pendingRentalPayments = await tx.paymentTransaction.findMany({
+          where: { rentalId, status: 'PENDING' },
+          select: { paymentTransactionId: true, paymentLinkId: true },
+        });
+        if (pendingRentalPayments?.length) {
+          await tx.paymentTransaction.updateMany({
+            where: { rentalId, status: 'PENDING' },
+            data: { status: 'CANCELLED' },
+          });
+          for (const p of pendingRentalPayments) {
+            if (p.paymentLinkId) cancelledLinkIds.push(String(p.paymentLinkId));
+          }
+        }
+
+        await tx.buttonRental.update({
+          where: { rentalId },
+          data: { status: 'CANCELLED' },
+        });
+
+        let depositRefund: any = null;
+        const heldAmount = Number(depositLedger?.held_amount || 0);
+        let paidRentAmount = 0;
+        if ((tx as any).billingCharge?.findMany) {
+          const paidInitialCharges = await (tx as any).billingCharge.findMany({
+            where: {
+              targetType: 'RENTAL',
+              targetId: rentalId,
+              purpose: 'RENTAL_INITIAL',
+              status: 'PAID',
+            },
+            include: { lines: true },
+          });
+          for (const ch of paidInitialCharges || []) {
+            for (const line of ch.lines || []) {
+              if (line.lineType === 'RENT') {
+                paidRentAmount += Number(line.amount || 0);
+              }
+            }
+          }
+        }
+        const totalRefundAmount = heldAmount + paidRentAmount;
+        if (totalRefundAmount > 0) {
+          const existingRefund = await tx.depositRefund.findFirst({
+            where: {
+              rentalId,
+              status: { in: ['PENDING_APPROVAL', 'PENDING_PAYOUT', 'REFUNDED'] },
+            },
+          });
+          depositRefund =
+            existingRefund ||
+            (await tx.depositRefund.create({
+              data: {
+                refundCode: `DRF-CANCEL-${rentalId.toString()}-${Date.now()}`,
+                rentalId,
+                customerId: BigInt(rental.customer_id),
+                amount: totalRefundAmount,
+                deductionAmount: 0,
+                status: 'PENDING_APPROVAL',
+              },
+            }));
+        }
+
+        if ((tx as any).rentalAuditLog) {
+          await (tx as any).rentalAuditLog.create({
+            data: {
+              actorType: actor.isAdmin ? 'ADMIN' : 'CUSTOMER',
+              actorUserId,
+              action: 'CANCEL_RENTAL_BEFORE_HANDOVER',
+              targetType: 'RENTAL',
+              targetId: rentalId,
+              beforeState: rental.status,
+              afterState: 'CANCELLED',
+              amount: heldAmount > 0 ? new Decimal(heldAmount) : new Decimal(0),
+              correlationId: rental.rental_code,
+              reason: reason?.trim() || 'Hủy hợp đồng thuê trước khi bàn giao thiết bị',
+              metadata: {
+                releasedButtonsCount: (lockedButtons || []).length,
+                depositRefundId: depositRefund?.refundId ? depositRefund.refundId.toString() : null,
+                heldAmount,
+              },
+            },
+          });
+        }
+
+        const updatedRental = await tx.buttonRental.findUnique({
+          where: { rentalId },
+          include: {
+            package: true,
+            buttons: true,
+            customer: { include: { user: true } },
+            payments: { orderBy: { createdAt: 'desc' } },
+            deposit: true,
+            returns: { orderBy: { createdAt: 'desc' } },
+            refunds: { include: { bankAccount: true }, orderBy: { createdAt: 'desc' } },
+          },
+        });
+
+        return {
+          alreadyCancelled: false,
+          rental: updatedRental,
+          depositRefund,
+          cancelledLinkIds,
+        };
+      });
+    });
+  }
+
   async findInitialChargeByRentalId(rentalId: bigint) {
     return (this.prisma as any).billingCharge.findFirst({
       where: {
@@ -1315,5 +2016,569 @@ export class RentalsRepository {
         lines: true,
       },
     });
+  }
+
+  private async verifyStoreRentalActorAccessInTx(tx: any, storeId: bigint, actorUserId: bigint) {
+    const users: any[] = await tx.$queryRawUnsafe(
+      `SELECT user_id FROM users WHERE user_id = $1 AND status = 'ACTIVE' FOR SHARE`,
+      actorUserId,
+    );
+    if (!users.length) {
+      throw new ForbiddenException('Tài khoản nhân viên không hợp lệ hoặc đang bị khóa');
+    }
+
+    const stores: any[] = await tx.$queryRawUnsafe(
+      `SELECT store_id, owner_user_id, status FROM store WHERE store_id = $1 AND status = 'ACTIVE' FOR SHARE`,
+      storeId,
+    );
+    if (!stores.length) {
+      throw new NotFoundException('Cửa hàng không tồn tại hoặc đang tạm dừng hoạt động');
+    }
+
+    let actorRole = 'STORE_OWNER';
+    if (BigInt(stores[0].owner_user_id) !== actorUserId) {
+      const staff: any[] = await tx.$queryRawUnsafe(
+        `SELECT r.role_code
+         FROM store_staff ss
+         JOIN roles r ON r.role_id = ss.role_id
+         WHERE ss.store_id = $1 AND ss.user_id = $2 AND ss.status = 'ACTIVE'
+           AND r.role_code IN ('STORE_MANAGER', 'STAFF_BUTTON')
+         FOR SHARE OF ss, r`,
+        storeId,
+        actorUserId,
+      );
+      if (!staff.length) {
+        throw new ForbiddenException('Bạn không có quyền thao tác hợp đồng thuê nút của cửa hàng này');
+      }
+      actorRole = staff[0].role_code;
+    }
+
+    return { actorRole, ownerUserId: BigInt(stores[0].owner_user_id) };
+  }
+
+  async verifyStoreRentalActorAccess(storeId: bigint, actorUserId: bigint) {
+    return this.verifyStoreRentalActorAccessInTx(this.prisma, storeId, actorUserId);
+  }
+
+  async findCustomerProfileByPhoneOrEmail(customerPhone?: string, customerEmail?: string) {
+    const phone = customerPhone?.trim();
+    const email = customerEmail?.trim();
+    if (!phone && !email) {
+      throw new BadRequestException('Vui lòng cung cấp số điện thoại hoặc email khách hàng');
+    }
+
+    const orConditions: any[] = [];
+    if (phone) {
+      orConditions.push({ phone });
+      orConditions.push({ user: { phone } });
+    }
+    if (email) {
+      orConditions.push({ user: { email: { equals: email, mode: 'insensitive' } } });
+    }
+
+    return this.prisma.customerProfile.findFirst({
+      where: {
+        OR: orConditions,
+        user: { status: 'ACTIVE' },
+      },
+      include: { user: true },
+    });
+  }
+
+  async getStoreWalletBalance(storeId: bigint): Promise<number> {
+    const wallet = await this.prisma.storeWallet.findUnique({
+      where: { storeId },
+      select: { balance: true },
+    });
+    return Number(wallet?.balance || 0);
+  }
+
+  async collectCounterCashForStoreRentalTx(storeId: bigint, rentalId: bigint, actorUserId: bigint) {
+    return runWithTransactionRetry(async () => {
+      return this.prisma.$transaction(async (tx) => {
+        const { actorRole } = await this.verifyStoreRentalActorAccessInTx(tx, storeId, actorUserId);
+
+        let wallets = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM store_wallets WHERE store_id = $1 FOR UPDATE`,
+          storeId,
+        );
+        if (!wallets.length) {
+          await tx.$executeRawUnsafe(
+            `INSERT INTO store_wallets (store_id, balance, frozen_balance, created_at, updated_at)
+             VALUES ($1, 0, 0, NOW(), NOW())
+             ON CONFLICT (store_id) DO NOTHING`,
+            storeId,
+          );
+          wallets = await tx.$queryRawUnsafe<any[]>(
+            `SELECT * FROM store_wallets WHERE store_id = $1 FOR UPDATE`,
+            storeId,
+          );
+        }
+        const wallet = wallets[0];
+
+        const charges = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM billing_charges
+           WHERE target_type = 'RENTAL' AND target_id = $1 AND purpose = 'RENTAL_INITIAL'
+           FOR UPDATE`,
+          rentalId,
+        );
+        const charge = charges[0];
+        if (!charge) {
+          throw new NotFoundException('Không tìm thấy khoản thu cọc ban đầu của hợp đồng');
+        }
+        if (charge.status === 'PAID') {
+          const existingRental = await tx.buttonRental.findUnique({
+            where: { rentalId },
+            include: {
+              package: true,
+              buttons: true,
+              customer: { include: { user: true } },
+              fulfillmentStore: { select: { storeId: true, name: true, code: true, phone: true, address: true, ownerUserId: true } },
+              deposit: true,
+            },
+          });
+          return { rental: existingRental, receipt: null, amount: Number(charge.total_amount), idempotent: true };
+        }
+        if (charge.status !== 'PENDING') {
+          throw new BadRequestException('Khoản thu của hợp đồng không ở trạng thái chờ thanh toán');
+        }
+
+        const rentals = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM button_rentals WHERE rental_id = $1 FOR UPDATE`,
+          rentalId,
+        );
+        const rental = rentals[0];
+        if (!rental || rental.status !== 'PENDING_PAYMENT') {
+          throw new BadRequestException('Hợp đồng không ở trạng thái chờ thanh toán');
+        }
+
+        const amount = new Decimal(charge.total_amount);
+        if (!amount.isInteger() || amount.lte(0) || new Decimal(wallet.balance).lt(amount)) {
+          throw new BadRequestException('Số dư khả dụng ví cửa hàng không đủ để cấn trừ tiền cọc thu tại quầy');
+        }
+
+        const debit = await tx.storeWallet.updateMany({
+          where: { walletId: wallet.wallet_id, balance: { gte: amount as any } },
+          data: { balance: { decrement: amount as any } },
+        });
+        if (debit.count !== 1) {
+          throw new BadRequestException('Số dư khả dụng ví cửa hàng đã thay đổi, vui lòng thử lại');
+        }
+
+        const balanceBefore = new Decimal(wallet.balance);
+        const balanceAfter = balanceBefore.minus(amount);
+        const ledger = await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.wallet_id,
+            type: 'RENTAL_CASH_COLLECTION_OFFSET',
+            referenceId: String(charge.charge_id),
+            amount: amount.negated() as any,
+            balanceBefore: balanceBefore as any,
+            balanceAfter: balanceAfter as any,
+            description: 'Store counter rental cash collection offset',
+          },
+        });
+
+        const clock = await tx.$queryRawUnsafe<any[]>(`SELECT clock_timestamp() AS now`);
+        const now = clock?.[0]?.now || new Date();
+        const tokenHash = createHash('sha256').update(randomBytes(32)).digest('hex');
+        const voucher = await tx.storeCashVoucher.create({
+          data: {
+            tokenHash,
+            customerId: BigInt(rental.customer_id),
+            rentalId,
+            chargeId: BigInt(charge.charge_id),
+            targetType: 'RENTAL',
+            collectingStoreId: storeId,
+            amount: amount as any,
+            status: 'CONSUMED',
+            expiresAt: new Date(Date.now() + 3600_000),
+            consumedAt: now,
+          },
+        });
+
+        await settleInitialRentalInTx(tx, charge, 'STORE_CASH_OFFSET', {
+          userId: actorUserId,
+          role: actorRole,
+        });
+
+        const requestHash = createHash('sha256')
+          .update(JSON.stringify({ mode: 'STORE_COUNTER', storeId: String(storeId), rentalId: String(rentalId), chargeId: String(charge.charge_id) }))
+          .digest('hex');
+
+        const receipt = await tx.storeCashReceipt.create({
+          data: {
+            chargeId: BigInt(charge.charge_id),
+            voucherId: voucher.id,
+            collectingStoreId: storeId,
+            amount: amount as any,
+            walletTransactionId: ledger.transactionId,
+            collectedByUserId: actorUserId,
+            requestHash,
+          },
+        });
+
+        const updatedRental = await tx.buttonRental.findUnique({
+          where: { rentalId },
+          include: {
+            package: true,
+            buttons: true,
+            customer: { include: { user: true } },
+            fulfillmentStore: { select: { storeId: true, name: true, code: true, phone: true, address: true, ownerUserId: true } },
+            deposit: true,
+          },
+        });
+
+        return { rental: updatedRental, receipt, amount: Number(amount), idempotent: false };
+      }, { timeout: 15000 });
+    }, { operationName: 'StoreCounterCashRental' });
+  }
+
+  async handoverAndActivateStoreRentalTx(
+    storeId: bigint,
+    rentalId: bigint,
+    buttonIds: bigint[],
+    actorUserId: bigint,
+  ) {
+    const uniqueIds = Array.from(new Set(buttonIds.map((id) => id.toString()))).map((s) => BigInt(s));
+    if (uniqueIds.length !== buttonIds.length) {
+      throw new BadRequestException('Danh sách nút bấm không được chứa ID trùng lặp');
+    }
+
+    return runWithTransactionRetry(async () => {
+      return this.prisma.$transaction(async (tx) => {
+        const { actorRole } = await this.verifyStoreRentalActorAccessInTx(tx, storeId, actorUserId);
+
+        const sortedIds = [...uniqueIds].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+        const lockedButtons = sortedIds.length
+          ? await tx.$queryRawUnsafe<any[]>(
+            `SELECT * FROM iot_button WHERE button_id = ANY($1::bigint[]) ORDER BY button_id ASC FOR UPDATE`,
+            sortedIds,
+          )
+          : [];
+
+        const lockedRentals = await tx.$queryRawUnsafe<any[]>(
+          `SELECT * FROM button_rentals WHERE rental_id = $1 FOR UPDATE`,
+          rentalId,
+        );
+        if (!lockedRentals.length) {
+          throw new NotFoundException('Không tìm thấy hợp đồng thuê nút');
+        }
+        const rental = lockedRentals[0];
+
+        if (!rental.fulfillment_store_id || BigInt(rental.fulfillment_store_id) !== storeId) {
+          throw new ForbiddenException('Hợp đồng thuê nút không thuộc quyền xử lý của cửa hàng này');
+        }
+
+        if (rental.status !== 'PENDING_HANDOVER') {
+          throw new BadRequestException(
+            `Chỉ có thể gắn nút và kích hoạt hợp đồng đã thanh toán cọc (trạng thái hiện tại: ${rental.status})`,
+          );
+        }
+
+        const requiredCount = rental.button_quantity || 1;
+        if (sortedIds.length !== requiredCount) {
+          throw new BadRequestException(
+            `Số lượng nút bấm (${sortedIds.length}) không khớp với số lượng yêu cầu của hợp đồng (${requiredCount})`,
+          );
+        }
+
+        if (lockedButtons.length !== sortedIds.length) {
+          throw new NotFoundException('Một hoặc nhiều nút bấm không tồn tại');
+        }
+
+        for (const btn of lockedButtons) {
+          if (!btn.custody_store_id || BigInt(btn.custody_store_id) !== storeId) {
+            throw new BadRequestException(
+              `Nút bấm #${btn.button_id} không thuộc kho lưu giữ của cửa hàng #${storeId}`,
+            );
+          }
+          if (!['ALLOCATED_TO_STORE', 'ASSIGNED_TO_RENTAL'].includes(btn.inventory_state)) {
+            throw new BadRequestException(
+              `Nút bấm #${btn.button_id} đang ở trạng thái '${btn.inventory_state}', không khả dụng để gắn`,
+            );
+          }
+          if (btn.rental_id && BigInt(btn.rental_id) !== rentalId) {
+            throw new BadRequestException(`Nút bấm #${btn.button_id} đã được gắn cho hợp đồng khác`);
+          }
+          if (btn.customer_id && BigInt(btn.customer_id) !== BigInt(rental.customer_id)) {
+            throw new BadRequestException(`Nút bấm #${btn.button_id} đang gắn với khách hàng khác`);
+          }
+        }
+
+        for (const btn of lockedButtons) {
+          await tx.ioTButton.update({
+            where: { buttonId: BigInt(btn.button_id) },
+            data: {
+              rentalId,
+              inventoryState: 'ASSIGNED_TO_RENTAL',
+              canOrder: false,
+            },
+          });
+          btn.rental_id = rentalId;
+          btn.inventory_state = 'ASSIGNED_TO_RENTAL';
+        }
+
+        await handoverRentalButtonsInTx(
+          tx,
+          rentalId,
+          { userId: actorUserId, role: actorRole },
+          new Date(),
+          { buttons: lockedButtons, rental },
+        );
+
+        const updatedRental = await tx.buttonRental.findUnique({
+          where: { rentalId },
+          include: {
+            package: true,
+            buttons: true,
+            customer: { include: { user: true } },
+            fulfillmentStore: { select: { storeId: true, name: true, code: true, phone: true, address: true, ownerUserId: true } },
+            deposit: true,
+          },
+        });
+
+        return updatedRental;
+      }, { timeout: 15000 });
+    }, { operationName: 'StoreHandoverActivateRental' });
+  }
+
+  async refundStoreDepositTx(
+    storeId: bigint,
+    rentalId: bigint,
+    actorUserId: bigint,
+    note?: string,
+  ) {
+    return runWithTransactionRetry(async () => {
+      return this.prisma.$transaction(async (tx) => {
+        const { actorRole } = await this.verifyStoreRentalActorAccessInTx(tx, storeId, actorUserId);
+        if (!['STORE_OWNER', 'STORE_MANAGER'].includes(actorRole)) {
+          throw new ForbiddenException('Chỉ chủ cửa hàng hoặc quản lý cửa hàng mới được phép hoàn cọc');
+        }
+
+        const lockedRentals: any[] = await tx.$queryRawUnsafe(
+          `SELECT * FROM button_rentals WHERE rental_id = $1 FOR UPDATE`,
+          rentalId,
+        );
+        if (!lockedRentals.length) {
+          throw new NotFoundException('Không tìm thấy hợp đồng thuê nút');
+        }
+        const rental = lockedRentals[0];
+
+        if (!rental.fulfillment_store_id || BigInt(rental.fulfillment_store_id) !== storeId) {
+          throw new ForbiddenException('Hợp đồng thuê nút không thuộc cửa hàng này');
+        }
+
+        if (!['CANCELLED', 'RETURN_REQUESTED', 'TERMINATED'].includes(rental.status)) {
+          throw new BadRequestException(
+            `Chỉ có thể hoàn cọc khi hợp đồng đã hủy hoặc đang trả/kết thúc (trạng thái hiện tại: ${rental.status})`,
+          );
+        }
+
+        const existingRefunds: any[] = await tx.$queryRawUnsafe(
+          `SELECT * FROM deposit_refunds WHERE rental_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+          rentalId,
+        );
+        const existingRefund = existingRefunds[0] || null;
+        if (existingRefund?.status === 'REFUNDED') {
+          return {
+            alreadyProcessed: true,
+            rentalId: rentalId.toString(),
+            rentalCode: rental.rental_code,
+            customerId: rental.customer_id?.toString(),
+            refundId: existingRefund.refund_id.toString(),
+            status: 'REFUNDED',
+            refundStatus: 'REFUNDED',
+            paymentStatus: 'REFUNDED',
+            amount: Number(existingRefund.amount || 0),
+          };
+        }
+        if (existingRefund?.status === 'PENDING_PAYOUT') {
+          return {
+            alreadyProcessed: true,
+            rentalId: rentalId.toString(),
+            rentalCode: rental.rental_code,
+            customerId: rental.customer_id?.toString(),
+            refundId: existingRefund.refund_id.toString(),
+            status: 'PENDING_PAYOUT',
+            refundStatus: 'REFUND_PENDING',
+            paymentStatus: 'REFUND_PENDING',
+            amount: Number(existingRefund.amount || 0),
+          };
+        }
+
+        const ledgers: any[] = await tx.$queryRawUnsafe(
+          `SELECT * FROM rental_deposits WHERE rental_id = $1 FOR UPDATE`,
+          rentalId,
+        );
+        const ledger = ledgers[0] || null;
+        const heldAmount = Number(ledger?.held_amount || 0);
+        const reservedAmount = Number(ledger?.refund_reserved_amount || 0);
+        const refundAmount = existingRefund
+          ? Number(existingRefund.amount || 0)
+          : heldAmount + reservedAmount;
+
+        if (!ledger || Number(ledger.collected_amount || 0) <= 0 || refundAmount <= 0) {
+          throw new BadRequestException('Hợp đồng chưa thu tiền cọc hoặc không còn số dư cọc để hoàn');
+        }
+
+        let refundId = existingRefund ? BigInt(existingRefund.refund_id) : null;
+        let refundCode = existingRefund?.refund_code || `DRF-STORE-${rentalId.toString()}-${Date.now()}`;
+        if (!refundId) {
+          const createdRefund = await tx.depositRefund.create({
+            data: {
+              refundCode,
+              rentalId,
+              customerId: BigInt(rental.customer_id),
+              amount: refundAmount,
+              deductionAmount: 0,
+              status: 'PENDING_APPROVAL',
+            },
+          });
+          refundId = createdRefund.refundId;
+        }
+
+        const isCashStore = rental.payment_method === 'CASH_STORE';
+        if (isCashStore) {
+          await tx.$executeRawUnsafe(
+            `UPDATE rental_deposits
+             SET held_amount = 0,
+                 refund_reserved_amount = 0,
+                 refunded_amount = COALESCE(refunded_amount, 0) + $1,
+                 updated_at = NOW()
+             WHERE rental_id = $2`,
+            refundAmount,
+            rentalId,
+          );
+          await tx.$executeRawUnsafe(
+            `UPDATE deposit_refunds
+             SET status = 'REFUNDED',
+                 approved_by_user_id = $1,
+                 refunded_at = NOW(),
+                 updated_at = NOW()
+             WHERE refund_id = $2`,
+            actorUserId,
+            refundId,
+          );
+          if ((tx as any).rentalAuditLog) {
+            await (tx as any).rentalAuditLog.create({
+              data: {
+                actorType: 'STAFF',
+                actorUserId,
+                action: 'STORE_COUNTER_DEPOSIT_REFUND',
+                targetType: 'DEPOSIT_REFUND',
+                targetId: refundId,
+                beforeState: existingRefund?.status || 'PENDING_APPROVAL',
+                afterState: 'REFUNDED',
+                amount: new Decimal(refundAmount),
+                correlationId: refundCode,
+                metadata: { storeId: storeId.toString(), rentalId: rentalId.toString(), paymentMethod: 'CASH_STORE' },
+              },
+            });
+          }
+
+          return {
+            alreadyProcessed: false,
+            rentalId: rentalId.toString(),
+            rentalCode: rental.rental_code,
+            customerId: rental.customer_id?.toString(),
+            refundId: refundId.toString(),
+            status: 'REFUNDED',
+            refundStatus: 'REFUNDED',
+            paymentStatus: 'REFUNDED',
+            amount: refundAmount,
+          };
+        }
+
+        // PAYOS path: lookup customer's saved bank account (no 2k verification gate)
+        const bankAccounts: any[] = await tx.$queryRawUnsafe(
+          `SELECT * FROM customer_bank_accounts
+           WHERE customer_id = $1
+           ORDER BY is_default DESC, id DESC LIMIT 1 FOR UPDATE`,
+          rental.customer_id,
+        );
+        const bankAcc = bankAccounts[0] || null;
+        if (!bankAcc || !bankAcc.account_number_encrypted || !bankAcc.bank_bin) {
+          throw new BadRequestException('Khách hàng chưa lưu tài khoản ngân hàng để nhận hoàn tiền cọc qua PayOS');
+        }
+
+        if (heldAmount > 0) {
+          await tx.$executeRawUnsafe(
+            `UPDATE rental_deposits
+             SET held_amount = GREATEST(0, held_amount - $1),
+                 refund_reserved_amount = COALESCE(refund_reserved_amount, 0) + $1,
+                 updated_at = NOW()
+             WHERE rental_id = $2`,
+            heldAmount,
+            rentalId,
+          );
+        }
+
+        await tx.$executeRawUnsafe(
+          `UPDATE deposit_refunds
+           SET status = 'PENDING_PAYOUT',
+               approved_by_user_id = $1,
+               bank_account_id = $2,
+               recipient_bin = $3,
+               recipient_account_number_encrypted = $4,
+               recipient_account_number_hash = $5,
+               recipient_account_holder_name = $6,
+               recipient_account_number_masked = $7,
+               updated_at = NOW()
+           WHERE refund_id = $8`,
+          actorUserId,
+          bankAcc.id,
+          bankAcc.bank_bin,
+          bankAcc.account_number_encrypted,
+          bankAcc.account_number_hash,
+          bankAcc.account_name,
+          bankAcc.account_number_masked,
+          refundId,
+        );
+
+        await tx.outboxEvent.create({
+          data: {
+            eventType: 'DEPOSIT_REFUND_APPROVED',
+            payload: {
+              refundId: refundId.toString(),
+              rentalId: rentalId.toString(),
+              customerId: rental.customer_id.toString(),
+              amount: refundAmount,
+              deductionAmount: 0,
+            },
+            status: 'PENDING',
+          },
+        });
+
+        if ((tx as any).rentalAuditLog) {
+          await (tx as any).rentalAuditLog.create({
+            data: {
+              actorType: 'STAFF',
+              actorUserId,
+              action: 'STORE_APPROVE_DEPOSIT_REFUND',
+              targetType: 'DEPOSIT_REFUND',
+              targetId: refundId,
+              beforeState: existingRefund?.status || 'PENDING_APPROVAL',
+              afterState: 'PENDING_PAYOUT',
+              amount: new Decimal(refundAmount),
+              correlationId: refundCode,
+              metadata: { storeId: storeId.toString(), rentalId: rentalId.toString(), paymentMethod: 'PAYOS' },
+            },
+          });
+        }
+
+        return {
+          alreadyProcessed: false,
+          rentalId: rentalId.toString(),
+          rentalCode: rental.rental_code,
+          customerId: rental.customer_id?.toString(),
+          refundId: refundId.toString(),
+          status: 'PENDING_PAYOUT',
+          refundStatus: 'REFUND_PENDING',
+          paymentStatus: 'REFUND_PENDING',
+          amount: refundAmount,
+        };
+      }, { timeout: 15000 });
+    }, { operationName: 'StoreRefundDeposit' });
   }
 }

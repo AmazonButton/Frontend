@@ -2,9 +2,12 @@ import { Injectable, Logger, Inject, Optional, OnModuleInit, OnModuleDestroy } f
 import { PrismaService } from '../prisma/prisma.service';
 import { RentalsRepository } from './rentals.repository';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PayOSPayoutService } from '../payments/payos-payout.service';
+import { PayOSPayoutService, PayOSPayoutPreDispatchException } from '../payments/payos-payout.service';
 import { CryptoVaultUtil } from '../common/utils/crypto-vault.util';
-import { verifyDepositRefundPayoutEvidence } from './deposit-payout-verifier';
+import {
+  verifyDepositRefundPayoutEvidence,
+  verifyDepositRefundPayoutRejectionEvidence,
+} from './deposit-payout-verifier';
 import * as crypto from 'crypto';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
 import { invalidateRentalMutationCaches } from './rental-cache-invalidation';
@@ -13,6 +16,7 @@ import { invalidateRentalMutationCaches } from './rental-cache-invalidation';
 export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OutboxConsumerService.name);
   private timer: NodeJS.Timeout | null = null;
+  private reconcileTimer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -20,7 +24,14 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
     @Inject(NotificationsService) private readonly notificationsService: NotificationsService,
     @Optional() @Inject(PayOSPayoutService) private readonly payosPayoutService?: PayOSPayoutService,
     @Optional() @Inject(DashboardCacheService) private readonly cacheService?: DashboardCacheService,
-  ) {}
+  ) { }
+
+  private isPayoutWorkerDisabled(): boolean {
+    return (
+      process.env.PAYOS_PAYOUT_WORKER_ENABLED === 'false' ||
+      process.env.PAYOS_PAYOUT_DELEGATE_TO_WORKER === 'true'
+    );
+  }
 
   onModuleInit() {
     // R06: Tự động chạy worker định kỳ kiểm tra và xử lý sự kiện
@@ -34,6 +45,19 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
     if (this.timer.unref) {
       this.timer.unref();
     }
+
+    // Periodic static-IP reconciler for PENDING_PAYOUT deposit refunds
+    this.reconcileTimer = setInterval(async () => {
+      if (this.isPayoutWorkerDisabled()) return;
+      try {
+        await this.reconcilePendingDepositRefunds(10);
+      } catch (err: any) {
+        this.logger.error(`[OutboxConsumer] Định kỳ đối soát hoàn cọc gặp lỗi: ${err.message}`);
+      }
+    }, 120_000);
+    if (this.reconcileTimer.unref) {
+      this.reconcileTimer.unref();
+    }
   }
 
   onModuleDestroy() {
@@ -41,6 +65,41 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
       clearInterval(this.timer);
       this.timer = null;
     }
+    if (this.reconcileTimer) {
+      clearInterval(this.reconcileTimer);
+      this.reconcileTimer = null;
+    }
+  }
+
+  async reconcilePendingDepositRefunds(limit = 10) {
+    if (this.isPayoutWorkerDisabled() || !this.payosPayoutService) {
+      return { checked: 0, settled: 0, failed: 0 };
+    }
+    const pending = await this.rentalsRepo.findPendingDepositRefundReconciliations(limit);
+    let settled = 0;
+    let failed = 0;
+    for (const refund of pending) {
+      const ref = refund.providerReferenceId?.trim();
+      if (!ref) continue;
+      try {
+        const res = await this.payosPayoutService.getPayout(ref);
+        if (!res || res.code !== '00' || !res.data) continue;
+        const ok = verifyDepositRefundPayoutEvidence(res.data, refund);
+        if (ok.isVerified) {
+          await this.rentalsRepo.confirmDepositRefundPayoutTx(refund.refundId, ok.providerRef);
+          settled++;
+          continue;
+        }
+        const rejected = verifyDepositRefundPayoutRejectionEvidence(res.data, refund);
+        if (rejected.isVerified) {
+          await this.rentalsRepo.failDepositRefundPayoutTx(refund.refundId, rejected.reason || 'PAYOUT_REJECTED');
+          failed++;
+        }
+      } catch (err: any) {
+        this.logger.warn(`[OutboxConsumer] Reconcile deposit refund #${refund.refundId} failed: ${err?.message}`);
+      }
+    }
+    return { checked: pending.length, settled, failed };
   }
 
   /**
@@ -56,18 +115,26 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
     };
 
     const claimToken = crypto.randomUUID();
+    const isPayoutWorkerDisabled =
+      process.env.PAYOS_PAYOUT_WORKER_ENABLED === 'false' ||
+      process.env.PAYOS_PAYOUT_DELEGATE_TO_WORKER === 'true';
+    const excludedEventTypes = isPayoutWorkerDisabled
+      ? ['PAYMENT_REFUND_PAYOUT', 'STORE_WITHDRAWAL_PAYOUT', 'DEPOSIT_REFUND_APPROVED']
+      : ['PAYMENT_REFUND_PAYOUT', 'STORE_WITHDRAWAL_PAYOUT'];
 
     // 1. Claim pending events hoặc lease đã hết hạn bằng SELECT FOR UPDATE SKIP LOCKED
     const events = await this.prisma.$transaction(async (tx) => {
       const pending = await tx.$queryRawUnsafe<any[]>(
-        `SELECT id, event_type, payload, attempts, status 
+        `SELECT id, event_type, payload, attempts, status, error 
          FROM outbox_events 
-         WHERE (status = 'PENDING' OR (status = 'PROCESSING' AND locked_until < NOW()))
+         WHERE NOT (event_type = ANY($2::text[]))
+           AND (status = 'PENDING' OR (status = 'PROCESSING' AND locked_until < NOW()))
            AND next_attempt_at <= NOW() 
          ORDER BY id ASC 
          LIMIT $1 
          FOR UPDATE SKIP LOCKED`,
         clampedBatchSize,
+        excludedEventTypes,
       );
 
       if (pending && pending.length > 0) {
@@ -124,8 +191,14 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
         this.logger.error(`[OutboxConsumer] Event #${event.id} (${event.event_type}) failed: ${err.message}`);
         results.failed++;
 
-        const currentAttempts = Number(event.attempts) + 1;
-        if (currentAttempts >= 3) {
+        const isTransientPreDispatch =
+          err instanceof PayOSPayoutPreDispatchException &&
+          /(429|TOO_MANY_REQUESTS|BALANCE_NOT_ENOUGH|INSUFFICIENT)/i.test(err.message || '');
+
+        const currentAttempts = isTransientPreDispatch
+          ? Number(event.attempts)
+          : Number(event.attempts) + 1;
+        if (!isTransientPreDispatch && currentAttempts >= 3) {
           // Move to DeadLetterJob (DLQ)
           await this.prisma.$transaction(async (tx) => {
             const updateRes = await tx.outboxEvent.updateMany({
@@ -286,35 +359,104 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
           throw new Error('Dịch vụ chi hộ PayOSPayoutService chưa sẵn sàng');
         }
 
-        // NV-16 Invariant: Kiểm tra idempotent trên PayOS theo refundCode trước khi dispatch mới để chống chi trùng khi crash retry
+        // NV-16 Invariant: Phân biệt rõ 3 trạng thái:
+        // 1. CHƯA TỪNG GỬI (Never sent): attempts = 0, status != 'PROCESSING', chưa có providerReferenceId.
+        // 2. ĐÃ TÌM THẤY LỆNH (Found existing payout order): existingPayoutData hợp lệ có data.id -> dùng lại bằng chứng, không gọi createPayout.
+        // 3. CHƯA XÁC ĐỊNH KẾT QUẢ LẦN GỬI TRƯỚC (Indeterminate prior dispatch during retry/recovery):
+        //    - Tra cứu bị lỗi mạng/API (lookupFailed), HOẶC
+        //    - Đã có providerReferenceId nhưng tra cứu không lấy được data.id, HOẶC
+        //    - Tìm thấy theo refundCode nhưng kết quả thiếu id kỹ thuật, HOẶC
+        //    - Tìm thấy theo id nhưng getPayout detail thiếu data/id, HOẶC
+        //    - Đang trong luồng phục hồi sau sự cố/crash (status === 'PROCESSING') nhưng danh sách rỗng (matched.length === 0).
+        //    -> Trong tất cả trường hợp này: Ném ngoại lệ giữ trạng thái để đối soát, TUYỆT ĐỐI KHÔNG GỌI createPayout!
         let existingPayoutData: any = null;
         let lookupFailed = false;
+        let matchedMissingId = false;
+        let detailMissingData = false;
+        let listEmpty = false;
 
-        if (refund.providerReferenceId) {
+        const hasStoredProviderRef = Boolean(refund.providerReferenceId || lockedRefund.provider_reference_id);
+        const storedProviderRef = (refund.providerReferenceId || lockedRefund.provider_reference_id)?.toString().trim();
+
+        if (storedProviderRef) {
           try {
-            const pRes = await this.payosPayoutService.getPayout(refund.providerReferenceId);
-            if (pRes?.data) existingPayoutData = pRes.data;
+            const pRes = await this.payosPayoutService.getPayout(storedProviderRef);
+            if (pRes?.data?.id) {
+              existingPayoutData = pRes.data;
+            } else {
+              detailMissingData = true;
+            }
           } catch (lookupErr: any) {
             lookupFailed = true;
-            this.logger.warn(`[OutboxConsumer] Tra cứu payout theo providerReferenceId ${refund.providerReferenceId} thất bại: ${lookupErr?.message}`);
+            this.logger.warn(`[OutboxConsumer] Tra cứu payout theo providerReferenceId ${storedProviderRef} thất bại: ${lookupErr?.message}`);
           }
         }
 
         if (!existingPayoutData && refund.refundCode) {
           try {
             const listRes = await this.payosPayoutService.getPayouts({ referenceId: refund.refundCode });
-            const rawList = listRes?.data?.payouts || listRes?.data || [];
+
+            // Fail-closed: Xác thực shape danh sách hợp lệ trước.
+            // Response không hợp lệ (data: null, data: {}, code != '00') phải trở thành lỗi lookup,
+            // TUYỆT ĐỐI không chuẩn hóa thành danh sách rỗng [] để tránh dispatch nhầm ở lượt đầu.
+            if (listRes?.code && listRes.code !== '00') {
+              throw new Error(`PayOS getPayouts trả về mã lỗi: ${listRes.code} (${listRes.desc || 'Unknown'})`);
+            }
+
+            const rawList = Array.isArray(listRes?.data?.payouts)
+              ? listRes.data.payouts
+              : Array.isArray(listRes?.data)
+                ? listRes.data
+                : null;
+
+            if (!rawList) {
+              throw new Error(`Phản hồi tra cứu danh sách payout không hợp lệ hoặc thiếu mảng dữ liệu (data.payouts) từ PayOS`);
+            }
+
             // Business reference strictly matches refundCode (no conflation with technical ID p.id)
-            const matched = Array.isArray(rawList)
-              ? rawList.filter((p: any) => p?.referenceId && String(p.referenceId).trim() === String(refund.refundCode).trim())
-              : [];
+            const matched = rawList.filter(
+              (p: any) => p?.referenceId && String(p.referenceId).trim() === String(refund.refundCode).trim(),
+            );
             if (matched.length > 1) {
               this.logger.error(`[OutboxConsumer] Phát hiện nhiều payout trùng mã reference ${refund.refundCode} trên PayOS`);
               throw new Error(`Phát hiện nhiều payout trùng mã tham chiếu ${refund.refundCode} trên PayOS, cần đối soát thủ công`);
             }
-            if (matched.length === 1 && matched[0]?.id) {
-              const detailRes = await this.payosPayoutService.getPayout(String(matched[0].id).trim());
-              if (detailRes?.data) existingPayoutData = detailRes.data;
+            if (matched.length === 1) {
+              const matchedItem = matched[0];
+              const matchedId = matchedItem?.id ? String(matchedItem.id).trim() : null;
+              if (!matchedId) {
+                matchedMissingId = true;
+              } else {
+                const hasInlineTransactions =
+                  Array.isArray(matchedItem?.transactions) &&
+                  matchedItem.transactions.length > 0 &&
+                  matchedItem.transactions.some(
+                    (t: any) =>
+                      t?.id &&
+                      (t?.referenceId || t?.reference) &&
+                      typeof t?.amount === 'number' &&
+                      (t?.toBin || t?.bin || t?.recipientBin) &&
+                      (t?.toAccountNumber || t?.accountNumberHash || t?.recipientAccountNumberHash) &&
+                      (t?.state || t?.status),
+                  );
+                if (hasInlineTransactions) {
+                  existingPayoutData = matchedItem;
+                } else {
+                  try {
+                    const detailRes = await this.payosPayoutService.getPayout(matchedId);
+                    if (detailRes?.data?.id) {
+                      existingPayoutData = detailRes.data;
+                    } else {
+                      detailMissingData = true;
+                    }
+                  } catch (detailErr: any) {
+                    lookupFailed = true;
+                    this.logger.warn(`[OutboxConsumer] Tra cứu chi tiết payout theo ID ${matchedId} thất bại: ${detailErr?.message}`);
+                  }
+                }
+              }
+            } else {
+              listEmpty = true;
             }
           } catch (lookupErr: any) {
             lookupFailed = true;
@@ -322,14 +464,49 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
           }
         }
 
-        // Item F Fix: Dùng đúng attempts từ query outbox_events (và status PROCESSING cho crash recovery).
-        // Nếu outbox event đang retry (attempts > 0) hoặc recovery sau crash (status === 'PROCESSING'),
-        // mà tra cứu trạng thái trên PayOS thất bại hoặc không rõ kết quả, TUYỆT ĐỐI không gọi createPayout mù quáng.
+        // Item F Fix: Quyết định quyền dispatch trực tiếp một cách chặt chẽ:
+        // Chỉ cho phép dispatch tạo payout mới khi và chỉ khi:
+        // 1. Không phải lượt retry hoặc crash recovery (!isRetryOrCrashRecovery)
+        // 2. Tra cứu trước đó trả về danh sách rỗng (listEmpty)
+        // 3. Tra cứu không bị lỗi mạng/cổng (!lookupFailed)
+        // 4. Không có kết quả nào thiếu id kỹ thuật (!matchedMissingId)
+        // 5. Không có query chi tiết nào bị rỗng (!detailMissingData)
         const previousAttempts = Number(event.attempts ?? 0);
-        const isRetryOrCrashRecovery = previousAttempts > 0 || event.status === 'PROCESSING';
+        const isCrashRecovery = event.status === 'PROCESSING';
+        const isRetry = previousAttempts > 0;
+        const isRetryOrCrashRecovery = isRetry || isCrashRecovery || hasStoredProviderRef;
 
-        if (!existingPayoutData && isRetryOrCrashRecovery && lookupFailed) {
-          throw new Error(`Yêu cầu hoàn cọc #${refundId} đang trong luồng retry/recovery (attempts=${previousAttempts}, status=${event.status}) nhưng tra cứu trạng thái trên PayOS thất bại. Giữ trạng thái để đối soát, không dispatch mới.`);
+        const canCreate =
+          !isRetryOrCrashRecovery &&
+          listEmpty &&
+          !lookupFailed &&
+          !matchedMissingId &&
+          !detailMissingData;
+
+        // Nếu chưa có bằng chứng hoàn tất và không đủ điều kiện khởi tạo mới -> Chặn tuyệt đối!
+        if (!existingPayoutData && !canCreate) {
+          const recoveryPrefix = isRetryOrCrashRecovery
+            ? `đang trong luồng retry/recovery (attempts=${previousAttempts}, status=${event.status}) nhưng `
+            : '';
+          let indeterminateReason = '';
+          if (lookupFailed) {
+            indeterminateReason = 'tra cứu trạng thái trên PayOS thất bại hoặc gặp lỗi kết nối';
+          } else if (hasStoredProviderRef) {
+            indeterminateReason = `đã có providerReferenceId (${storedProviderRef}) nhưng không lấy được chi tiết hợp lệ`;
+          } else if (matchedMissingId) {
+            indeterminateReason = 'tìm thấy payout theo mã tham chiếu nhưng kết quả thiếu id kỹ thuật từ cổng';
+          } else if (detailMissingData) {
+            indeterminateReason = 'tìm thấy payout nhưng phản hồi chi tiết thiếu dữ liệu hợp lệ';
+          } else if (listEmpty) {
+            indeterminateReason = 'chưa có bằng chứng chi trả được xác nhận trên PayOS (danh sách rỗng)';
+          } else {
+            indeterminateReason = 'chưa đủ điều kiện an toàn để khởi tạo payout mới';
+          }
+
+          const prevErr = event.error ? ` [Lỗi lần trước: ${event.error}]` : '';
+          throw new Error(
+            `Yêu cầu hoàn cọc #${refundId} chưa đủ bằng chứng để tạo payout mới: ${recoveryPrefix}${indeterminateReason}.${prevErr} Giữ trạng thái để đối soát, không dispatch mới.`
+          );
         }
 
         let payoutResult: any = null;
@@ -365,7 +542,16 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
         if (verification.isVerified) {
           await this.rentalsRepo.confirmDepositRefundPayoutTx(refundId, verification.providerRef);
         } else {
-          this.logger.log(`[OutboxConsumer] Payout #${refundId} chưa đủ bằng chứng chi tiết (${verification.reason}). Giữ PENDING_PAYOUT.`);
+          const rejection = verifyDepositRefundPayoutRejectionEvidence(payoutResult?.data, {
+            ...refund,
+            providerReferenceId: String(payoutId),
+          });
+          if (rejection.isVerified) {
+            this.logger.warn(`[OutboxConsumer] Payout #${refundId} bị PayOS từ chối dứt điểm (${rejection.reason}). Hoàn tác refund_reserved_amount.`);
+            await this.rentalsRepo.failDepositRefundPayoutTx(refundId, rejection.reason || 'PAYOUT_REJECTED');
+          } else {
+            this.logger.log(`[OutboxConsumer] Payout #${refundId} chưa đủ bằng chứng chi tiết (${verification.reason}). Giữ PENDING_PAYOUT.`);
+          }
         }
         break;
       }
@@ -392,12 +578,22 @@ export class OutboxConsumerService implements OnModuleInit, OnModuleDestroy {
         if (payload.purpose === 'RENTAL_INITIAL' || payload.purpose === 'RENTAL_EXTENSION') {
           const rental = await this.prisma.buttonRental.findUnique({
             where: { rentalId: BigInt(payload.targetId) },
-            include: { customer: true },
+            include: { customer: true, fulfillmentStore: true },
           });
           if (rental?.customer?.userId) {
             await this.notificationsService.dispatchRentalEventNotification({
               eventType: 'PAYMENT_RECEIVED',
               userId: rental.customer.userId,
+              rentalCode: rental.rentalCode,
+              amount: payload.totalAmount,
+              eventId: event.id,
+              channel: 'IN_APP',
+            });
+          }
+          if (rental?.fulfillmentStore?.ownerUserId && payload.purpose === 'RENTAL_INITIAL') {
+            await this.notificationsService.dispatchRentalEventNotification({
+              eventType: 'RENTAL_PAYMENT_CONFIRMED',
+              userId: rental.fulfillmentStore.ownerUserId,
               rentalCode: rental.rentalCode,
               amount: payload.totalAmount,
               eventId: event.id,

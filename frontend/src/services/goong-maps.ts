@@ -1,3 +1,4 @@
+import { api } from './api';
 import { readDeliveryLocation, type DeliveryLocation } from './delivery-location';
 
 type ClickEvent = { latLng?: { lat(): number; lng(): number } };
@@ -18,11 +19,19 @@ let sdkLoading: Promise<GoongSdk> | undefined;
 export type AddressSuggestion = { id: string; title: string; detail: string; description: string };
 
 export async function suggestGoongAddresses(apiKey: string, input: string, fetcher: typeof fetch = fetch): Promise<AddressSuggestion[]> {
-  const params = new URLSearchParams({ api_key: apiKey, input, limit: '5' });
-  const response = await fetcher(`https://rsapi.goong.io/v2/place/autocomplete?${params}`, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error('ADDRESS_SEARCH_UNAVAILABLE');
-  const data = await response.json();
-  if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') throw new Error('ADDRESS_SEARCH_UNAVAILABLE');
+  let data: any = null;
+  if (apiKey.trim()) {
+    try {
+      const params = new URLSearchParams({ api_key: apiKey, input, limit: '5' });
+      const response = await fetcher(`https://rsapi.goong.io/v2/place/autocomplete?${params}`, { signal: AbortSignal.timeout(10000) });
+      if (response.ok) data = await response.json();
+    } catch {}
+  }
+  if (!data || (data.status !== 'OK' && data.status !== 'ZERO_RESULTS')) {
+    const res = await api.get('/maps/autocomplete', { params: { input } });
+    data = res.data?.data ?? res.data;
+  }
+  if (!data || (data.status !== 'OK' && data.status !== 'ZERO_RESULTS')) throw new Error('ADDRESS_SEARCH_UNAVAILABLE');
   return (Array.isArray(data.predictions) ? data.predictions : []).filter((item: any) => typeof item.place_id === 'string' && typeof item.description === 'string').slice(0, 5).map((item: any) => ({
     id: item.place_id,
     title: item.structured_formatting?.main_text || item.description,
@@ -32,12 +41,20 @@ export async function suggestGoongAddresses(apiKey: string, input: string, fetch
 }
 
 export async function getGoongPlace(apiKey: string, id: string, fetcher: typeof fetch = fetch): Promise<{ address: string; point: DeliveryLocation }> {
-  const params = new URLSearchParams({ api_key: apiKey, place_id: id });
-  const response = await fetcher(`https://rsapi.goong.io/v2/place/detail?${params}`, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error('PLACE_UNAVAILABLE');
-  const data = await response.json();
-  const point = readDeliveryLocation(data.result?.geometry?.location?.lat, data.result?.geometry?.location?.lng);
-  if (data.status !== 'OK' || !point || typeof data.result?.formatted_address !== 'string') throw new Error('PLACE_UNAVAILABLE');
+  let data: any = null;
+  if (apiKey.trim()) {
+    try {
+      const params = new URLSearchParams({ api_key: apiKey, place_id: id });
+      const response = await fetcher(`https://rsapi.goong.io/v2/place/detail?${params}`, { signal: AbortSignal.timeout(10000) });
+      if (response.ok) data = await response.json();
+    } catch {}
+  }
+  if (!data || data.status !== 'OK') {
+    const res = await api.get('/maps/place-detail', { params: { placeId: id } });
+    data = res.data?.data ?? res.data;
+  }
+  const point = readDeliveryLocation(data?.result?.geometry?.location?.lat, data?.result?.geometry?.location?.lng);
+  if (data?.status !== 'OK' || !point || typeof data.result?.formatted_address !== 'string') throw new Error('PLACE_UNAVAILABLE');
   return { address: data.result.formatted_address, point };
 }
 
@@ -63,14 +80,24 @@ function loadSdk(): Promise<GoongSdk> {
 }
 
 export async function geocodeGoong(apiKey: string, request: { address?: string; location?: DeliveryLocation }, fetcher: typeof fetch = fetch): Promise<{ results: GeocodeResult[] }> {
-  const params = new URLSearchParams({ api_key: apiKey });
-  if (request.location) params.set('latlng', `${request.location.lat},${request.location.lng}`);
-  else if (request.address?.trim()) params.set('address', request.address.trim());
-  else return { results: [] };
-  const response = await fetcher(`https://rsapi.goong.io/v2/geocode?${params}`, { signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw new Error('GEOCODE_UNAVAILABLE');
-  const data = await response.json();
-  if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') throw new Error('GEOCODE_UNAVAILABLE');
+  if (!request.location && !request.address?.trim()) return { results: [] };
+  let data: any = null;
+  if (apiKey.trim()) {
+    try {
+      const params = new URLSearchParams({ api_key: apiKey });
+      if (request.location) params.set('latlng', `${request.location.lat},${request.location.lng}`);
+      else if (request.address?.trim()) params.set('address', request.address.trim());
+      const response = await fetcher(`https://rsapi.goong.io/v2/geocode?${params}`, { signal: AbortSignal.timeout(12000) });
+      if (response.ok) data = await response.json();
+    } catch {}
+  }
+  if (!data || (data.status !== 'OK' && data.status !== 'ZERO_RESULTS')) {
+    const res = request.location
+      ? await api.get('/maps/reverse', { params: { lat: request.location.lat, lng: request.location.lng } })
+      : await api.get('/maps/geocode', { params: { address: request.address!.trim() } });
+    data = res.data?.data ?? res.data;
+  }
+  if (!data || (data.status !== 'OK' && data.status !== 'ZERO_RESULTS')) throw new Error('GEOCODE_UNAVAILABLE');
   return { results: (Array.isArray(data.results) ? data.results : []).flatMap((result: any) => {
     const point = readDeliveryLocation(result.geometry?.location?.lat, result.geometry?.location?.lng);
     return point && typeof result.formatted_address === 'string' ? [{ formatted_address: result.formatted_address, geometry: { location: { lat: () => point.lat, lng: () => point.lng } } }] : [];

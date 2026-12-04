@@ -1,15 +1,5 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  BadGatewayException,
-  InternalServerErrorException,
-  Inject,
-  Optional,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, BadGatewayException, InternalServerErrorException, Inject, Optional, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateBankAccountDto, TransactionQueryDto, WithdrawalQueryDto } from './dto/wallet.dto';
 import { RequestWithdrawalDto } from './dto/withdrawal.dto';
@@ -24,6 +14,8 @@ import { WalletMapper } from './mappers/wallet.mapper';
 import { runWithTransactionRetry } from '../common/utils/transaction-retry.util';
 import { StoreWalletRepository } from './store-wallet.repository';
 import { DashboardCacheService } from '../common/cache/dashboard-cache.service';
+import { EventsGateway } from '../websocket/events.gateway';
+import { ensureAndLockStoreWalletByStoreId, lockStoreWalletById } from './store-wallet.lock';
 
 @Injectable()
 export class StoreWalletService {
@@ -35,6 +27,7 @@ export class StoreWalletService {
     @Optional() @Inject(PayOSPayoutService) private readonly payosPayoutService?: PayOSPayoutService,
     @Optional() @Inject(StoreWalletRepository) walletRepo?: StoreWalletRepository,
     @Optional() private readonly cacheService?: DashboardCacheService,
+    @Optional() @Inject(EventsGateway) private readonly eventsGateway?: EventsGateway,
   ) {
     this.repo = walletRepo || new StoreWalletRepository(this.prisma);
   }
@@ -61,6 +54,12 @@ export class StoreWalletService {
     return this.repo.getOrCreateStoreWallet(rawStoreId);
   }
 
+  async getWalletResponse(storeId: bigint) {
+    const wallet = await this.getOrCreateStoreWallet(storeId);
+    const defaultBankAccount = await this.repo.findDefaultBankAccount(storeId);
+    return WalletMapper.toWalletDto({ ...wallet, defaultBankAccount });
+  }
+
   async updateBankAccount(storeId: string | number | bigint, dto: UpdateBankAccountDto) {
     const rawStoreId = BigInt(storeId);
     await this.getOrCreateStoreWallet(rawStoreId);
@@ -72,6 +71,7 @@ export class StoreWalletService {
     const updated = await this.repo.updateBankAccountAtomicTx({
       storeId: rawStoreId,
       bankName: dto.bankName,
+      bankBin: dto.bankBin,
       bankAccountHolder: dto.bankAccountHolder,
       accountNumberHash: accHash,
       accountNumberEncrypted: accEncrypted,
@@ -83,56 +83,65 @@ export class StoreWalletService {
 
   async creditOrderRevenue(
     storeId: string | number | bigint,
-    amount: number | string,
+    amount: number | string | Prisma.Decimal,
     orderCode: string,
   ) {
     const rawStoreId = BigInt(storeId);
-    const creditAmount = Number(amount);
-    if (creditAmount <= 0) return await this.getOrCreateStoreWallet(rawStoreId);
+    let creditAmount: Prisma.Decimal;
+    try {
+      creditAmount = new Prisma.Decimal(amount);
+    } catch {
+      throw new BadRequestException('Số tiền cộng ví không hợp lệ');
+    }
+    if (!creditAmount.isFinite() || creditAmount.lte(0)) {
+      return this.getOrCreateStoreWallet(rawStoreId);
+    }
 
-    const wallet = await this.getOrCreateStoreWallet(rawStoreId);
+    return runWithTransactionRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          // 1. Ensure & lock store wallet row exclusively BEFORE reading balance or checking ledger
+          const lockedWallet = await ensureAndLockStoreWalletByStoreId(tx, rawStoreId);
 
-    return this.prisma.$transaction(async (tx) => {
-      const currentWallet = await tx.storeWallet.findUnique({
-        where: { walletId: wallet.walletId },
-      });
-      if (!currentWallet) throw new NotFoundException('Ví cửa hàng không tồn tại');
+          // 2. Idempotency guard under row lock: không cộng tiền trùng lặp cho cùng một đơn hàng
+          const cleanRef = orderCode.replace(/^ORDER:/, '');
+          const existingTx = await tx.walletTransaction.findFirst({
+            where: {
+              walletId: lockedWallet.wallet_id,
+              referenceId: { in: [orderCode, `ORDER:${cleanRef}`, cleanRef] },
+              type: { in: ['ORDER_REVENUE', 'PAYMENT_CREDIT'] },
+            },
+          });
+          if (existingTx) {
+            return tx.storeWallet.findUnique({
+              where: { walletId: lockedWallet.wallet_id },
+            });
+          }
 
-      // Idempotency guard: không cộng tiền trùng lặp cho cùng một đơn hàng
-      const cleanRef = orderCode.replace(/^ORDER:/, '');
-      const existingTx = await tx.walletTransaction.findFirst({
-        where: {
-          walletId: wallet.walletId,
-          referenceId: { in: [orderCode, `ORDER:${cleanRef}`, cleanRef] },
-          type: { in: ['ORDER_REVENUE', 'PAYMENT_CREDIT'] },
-        },
-      });
-      if (existingTx) {
-        return currentWallet;
-      }
+          const balanceBefore = new Prisma.Decimal(lockedWallet.balance);
+          const balanceAfter = balanceBefore.plus(creditAmount);
 
-      const balanceBefore = Number(currentWallet.balance);
-      const balanceAfter = balanceBefore + creditAmount;
+          const updated = await tx.storeWallet.update({
+            where: { walletId: lockedWallet.wallet_id },
+            data: { balance: balanceAfter },
+          });
 
-      const updated = await tx.storeWallet.update({
-        where: { walletId: wallet.walletId },
-        data: { balance: balanceAfter },
-      });
+          await tx.walletTransaction.create({
+            data: {
+              walletId: lockedWallet.wallet_id,
+              amount: creditAmount,
+              type: 'ORDER_REVENUE',
+              balanceBefore,
+              balanceAfter,
+              referenceId: orderCode,
+              description: `Doanh thu don h�ng #${orderCode}`,
+            },
+          });
 
-      await tx.walletTransaction.create({
-        data: {
-          walletId: wallet.walletId,
-          amount: creditAmount,
-          type: 'ORDER_REVENUE',
-          balanceBefore,
-          balanceAfter,
-          referenceId: orderCode,
-          description: `Doanh thu don h�ng #${orderCode}`,
-        },
-      });
-
-      return updated;
-    });
+          return updated;
+        }),
+      { operationName: 'CreditOrderRevenue' },
+    );
   }
 
   async listTransactions(storeId: string | number | bigint, query?: TransactionQueryDto) {
@@ -189,6 +198,18 @@ export class StoreWalletService {
       throw new BadRequestException('Số tiền rút tối thiểu là 50,000 VND');
     }
 
+    if (typeof (this.prisma as any)?.store?.findUnique === 'function') {
+      const store = await (this.prisma as any).store.findUnique({
+        where: { storeId: rawStoreId },
+        select: { storeId: true, status: true },
+      });
+      if (store && store.status !== 'ACTIVE') {
+        throw new ForbiddenException(
+          `Cửa hàng đang ở trạng thái ${store.status}, chỉ cửa hàng ACTIVE mới có thể tạo yêu cầu rút tiền`,
+        );
+      }
+    }
+
     // Check if idempotencyKey was already processed for this store
     if (idempotencyKey) {
       const existing = await this.prisma.storeWithdrawal.findFirst({
@@ -199,20 +220,19 @@ export class StoreWalletService {
       }
     }
 
-    // Invariant (Section 8): Chỉ cho phép rút tiền vào tài khoản ngân hàng đã xác minh chính chủ (OWNERSHIP_VERIFIED)
+    // Lấy tài khoản ngân hàng nhận tiền của cửa hàng (không bắt buộc xác minh 2.000đ)
     let verifiedAccount = null;
     if (dto.bankAccountId) {
       verifiedAccount = await this.prisma.storeBankAccount.findFirst({
         where: {
           id: BigInt(dto.bankAccountId),
           storeId: rawStoreId,
-          verificationStatus: 'OWNERSHIP_VERIFIED',
         },
       });
       if (!verifiedAccount) {
         throw new BadRequestException({
           success: false,
-          message: 'Tài khoản ngân hàng chỉ định không hợp lệ hoặc chưa được xác minh chính chủ',
+          message: 'Tài khoản ngân hàng chỉ định không hợp lệ hoặc không thuộc cửa hàng',
           errorCode: 'INVALID_BANK_ACCOUNT',
         });
       }
@@ -220,7 +240,6 @@ export class StoreWalletService {
       verifiedAccount = await this.prisma.storeBankAccount.findFirst({
         where: {
           storeId: rawStoreId,
-          verificationStatus: 'OWNERSHIP_VERIFIED',
         },
         orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
       });
@@ -229,8 +248,8 @@ export class StoreWalletService {
     if (!verifiedAccount) {
       throw new BadRequestException({
         success: false,
-        message: 'Tài khoản ngân hàng chưa được xác minh chính chủ bằng giao dịch 2.000 VND',
-        errorCode: 'BANK_ACCOUNT_NOT_VERIFIED',
+        message: 'Cửa hàng chưa liên kết tài khoản ngân hàng nhận tiền',
+        errorCode: 'BANK_ACCOUNT_NOT_CONFIGURED',
       });
     }
 
@@ -279,33 +298,19 @@ export class StoreWalletService {
           if (existingInTx) return existingInTx;
         }
 
-        // Lock wallet row exclusively with SELECT ... FOR UPDATE (Anti-Race Condition)
-        const [lockedWallet] = await tx.$queryRaw<Array<{
-          wallet_id: bigint;
-          balance: any;
-          frozen_balance: any;
-          bank_name: string | null;
-          bank_account_number: string | null;
-          bank_account_holder: string | null;
-        }>>`
-          SELECT wallet_id, balance, frozen_balance, bank_name, bank_account_number, bank_account_holder
-          FROM store_wallets
-          WHERE wallet_id = ${wallet.walletId}
-          FOR UPDATE
-        `;
+        const lockedWallet = await lockStoreWalletById(tx, wallet.walletId);
 
-        if (!lockedWallet) throw new NotFoundException('Ví không tồn tại');
-
-        const currentBalance = Number(lockedWallet.balance);
-        const currentFrozen = Number(lockedWallet.frozen_balance || 0);
-        if (currentBalance < amount) {
+        const amountDec = new Prisma.Decimal(amount);
+        const currentBalance = new Prisma.Decimal(lockedWallet.balance);
+        const currentFrozen = new Prisma.Decimal(lockedWallet.frozen_balance || 0);
+        if (currentBalance.lt(amountDec)) {
           throw new BadRequestException(
-            `Số dư không đủ. Số dư khả dụng hiện tại: ${currentBalance.toLocaleString()} VND`,
+            `Số dư không đủ. Số dư khả dụng hiện tại: ${currentBalance.toNumber().toLocaleString()} VND`,
           );
         }
 
-        const balanceAfter = currentBalance - amount;
-        const frozenAfter = currentFrozen + amount;
+        const balanceAfter = currentBalance.minus(amountDec);
+        const frozenAfter = currentFrozen.plus(amountDec);
         await tx.storeWallet.update({
           where: { walletId: wallet.walletId },
           data: {
@@ -340,6 +345,7 @@ export class StoreWalletService {
           },
         });
 
+        const descPrefix = `Yêu cầu rút tiền #${withdrawalCode} về ${verifiedAccount.bankName} (${CryptoVaultUtil.maskAccountNumber(verifiedPlainAcc)})`;
         await tx.walletTransaction.create({
           data: {
             walletId: wallet.walletId,
@@ -348,7 +354,7 @@ export class StoreWalletService {
             balanceBefore: currentBalance,
             balanceAfter,
             referenceId: withdrawalCode,
-            description: `Yêu cầu rút tiền #${withdrawalCode} về ${verifiedAccount.bankName} (${CryptoVaultUtil.maskAccountNumber(verifiedPlainAcc)})`,
+            description: dto.note?.trim() ? `${descPrefix}: ${dto.note.trim()}` : descPrefix,
           },
         });
 
@@ -365,6 +371,19 @@ export class StoreWalletService {
     }
 
     await this.invalidateWalletCaches(rawStoreId);
+    this.eventsGateway?.emitToAdmin('WITHDRAWAL_REQUESTED', {
+      withdrawalId: withdrawal.withdrawalId?.toString(),
+      withdrawalCode: withdrawal.withdrawalCode,
+      storeId: rawStoreId.toString(),
+      amount: Number(withdrawal.amount ?? amount),
+      status: withdrawal.status,
+    });
+    this.eventsGateway?.emitToStore(rawStoreId.toString(), 'WALLET_UPDATED', {
+      storeId: rawStoreId.toString(),
+      reason: 'WITHDRAWAL_DEBIT',
+      withdrawalId: withdrawal.withdrawalId?.toString(),
+      amount: Number(withdrawal.amount ?? amount),
+    });
 
     const shouldAutoPayout = dto.autoPayout ?? options?.autoPayout ?? false;
     if (shouldAutoPayout && this.payosPayoutService) {
@@ -487,101 +506,89 @@ export class StoreWalletService {
     const rawId = BigInt(withdrawalId);
     const result = await runWithTransactionRetry(async () => {
       return this.prisma.$transaction(async (tx) => {
-      // 1. Lock withdrawal row exclusively with SELECT ... FOR UPDATE (Anti-Double Refund)
-      const [lockedWithdrawal] = await tx.$queryRaw<Array<{
-        withdrawal_id: bigint;
-        status: string;
-        amount: any;
-        wallet_id: bigint;
-        withdrawal_code: string;
-      }>>`
+        // 1. Lock withdrawal row exclusively with SELECT ... FOR UPDATE (Anti-Double Refund)
+        const [lockedWithdrawal] = await tx.$queryRaw<Array<{
+          withdrawal_id: bigint;
+          status: string;
+          amount: any;
+          wallet_id: bigint;
+          withdrawal_code: string;
+        }>>`
         SELECT withdrawal_id, status, amount, wallet_id, withdrawal_code
         FROM store_withdrawals
         WHERE withdrawal_id = ${rawId}
         FOR UPDATE
       `;
 
-      if (!lockedWithdrawal) throw new NotFoundException('Yêu cầu rút tiền không tồn tại');
+        if (!lockedWithdrawal) throw new NotFoundException('Yêu cầu rút tiền không tồn tại');
 
-      // 2. Monotonic terminal guard: never refund a withdrawal that already SUCCEEDED
-      if (lockedWithdrawal.status === 'SUCCEEDED') {
-        return tx.storeWithdrawal.findUnique({
-          where: { withdrawalId: rawId },
+        // 2. Monotonic terminal guard: never refund a withdrawal that already SUCCEEDED
+        if (lockedWithdrawal.status === 'SUCCEEDED') {
+          return tx.storeWithdrawal.findUnique({
+            where: { withdrawalId: rawId },
+          });
+        }
+
+        // 3. Unique ledger check: verify WITHDRAWAL_REFUND has not already been created for this withdrawal code
+        const existingRefundTx = await tx.walletTransaction.findFirst({
+          where: {
+            walletId: lockedWithdrawal.wallet_id,
+            type: 'WITHDRAWAL_REFUND',
+            referenceId: lockedWithdrawal.withdrawal_code,
+          },
         });
-      }
+        if (existingRefundTx) {
+          return tx.storeWithdrawal.findUnique({
+            where: { withdrawalId: rawId },
+          });
+        }
 
-      // 3. Unique ledger check: verify WITHDRAWAL_REFUND has not already been created for this withdrawal code
-      const existingRefundTx = await tx.walletTransaction.findFirst({
-        where: {
-          walletId: lockedWithdrawal.wallet_id,
-          type: 'WITHDRAWAL_REFUND',
-          referenceId: lockedWithdrawal.withdrawal_code,
-        },
-      });
-      if (existingRefundTx) {
-        return tx.storeWithdrawal.findUnique({
-          where: { withdrawalId: rawId },
+        const lockedWallet = await lockStoreWalletById(tx, lockedWithdrawal.wallet_id);
+
+        const refundAmount = new Prisma.Decimal(lockedWithdrawal.amount);
+        const balanceBefore = new Prisma.Decimal(lockedWallet.balance);
+        const balanceAfter = balanceBefore.plus(refundAmount);
+        const currentFrozen = new Prisma.Decimal(lockedWallet.frozen_balance || 0);
+        if (currentFrozen.lt(refundAmount)) {
+          throw new ConflictException(
+            `ACCOUNTING_INCONSISTENCY: Wallet #${lockedWithdrawal.wallet_id} frozenBalance (${currentFrozen.toString()}) is less than refund amount (${refundAmount.toString()})`,
+          );
+        }
+        const frozenAfter = currentFrozen.minus(refundAmount);
+
+        await tx.storeWallet.update({
+          where: { walletId: lockedWithdrawal.wallet_id },
+          data: {
+            balance: balanceAfter,
+            frozenBalance: frozenAfter,
+          },
         });
-      }
 
-      // 4. Lock wallet row with FOR UPDATE
-      const [lockedWallet] = await tx.$queryRaw<Array<{
-        wallet_id: bigint;
-        balance: any;
-        frozen_balance: any;
-      }>>`
-        SELECT wallet_id, balance, frozen_balance
-        FROM store_wallets
-        WHERE wallet_id = ${lockedWithdrawal.wallet_id}
-        FOR UPDATE
-      `;
+        const sanitizedReason = (reason || 'PayOS Payout API Error')
+          .replace(/[^\p{L}\p{N}\s_.,:-]/gu, '')
+          .slice(0, 255);
 
-      if (!lockedWallet) throw new NotFoundException('Ví không tồn tại');
+        await tx.walletTransaction.create({
+          data: {
+            walletId: lockedWithdrawal.wallet_id,
+            amount: refundAmount,
+            type: 'WITHDRAWAL_REFUND',
+            balanceBefore,
+            balanceAfter,
+            referenceId: lockedWithdrawal.withdrawal_code,
+            description: `Hoàn tiền yêu cầu rút #${lockedWithdrawal.withdrawal_code}: ${sanitizedReason}`,
+          },
+        });
 
-      const refundAmount = Number(lockedWithdrawal.amount);
-      const balanceBefore = Number(lockedWallet.balance);
-      const balanceAfter = balanceBefore + refundAmount;
-      const currentFrozen = Number(lockedWallet.frozen_balance || 0);
-      if (currentFrozen < refundAmount) {
-        throw new ConflictException(
-          `ACCOUNTING_INCONSISTENCY: Wallet #${lockedWithdrawal.wallet_id} frozenBalance (${currentFrozen}) is less than refund amount (${refundAmount})`,
-        );
-      }
-      const frozenAfter = currentFrozen - refundAmount;
-
-      await tx.storeWallet.update({
-        where: { walletId: lockedWithdrawal.wallet_id },
-        data: {
-          balance: balanceAfter,
-          frozenBalance: frozenAfter,
-        },
+        return tx.storeWithdrawal.update({
+          where: { withdrawalId: rawId },
+          data: {
+            status: 'FAILED',
+            failureReason: sanitizedReason,
+            processedAt: new Date(),
+          },
+        });
       });
-
-      const sanitizedReason = (reason || 'PayOS Payout API Error')
-        .replace(/[^\p{L}\p{N}\s_.,:-]/gu, '')
-        .slice(0, 255);
-
-      await tx.walletTransaction.create({
-        data: {
-          walletId: lockedWithdrawal.wallet_id,
-          amount: refundAmount,
-          type: 'WITHDRAWAL_REFUND',
-          balanceBefore,
-          balanceAfter,
-          referenceId: lockedWithdrawal.withdrawal_code,
-          description: `Hoàn tiền yêu cầu rút #${lockedWithdrawal.withdrawal_code}: ${sanitizedReason}`,
-        },
-      });
-
-      return tx.storeWithdrawal.update({
-        where: { withdrawalId: rawId },
-        data: {
-          status: 'FAILED',
-          failureReason: sanitizedReason,
-          processedAt: new Date(),
-        },
-      });
-    });
     });
 
     await this._invalidateWalletForWithdrawal(rawId);
@@ -683,9 +690,9 @@ export class StoreWalletService {
     return { success: true, message: 'Webhook đã được ghi nhận, chờ đối soát' };
   }
 
-    /**
-   * Kiểm tra & đồng bộ trạng thái Payout từ PayOS (Unified with Admin & Fail-Closed)
-   */
+  /**
+ * Kiểm tra & đồng bộ trạng thái Payout từ PayOS (Unified with Admin & Fail-Closed)
+ */
   async syncWithdrawalPayoutStatus(
     withdrawalId: string | number | bigint,
     requestStoreId?: string | number | bigint,
@@ -706,6 +713,11 @@ export class StoreWalletService {
         code: 'ACCESS_DENIED',
         message: 'Bạn không có quyền thao tác trên yêu cầu rút tiền của cửa hàng khác.',
       });
+    }
+
+    if (withdrawal.status === 'PENDING') {
+      // Mọi lệnh rút tiền của chủ quán ở trạng thái PENDING phải chờ Admin kiểm tra và bấm nút duyệt chi thủ công
+      return withdrawal;
     }
 
     if (withdrawal.status !== 'PROCESSING' && withdrawal.status !== 'PENDING_RECONCILIATION') {
@@ -738,9 +750,28 @@ export class StoreWalletService {
         );
         if (matched.length === 1 && matched[0].id) {
           expectedPayoutId = String(matched[0].id).trim();
-          const detailRes = await this.payosPayoutService.getPayout(matched[0].id);
-          targetPayout = detailRes?.data;
+          const hasInlineTx =
+            Array.isArray(matched[0]?.transactions) &&
+            matched[0].transactions.length > 0 &&
+            (matched[0].approvalState || matched[0].state);
+          if (hasInlineTx) {
+            targetPayout = matched[0];
+          } else {
+            const detailRes = await this.payosPayoutService.getPayout(matched[0].id);
+            targetPayout = detailRes?.data;
+          }
         } else {
+          if (
+            matched.length === 0 &&
+            withdrawal.status === 'PENDING_RECONCILIATION' &&
+            !withdrawal.providerPayoutId &&
+            Date.now() - new Date(withdrawal.updatedAt).getTime() > 5 * 60 * 1000
+          ) {
+            return this.refundFailedWithdrawal(
+              rawId,
+              'Không tìm thấy giao dịch chi hộ trên PayOS sau hơn 5 phút đối soát (tự động hoàn ví an toàn)',
+            );
+          }
           return withdrawal;
         }
       } catch (err: any) {
