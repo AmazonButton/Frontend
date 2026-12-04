@@ -97,8 +97,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  max-width: 100%;
-  padding: 5px 8px;
+  white-space: nowrap;
+  padding: 5px 10px;
   border: 1px solid #e4e4e7;
   border-radius: 6px;
   background: #f4f4f5;
