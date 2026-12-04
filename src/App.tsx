@@ -30,7 +30,6 @@ const StoreButtonOrdersPage = React.lazy(() => import('./pages/store/StoreButton
 const StoreDevicesPage = React.lazy(() => import('./pages/store/StoreDevicesPage').then((module) => ({ default: module.StoreDevicesPage })));
 const StoreDeviceTemplatesPage = React.lazy(() => import('./pages/store/StoreDeviceTemplatesPage').then((module) => ({ default: module.StoreDeviceTemplatesPage })));
 const StoreProductsPage = React.lazy(() => import('./pages/store/StoreProductsPage').then((module) => ({ default: module.StoreProductsPage })));
-const StoreCustomersPage = React.lazy(() => import('./pages/store/StoreCustomersPage').then((module) => ({ default: module.StoreCustomersPage })));
 const StoreWalletPage = React.lazy(() => import('./pages/store/StoreWalletPage').then(module => ({ default: module.StoreWalletPage })));
 const StoreRevenuePage = React.lazy(() => import('./pages/store/StoreRevenuePage').then((module) => ({ default: module.StoreRevenuePage })));
 const CustomerHomePage = React.lazy(() => import('./pages/customer/CustomerHomePage').then((module) => ({ default: module.CustomerHomePage })));
@@ -197,7 +196,6 @@ export const App: React.FC = () => {
             <Route path="/store/service-plans" element={<StoreServicePlansPage />} />
             <Route path="/store/device-templates" element={<StoreDeviceTemplatesPage />} />
             <Route path="/store/products" element={<StoreProductsPage />} />
-            <Route path="/store/customers" element={<StoreCustomersPage />} />
             <Route path="/store/profile" element={<ProfilePage />} />
             <Route path="/store/cashflow" element={<CashflowPage key={user?.id} />} />
             <Route path="/store/analytics" element={<StoreRevenuePage />} />
