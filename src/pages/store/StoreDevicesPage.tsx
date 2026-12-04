@@ -1114,11 +1114,15 @@ const StoreDevicesWorkspace: React.FC = () => {
     setInspectLoading(true);
     try {
       const [telRes, logRes] = await Promise.all([
-        api.get(`/devices/${device.deviceId}/telemetry`),
-        api.get(`/devices/${device.deviceId}/audit-logs`),
+        api.get(`/devices/${device.deviceId}/telemetry`).catch(() => null),
+        api.get(`/devices/${device.deviceId}/audit-logs`).catch(() => null),
       ]);
-      if (telRes.data.success) setTelemetries(telRes.data.data);
-      if (logRes.data.success) setAuditLogs(logRes.data.data);
+      if (!telRes && !logRes) {
+        toast.error('Không tải được dữ liệu thiết bị.');
+        return;
+      }
+      if (telRes?.data?.success) setTelemetries(telRes.data.data);
+      if (logRes?.data?.success) setAuditLogs(logRes.data.data);
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Không tải được dữ liệu thiết bị.');
     } finally {

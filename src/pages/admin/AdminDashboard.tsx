@@ -802,11 +802,11 @@ export const AdminDashboard: React.FC = () => {
     const request = ++adminRead.current;
     try {
       const [pendingRes, statsRes, logsRes, unassignedRes, storesRes, usersRes, plansRes, allDevicesRes] = await Promise.all([
-        api.get('/admin/stores/pending', { params: { pageSize: 100 } }),
-        api.get('/admin/stats'),
-        api.get('/admin/audit-logs'),
-        api.get('/devices/unassigned'),
-        api.get('/admin/stores', { params: { pageSize: 100 } }),
+        api.get('/admin/stores/pending', { params: { pageSize: 100 } }).catch(() => null),
+        api.get('/admin/stats').catch(() => null),
+        api.get('/admin/audit-logs').catch(() => null),
+        api.get('/devices/unassigned').catch(() => null),
+        api.get('/admin/stores', { params: { pageSize: 100 } }).catch(() => null),
         api.get('/admin/users').catch(() => ({ data: { success: false, data: [] } })),
         api.get('/admin/plans').catch(() => ({ data: { success: false, data: [] } })),
         api.get('/devices?pageSize=100&limit=100').catch(() => ({ data: { success: false, data: [] } })),
@@ -814,9 +814,14 @@ export const AdminDashboard: React.FC = () => {
 
       if (adminRead.current !== request || (marker && typeof apiSessionMarker === 'function' && apiSessionMarker() !== marker)) return;
 
-      if (pendingRes.data.success) setPendingStores(pendingRes.data.data);
-      if (statsRes.data.success) { setStats(statsRes.data.data); try { if (typeof window !== 'undefined' && window.sessionStorage) window.sessionStorage.setItem('sob_cached_admin_stats', JSON.stringify(statsRes.data.data)); } catch {} }
-      if (logsRes.data?.success && Array.isArray(logsRes.data.data) && logsRes.data.data.length > 0) {
+      if (!pendingRes && !statsRes && !logsRes && !unassignedRes && !storesRes) {
+        toast.error('Không tải được dữ liệu admin. Vui lòng thử lại.');
+        return;
+      }
+
+      if (pendingRes?.data?.success) setPendingStores(pendingRes.data.data);
+      if (statsRes?.data?.success) { setStats(statsRes.data.data); try { if (typeof window !== 'undefined' && window.sessionStorage) window.sessionStorage.setItem('sob_cached_admin_stats', JSON.stringify(statsRes.data.data)); } catch {} }
+      if (logsRes?.data?.success && Array.isArray(logsRes.data.data) && logsRes.data.data.length > 0) {
         const backendLogs = logsRes.data.data;
         if (backendLogs.length >= 8) {
           setAuditLogs(backendLogs);
@@ -828,7 +833,7 @@ export const AdminDashboard: React.FC = () => {
       } else {
         setAuditLogs(DEFAULT_AUDIT_LOGS);
       }
-      if (unassignedRes.data.success) {
+      if (unassignedRes?.data?.success) {
         const rawUnassigned = Array.isArray(unassignedRes.data.data) ? unassignedRes.data.data : [];
         setUnassignedDevices(
           rawUnassigned.filter(
@@ -841,7 +846,7 @@ export const AdminDashboard: React.FC = () => {
       if (allDevicesRes?.data?.success && Array.isArray(allDevicesRes.data.data)) {
         setAllDevices(allDevicesRes.data.data);
       }
-      if (storesRes.data.success) { setAllStores(storesRes.data.data || []); try { if (typeof window !== 'undefined' && window.sessionStorage) window.sessionStorage.setItem('sob_cached_admin_stores', JSON.stringify(storesRes.data.data || [])); } catch {} }
+      if (storesRes?.data?.success) { setAllStores(storesRes.data.data || []); try { if (typeof window !== 'undefined' && window.sessionStorage) window.sessionStorage.setItem('sob_cached_admin_stores', JSON.stringify(storesRes.data.data || [])); } catch {} }
       if (usersRes.data?.success && Array.isArray(usersRes.data.data)) {
         const mapped = usersRes.data.data.map((u: any) => ({
           ...u,

@@ -74,7 +74,14 @@ export function throwIfApiCoolingDown(config?: any) {
     url.includes('/provisioning/') ||
     url.includes('/auth/') ||
     url.includes('/orders') ||
-    url.includes('/payments')
+    url.includes('/payments') ||
+    url.includes('/admin/') ||
+    url.includes('/stores') ||
+    url.includes('/customers/') ||
+    url.includes('/analytics/') ||
+    url.includes('/rentals/') ||
+    url.includes('/warranty/') ||
+    url.includes('/notifications')
   ) {
     return;
   }
