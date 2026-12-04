@@ -54,20 +54,15 @@ function screen(prefix, packages, rentals) {
 }
 
 for (const prefix of ['../src/', '../frontend/src/']) {
-  test(`${prefix}checkout removes home delivery and note inputs and explains a missing button address`, async () => {
+  test(`${prefix}package catalog guides customers to store counter with no remote PayOS checkout`, async () => {
     const packages = deferred(), rentals = deferred(), app = screen(prefix, packages, rentals);
     app.render(); app.start();
     packages.resolve([{ packageId: '1', packageName: 'Gói 1 nút', monthlyPrice: 0, depositFee: 200000, buttonQuantity: 1, features: [] }]);
     rentals.resolve([]);
-    await app.settle();
-    const checkout = app.nodes.find(n => n.type === 'button' && n.props.onClick?.toString().includes('handleOpenCheckout'));
-    checkout.props.onClick();
-    const result = app.render();
-    assert.doesNotMatch(result, /Địa chỉ nhận nút tận nhà|Ghi chú thêm \(Tùy chọn\)/);
-    assert.match(result, /Bạn chưa nhập địa chỉ đặt nút/);
-    assert.match(result, /Lấy vị trí GPS/);
-    assert.match(result, /Họ và tên người nhận/);
-    assert.equal(app.nodes.find(n => n.type === 'button' && n.props.type === 'submit').props.disabled, true);
+    const result = await app.settle();
+    assert.match(result, /Đến trực tiếp cửa hàng gần bạn/);
+    assert.doesNotMatch(result, /Đăng Ký Thuê Gói Này|Quét mã PayOS|Thanh toán lại \(PayOS \/ QR\)/);
+    assert.equal(app.nodes.some(n => n.type === 'button' && text(n).includes('Đăng Ký Thuê Gói Này')), false);
   });
   test(`${prefix}loading never flashes empty state and packages do not wait for contracts`, async () => {
     const packages = deferred(), rentals = deferred(), app = screen(prefix, packages, rentals);

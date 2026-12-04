@@ -62,11 +62,13 @@ for (const root of ['src', 'frontend/src']) {
     data = { ...data, rentalId: '19' };
     await assert.rejects(preview('12', '18'), /Chưa nhận được/);
   });
-  test(`${root}: new customer checkout charges only package deposit even if an old package has monthly rent`, () => {
-    const pricing = expression(`${root}/pages/customer/CustomerRentalsPage.tsx`, 'pricingDetails', { selectedPackage: { monthlyPrice: 30000, monthlyFee: 30000, depositFee: 400000, buttonQuantity: 2 } });
-    const value = pricing();
-    assert.equal(value.baseRent, 0);
-    assert.equal(value.finalTotal, 400000);
+  test(`${root}: store rental creation enforces CASH_STORE and customer catalog guides to store counter`, () => {
+    const storeOrdersSrc = readFileSync(`${root}/pages/store/StoreButtonOrdersPage.tsx`, 'utf8');
+    assert.match(storeOrdersSrc, /paymentMethod:\s*'CASH_STORE'/);
+    assert.doesNotMatch(storeOrdersSrc, /paymentMethod:\s*payAtStore/);
+    const custRentalsSrc = readFileSync(`${root}/pages/customer/CustomerRentalsPage.tsx`, 'utf8');
+    assert.match(custRentalsSrc, /Đến trực tiếp cửa hàng gần bạn/);
+    assert.doesNotMatch(custRentalsSrc, /createRentalOrder/);
   });
   test(`${root}: customer can select an unverified configured account as default`, () => {
     const source = readFileSync(`${root}/pages/customer/CustomerBankingPage.tsx`, 'utf8');
