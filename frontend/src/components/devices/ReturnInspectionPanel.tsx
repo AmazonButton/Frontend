@@ -18,7 +18,7 @@ import { toast } from '../../context/ToastContext';
 export interface ReturnRequestItem {
   returnId: string;
   returnCode: string;
-  rentalId: string;
+  rentalId: string | null;
   rentalCode?: string | null;
   rentalStatus?: string | null;
   buttonId: string;
@@ -55,6 +55,35 @@ const INSPECTION_PRESETS = [
   'Vỏ trầy xước nhẹ, nút bấm & kết nối hoạt động bình thường',
 ];
 
+const RETURN_GRADE_GROUPS = {
+  GROUP_A: {
+    label: 'Nhóm A · Nguyên vẹn / Lỗi NSX',
+    desc: 'Thiết bị nguyên vẹn, lỗi kỹ thuật tự nhiên hoặc pin yếu — Hoàn 100% cọc (Khấu trừ 0%)',
+    condition: 'GOOD' as const,
+    defaultDeduction: 0,
+  },
+  GROUP_B: {
+    label: 'Nhóm B · Sự cố mạng / Tác động nhẹ không hỏng',
+    desc: 'Lỗi Wi-Fi, mất kết nối hoặc bấm nhầm — Thiết bị còn nguyên vẹn, Hoàn 100% cọc (Khấu trừ 0%)',
+    condition: 'GOOD' as const,
+    defaultDeduction: 0,
+  },
+  GROUP_C: {
+    label: 'Nhóm C · Hư hỏng nhẹ (Trầy xước / Móp vỏ)',
+    desc: 'Trầy xước, móp nhẹ vỏ nhưng còn dùng được — Khấu trừ 30% (Hoàn 70% cọc)',
+    condition: 'MINOR_DAMAGE' as const,
+    defaultDeduction: 30,
+  },
+  GROUP_D: {
+    label: 'Nhóm D · Hư hỏng nặng / Vào nước / Mất linh kiện',
+    desc: 'Vỡ nặng, vào nước, mất phụ kiện hoặc không thu hồi được — Khấu trừ 70% - 100%',
+    condition: 'SEVERE_DAMAGE' as const,
+    defaultDeduction: 100,
+  },
+};
+
+type ReturnGradeGroup = keyof typeof RETURN_GRADE_GROUPS;
+
 export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void> | void }> = ({
   onConfirmed,
 }) => {
@@ -71,6 +100,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
 
   const [inspectingItem, setInspectingItem] = useState<ReturnRequestItem | null>(null);
   const [inspectionNote, setInspectionNote] = useState('');
+  const [gradeGroup, setGradeGroup] = useState<ReturnGradeGroup>('GROUP_A');
   const [condition, setCondition] = useState<'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE'>('GOOD');
   const [deductionPercent, setDeductionPercent] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
@@ -126,6 +156,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     setInspectionNote(
       item.inspectionNote || 'Thiết bị hoạt động tốt, đủ phụ kiện, nhận trả hoàn tất'
     );
+    setGradeGroup('GROUP_A');
     setCondition('GOOD');
     setDeductionPercent(0);
     setSubmitError('');
@@ -138,10 +169,13 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     setSubmitting(true);
     setSubmitError('');
     try {
+      const groupPrefix = `[${RETURN_GRADE_GROUPS[gradeGroup].label.split('·')[0].trim()}]`;
+      const rawNote = inspectionNote.trim() || 'Thiết bị hoạt động tốt, nhận trả hoàn tất';
+      const finalNote = rawNote.startsWith('[Nhóm ') ? rawNote : `${groupPrefix} ${rawNote}`;
       const res = await api.post(
         `/rentals/returns/${encodeURIComponent(inspectingItem.returnId)}/confirm-receipt`,
         {
-          inspectionNote: inspectionNote.trim() || 'Thiết bị hoạt động tốt, nhận trả hoàn tất',
+          inspectionNote: finalNote,
           condition,
           deductionPercent,
           autoPayout: false,
@@ -324,7 +358,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                           {item.returnCode}
                         </div>
                         <div className="text-[11px] text-zinc-500">
-                          HĐ: {item.rentalCode || `#${item.rentalId}`}
+                          HĐ: {item.rentalCode || (item.rentalId ? `#${item.rentalId}` : 'Gắn trực tiếp')}
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
@@ -440,7 +474,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                   </h3>
                   <p className="text-xs text-zinc-500 mt-0.5">
                     Nút: <strong>{inspectingItem.deviceId}</strong> · HĐ:{' '}
-                    <strong>{inspectingItem.rentalCode || `#${inspectingItem.rentalId}`}</strong>
+                    <strong>{inspectingItem.rentalCode || (inspectingItem.rentalId ? `#${inspectingItem.rentalId}` : 'Gắn trực tiếp')}</strong>
                   </p>
                 </div>
                 <button
@@ -468,22 +502,31 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                   </div>
 
                   <div className="rounded-xl border border-sky-200 bg-sky-50/70 dark:border-sky-800 dark:bg-sky-950/30 p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
-                      <Wallet className="w-4 h-4 shrink-0" />
-                      <span>
-                        Trạng thái cọc: {confirmResult.depositRefund?.status === 'REFUNDED' ? 'Đã hoàn cọc' : (confirmResult.depositRefund?.status || 'REFUNDED')}
-                      </span>
-                    </div>
-                    <p className="text-sky-700 dark:text-sky-400">
-                      Phiếu <strong>{confirmResult.depositRefund?.refundCode || 'đã được chốt'}</strong> —{' '}
-                      Khấu trừ <strong>{confirmResult.depositRefund?.deductionPercent ?? deductionPercent}%</strong>,{' '}
-                      hoàn trực tiếp cho khách{' '}
-                      <strong>
-                        {confirmResult.depositRefund?.refundPercent ?? (100 - deductionPercent)}% (
-                        {Number(confirmResult.depositRefund?.amount ?? 0).toLocaleString('vi-VN')} ₫)
-                      </strong>
-                      .
-                    </p>
+                    {confirmResult.depositRefund ? (
+                      <>
+                        <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
+                          <Wallet className="w-4 h-4 shrink-0" />
+                          <span>
+                            Trạng thái cọc: {confirmResult.depositRefund.status === 'REFUNDED' ? 'Đã hoàn cọc' : (confirmResult.depositRefund.status || 'REFUNDED')}
+                          </span>
+                        </div>
+                        <p className="text-sky-700 dark:text-sky-400">
+                          Phiếu <strong>{confirmResult.depositRefund.refundCode || 'đã được chốt'}</strong> —{' '}
+                          Khấu trừ <strong>{confirmResult.depositRefund.deductionPercent ?? deductionPercent}%</strong>,{' '}
+                          hoàn trực tiếp cho khách{' '}
+                          <strong>
+                            {confirmResult.depositRefund.refundPercent ?? (100 - deductionPercent)}% (
+                            {Number(confirmResult.depositRefund.amount ?? 0).toLocaleString('vi-VN')} ₫)
+                          </strong>
+                          .
+                        </p>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
+                        <Wallet className="w-4 h-4 shrink-0" />
+                        <span>Nút gắn trực tiếp — Không có khoản cọc thuê nút cần hoàn trả.</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex justify-end pt-2">
@@ -513,25 +556,29 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       htmlFor="return-condition"
                       className="block text-xs font-semibold text-zinc-700 dark:text-zinc-200"
                     >
-                      Đánh giá tình trạng thiết bị &amp; mức hoàn cọc
+                      Phân loại mức độ thiết bị (Nhóm A / B / C / D)
                     </label>
                     <select
                       id="return-condition"
                       disabled={submitting}
-                      value={condition}
+                      value={gradeGroup}
                       onChange={(e) => {
-                        const next = e.target.value as 'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE';
-                        setCondition(next);
-                        if (next === 'GOOD') setDeductionPercent(0);
-                        else if (next === 'MINOR_DAMAGE') setDeductionPercent(30);
-                        else setDeductionPercent(100);
+                        const nextGroup = e.target.value as ReturnGradeGroup;
+                        const cfg = RETURN_GRADE_GROUPS[nextGroup];
+                        setGradeGroup(nextGroup);
+                        setCondition(cfg.condition);
+                        setDeductionPercent(cfg.defaultDeduction);
                       }}
                       className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
                     >
-                      <option value="GOOD">Nguyên vẹn / Lỗi NSX — Hoàn 100% cọc (0% khấu trừ)</option>
-                      <option value="MINOR_DAMAGE">Hư hỏng nhẹ (trầy xước, móp nhẹ) — Khấu trừ 30% (Hoàn 70%)</option>
-                      <option value="SEVERE_DAMAGE">Hư hỏng nặng / Mất linh kiện — Khấu trừ 70% - 100%</option>
+                      <option value="GROUP_A">Nhóm A · Nguyên vẹn / Lỗi NSX — Hoàn 100% cọc (0% khấu trừ)</option>
+                      <option value="GROUP_B">Nhóm B · Sự cố mạng / Bấm nhầm — Hoàn 100% cọc (0% khấu trừ)</option>
+                      <option value="GROUP_C">Nhóm C · Hư hỏng nhẹ (trầy xước, móp nhẹ) — Khấu trừ 30% (Hoàn 70%)</option>
+                      <option value="GROUP_D">Nhóm D · Hư hỏng nặng / Mất linh kiện — Khấu trừ 70% - 100%</option>
                     </select>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {RETURN_GRADE_GROUPS[gradeGroup].desc}
+                    </p>
                     {condition === 'SEVERE_DAMAGE' && (
                       <div className="flex items-center justify-between gap-2 pt-1 text-xs">
                         <span className="text-zinc-600 dark:text-zinc-300">Tỷ lệ khấu trừ (70% - 100%):</span>
@@ -592,11 +639,17 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       <div className="rounded-lg border border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
                         <div className="flex items-start gap-2">
                           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>
-                            Ghi nhận khấu trừ hư hỏng <strong>{deductionPercent}%</strong> (hoàn{' '}
-                            <strong>{100 - deductionPercent}%</strong> cọc) và chốt trạng thái{' '}
-                            <strong>Đã hoàn cọc</strong> (tiền mặt trực tiếp tại nhà khách, không chi PayOS).
-                          </span>
+                          {inspectingItem.rentalId ? (
+                            <span>
+                              Ghi nhận khấu trừ hư hỏng <strong>{deductionPercent}%</strong> (hoàn{' '}
+                              <strong>{100 - deductionPercent}%</strong> cọc) và chốt trạng thái{' '}
+                              <strong>Đã hoàn cọc</strong> (tiền mặt trực tiếp tại nhà khách, không chi PayOS).
+                            </span>
+                          ) : (
+                            <span>
+                              Nút gắn trực tiếp không qua hợp đồng thuê: xác nhận sẽ ghi nhận tình trạng phần cứng và nhập lại kho cửa hàng (không phát sinh hoàn cọc).
+                            </span>
+                          )}
                         </div>
                         {depositAmt > 0 && (
                           <div className="pl-6 tabular-nums font-medium">

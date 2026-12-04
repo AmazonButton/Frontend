@@ -147,36 +147,54 @@ export const CustomerDeviceDetailPage: React.FC = () => {
     if (!device || submittingReturn) return;
     setSubmittingReturn(true);
     try {
-      let targetButtonId = String(device.buttonId || device.id || '').trim();
-      let targetRentalId = String(device.rentalId || device.rental?.rentalId || '').trim();
-      if (!targetRentalId || !targetButtonId) {
-        const myRentals = await rentalsService.getMyRentals();
-        const devCode = String(device.deviceId || id || '').trim();
-        const matchedContract = myRentals.find((contract: any) =>
-          Array.isArray(contract.buttons) &&
-          contract.buttons.some(
-            (btn: any) =>
-              (targetButtonId && String(btn.buttonId || btn.id) === targetButtonId) ||
-              (devCode && String(btn.deviceId || '') === devCode)
-          )
-        );
-        if (matchedContract) {
-          targetRentalId = String(matchedContract.rentalId || matchedContract.id || '');
-          const matchedBtn = matchedContract.buttons?.find(
-            (btn: any) =>
-              (targetButtonId && String(btn.buttonId || btn.id) === targetButtonId) ||
-              (devCode && String(btn.deviceId || '') === devCode)
-          );
-          if (!targetButtonId && matchedBtn) {
-            targetButtonId = String(matchedBtn.buttonId || matchedBtn.id || '');
-          }
-        }
-      }
-      if (!targetRentalId || !targetButtonId) {
-        toast.error('Chưa xác định được hợp đồng thuê gắn với nút bấm này. Vui lòng kiểm tra mục Thuê nút bấm.');
+      const targetDeviceIdentifier = String(device.deviceId || id || device.buttonId || device.id || '').trim();
+      if (!targetDeviceIdentifier) {
+        toast.error('Không xác định được mã thiết bị để gửi yêu cầu trả nút.');
         return;
       }
-      const res = await rentalsService.requestReturn(targetRentalId, targetButtonId);
+
+      let res: any;
+      try {
+        res = await rentalsService.requestDeviceReturn(targetDeviceIdentifier);
+      } catch (err: any) {
+        // Fallback if an edge node has not yet rolled out /devices/:id/return-requests
+        if (err?.response?.status !== 404) {
+          throw err;
+        }
+        let targetButtonId = String(device.buttonId || device.id || '').trim();
+        let targetRentalId = String(device.rentalId || device.rental?.rentalId || '').trim();
+        if (!targetRentalId || !targetButtonId) {
+          const myRentals = await rentalsService.getMyRentals();
+          const devCode = String(device.deviceId || id || '').trim();
+          const btnCode = String(device.buttonCode || '').trim();
+          const matchedContract = myRentals.find((contract: any) =>
+            Array.isArray(contract.buttons) &&
+            contract.buttons.some(
+              (btn: any) =>
+                (targetButtonId && String(btn.buttonId || btn.id) === targetButtonId) ||
+                (devCode && String(btn.deviceId || '') === devCode) ||
+                (btnCode && String(btn.buttonCode || '') === btnCode)
+            )
+          );
+          if (matchedContract) {
+            targetRentalId = String(matchedContract.rentalId || matchedContract.id || '');
+            const matchedBtn = matchedContract.buttons?.find(
+              (btn: any) =>
+                (targetButtonId && String(btn.buttonId || btn.id) === targetButtonId) ||
+                (devCode && String(btn.deviceId || '') === devCode) ||
+                (btnCode && String(btn.buttonCode || '') === btnCode)
+            );
+            if (!targetButtonId && matchedBtn) {
+              targetButtonId = String(matchedBtn.buttonId || matchedBtn.id || '');
+            }
+          }
+        }
+        if (!targetRentalId || !targetButtonId) {
+          throw err;
+        }
+        res = await rentalsService.requestReturn(targetRentalId, targetButtonId);
+      }
+
       toast.success(res?.message || 'Đã gửi yêu cầu trả nút! Nhân viên sẽ tiếp nhận tại mục Nhận nút trả.');
       setShowReturnConfirm(false);
       await loadDevice(false);

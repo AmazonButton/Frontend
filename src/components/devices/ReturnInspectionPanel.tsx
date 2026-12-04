@@ -18,7 +18,7 @@ import { toast } from '../../context/ToastContext';
 export interface ReturnRequestItem {
   returnId: string;
   returnCode: string;
-  rentalId: string;
+  rentalId: string | null;
   rentalCode?: string | null;
   rentalStatus?: string | null;
   buttonId: string;
@@ -358,7 +358,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                           {item.returnCode}
                         </div>
                         <div className="text-[11px] text-zinc-500">
-                          HĐ: {item.rentalCode || `#${item.rentalId}`}
+                          HĐ: {item.rentalCode || (item.rentalId ? `#${item.rentalId}` : 'Gắn trực tiếp')}
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
@@ -474,7 +474,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                   </h3>
                   <p className="text-xs text-zinc-500 mt-0.5">
                     Nút: <strong>{inspectingItem.deviceId}</strong> · HĐ:{' '}
-                    <strong>{inspectingItem.rentalCode || `#${inspectingItem.rentalId}`}</strong>
+                    <strong>{inspectingItem.rentalCode || (inspectingItem.rentalId ? `#${inspectingItem.rentalId}` : 'Gắn trực tiếp')}</strong>
                   </p>
                 </div>
                 <button
@@ -502,22 +502,31 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                   </div>
 
                   <div className="rounded-xl border border-sky-200 bg-sky-50/70 dark:border-sky-800 dark:bg-sky-950/30 p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
-                      <Wallet className="w-4 h-4 shrink-0" />
-                      <span>
-                        Trạng thái cọc: {confirmResult.depositRefund?.status === 'REFUNDED' ? 'Đã hoàn cọc' : (confirmResult.depositRefund?.status || 'REFUNDED')}
-                      </span>
-                    </div>
-                    <p className="text-sky-700 dark:text-sky-400">
-                      Phiếu <strong>{confirmResult.depositRefund?.refundCode || 'đã được chốt'}</strong> —{' '}
-                      Khấu trừ <strong>{confirmResult.depositRefund?.deductionPercent ?? deductionPercent}%</strong>,{' '}
-                      hoàn trực tiếp cho khách{' '}
-                      <strong>
-                        {confirmResult.depositRefund?.refundPercent ?? (100 - deductionPercent)}% (
-                        {Number(confirmResult.depositRefund?.amount ?? 0).toLocaleString('vi-VN')} ₫)
-                      </strong>
-                      .
-                    </p>
+                    {confirmResult.depositRefund ? (
+                      <>
+                        <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
+                          <Wallet className="w-4 h-4 shrink-0" />
+                          <span>
+                            Trạng thái cọc: {confirmResult.depositRefund.status === 'REFUNDED' ? 'Đã hoàn cọc' : (confirmResult.depositRefund.status || 'REFUNDED')}
+                          </span>
+                        </div>
+                        <p className="text-sky-700 dark:text-sky-400">
+                          Phiếu <strong>{confirmResult.depositRefund.refundCode || 'đã được chốt'}</strong> —{' '}
+                          Khấu trừ <strong>{confirmResult.depositRefund.deductionPercent ?? deductionPercent}%</strong>,{' '}
+                          hoàn trực tiếp cho khách{' '}
+                          <strong>
+                            {confirmResult.depositRefund.refundPercent ?? (100 - deductionPercent)}% (
+                            {Number(confirmResult.depositRefund.amount ?? 0).toLocaleString('vi-VN')} ₫)
+                          </strong>
+                          .
+                        </p>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
+                        <Wallet className="w-4 h-4 shrink-0" />
+                        <span>Nút gắn trực tiếp — Không có khoản cọc thuê nút cần hoàn trả.</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex justify-end pt-2">
@@ -630,11 +639,17 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       <div className="rounded-lg border border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
                         <div className="flex items-start gap-2">
                           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>
-                            Ghi nhận khấu trừ hư hỏng <strong>{deductionPercent}%</strong> (hoàn{' '}
-                            <strong>{100 - deductionPercent}%</strong> cọc) và chốt trạng thái{' '}
-                            <strong>Đã hoàn cọc</strong> (tiền mặt trực tiếp tại nhà khách, không chi PayOS).
-                          </span>
+                          {inspectingItem.rentalId ? (
+                            <span>
+                              Ghi nhận khấu trừ hư hỏng <strong>{deductionPercent}%</strong> (hoàn{' '}
+                              <strong>{100 - deductionPercent}%</strong> cọc) và chốt trạng thái{' '}
+                              <strong>Đã hoàn cọc</strong> (tiền mặt trực tiếp tại nhà khách, không chi PayOS).
+                            </span>
+                          ) : (
+                            <span>
+                              Nút gắn trực tiếp không qua hợp đồng thuê: xác nhận sẽ ghi nhận tình trạng phần cứng và nhập lại kho cửa hàng (không phát sinh hoàn cọc).
+                            </span>
+                          )}
                         </div>
                         {depositAmt > 0 && (
                           <div className="pl-6 tabular-nums font-medium">

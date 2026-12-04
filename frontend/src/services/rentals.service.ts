@@ -217,6 +217,14 @@ export const rentalsService = {
     return res.data;
   },
 
+  /**
+   * Khách hàng gửi yêu cầu trả nút bấm trực tiếp từ chi tiết thiết bị (/devices/:id/return-requests)
+   */
+  async requestDeviceReturn(deviceIdentifier: string | number): Promise<any> {
+    const res = await api.post(`/devices/${encodeURIComponent(String(deviceIdentifier))}/return-requests`);
+    return res.data;
+  },
+
   // ========================================================
   // ADMIN QUẢN LÝ GÓI THUÊ NÚT BẤM (API DỮ LIỆU THẬT)
   // ========================================================
