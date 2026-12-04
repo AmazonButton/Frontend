@@ -121,16 +121,10 @@ for (const flow of [banking, frontendBanking]) {
 for (const prefix of ['../src/', '../frontend/src/']) {
 }
 
-test('customer banking route is lazy, customer-scoped and both frontend defaults target deployed backend', () => {
+test('customer banking route is removed and both frontend defaults target deployed backend', () => {
   for (const prefix of ['../src/', '../frontend/src/']) {
     const app = readFileSync(new URL(prefix + 'App.tsx', import.meta.url), 'utf8');
-    assert.match(app, /React\.lazy\(\(\) => import\('\.\/pages\/customer\/CustomerBankingPage'\)/);
-    const source = ts.createSourceFile('App.tsx', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    let route;
-    const visit = node => { if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'Route' && node.attributes.properties.some(a => a.name?.getText(source) === 'path' && a.initializer?.text === '/customer/banking')) route = node; ts.forEachChild(node, visit); };
-    visit(source); assert.ok(route); let parent = route.parent; let guarded = false;
-    while (parent) { if (ts.isJsxElement(parent) && parent.openingElement.tagName.getText(source) === 'Route' && parent.openingElement.getText(source).includes("allowedRoles={['CUSTOMER']}")) guarded = true; parent = parent.parent; }
-    assert.equal(guarded, true);
+    assert.doesNotMatch(app, /CustomerBankingPage|\/customer\/banking/);
   }
   for (const name of ['../vercel.json', '../frontend/vercel.json']) assert.equal(JSON.parse(readFileSync(new URL(name, import.meta.url))).rewrites[0].destination, 'https://fragrant-mode-3a41.ptt24032004.workers.dev/api/v1/:path*');
 });

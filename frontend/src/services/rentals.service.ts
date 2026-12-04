@@ -452,10 +452,8 @@ export const rentalsService = {
       deliveryAddress?: string;
       packageId: string | number;
       buttonQuantity?: number;
-      paymentMethod: 'CASH_STORE' | 'PAYOS';
+      paymentMethod: 'CASH_STORE';
       note?: string;
-      returnUrl?: string;
-      cancelUrl?: string;
     },
   ): Promise<any> {
     try {

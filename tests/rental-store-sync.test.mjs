@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rentalOrderPayload, rentalStorePage, RENTAL_STORE_EVENTS, rentalEventMessage } from '../src/services/rental-store-sync.ts';
 
-test('rental order sends the chosen store, payment choice and contact snapshot, excludes client money', () => {
+test('rental order sends the chosen store, payment choice and contact snapshot, excludes client money and addressId', () => {
   for (const paymentMethod of ['CASH_STORE', 'PAYOS']) {
-    const input = { packageId: '3', monthsRented: 1, pickupStoreId: '12', paymentMethod, recipientName: ' Khách A ', recipientPhone: '0912345678', deliveryAddress: ' Địa chỉ ', note: ' Đến quầy ', totalAmount: 1, depositFee: 1 };
+    const input = { packageId: '3', monthsRented: 1, addressId: '42', pickupStoreId: '12', paymentMethod, recipientName: ' Khách A ', recipientPhone: '0912345678', deliveryAddress: ' Địa chỉ ', note: ' Đến quầy ', totalAmount: 1, depositFee: 1 };
     assert.deepEqual(rentalOrderPayload(input), { packageId: 3, monthsRented: 1, pickupStoreId: '12', paymentMethod, recipientName: 'Khách A', recipientPhone: '0912345678', deliveryAddress: 'Địa chỉ', note: 'Đến quầy' });
   }
   assert.throws(() => rentalOrderPayload({ packageId: 3, monthsRented: 1, paymentMethod: 'PAYOS' }));

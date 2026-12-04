@@ -119,8 +119,7 @@ for (const prefix of ['../src/', '../frontend/src/']) {
       assert.equal(current.length, 1); assert.equal(current[0].props.to, `/customer/profile?tab=${tab}`);
     }
     await app.route('/customer/banking');
-    const bankLink = app.nodes.filter(node => node.type === 'a' && node.props['aria-current'] === 'page');
-    assert.equal(bankLink.length, 1); assert.equal(bankLink[0].props.to, '/customer/banking');
+    assert.equal(app.nodes.filter(node => node.type === 'a' && node.props.to === '/customer/banking').length, 0);
     await app.route('/customer/verification');
     const verification = app.nodes.filter(node => node.type === 'a' && node.props['aria-current'] === 'page');
     assert.equal(verification.length, 1); assert.equal(verification[0].props.to, '/customer/verification');

@@ -964,11 +964,7 @@ export const ProfilePage: React.FC = () => {
       label: 'Thay đổi mật khẩu',
       icon: KeyRound,
     },
-    ...(isCustomer
-      ? [
-        { kind: 'link' as const, to: '/customer/banking', label: 'Ngân hàng & hoàn tiền', icon: Landmark },
-      ]
-      : isStoreOwner
+    ...(isStoreOwner
         ? [
           { kind: 'tab' as const, id: 'NOTIFICATIONS' as ProfileTab, label: 'Thông báo & loa đơn hàng', icon: Bell },
           { kind: 'link' as const, to: '/store/finance', label: 'Gói dịch vụ & ngân hàng', icon: Landmark },

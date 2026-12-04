@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Cpu, ExternalLink, Plus, QrCode, RefreshCw, X } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { CheckCircle2, Cpu, Plus, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
 import { financeStoreId } from '../../services/store-finance-flow';
@@ -35,7 +34,6 @@ export const StoreButtonOrdersPage: React.FC = () => {
   const [lookupError, setLookupError] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [payAtStore, setPayAtStore] = useState(true);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -196,7 +194,6 @@ export const StoreButtonOrdersPage: React.FC = () => {
     setSubmitting(true);
     setFormError('');
     try {
-      const currentUrl = typeof window !== 'undefined' ? window.location.href : undefined;
       const result = await rentalsService.createStoreRental(storeId, {
         ...(selectedCustomerId ? { customerId: selectedCustomerId } : {}),
         ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
@@ -205,17 +202,12 @@ export const StoreButtonOrdersPage: React.FC = () => {
         ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
         packageId,
         buttonQuantity: Math.max(1, Math.min(100, Math.floor(buttonQuantity || 1))),
-        paymentMethod: payAtStore ? 'CASH_STORE' : 'PAYOS',
+        paymentMethod: 'CASH_STORE',
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(!payAtStore && currentUrl ? { returnUrl: currentUrl, cancelUrl: currentUrl } : {}),
       });
       setCreatedSession(result);
       setRefreshKey(v => v + 1);
-      toast.success(
-        payAtStore
-          ? 'Đã tạo hợp đồng thuê nút & ghi nhận tiền cọc tại cửa hàng.'
-          : 'Đã tạo hợp đồng thuê nút & mã QR thanh toán tiền cọc PayOS cho khách.',
-      );
+      toast.success('Đã tạo hợp đồng thuê nút, thu tiền cọc & cấn trừ ví cửa hàng thành công.');
     } catch (err: any) {
       const status = err?.response?.status;
       const errCode = err?.response?.data?.errorCode;
@@ -439,24 +431,15 @@ export const StoreButtonOrdersPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-700 dark:bg-zinc-900">
-                    <label htmlFor="store-rental-pay-at-store" className="flex cursor-pointer items-start gap-3">
-                      <input
-                        id="store-rental-pay-at-store"
-                        name="payAtStore"
-                        type="checkbox"
-                        checked={payAtStore}
-                        onChange={e => setPayAtStore(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#287DA8] focus:ring-[#287DA8]"
-                      />
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#287DA8]" />
                       <span className="text-sm">
-                        <strong className="block font-semibold text-zinc-900 dark:text-white">Thanh toán tiền cọc tại cửa hàng</strong>
+                        <strong className="block font-semibold text-zinc-900 dark:text-white">Thu tiền mặt tại cửa hàng &amp; cấn trừ ví cửa hàng</strong>
                         <span className="mt-0.5 block text-xs text-zinc-500">
-                          {payAtStore
-                            ? 'Khách nộp tiền cọc trực tiếp tại quầy, sau đó gắn nút & kích hoạt.'
-                            : 'Bỏ tick để tạo mã QR PayOS cho khách quét chuyển khoản tiền cọc.'}
+                          Khách nộp tiền cọc trực tiếp tại quầy; hệ thống cấn trừ số tiền cọc tương ứng từ ví cửa hàng, sau đó gắn nút &amp; kích hoạt.
                         </span>
                       </span>
-                    </label>
+                    </div>
                     {selectedPackage && (
                       <div className="flex items-center justify-between border-t border-zinc-100 pt-2 text-xs dark:border-zinc-800">
                         <span className="text-zinc-500">Tổng tiền cọc ({buttonQuantity} nút · phí thuê 0 ₫)</span>
@@ -478,25 +461,8 @@ export const StoreButtonOrdersPage: React.FC = () => {
                   <p className="font-semibold text-emerald-900 dark:text-emerald-200">
                     Đã tạo hợp đồng #{createdSession.rentalCode || createdSession.rentalId} thành công!
                   </p>
-                  {createdSession.qrCode && (
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="rounded-xl border border-dashed border-[#287DA8]/40 bg-white p-3">
-                        <QRCodeSVG value={createdSession.qrCode} size={140} />
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <p>Khách quét mã PayOS để thanh toán tiền cọc.</p>
-                        {createdSession.checkoutUrl && (
-                          <a href={createdSession.checkoutUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-[#287DA8] px-3 py-2 font-semibold text-white">
-                            <QrCode className="h-3.5 w-3.5" />
-                            <span>Mở trang thanh toán PayOS</span>
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  )}
                   <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                    Sau khi thanh toán xong, đóng cửa sổ này và bấm <strong>Gắn nút &amp; Kích hoạt</strong> ở danh sách hợp đồng.
+                    Đã ghi nhận thu tiền cọc tại cửa hàng &amp; cấn trừ ví. Đóng cửa sổ này và bấm <strong>Gắn nút &amp; Kích hoạt</strong> ở danh sách hợp đồng.
                   </p>
                 </div>
               )}
@@ -517,7 +483,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#287DA8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1f668a] disabled:opacity-50"
               >
                 {submitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                <span>{submitting ? 'Đang tạo hợp đồng…' : payAtStore ? 'Tạo hợp đồng & Thu cọc tại cửa hàng' : 'Tạo hợp đồng & Lấy QR PayOS'}</span>
+                <span>{submitting ? 'Đang tạo hợp đồng…' : 'Tạo hợp đồng & Thu cọc tại cửa hàng'}</span>
               </button>
             </div>
           </div>

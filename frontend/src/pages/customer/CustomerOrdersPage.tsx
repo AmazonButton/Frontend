@@ -1,7 +1,7 @@
 import { loadCustomerOrderList } from '../../services/customer-order-list';
 // @refresh reset
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown,
@@ -27,7 +27,6 @@ import {
 import { api } from '../../services/api';
 import { mediaService } from '../../services/media.service';
 import { paymentsService } from '../../services/payments.service';
-import { createBankingFlow } from '../../services/banking-flow';
 import { toast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSound } from '../../context/OrderSoundContext';
@@ -89,31 +88,7 @@ export const CustomerOrdersPage: React.FC = () => {
     } catch {}
     return [];
   });
-  const [hasVerifiedBankAccount, setHasVerifiedBankAccount] = useState<boolean | null>(null);
   const hasPendingRefund = orders.some(order => String(order.paymentStatus || '').toUpperCase() === 'REFUND_PENDING');
-  useEffect(() => {
-    setHasVerifiedBankAccount(null);
-    if (!user?.id || !hasPendingRefund) return;
-    let active = true;
-    let sequence = 0;
-    const checkBankAccounts = async () => {
-      const request = ++sequence;
-      try {
-        const accounts = await createBankingFlow(api).customerAccounts();
-        if (active && request === sequence) {
-          setHasVerifiedBankAccount(accounts.length > 0);
-        }
-      } catch {
-        // Do not ask the customer to update an account whose status is unknown.
-      }
-    };
-    void checkBankAccounts();
-    window.addEventListener('focus', checkBankAccounts);
-    return () => {
-      active = false;
-      window.removeEventListener('focus', checkBankAccounts);
-    };
-  }, [user?.id, hasPendingRefund]);
   const [isLoading, setIsLoading] = useState(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -1125,12 +1100,12 @@ export const CustomerOrdersPage: React.FC = () => {
                                 </div>
                               </div>
                             </div>
-                            {isRefundPending && hasVerifiedBankAccount === false && (
+                            {isRefundPending && (
                               <div className="mt-3 p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 flex flex-col md:flex-row md:items-center justify-between gap-3">
                                 <div className="min-w-0 flex-1 text-xs text-sky-900 dark:text-sky-200">
                                   <p className="font-semibold">Đang chờ hoàn tiền</p>
                                   <p className="text-[11px] text-sky-700 dark:text-sky-300 mt-0.5 leading-relaxed">
-                                    Đơn đã thanh toán trước khi hủy. Vui lòng thêm và xác minh tài khoản ngân hàng chính chủ để nhận tiền hoàn.
+                                    Đơn đã thanh toán trước khi hủy. Hệ thống đang xử lý hoàn tiền tự động theo giao dịch thanh toán gốc.
                                   </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1145,12 +1120,6 @@ export const CustomerOrdersPage: React.FC = () => {
                                     <RefreshCw className="w-3 h-3" />
                                     Kiểm tra tiến độ
                                   </button>
-                                  <Link
-                                    to="/customer/banking"
-                                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#287DA8] text-white text-xs font-semibold hover:bg-[#20668a] transition shadow-xs"
-                                  >
-                                    <span>Cập nhật tài khoản ngân hàng</span>
-                                  </Link>
                                 </div>
                               </div>
                             )}
