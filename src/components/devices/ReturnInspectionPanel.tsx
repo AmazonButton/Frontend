@@ -40,6 +40,10 @@ export interface ReturnRequestItem {
     refundCode: string;
     status: string;
     refundAmount: number;
+    deductionAmount?: number;
+    deductionPercent?: number;
+    refundPercent?: number;
+    damageCondition?: string;
   } | null;
 }
 
@@ -140,7 +144,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
           inspectionNote: inspectionNote.trim() || 'Thiết bị hoạt động tốt, nhận trả hoàn tất',
           condition,
           deductionPercent,
-          autoPayout: true,
+          autoPayout: false,
         }
       );
       if (res.data?.success === false) {
@@ -149,17 +153,19 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
       }
       setConfirmResult(res.data?.data || { status: 'RECEIVED' });
       const storeLabel = inspectingItem.store?.name ? ` tại ${inspectingItem.store.name}` : '';
-      window.dispatchEvent(
-        new CustomEvent('smart-order:device-fault-popup', {
-          detail: {
-            deviceId: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
-            alertType: 'RETURN_RECEIPT_CONFIRMED',
-            buttonName: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
-            message: `Đã thu hồi nút${storeLabel} · Khấu trừ ${deductionPercent}% (Hoàn ${100 - deductionPercent}% tiền cọc).`,
-          },
-        }),
-      );
-      toast.success(res.data?.message || 'Đã tiếp nhận nút trả & xếp hàng đợi hoàn cọc.');
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('smart-order:device-fault-popup', {
+            detail: {
+              deviceId: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
+              alertType: 'RETURN_RECEIPT_CONFIRMED',
+              buttonName: inspectingItem.deviceId || `#${inspectingItem.buttonId}`,
+              message: `Đã thu hồi nút${storeLabel} · Khấu trừ ${deductionPercent}% (Hoàn ${100 - deductionPercent}% tiền cọc trực tiếp).`,
+            },
+          }),
+        );
+      }
+      toast.success('Đã xác nhận thu hồi nút & ghi nhận đã hoàn cọc.');
       await loadReturns();
       if (onConfirmed) await onConfirmed();
     } catch (err: any) {
@@ -191,7 +197,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
               </span>
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Xác nhận tình trạng phần cứng khi khách hoàn trả nút thuê để thu hồi về kho và đẩy yêu cầu hoàn cọc sang hàng đợi của Admin (Staff không tự duyệt chi tiền).
+              Ghi nhận tình trạng hư hỏng phần cứng khi thu hồi nút tại nhà khách để nhập lại kho và chốt số tiền hoàn cọc trực tiếp (không chi qua PayOS).
             </p>
           </div>
         </div>
@@ -301,7 +307,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                   <th className="py-2.5 px-3">Khách hàng</th>
                   <th className="py-2.5 px-3">Kho tiếp nhận</th>
                   <th className="py-2.5 px-3">Trạng thái phần cứng</th>
-                  <th className="py-2.5 px-3">Trạng thái hoàn cọc (Admin)</th>
+                  <th className="py-2.5 px-3">Kết quả hoàn cọc</th>
                   <th className="py-2.5 px-3 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -355,19 +361,21 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       <td className="py-2.5 px-3">
                         {item.depositRefund ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
                               <Wallet className="w-3 h-3" />
-                              <span>{item.depositRefund.status}</span>
+                              <span>{item.depositRefund.status === 'REFUNDED' ? 'Đã hoàn cọc' : item.depositRefund.status}</span>
                             </span>
-                            <div className="text-[11px] text-zinc-500 tabular-nums">
-                              {item.depositRefund.refundAmount.toLocaleString('vi-VN')} ₫ ·{' '}
-                              {item.depositRefund.refundCode}
+                            <div className="text-[11px] text-zinc-700 dark:text-zinc-300 font-medium tabular-nums">
+                              Hoàn {item.depositRefund.refundPercent ?? (100 - (item.depositRefund.deductionPercent ?? 0))}% · {item.depositRefund.refundAmount.toLocaleString('vi-VN')} ₫
+                            </div>
+                            <div className="text-[10px] text-zinc-500 tabular-nums">
+                              Hư hỏng/khấu trừ: {item.depositRefund.deductionPercent ?? 0}% · {item.depositRefund.refundCode}
                             </div>
                           </div>
                         ) : (
                           <span className="text-[11px] text-zinc-500 tabular-nums">
                             {item.depositAmount
-                              ? `Dự kiến hoàn: ${item.depositAmount.toLocaleString('vi-VN')} ₫`
+                              ? `Cọc giữ: ${item.depositAmount.toLocaleString('vi-VN')} ₫`
                               : 'Chờ kiểm nhận'}
                           </span>
                         )}
@@ -463,17 +471,18 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     <div className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
                       <Wallet className="w-4 h-4 shrink-0" />
                       <span>
-                        Hoàn cọc tài chính: {confirmResult.depositRefund?.status || 'PENDING_APPROVAL'}
+                        Trạng thái cọc: {confirmResult.depositRefund?.status === 'REFUNDED' ? 'Đã hoàn cọc' : (confirmResult.depositRefund?.status || 'REFUNDED')}
                       </span>
                     </div>
                     <p className="text-sky-700 dark:text-sky-400">
-                      Lệnh hoàn cọc{' '}
-                      <strong>{confirmResult.depositRefund?.refundCode || 'đã được tạo'}</strong>{' '}
-                      {confirmResult.depositRefund?.status === 'REFUNDED'
-                        ? 'đã chốt hoàn tất (khấu trừ 100%).'
-                        : confirmResult.depositRefund?.status === 'PENDING_PAYOUT'
-                          ? 'đã tự động đẩy sang chi trả PayOS Payout.'
-                          : 'đã ghi nhận (chờ khách xác minh ngân hàng để chi trả).'}
+                      Phiếu <strong>{confirmResult.depositRefund?.refundCode || 'đã được chốt'}</strong> —{' '}
+                      Khấu trừ <strong>{confirmResult.depositRefund?.deductionPercent ?? deductionPercent}%</strong>,{' '}
+                      hoàn trực tiếp cho khách{' '}
+                      <strong>
+                        {confirmResult.depositRefund?.refundPercent ?? (100 - deductionPercent)}% (
+                        {Number(confirmResult.depositRefund?.amount ?? 0).toLocaleString('vi-VN')} ₫)
+                      </strong>
+                      .
                     </p>
                   </div>
 
@@ -575,14 +584,32 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     />
                   </div>
 
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      Xác nhận sẽ thu hồi thiết bị về kho, áp dụng khấu trừ{' '}
-                      <strong>{deductionPercent}%</strong> (hoàn{' '}
-                      <strong>{100 - deductionPercent}%</strong> cọc) và tự động đẩy lệnh chi PayOS Payout.
-                    </span>
-                  </div>
+                  {(() => {
+                    const depositAmt = Number(inspectingItem.depositAmount || 0);
+                    const deductAmt = Math.round((depositAmt * deductionPercent) / 100);
+                    const refundAmt = Math.max(0, depositAmt - deductAmt);
+                    return (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
+                        <div className="flex items-start gap-2">
+                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                          <span>
+                            Ghi nhận khấu trừ hư hỏng <strong>{deductionPercent}%</strong> (hoàn{' '}
+                            <strong>{100 - deductionPercent}%</strong> cọc) và chốt trạng thái{' '}
+                            <strong>Đã hoàn cọc</strong> (tiền mặt trực tiếp tại nhà khách, không chi PayOS).
+                          </span>
+                        </div>
+                        {depositAmt > 0 && (
+                          <div className="pl-6 tabular-nums font-medium">
+                            Tiền cọc nút: {depositAmt.toLocaleString('vi-VN')} ₫ · Khấu trừ:{' '}
+                            {deductAmt.toLocaleString('vi-VN')} ₫ ·{' '}
+                            <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+                              Hoàn khách: {refundAmt.toLocaleString('vi-VN')} ₫
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {submitError && (
                     <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">
@@ -618,13 +645,24 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       Ghi chú kiểm tra: <span>{inspectingItem.inspectionNote || '—'}</span>
                     </div>
                     {inspectingItem.depositRefund && (
-                      <div>
-                        Hoàn cọc tài chính:{' '}
-                        <strong>
-                          {inspectingItem.depositRefund.refundCode} ·{' '}
-                          {inspectingItem.depositRefund.status} (
-                          {inspectingItem.depositRefund.refundAmount.toLocaleString('vi-VN')} ₫)
-                        </strong>
+                      <div className="space-y-1">
+                        <div>
+                          Trạng thái hoàn cọc:{' '}
+                          <strong>
+                            {inspectingItem.depositRefund.status === 'REFUNDED'
+                              ? 'Đã hoàn cọc'
+                              : inspectingItem.depositRefund.status}{' '}
+                            ({inspectingItem.depositRefund.refundCode})
+                          </strong>
+                        </div>
+                        <div className="tabular-nums">
+                          Khấu trừ hư hỏng: <strong>{inspectingItem.depositRefund.deductionPercent ?? 0}%</strong> ·{' '}
+                          Hoàn khách:{' '}
+                          <strong className="text-emerald-700 dark:text-emerald-400">
+                            {inspectingItem.depositRefund.refundPercent ?? (100 - (inspectingItem.depositRefund.deductionPercent ?? 0))}% (
+                            {inspectingItem.depositRefund.refundAmount.toLocaleString('vi-VN')} ₫)
+                          </strong>
+                        </div>
                       </div>
                     )}
                   </div>

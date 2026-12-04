@@ -44,7 +44,8 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <select aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-zinc-200 bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700"><option value="">Tất cả hình thức</option><option value="CASH_STORE">Tiền mặt tại quầy</option><option value="PAYOS">Chuyển khoản</option></select>
+        <label htmlFor="store-rental-payment-method-filter" className="sr-only">Lọc hình thức thanh toán thuê nút</label>
+        <select id="store-rental-payment-method-filter" name="paymentMethodFilter" aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-zinc-200 bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700"><option value="">Tất cả hình thức</option><option value="CASH_STORE">Tiền mặt tại quầy</option><option value="PAYOS">Chuyển khoản</option></select>
         <button type="button" disabled={loading} onClick={() => void load()} className="min-h-10 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{loading ? 'Đang tải…' : 'Tải lại'}</button>
       </div>
     </div>

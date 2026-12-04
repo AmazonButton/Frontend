@@ -265,9 +265,12 @@ export const StoreButtonOrdersPage: React.FC = () => {
               setVerifiedCustomer(null); setLookupError(''); setFormError('');
             }} /></div>}
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Số điện thoại tài khoản khách hàng *</label>
+              <label htmlFor="store-rental-customer-phone" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Số điện thoại tài khoản khách hàng *</label>
               <input
-                type="text"
+                id="store-rental-customer-phone"
+                name="customerPhone"
+                type="tel"
+                autoComplete="tel"
                 value={customerPhone}
                 onChange={e => { setCustomerPhone(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
                 placeholder="VD: 0901234567"
@@ -275,10 +278,13 @@ export const StoreButtonOrdersPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Email tài khoản khách hàng (hoặc nhập SĐT) *</label>
+              <label htmlFor="store-rental-customer-email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Email tài khoản khách hàng (hoặc nhập SĐT) *</label>
               <div className="flex gap-2">
                 <input
+                  id="store-rental-customer-email"
+                  name="customerEmail"
                   type="email"
+                  autoComplete="email"
                   value={customerEmail}
                   onChange={e => { setCustomerEmail(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
                   placeholder="khachhang@email.com"
@@ -309,9 +315,12 @@ export const StoreButtonOrdersPage: React.FC = () => {
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Tên người nhận nút (tùy chọn)</label>
+              <label htmlFor="store-rental-recipient-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Tên người nhận nút (tùy chọn)</label>
               <input
+                id="store-rental-recipient-name"
+                name="recipientName"
                 type="text"
+                autoComplete="name"
                 value={recipientName}
                 onChange={e => setRecipientName(e.target.value)}
                 placeholder="VD: Nguyễn Văn A"
@@ -319,8 +328,10 @@ export const StoreButtonOrdersPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Chọn gói thuê nút *</label>
+              <label htmlFor="store-rental-package-id" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Chọn gói thuê nút *</label>
               <select
+                id="store-rental-package-id"
+                name="packageId"
                 value={packageId}
                 onChange={e => {
                   const nextId = e.target.value;
@@ -343,8 +354,10 @@ export const StoreButtonOrdersPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Số lượng nút thuê *</label>
+              <label htmlFor="store-rental-button-quantity" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Số lượng nút thuê *</label>
               <input
+                id="store-rental-button-quantity"
+                name="buttonQuantity"
                 type="number"
                 min={1}
                 max={100}
@@ -354,9 +367,12 @@ export const StoreButtonOrdersPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Ghi chú hợp đồng</label>
+              <label htmlFor="store-rental-note" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Ghi chú hợp đồng</label>
               <input
+                id="store-rental-note"
+                name="note"
                 type="text"
+                autoComplete="off"
                 value={note}
                 onChange={e => setNote(e.target.value)}
                 placeholder="VD: Khách đến cửa hàng nhận nút trực tiếp"
@@ -365,8 +381,10 @@ export const StoreButtonOrdersPage: React.FC = () => {
             </div>
 
             <div className="md:col-span-2 rounded-xl border border-zinc-200 bg-slate-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50 space-y-2">
-              <label className="flex items-start gap-3 cursor-pointer">
+              <label htmlFor="store-rental-pay-at-store" className="flex items-start gap-3 cursor-pointer">
                 <input
+                  id="store-rental-pay-at-store"
+                  name="payAtStore"
                   type="checkbox"
                   checked={payAtStore}
                   onChange={e => setPayAtStore(e.target.checked)}
@@ -456,9 +474,12 @@ export const StoreButtonOrdersPage: React.FC = () => {
               <p className="text-xs text-zinc-500">Số tiền thực tế được hoàn do hệ thống đối soát từ khoản đã thu và lịch sử hoàn tiền.</p>
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Ghi chú hoàn cọc (tùy chọn)</label>
+              <label htmlFor="store-rental-refund-note" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Ghi chú hoàn cọc (tùy chọn)</label>
               <input
+                id="store-rental-refund-note"
+                name="refundNote"
                 type="text"
+                autoComplete="off"
                 value={refundNote}
                 onChange={e => setRefundNote(e.target.value)}
                 placeholder="VD: Hoàn cọc thuê nút cho khách..."

@@ -38,7 +38,33 @@ export interface CustomerRentalContract {
   paymentMethod?: 'PAYOS' | 'CASH_STORE';
   paymentStatus?: string;
   billingPolicy?: string;
-  refunds?: Array<{ refundId: string; status: string; amount: number; refundedAt?: string | null }>;
+  returns?: Array<{
+    returnId: string;
+    returnCode: string;
+    buttonId: string;
+    status: string;
+    requestedAt?: string;
+    receivedAt?: string | null;
+    inspectedAt?: string | null;
+    inspectionNote?: string | null;
+    damageCondition?: 'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE' | null;
+    deductionPercent?: number | null;
+    refundPercent?: number | null;
+    deductionAmount?: number | null;
+    refundAmount?: number | null;
+  }>;
+  refunds?: Array<{
+    refundId: string;
+    refundCode?: string;
+    returnId?: string | null;
+    status: string;
+    amount: number;
+    deductionAmount?: number;
+    deductionPercent?: number;
+    refundPercent?: number;
+    damageCondition?: 'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE';
+    refundedAt?: string | null;
+  }>;
   depositBreakdown?: { refundedAmount?: number; pendingRefundAmount?: number; holdingAmount?: number };
   chargeId?: string;
   chargeStatus?: string;
@@ -62,7 +88,7 @@ export interface CustomerRentalContract {
   depositAmount: number | string;
   startDate: string;
   endDate: string;
-  status: 'PENDING_PAYMENT' | 'PAID' | 'PENDING_HANDOVER' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED' | 'CANCELLED' | string;
+  status: 'PENDING_PAYMENT' | 'PAID' | 'PENDING_HANDOVER' | 'ACTIVE' | 'EXPIRED' | 'RETURN_REQUESTED' | 'RETURNED' | 'COMPLETED' | 'TERMINATED' | 'CANCELLED' | string;
   createdAt?: string;
   package?: RentalPackageItem;
   buttons?: any[];
