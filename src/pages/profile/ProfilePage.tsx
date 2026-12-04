@@ -77,9 +77,6 @@ export const ProfilePage: React.FC = () => {
   const isCustomer = user?.role === 'CUSTOMER';
   const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '');
   const isSystemStaff = user?.role === 'SYSTEM_STAFF';
-  useEffect(() => {
-    if (isCustomer && location.hash === '#customer-identity-verification') navigate('/customer/verification', { replace: true });
-  }, [isCustomer, location.hash, navigate]);
   const customerPhoneVerified = (user as any)?.phoneVerified === true ||
     (typeof (user as any)?.phoneVerifiedAt === 'string' && Number.isFinite(Date.parse((user as any).phoneVerifiedAt)));
   const isPhoneVerified = customerPhoneVerified ||
@@ -983,7 +980,6 @@ export const ProfilePage: React.FC = () => {
     ...(isCustomer
       ? [
           { kind: 'tab' as const, id: 'ADDRESSES' as ProfileTab, label: 'Địa chỉ giao hàng', icon: MapPin },
-          { kind: 'link' as const, to: '/customer/verification', label: 'Xác minh danh tính (eKYC)', icon: BadgeCheck },
           { kind: 'link' as const, to: '/customer/banking', label: 'Ngân hàng & hoàn tiền', icon: Landmark },
         ]
       : isStoreOwner

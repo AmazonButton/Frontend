@@ -62,7 +62,6 @@ const adminLinks: NavigationItem[] = [
   { to: '/admin/dashboard?section=WARRANTY', label: 'Bảo hành thiết bị', icon: ShieldCheck },
   { to: '/admin/dashboard?section=RBAC', label: 'Tài khoản & phân quyền', icon: UserRound },
   { to: '/admin/dashboard?section=ANALYTICS', label: 'Báo cáo & doanh thu', icon: BarChart3 },
-  { to: '/admin/identity', label: 'Xác minh danh tính (eKYC)', icon: ShieldCheck },
   { to: '/admin/rental-activation', label: 'Kích hoạt hợp đồng thuê', icon: Cpu },
   { to: '/admin/profile', label: 'Tài khoản', icon: UserRound },
 ];
@@ -144,7 +143,7 @@ export const Sidebar: React.FC = () => {
     }
     if (search) return location.pathname === pathname && location.search === `?${search}`;
     if (path === '/customer/profile') {
-      return ['/customer/profile', '/profile', '/customer/verification', '/customer/become-store-owner'].includes(location.pathname);
+      return ['/customer/profile', '/profile', '/customer/become-store-owner'].includes(location.pathname);
     }
     if (isAccountPath(path)) {
       return location.pathname === pathname || location.pathname === '/profile';
