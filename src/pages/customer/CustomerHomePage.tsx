@@ -2351,9 +2351,22 @@ const CustomerHomeWorkspace: React.FC = () => {
                       >
                         -
                       </motion.button>
-                      <span className="text-center font-medium tabular-nums text-slate-900 dark:text-white text-sm select-none">
-                        {configQuantity}
-                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        aria-label="Số lượng sản phẩm"
+                        value={configQuantity}
+                        onChange={(e) => {
+                          const raw = parseInt(e.target.value, 10);
+                          if (Number.isNaN(raw)) {
+                            setConfigQuantity(1);
+                          } else {
+                            setConfigQuantity(Math.max(1, Math.min(99, raw)));
+                          }
+                        }}
+                        className="w-14 bg-transparent text-center font-medium tabular-nums text-slate-900 dark:text-white text-sm outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         type="button"
