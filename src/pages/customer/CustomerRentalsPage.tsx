@@ -1291,15 +1291,7 @@ export const CustomerRentalsPage: React.FC = () => {
                         <div className="p-3 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-900 text-[11px] text-sky-900 dark:text-sky-200 space-y-1">
                           <p className="font-semibold">Hợp đồng đã thanh toán, đang chờ bàn giao nút từ cửa hàng.</p>
                           <p>
-                            Nếu cần hủy trước khi nhận nút, hãy gửi yêu cầu để hệ thống đối soát khoản hoàn. Kiểm tra thông tin tại mục{' '}
-                            <button
-                              type="button"
-                              onClick={() => navigate('/customer/banking')}
-                              className="font-semibold underline hover:text-[#0E6BA8]"
-                            >
-                              Tài khoản ngân hàng
-                            </button>{' '}
-                            để hệ thống chi tiền tự động.
+                            Nếu cần hủy trước khi nhận nút, bạn có thể bấm Yêu cầu hủy để cửa hàng ghi nhận và hoàn cọc 100% trực tiếp.
                           </p>
                         </div>
                       )}
