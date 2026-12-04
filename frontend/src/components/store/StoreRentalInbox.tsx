@@ -7,7 +7,7 @@ import { StoreRentalContractDialog } from './StoreRentalContractDialog';
 import { cancelledRentalRefundState } from '../../services/store-rental-refund-display';
 
 const money = (value: unknown) => value != null && Number.isFinite(Number(value)) ? Number(value).toLocaleString('vi-VN') + ' ₫' : '—';
-export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; onActivateContract?: (contract: CustomerRentalContract) => void; onRefundDeposit?: (contract: CustomerRentalContract) => void }> = ({ storeId, refreshKey = 0, onActivateContract, onRefundDeposit }) => {
+export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; initialSelectedId?: string; onActivateContract?: (contract: CustomerRentalContract) => void; onRefundDeposit?: (contract: CustomerRentalContract) => void }> = ({ storeId, refreshKey = 0, initialSelectedId = '', onActivateContract, onRefundDeposit }) => {
   const [rows, setRows] = useState<CustomerRentalContract[]>([]);
   const [page, setPage] = useState(1);
   const [method, setMethod] = useState('');
@@ -17,6 +17,16 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const selectedContract = rows.find(row => String(row.rentalId) === selectedId);
+  const handledInitialId = useRef('');
+  useEffect(() => {
+    const target = String(initialSelectedId || '').trim();
+    if (!target || handledInitialId.current === target) return;
+    const matched = rows.find(row => String(row.rentalId) === target || String(row.rentalCode || '') === target);
+    if (matched) {
+      handledInitialId.current = target;
+      setSelectedId(String(matched.rentalId));
+    }
+  }, [initialSelectedId, rows]);
   const sequence = useRef(0);
   const load = useCallback(async (silent = false) => {
     const request = ++sequence.current;

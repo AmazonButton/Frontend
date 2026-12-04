@@ -25,9 +25,27 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
     const check = async () => {
       try {
         const [wallet, history] = await Promise.all([walletService.getWallet(), walletService.getTransactions()]);
-        const payment = history.data.find((item: any) => item.type === 'WALLET_TOPUP' && ['SUCCESS', 'COMPLETED', 'PAID', 'SUCCEEDED'].includes(String(item.status).toUpperCase()) && Number(item.amount) === request.current?.amount && ((item.paymentTransactionId || item.referenceId) && transactionId ? String(item.paymentTransactionId ?? item.referenceId) === transactionId : new Date(item.createdAt).getTime() >= startedAt.current));
-        if (!cancelled && payment) {
-          setSuccess(`Nạp tiền thành công ${Number(payment.amount).toLocaleString('vi-VN')}đ. Số dư khả dụng đã cập nhật: ${Number(wallet.data.availableBalance).toLocaleString('vi-VN')}đ.`);
+        const targetAmount = Number(request.current?.amount || 0);
+        const payment = history.data.find((item: any) => {
+          const itemType = String(item.type || '').toUpperCase();
+          const itemStatus = String(item.status || 'COMPLETED').toUpperCase();
+          const isTopup = itemType.includes('TOPUP');
+          const isOkStatus = !item.status || ['SUCCESS', 'COMPLETED', 'PAID', 'SUCCEEDED', 'SETTLED'].includes(itemStatus);
+          if (!isTopup || !isOkStatus || Number(item.amount) !== targetAmount) return false;
+          if (transactionId && String(item.paymentTransactionId || '') === transactionId) return true;
+          if (orderCode && (
+            String(item.orderCode || '') === orderCode ||
+            String(item.referenceId || '').includes(orderCode) ||
+            String(item.description || '').includes(orderCode)
+          )) return true;
+          return new Date(item.createdAt).getTime() >= startedAt.current;
+        });
+        const currentAvailable = Number(wallet.data.availableBalance ?? wallet.data.balance);
+        const balanceIncreased = targetAmount > 0 && Number.isFinite(currentAvailable) && currentAvailable >= baseline + targetAmount;
+        if (!cancelled && (payment || balanceIncreased)) {
+          const paidAmount = Number(payment?.amount ?? targetAmount);
+          request.current = null;
+          setSuccess(`Nạp tiền thành công ${paidAmount.toLocaleString('vi-VN')}đ. Số dư khả dụng đã cập nhật: ${currentAvailable.toLocaleString('vi-VN')}đ.`);
           onSuccess?.();
         }
       } catch { /* Poll again while PayOS is processing. */ }
@@ -35,7 +53,7 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
     const timer = window.setInterval(() => void check(), 3000);
     void check();
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [checkoutUrl, open, baseline, transactionId, onSuccess]);
+  }, [checkoutUrl, open, baseline, transactionId, orderCode, onSuccess]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (locked.current) return;
@@ -64,7 +82,7 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
     } finally { locked.current = false; setBusy(false); }
   }
   return <>
-    <button type="button" onClick={() => { if (!request.current) setAmount(String(initialAmount)); setOpen(true); }} className="min-h-10 rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white">{label}</button>
+    <button type="button" onClick={() => { if (!request.current) { setAmount(String(initialAmount)); setSuccess(''); setCheckoutUrl(''); setPaymentQr(''); setOrderCode(''); setTransactionId(''); setBaseline(null); setError(''); } setOpen(true); }} className="min-h-10 rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white">{label}</button>
     {open && createPortal(<div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" onClick={() => { if (!busy) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-label="Nạp tiền vào ví cửa hàng" className="w-full max-w-[560px] overflow-hidden rounded-[22px] bg-white text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100" onClick={event => event.stopPropagation()} onKeyDown={event => {
         if (event.key === 'Escape') { event.stopPropagation(); if (!busy) setOpen(false); }
@@ -89,7 +107,7 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-[#12699f]">Mở trang PayOS trong tab mới <ExternalLink size={15} /></a><span className="text-right text-xs text-slate-400">Tự động nhận diện sau khi chuyển</span></div>
           </div>
         </> : <div className="space-y-4 p-7"><h2 className="text-lg font-bold">Nạp tiền vào ví cửa hàng</h2><p className="text-sm">Tiền nạp sẽ bù dư nợ COD trước. Ví chỉ cập nhật sau khi hệ thống xác nhận thanh toán.</p><form id="store-wallet-topup-form" onSubmit={submit} className="space-y-3">
-          <label className="block text-sm">Số tiền (VND)<input autoFocus type="text" inputMode="numeric" required disabled={busy || !!request.current} value={amount ? Number(String(amount).replace(/\D/g, '') || 0).toLocaleString('vi-VN') : ''} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))} placeholder="VD: 200.000" className="mt-2 w-full rounded-lg border border-zinc-300 bg-transparent p-3 tabular-nums" /></label>
+          <label className="block text-sm">Số tiền (VND)<input name="storewallettopup-vd-200-000-1" autoFocus type="text" inputMode="numeric" required disabled={busy || !!request.current} value={amount ? Number(String(amount).replace(/\D/g, '') || 0).toLocaleString('vi-VN') : ''} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))} placeholder="VD: 200.000" className="mt-2 w-full rounded-lg border border-zinc-300 bg-transparent p-3 tabular-nums" /></label>
           <p className="text-xs">Từ 10.000đ đến 50.000.000đ mỗi lần nạp.</p>
         </form><div className="flex justify-between gap-3"><button type="button" disabled={busy} onClick={() => setOpen(false)} className="min-h-10 rounded-lg border px-4 py-2">Đóng</button><button type="submit" form="store-wallet-topup-form" disabled={busy} className="min-h-10 rounded-lg bg-[#287DA8] px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Đang xử lý…' : 'Nạp tiền vào ví'}</button></div></div>}
         {error && <p role="alert" className="mx-7 mb-5 text-sm text-red-600">{error}</p>}

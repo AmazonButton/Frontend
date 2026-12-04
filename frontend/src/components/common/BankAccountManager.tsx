@@ -11,12 +11,12 @@ const button = 'min-h-10 rounded-xl border border-zinc-200 px-4 py-2 text-sm fon
 const input = 'mt-1.5 min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900';
 type Account = Pick<CustomerBankAccount, 'id' | 'bankBin' | 'bankName' | 'accountNumberMasked' | 'accountName' | 'isDefault'>;
 
-export const BankAccountManager: React.FC<{ mode: 'customer' | 'store'; storeId?: string | null }> = ({ mode, storeId }) => {
+export const BankAccountManager: React.FC<{ mode: 'customer' | 'store'; storeId?: string | null; initiallyOpen?: boolean; onAccountsChanged?: () => void }> = ({ mode, storeId, initiallyOpen = false, onAccountsChanged }) => {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(initiallyOpen);
   const [banks, setBanks] = useState<BankOption[]>([]);
   const [banksLoading, setBanksLoading] = useState(false);
   const [banksError, setBanksError] = useState('');
@@ -85,7 +85,7 @@ export const BankAccountManager: React.FC<{ mode: 'customer' | 'store'; storeId?
       const ambiguous = dispatched && (!err?.response || err.response.status >= 500);
       setUncertain(ambiguous);
       setError(ambiguous ? 'Chưa rõ kết quả lưu. Hãy tải lại danh sách để kiểm tra trước khi gửi lại.' : financeError(err));
-    } finally { lock.current = false; if (alive.current) { setBusy(false); if (saved) void loadAccounts(); } }
+    } finally { lock.current = false; if (alive.current) { setBusy(false); if (saved) { void loadAccounts(); onAccountsChanged?.(); } } }
   };
 
   const confirmAction = async () => {
@@ -108,7 +108,7 @@ export const BankAccountManager: React.FC<{ mode: 'customer' | 'store'; storeId?
       if (alive.current) { setUncertain(ambiguous); setError(financeError(err) + (ambiguous ? ' Hãy tải lại để kiểm tra kết quả trước khi gửi lại.' : '')); }
     } finally {
       lock.current = false;
-      if (alive.current) { setBusy(false); setAction(null); if (completed) void loadAccounts(); }
+      if (alive.current) { setBusy(false); setAction(null); if (completed) { void loadAccounts(); onAccountsChanged?.(); } }
     }
   };
 

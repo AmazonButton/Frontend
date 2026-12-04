@@ -48,6 +48,8 @@ export interface AppNotification {
     | 'RENTAL_ACTIVATED'
     | 'RENTAL_EXTENDED'
     | 'RENTAL_CANCELLED'
+    | 'RENTAL_REFUND_PENDING'
+    | 'RENTAL_REFUNDED'
     | 'RENTAL_EXPIRING_SOON'
     | 'RENTAL_OVERDUE'
     | 'SYSTEM'
@@ -947,7 +949,20 @@ export const NotificationBellPopover: React.FC = () => {
       const handleStoreStatus = (payload: any) => {
         const event = normalizeOrderEvent(payload);
         if (['CANCELLED', 'REJECTED'].includes(event.status)) handleStoreOrderCancelled(event);
+        if (!['DELIVERED', 'COMPLETED'].includes(event.status)) return;
+        const order = event.order;
+        if (!storeId || String(order.storeId || '') !== storeId || !order.id) return;
+        const orderNum = order.orderNumber || order.id;
+        const completed: AppNotification = {
+          id: `ORDER_DELIVERED:${order.id}`, type: 'ORDER_DELIVERED', roleScope: 'STORE',
+          title: `Đơn #${orderNum} đã hoàn thành`,
+          itemsSummary: 'Đơn hàng đã giao thành công. Xem chi tiết đơn hàng để kiểm tra thanh toán.',
+          storeId, orderId: order.id, orderNumber: orderNum, totalAmount: order.totalAmount,
+          isRead: false, timestamp: new Date().toISOString(),
+        };
+        setNotifications(prev => prev.some(n => n.id === completed.id) ? prev : [completed, ...prev]);
       };
+      const handleStoreDelivered = (payload: any) => handleStoreStatus({ ...payload, status: 'DELIVERED', ...(payload?.order ? { order: { ...payload.order, status: 'DELIVERED' } } : {}) });
       const handleLocalEvent = (event: Event) => {
         const { type, payload } = (event as CustomEvent).detail;
         if (type === 'ORDER_CREATED') handleStoreOrderCreated(payload);
@@ -959,6 +974,8 @@ export const NotificationBellPopover: React.FC = () => {
       };
       window.addEventListener(ORDER_EVENT, handleLocalEvent);
       socket.on('ORDER_STATUS_CHANGED', handleStoreStatus);
+      socket.on('ORDER_DELIVERED', handleStoreDelivered);
+      socket.on('ORDER_COMPLETED', handleStoreDelivered);
       socket.on('ORDER_CREATED', handleStoreOrderCreated);
       socket.on('order:created', handleStoreOrderCreated);
       socket.on('ORDER_CANCELLED', handleStoreOrderCancelled);
@@ -978,6 +995,8 @@ export const NotificationBellPopover: React.FC = () => {
         try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
         window.removeEventListener(ORDER_EVENT, handleLocalEvent);
         socket.off('ORDER_STATUS_CHANGED', handleStoreStatus);
+        socket.off('ORDER_DELIVERED', handleStoreDelivered);
+        socket.off('ORDER_COMPLETED', handleStoreDelivered);
         socket.off('ORDER_CREATED', handleStoreOrderCreated);
         socket.off('order:created', handleStoreOrderCreated);
         socket.off('ORDER_CANCELLED', handleStoreOrderCancelled);
@@ -1193,12 +1212,15 @@ export const NotificationBellPopover: React.FC = () => {
           RENTAL_ACTIVATED: `Hợp đồng thuê nút #${code} đã kích hoạt`,
           RENTAL_EXTENDED: `Gia hạn gói thuê nút #${code} thành công`,
           RENTAL_CANCELLED: `Đã hủy hợp đồng thuê nút #${code}`,
+          RENTAL_REFUND_PENDING: `Lệnh hoàn cọc #${code} đang chờ đối soát PayOS`,
+          RENTAL_REFUNDED: `Đã hoàn tiền cọc hợp đồng #${code}`,
           RENTAL_EXPIRING_SOON: `Gói thuê nút #${code} sắp hết hạn (còn ${data.daysLeft ?? 3} ngày)`,
           RENTAL_EXPIRED: `Gói thuê nút #${code} đã hết hạn`,
           RENTAL_OVERDUE: `Gói thuê nút #${code} quá hạn ${data.overdueDays ?? 1} ngày`,
         };
         const title = titles[eventType] || `Cập nhật hợp đồng thuê nút #${code}`;
-        const refundStr = data.refundAmount ? ` · Hoàn ${Number(data.refundAmount).toLocaleString('vi-VN')} ₫` : '';
+        const refundAmt = Number(data.refundAmount || 0);
+        const refundStr = refundAmt > 0 ? ` · Hoàn ${refundAmt.toLocaleString('vi-VN')} ₫` : '';
         const newNotif: AppNotification = {
           id: (RENTAL_STORE_EVENTS as readonly string[]).includes(eventType) ? 'rental_event:' + String(data.eventId || eventType + ':' + rid) : `${eventType}:${rid || Date.now()}`,
           type: eventType,
@@ -1207,7 +1229,19 @@ export const NotificationBellPopover: React.FC = () => {
           orderId: rid,
           orderNumber: code,
           totalAmount: data.refundAmount ?? data.totalAmount,
-          reason: data.message || (eventType === 'RENTAL_CANCELLED' ? `Hoàn 100% tiền thuê + cọc${refundStr}` : data.effectiveExpiresAt ? `Hạn dùng: ${new Date(data.effectiveExpiresAt).toLocaleDateString('vi-VN')}` : undefined),
+          reason:
+            data.message ||
+            (eventType === 'RENTAL_CANCELLED'
+              ? refundAmt > 0
+                ? `Hoàn 100% tiền thuê + cọc${refundStr}`
+                : `Hợp đồng #${code} đã được hủy.`
+              : eventType === 'RENTAL_REFUND_PENDING'
+                ? `Cửa hàng đã gửi lệnh hoàn cọc${refundStr}. Hệ thống đang đối soát chi trả PayOS.`
+                : eventType === 'RENTAL_REFUNDED'
+                  ? `Đã hoàn tất chi trả tiền cọc${refundStr}.`
+                  : data.effectiveExpiresAt
+                    ? `Hạn dùng: ${new Date(data.effectiveExpiresAt).toLocaleDateString('vi-VN')}`
+                    : undefined),
           isRead: false,
           timestamp: new Date().toISOString(),
         };
@@ -1221,6 +1255,8 @@ export const NotificationBellPopover: React.FC = () => {
       const onRentalActivated = handleCustomerRentalLifecycle('RENTAL_ACTIVATED');
       const onRentalExtended = handleCustomerRentalLifecycle('RENTAL_EXTENDED');
       const onRentalCancelled = handleCustomerRentalLifecycle('RENTAL_CANCELLED');
+      const onRentalRefundPending = handleCustomerRentalLifecycle('RENTAL_REFUND_PENDING');
+      const onRentalRefunded = handleCustomerRentalLifecycle('RENTAL_REFUNDED');
       const onRentalExpiringSoon = handleCustomerRentalLifecycle('RENTAL_EXPIRING_SOON');
       const onRentalExpired = handleCustomerRentalLifecycle('RENTAL_EXPIRED');
       const onRentalOverdue = handleCustomerRentalLifecycle('RENTAL_OVERDUE');
@@ -1266,6 +1302,8 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('RENTAL_ACTIVATED', onRentalActivated);
       socket.on('RENTAL_EXTENDED', onRentalExtended);
       socket.on('RENTAL_CANCELLED', onRentalCancelled);
+      socket.on('RENTAL_REFUND_PENDING', onRentalRefundPending);
+      socket.on('RENTAL_REFUNDED', onRentalRefunded);
       socket.on('RENTAL_EXPIRING_SOON', onRentalExpiringSoon);
       socket.on('RENTAL_EXPIRED', onRentalExpired);
       socket.on('RENTAL_OVERDUE', onRentalOverdue);
@@ -1293,6 +1331,8 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('RENTAL_ACTIVATED', onRentalActivated);
         socket.off('RENTAL_EXTENDED', onRentalExtended);
         socket.off('RENTAL_CANCELLED', onRentalCancelled);
+        socket.off('RENTAL_REFUND_PENDING', onRentalRefundPending);
+        socket.off('RENTAL_REFUNDED', onRentalRefunded);
         socket.off('RENTAL_EXPIRING_SOON', onRentalExpiringSoon);
         socket.off('RENTAL_EXPIRED', onRentalExpired);
         socket.off('RENTAL_OVERDUE', onRentalOverdue);
@@ -1418,6 +1458,7 @@ export const NotificationBellPopover: React.FC = () => {
     return [
       { key: 'ALL', label: 'Tất cả' },
       { key: 'NEW_ORDER', label: 'Đơn mới' },
+      { key: 'DELIVERED', label: 'Hoàn thành' },
       { key: 'CANCELLED', label: 'Đơn hủy' },
     ];
   }, [isAdmin, isCustomer]);
@@ -1441,6 +1482,7 @@ export const NotificationBellPopover: React.FC = () => {
 
     if (isStore) {
       if (activeTab === 'NEW_ORDER') return notifications.filter((n) => n.type === 'ORDER_CREATED');
+      if (activeTab === 'DELIVERED') return notifications.filter((n) => n.type === 'ORDER_DELIVERED');
       if (activeTab === 'CANCELLED') return notifications.filter((n) => n.type === 'ORDER_CANCELLED');
     }
 
@@ -1481,8 +1523,20 @@ export const NotificationBellPopover: React.FC = () => {
     }
 
     if (isStore) {
-      if (notif.type === 'RENTAL_BUTTON_ORDER') {
-        navigate('/store/button-orders');
+      const storeRentalTypes = new Set<string>([
+        ...RENTAL_STORE_EVENTS,
+        'RENTAL_BUTTON_ORDER',
+        'DEPOSIT_REFUND_COMPLETED',
+        'DEPOSIT_REFUND_APPROVED',
+        'RENTAL_ACTIVATED',
+        'RENTAL_EXTENDED',
+        'RENTAL_EXPIRING_SOON',
+        'RENTAL_EXPIRED',
+        'RENTAL_OVERDUE',
+      ]);
+      if (storeRentalTypes.has(notif.type)) {
+        const rId = (notif as any).rentalId || notif.orderId;
+        navigate(`/store/button-orders${rId ? `?id=${encodeURIComponent(String(rId))}` : ''}`);
         return;
       }
       if (notif.type === 'ORDER_REFUND_REQUIRED' || (['ORDER_REFUNDED', 'ORDER_CANCELLED'].includes(notif.type) && /hoàn tiền|đối soát/i.test(`${notif.title} ${notif.itemsSummary || ''}`))) {
@@ -1506,7 +1560,7 @@ export const NotificationBellPopover: React.FC = () => {
     }
 
     if (isCustomer) {
-      if ((RENTAL_STORE_EVENTS as readonly string[]).includes(notif.type) || ['DEPOSIT_REFUND_COMPLETED', 'RENTAL_EXPIRED', 'RENTAL_RETURN_REQUESTED', 'DEPOSIT_REFUND_APPROVED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_ACTIVATED', 'RENTAL_EXTENDED', 'RENTAL_CANCELLED', 'RENTAL_EXPIRING_SOON', 'RENTAL_OVERDUE'].includes(notif.type)) {
+      if ((RENTAL_STORE_EVENTS as readonly string[]).includes(notif.type) || ['DEPOSIT_REFUND_COMPLETED', 'RENTAL_EXPIRED', 'RENTAL_RETURN_REQUESTED', 'DEPOSIT_REFUND_APPROVED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_ACTIVATED', 'RENTAL_EXTENDED', 'RENTAL_CANCELLED', 'RENTAL_REFUND_PENDING', 'RENTAL_REFUNDED', 'RENTAL_EXPIRING_SOON', 'RENTAL_OVERDUE'].includes(notif.type)) {
         const rId = (notif as any).rentalId || notif.orderId;
         navigate(`/customer/rentals${rId ? `?id=${encodeURIComponent(rId)}` : ''}`);
         return;

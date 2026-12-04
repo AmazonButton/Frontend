@@ -25,9 +25,27 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
     const check = async () => {
       try {
         const [wallet, history] = await Promise.all([walletService.getWallet(), walletService.getTransactions()]);
-        const payment = history.data.find((item: any) => item.type === 'WALLET_TOPUP' && ['SUCCESS', 'COMPLETED', 'PAID', 'SUCCEEDED'].includes(String(item.status).toUpperCase()) && Number(item.amount) === request.current?.amount && ((item.paymentTransactionId || item.referenceId) && transactionId ? String(item.paymentTransactionId ?? item.referenceId) === transactionId : new Date(item.createdAt).getTime() >= startedAt.current));
-        if (!cancelled && payment) {
-          setSuccess(`Nạp tiền thành công ${Number(payment.amount).toLocaleString('vi-VN')}đ. Số dư khả dụng đã cập nhật: ${Number(wallet.data.availableBalance).toLocaleString('vi-VN')}đ.`);
+        const targetAmount = Number(request.current?.amount || 0);
+        const payment = history.data.find((item: any) => {
+          const itemType = String(item.type || '').toUpperCase();
+          const itemStatus = String(item.status || 'COMPLETED').toUpperCase();
+          const isTopup = itemType.includes('TOPUP');
+          const isOkStatus = !item.status || ['SUCCESS', 'COMPLETED', 'PAID', 'SUCCEEDED', 'SETTLED'].includes(itemStatus);
+          if (!isTopup || !isOkStatus || Number(item.amount) !== targetAmount) return false;
+          if (transactionId && String(item.paymentTransactionId || '') === transactionId) return true;
+          if (orderCode && (
+            String(item.orderCode || '') === orderCode ||
+            String(item.referenceId || '').includes(orderCode) ||
+            String(item.description || '').includes(orderCode)
+          )) return true;
+          return new Date(item.createdAt).getTime() >= startedAt.current;
+        });
+        const currentAvailable = Number(wallet.data.availableBalance ?? wallet.data.balance);
+        const balanceIncreased = targetAmount > 0 && Number.isFinite(currentAvailable) && currentAvailable >= baseline + targetAmount;
+        if (!cancelled && (payment || balanceIncreased)) {
+          const paidAmount = Number(payment?.amount ?? targetAmount);
+          request.current = null;
+          setSuccess(`Nạp tiền thành công ${paidAmount.toLocaleString('vi-VN')}đ. Số dư khả dụng đã cập nhật: ${currentAvailable.toLocaleString('vi-VN')}đ.`);
           onSuccess?.();
         }
       } catch { /* Poll again while PayOS is processing. */ }
@@ -35,7 +53,7 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
     const timer = window.setInterval(() => void check(), 3000);
     void check();
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [checkoutUrl, open, baseline, transactionId, onSuccess]);
+  }, [checkoutUrl, open, baseline, transactionId, orderCode, onSuccess]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (locked.current) return;
@@ -64,7 +82,7 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
     } finally { locked.current = false; setBusy(false); }
   }
   return <>
-    <button type="button" onClick={() => { if (!request.current) setAmount(String(initialAmount)); setOpen(true); }} className="min-h-10 rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white">{label}</button>
+    <button type="button" onClick={() => { if (!request.current) { setAmount(String(initialAmount)); setSuccess(''); setCheckoutUrl(''); setPaymentQr(''); setOrderCode(''); setTransactionId(''); setBaseline(null); setError(''); } setOpen(true); }} className="min-h-10 rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white">{label}</button>
     {open && createPortal(<div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" onClick={() => { if (!busy) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-label="Nạp tiền vào ví cửa hàng" className="w-full max-w-[560px] overflow-hidden rounded-[22px] bg-white text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100" onClick={event => event.stopPropagation()} onKeyDown={event => {
         if (event.key === 'Escape') { event.stopPropagation(); if (!busy) setOpen(false); }

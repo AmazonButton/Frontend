@@ -57,8 +57,10 @@ for (const root of ['src', 'frontend/src']) {
     await assert.rejects(app.service.payout(escrow.obligationId, '', 'uuid'), err => err === failure);
     assert.equal(app.calls.length, 1);
   });
-  function screen(detail, payout, sync) {
+  function screen(detail, payout, sync, browser = false) {
     const slots = [], jobs = [], calls = [], storage = new Map();
+    const timers = new Map();
+    let timerId = 0;
     const listReads = [];
     let currentDetail = detail, dashboardRefresh, syncCalls = 0;
     let index = 0, dirty = true, tree;
@@ -66,14 +68,18 @@ for (const root of ['src', 'frontend/src']) {
       useState(value) { const key = index++; slots[key] ??= { value: typeof value === 'function' ? value() : value }; return [slots[key].value, next => { slots[key].value = typeof next === 'function' ? next(slots[key].value) : next; dirty = true; }]; },
       useRef(value) { return slots[index++] ??= { current: value }; },
       useCallback(fn, deps) { const key = index++; if (!slots[key] || deps.some((v, i) => v !== slots[key].deps[i])) slots[key] = { fn, deps }; return slots[key].fn; },
-      useEffect(fn, deps) { const key = index++; if (!slots[key] || deps.some((v, i) => v !== slots[key].deps[i])) { slots[key] = { deps }; jobs.push(fn); } },
+      useEffect(fn, deps) { const key = index++; if (!slots[key] || deps.some((v, i) => v !== slots[key].deps[i])) { const previous = slots[key]; slots[key] = { deps }; jobs.push(() => { previous?.cleanup?.(); slots[key].cleanup = fn(); }); } },
     };
     const jsx = (type, props) => ({ type, props });
     const exports = {};
     const code = ts.transpileModule(readFileSync(`${root}/pages/store/StoreRefundsPage.tsx`, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     vm.runInNewContext(code + '\nexports.Workspace = StoreRefundWorkspace;', {
       exports, crypto: { randomUUID: () => 'test-uuid' }, sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
-      document: { body: {} },
+      document: { body: {}, visibilityState: 'visible' },
+      ...(browser ? { window: {
+        setInterval(fn) { const id = ++timerId; timers.set(id, fn); return id; },
+        clearInterval(id) { timers.delete(id); },
+      } } : {}),
       require: name => {
         if (name === 'react') return react;
         if (name === 'react-dom') return { createPortal: value => value };
@@ -95,6 +101,7 @@ for (const root of ['src', 'frontend/src']) {
     const text = value => value == null || typeof value === 'boolean' ? '' : typeof value !== 'object' ? String(value) : [value.props?.children].flat(Infinity).map(text).join('');
     return { calls, listReads, get syncCalls() { return syncCalls; }, get text() { return text(tree); }, get nodes() { return nodes(tree); },
       setDetail(next) { currentDetail = next; },
+      async tick() { for (const fn of [...timers.values()]) fn(); await this.flush(); },
       async refresh() { await dashboardRefresh(); await this.flush(); },
       async flush() { for (let i = 0; i < 35; i++) { if (dirty) { dirty = false; index = 0; tree = exports.Workspace(); jobs.splice(0).forEach(fn => fn()); } await Promise.resolve(); } },
       button(label) { return nodes(tree).find(node => node.type === 'button' && text(node) === label); },
@@ -106,11 +113,14 @@ for (const root of ['src', 'frontend/src']) {
     const app = screen(escrow, () => promise, count => ({ ...escrow, status: count === 1 ? 'PENDING_RECONCILIATION' : 'REFUNDED', canPayout: false }));
     await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
     assert.equal(app.button('Hoàn tiền cho khách').props.disabled, false);
-    assert.match(app.text, /không trừ ví cửa hàng/);
+    assert.match(app.text, /Tiền tạm giữ PayOS/);
+    assert.doesNotMatch(app.text, /Ghi chú đối soát|Điều kiện chấp nhận chi trả hoàn tiền|Ghi chú khi hoàn tiền/);
+    assert.equal(app.nodes.some(node => node.type === 'textarea'), false);
     const confirm = app.button('Hoàn tiền cho khách');
     const first = confirm.props.onClick(), second = confirm.props.onClick(); await app.flush();
     assert.equal(app.calls.length, 1);
     assert.equal(app.calls[0][0], escrow.obligationId);
+    assert.equal(app.calls[0][1], '');
     assert.equal(app.calls[0][2], 'test-uuid');
     resolve({ ...escrow, status: 'PENDING_RECONCILIATION', canPayout: false }); await Promise.all([first, second]); await app.flush();
     assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
@@ -178,7 +188,7 @@ for (const root of ['src', 'frontend/src']) {
     assert.equal(app.syncCalls, 0);
     assert.equal(app.button('Đóng').props.disabled, false);
     assert.equal(app.button('Hoàn tiền cho khách').props.disabled, true);
-    assert.match(app.text, /Đang chờ kết quả PayOS/);
+    assert.doesNotMatch(app.text, /Backend đã ghi nhận lệnh chi|Đang chờ kết quả PayOS/);
     assert.doesNotMatch(app.text, /Hoàn tiền cho khách thành công/);
   });
   test(`${root}: wallet shortfall follows backend canPayout and offers topup`, async () => {
@@ -188,6 +198,27 @@ for (const root of ['src', 'frontend/src']) {
     assert.equal(app.nodes.find(node => node.type === 'topup').props.initialAmount, 300000);
     assert.match(app.text, /Ví thiếu tiền/);
     assert.equal(app.calls.length, 0);
+  });
+  test(`${root}: slow automatic reconciliation survives background reads and closes the completed dialog`, async () => {
+    let resolveSync;
+    const pending = { ...escrow, status: 'PENDING_RECONCILIATION', canPayout: false };
+    const app = screen(pending, undefined, () => new Promise(resolve => { resolveSync = resolve; }), true);
+    await app.flush(); app.button('Xem chi tiết').props.onClick(); await app.flush();
+    await app.tick();
+    assert.equal(app.syncCalls, 1);
+    // Real HTTP reads return a new object even while the status stays unchanged.
+    app.setDetail({ ...pending });
+    await app.refresh();
+    await app.tick();
+    assert.equal(app.syncCalls, 1, 'Do not start another sync while the first is waiting');
+    resolveSync({ ...escrow, status: 'REFUNDED', canPayout: false });
+    await app.flush();
+    assert.equal(app.nodes.some(node => node.props?.role === 'dialog'), false);
+    assert.equal(app.button('Đã hoàn tiền').props['aria-selected'], true);
+    assert.match(app.text, /Hoàn tiền cho khách thành công/);
+    assert.equal(app.calls.length, 0);
+    await app.tick();
+    assert.equal(app.syncCalls, 1, 'Stop polling once completed');
   });
   test(`${root}: immediate confirmed payout closes the popup and opens completed refunds without another payout`, async () => {
     const app = screen(escrow, () => ({ ...escrow, status: 'REFUNDED', canPayout: false }));

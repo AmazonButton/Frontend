@@ -45,6 +45,23 @@ function harness(user = { id: '10', role: 'STORE_OWNER', storeId: '9' }) {
 }
 const cancelledOrder = { id: '601', orderNumber: 'WEB-TEST-601', storeId: '9', status: 'CANCELLED', customerName: 'Test Recipient', customerPhone: '0900000000', deliveryAddress: 'Test destination', totalAmount: 2000 };
 
+test('completed order appears once on the correct shop bell and listeners are cleaned up', () => {
+  const owner = harness({ id: '10', role: 'STORE_OWNER', storeId: '9' });
+  const other = harness({ id: '20', role: 'STORE_OWNER', storeId: '19' });
+  const order = { ...cancelledOrder, status: 'DELIVERED' };
+  for (const event of ['ORDER_STATUS_CHANGED', 'ORDER_DELIVERED', 'ORDER_COMPLETED']) {
+    owner.socket.emit(event, { order }); other.socket.emit(event, { order });
+  }
+  assert.equal(owner.state.notifications.length, 1);
+  assert.equal(owner.state.notifications[0].type, 'ORDER_DELIVERED');
+  assert.equal(owner.state.notifications[0].isRead, false);
+  assert.match(owner.state.notifications[0].title, /đã hoàn thành/);
+  assert.equal(other.state.notifications.length, 0);
+  owner.cleanup(); other.cleanup();
+  owner.socket.emit('ORDER_DELIVERED', { order: { ...order, id: '602' } });
+  assert.equal(owner.state.notifications.length, 1);
+});
+
 test('confirmed PayOS payment reaches only the owner of its shop', () => {
   const shopA = harness({ id: '10', role: 'STORE_OWNER', storeId: '9' });
   const shopB = harness({ id: '20', role: 'STORE_OWNER', storeId: '19' });

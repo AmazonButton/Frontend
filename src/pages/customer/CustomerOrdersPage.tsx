@@ -557,14 +557,14 @@ export const CustomerOrdersPage: React.FC = () => {
         dashboardOrderStatus(o),
       ),
     );
-    if (!hasActiveOrders) return;
+    if (!hasActiveOrders && !hasPendingRefund) return;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadOrders();
       }
     }, 6000);
     return () => clearInterval(interval);
-  }, [orders, loadOrders]);
+  }, [orders, hasPendingRefund, loadOrders]);
 
   const confirmCancellation = async () => {
     if (!orderToCancel || isCancelling) return;

@@ -8,6 +8,7 @@ import * as frontendWalletData from '../frontend/src/services/wallet-api-data.ts
 import * as withdrawalsFlow from '../src/services/store-withdrawals.ts';
 import * as frontendWithdrawalsFlow from '../frontend/src/services/store-withdrawals.ts';
 import * as walletPolicy from '../src/services/store-wallet-policy.ts';
+import * as inputValidation from '../src/utils/input-validation.ts';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const liveResponse = { success: true, data: { walletId: '1', storeId: '1', balance: 15000000, frozenBalance: 0, bankName: 'Test Bank', bankAccountNumber: null, bankAccountNumberMasked: null, bankAccountHolder: 'TEST OWNER' } };
@@ -57,7 +58,7 @@ function service(prefix, overrides) {
   vm.runInNewContext(code, { exports, require: name => name === './api' ? { api: overrides } : name === './wallet-api-data' ? walletData : name === './store-wallet-policy' ? walletPolicy : require(name) });
   return exports.walletService;
 }
-function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accounts = [], post, storage = new Map(), role = 'STORE_OWNER', accountsFailure = false, storageFailure = false, history = [], detail } = {}) {
+function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accounts = [], post, storage = new Map(), role = 'STORE_OWNER', accountsFailure = false, storageFailure = false, history = [], ledger = [], detail } = {}) {
   const code = ts.transpileModule(readFileSync(new URL(prefix + 'pages/store/StoreWalletPage.tsx', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const slots = [], calls = [], posts = []; let cursor = 0, dirty = true, effects = [], tree, failed = fail, registry = accounts, balance = wallet;
   const jsx = (type, props) => ({ type, props });
@@ -74,9 +75,12 @@ function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accoun
     getItem: key => storage.get(key) || null,
     setItem: (key, value) => { if (storageFailure) throw Error('storage blocked'); storage.set(key, value); },
     removeItem: key => storage.delete(key),
-  }, URLSearchParams, window: { location: { search: '' }, setTimeout: () => 1, clearTimeout() {} }, require(name) {
+  }, document: { body: {} }, URLSearchParams, window: { location: { search: '' }, setTimeout: () => 1, clearTimeout() {} }, require(name) {
     if (name === 'react') return react;
+    if (name === 'react-dom') return { createPortal: value => value };
     if (name.endsWith('/StoreWalletTopup')) return { StoreWalletTopup: 'topup' };
+    if (name.endsWith('/BankAccountManager')) return { BankAccountManager: 'bank-account-manager' };
+    if (name.endsWith('/input-validation')) return inputValidation;
     if (name.endsWith('/store-wallet-policy')) return walletPolicy;
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_, k) => `motion.${String(k)}` }), AnimatePresence: 'presence' };
@@ -91,7 +95,7 @@ function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accoun
     } }) };
     if (name.endsWith('/wallet.service')) return { walletService: {
       getWallet: async () => { calls.push('wallet'); if (failed) throw new Error('Ví chưa sẵn sàng'); return { data: walletData.normalizeWalletInfo(balance) }; },
-      getTransactions: async () => ({ data: [] }), getWithdrawals: async () => ({ data: history }),
+      getTransactions: async () => ({ data: ledger }), getWithdrawals: async () => ({ data: history }),
       getWithdrawal: async (id, storeId) => { calls.push('detail:' + id + ':' + storeId); return detail; },
       requestWithdrawal: async data => { posts.push({ ...data }); if (post) return post(data); return { data: { withdrawalId: '71', storeId: '1', amount: data.amount, status: 'PROCESSING', bankName: 'Verified Bank', bankAccountMasked: '******4321' } }; },
     } };
@@ -111,6 +115,47 @@ function walletScreen(prefix, { fail = false, wallet = liveResponse.data, accoun
 }
 
 for (const prefix of ['../src/', '../frontend/src/']) {
+  test(`${prefix}wallet prioritizes balance movements and keeps withdrawal history available`, async () => {
+    const app = walletScreen(prefix, { ledger: [{ id: '21', amount: 123000, description: 'Doanh thu đơn hàng kiểm thử', createdAt: '2026-12-04T12:00:00Z', status: 'COMPLETED' }] });
+    await app.flush();
+    const tabs = app.nodes.filter(n => n.props?.role === 'tab');
+    assert.deepEqual(tabs.map(n => n.props.id), ['wallet-transactions-tab', 'wallet-withdrawals-tab']);
+    assert.equal(tabs[0].props['aria-selected'], true);
+    assert.match(app.text, /Doanh thu đơn hàng kiểm thử/);
+    assert.match(app.text, /\+123\.000/);
+    assert.match(app.text, /Đã ghi nhận/);
+    assert.doesNotMatch(app.text, /Hạn Mức Chi PayOS|Số dư & giao dịch|Chưa có thông tin từ hệ thống/);
+    tabs[1].props.onClick(); await app.flush();
+    assert.match(app.text, /Chưa có yêu cầu rút tiền nào được tạo/);
+    assert.equal(app.nodes.find(n => n.props?.id === 'wallet-withdrawals-tab').props['aria-selected'], true);
+    app.unmount();
+  });
+  test(`${prefix}wallet manages banks in a separate dialog and refreshes its recipient after account changes`, async () => {
+    const app = walletScreen(prefix);
+    await app.flush();
+    const button = app.nodes.find(n => n.type === 'button' && n.props['aria-controls'] === 'wallet-bank-account-form');
+    button.props.onClick(); await app.flush();
+    assert.equal(app.nodes.filter(n => n.props?.role === 'dialog').length, 1);
+    const manager = app.nodes.find(n => n.type === 'bank-account-manager');
+    assert.equal(manager.props.mode, 'store');
+    assert.equal(manager.props.storeId, '1');
+    assert.equal(manager.props.initiallyOpen, true);
+    app.accounts([{ ...verifiedAccount, verificationStatus: 'PENDING' }]);
+    manager.props.onAccountsChanged(); await app.flush();
+    assert.match(app.text, /VERIFIED OWNER/);
+    assert.equal(app.posts.length, 0);
+    app.nodes.find(n => n.props?.['aria-label'] === 'Đóng quản lý tài khoản').props.onClick(); await app.flush();
+    assert.equal(app.nodes.some(n => n.props?.role === 'dialog'), false);
+    assert.equal(app.nodes.some(n => n.type === 'bank-account-manager'), false);
+    app.unmount();
+  });
+  test(`${prefix}wallet explains why the pictured 47840 balance cannot be withdrawn`, async () => {
+    const app = walletScreen(prefix, { wallet: { ...liveResponse.data, balance: 47840 }, accounts: [verifiedAccount] });
+    await app.flush();
+    assert.match(app.text, /Số dư khả dụng 47\.840 ₫ chưa đủ mức rút tối thiểu 50\.000 ₫/);
+    assert.equal(app.nodes.find(n => n.type === 'button' && n.props.type === 'submit').props.disabled, true);
+    app.unmount();
+  });
   test(`${prefix}negative COD balances show the debt warning and disable new withdrawals`, async () => {
     for (const [balance, warning] of [[-1, /Đang nợ hoa hồng COD/], [-80000, /Sắp chạm/], [-100000, /tạm khóa nhận đơn COD/]]) {
       const app = walletScreen(prefix, { accounts: [verifiedAccount], wallet: { ...liveResponse.data, balance } });

@@ -37,7 +37,7 @@ export const StoreRentalContractDialog: React.FC<{
   const payment = ({ PAID: 'Đã thanh toán', PENDING: 'Chờ thanh toán', UNPAID: 'Chưa thanh toán', REFUNDED: 'Đã hoàn tiền', CANCELLED: 'Đã hủy khoản thu' } as Record<string, string>)[String(contract.paymentStatus || contract.chargeStatus || '').toUpperCase()] || 'Chưa có xác nhận thanh toán';
   return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="store-rental-detail-title" tabIndex={-1} className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-xl outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="store-rental-detail-title" tabIndex={-1} className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-xl outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-100 bg-slate-50/70 p-5 dark:border-zinc-800 dark:bg-zinc-800/40">
           <div className="min-w-0"><p className="mb-1 text-xs font-medium text-zinc-500">Chi tiết hợp đồng thuê nút</p><h2 id="store-rental-detail-title" className="break-words text-lg font-bold tracking-tight">#{contract.rentalCode || contract.rentalId}</h2><span className="mt-2 inline-flex rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900">{status}</span></div>
           <button type="button" onClick={onClose} aria-label="Đóng chi tiết hợp đồng" className="min-h-10 shrink-0 rounded-xl border border-zinc-200 px-3 text-xs font-semibold transition hover:bg-slate-100 dark:border-zinc-700 dark:hover:bg-zinc-800">Đóng</button>
@@ -107,27 +107,48 @@ export const StoreRentalContractDialog: React.FC<{
             </div>
           </dl>
         </section>
-        {refund && <section aria-label="Hoàn tiền thuê nút đã hủy" className="mt-5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          <h3 className="font-semibold">Hoàn tiền thuê nút đã hủy</h3>
-          {refund === 'refunded' ? <p>Hệ thống ghi nhận khoản thanh toán đã được hoàn tiền.</p> : refund === 'pending' ? <p>Lệnh hoàn cọc đang được xử lý. Hệ thống sẽ cập nhật khi có xác nhận chi trả; không cần gửi lại lệnh hoàn tiền.</p> : refund === 'paid' ? (
-            <>
-              <p>{contract.paymentMethod === 'CASH_STORE' ? 'Khách đã thanh toán tiền cọc tại cửa hàng' : 'Khách đã thanh toán chuyển khoản'} và hợp đồng đã hủy. Chủ cửa hàng thực hiện hoàn tiền cho khách.</p>
-              {onRefundDeposit ? (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => { onClose(); onRefundDeposit(contract); }}
-                    className="min-h-9 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-700"
-                  >
-                    Hoàn tiền cọc cho khách
-                  </button>
+        {refund && (() => {
+          const refundsList = Array.isArray(contract.refunds) ? contract.refunds : [];
+          const pendingRefund: any =
+            refundsList.find((r: any) => ['PENDING_PAYOUT', 'PROCESSING_PAYOUT', 'PENDING_RECONCILIATION'].includes(String(r?.status || '').toUpperCase())) ||
+            refundsList[0] ||
+            (contract as any).refund;
+          const payoutError = String(pendingRefund?.payoutError || pendingRefund?.failureReason || '').trim();
+          const refundCode = String(pendingRefund?.refundCode || '').trim();
+          return (
+            <section aria-label="Hoàn tiền thuê nút đã hủy" className="mt-5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              <h3 className="font-semibold">Hoàn tiền thuê nút đã hủy</h3>
+              {refund === 'refunded' ? <p>Hệ thống ghi nhận khoản thanh toán đã được hoàn tiền.</p> : refund === 'pending' ? (
+                <div className="space-y-1.5">
+                  <p>Lệnh hoàn cọc đang được xử lý. Hệ thống sẽ cập nhật khi có xác nhận chi trả; không cần gửi lại lệnh hoàn tiền.</p>
+                  {(refundCode || payoutError) && (
+                    <div className="rounded-lg border border-amber-300/70 bg-white/80 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-zinc-900/70 dark:text-amber-100 space-y-1">
+                      {refundCode && <p>Mã phiếu hoàn: <strong className="font-mono">{refundCode}</strong></p>}
+                      {payoutError && <p>Lý do đối soát: <strong className="break-words">{payoutError}</strong></p>}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <p>Chưa có dữ liệu khoản hoàn và điều kiện chi trả cho hợp đồng này. Chưa thể chi trả hoàn tiền tại đây.</p>
-              )}
-            </>
-          ) : <p>Chưa có xác nhận khách đã thanh toán tiền cọc thành công. Chủ cửa hàng cần đối soát giao dịch trước khi xử lý hoàn tiền.</p>}
-        </section>}
+              ) : refund === 'paid' ? (
+                <>
+                  <p>{contract.paymentMethod === 'CASH_STORE' ? 'Khách đã thanh toán tiền cọc tại cửa hàng' : 'Khách đã thanh toán chuyển khoản'} và hợp đồng đã hủy. Chủ cửa hàng thực hiện hoàn tiền cho khách.</p>
+                  {onRefundDeposit ? (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => { onClose(); onRefundDeposit(contract); }}
+                        className="min-h-9 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-700"
+                      >
+                        Hoàn tiền cọc cho khách
+                      </button>
+                    </div>
+                  ) : (
+                    <p>Chưa có dữ liệu khoản hoàn và điều kiện chi trả cho hợp đồng này. Chưa thể chi trả hoàn tiền tại đây.</p>
+                  )}
+                </>
+              ) : <p>Chưa có xác nhận khách đã thanh toán tiền cọc thành công. Chủ cửa hàng cần đối soát giao dịch trước khi xử lý hoàn tiền.</p>}
+            </section>
+          );
+        })()}
         </div>
       </div>
     </div>, document.body,

@@ -1,6 +1,11 @@
-import { IsNotEmpty, IsInt, Min, Max, IsOptional, IsIn, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsInt, Min, Max, IsOptional, IsIn, IsString, MaxLength, Matches } from 'class-validator';
 
 export class CreateRentalOrderDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^[1-9]\d*$/)
+  addressId?: string;
+
   @IsNotEmpty()
   packageId: string | number;
 

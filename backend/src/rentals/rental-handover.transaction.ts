@@ -102,6 +102,9 @@ export async function handoverRentalButtonsInTx(
         rentalId,
     );
     const hasPaidDeposit = Number(depositPaid?.[0]?.count || 0) > 0;
+    if (Number(rental.deposit_amount || 0) > 0 && !hasPaidDeposit) {
+        throw new BadRequestException('Khách hàng phải thanh toán tiền cọc trước khi nhận nút tại cửa hàng');
+    }
     if (!hasPaidDeposit && initialPaidRentMonths <= 0 && extensionMonths <= 0) {
         throw new BadRequestException('Hợp đồng thuê chưa có khoản thanh toán nào hợp lệ để bàn giao');
     }

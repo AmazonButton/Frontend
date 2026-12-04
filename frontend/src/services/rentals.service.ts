@@ -20,6 +20,7 @@ export interface RentalPackageItem {
 }
 
 export interface CreateRentalOrderDto {
+  addressId?: string;
   pickupStoreId?: string;
   paymentMethod?: 'PAYOS' | 'CASH_STORE';
   packageId: string | number;

@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Cpu, ExternalLink, Plus, QrCode, RefreshCw, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +12,8 @@ import { RentalCustomerPicker } from '../../components/store/RentalCustomerPicke
 
 export const StoreButtonOrdersPage: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialRentalId = searchParams.get('id') || '';
   const storeId = financeStoreId(user);
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
@@ -236,185 +240,248 @@ export const StoreButtonOrdersPage: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => { setCreateOpen(prev => !prev); setFormError(''); setCreatedSession(null); }}
+          onClick={() => { setCreateOpen(true); setFormError(''); setCreatedSession(null); }}
           className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f668a]"
         >
-          {createOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          <span>{createOpen ? 'Đóng form tạo hợp đồng' : 'Tạo hợp đồng thuê nút tại cửa hàng'}</span>
+          <Plus className="h-4 w-4" />
+          <span>Tạo hợp đồng thuê nút tại cửa hàng</span>
         </button>
       </header>
 
-      {createOpen && (
-        <section aria-label="Tạo hợp đồng thuê nút tại cửa hàng" className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm dark:border-sky-900 dark:bg-zinc-900 space-y-4">
-          <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
-            <div>
-              <h2 className="text-base font-bold">Tạo hợp đồng thuê nút &amp; thu tiền cọc cho khách hàng</h2>
-              <p className="mt-0.5 text-xs text-zinc-500">Áp dụng cho khách đến trực tiếp cửa hàng. Sau khi thanh toán tiền cọc xong, mở hợp đồng bên dưới để gắn nút và kích hoạt.</p>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-            <strong>Bắt buộc có tài khoản khách hàng:</strong> Khách hàng phải có tài khoản đã đăng ký trên hệ thống Smart Order Button (nhập đúng SĐT hoặc Email của tài khoản khách) mới có thể tạo hợp đồng thuê nút và thu tiền cọc.
-          </div>
-
-          <form onSubmit={handleCreateStoreRental} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {storeId && <div className="md:col-span-2"><RentalCustomerPicker storeId={storeId} disabled={submitting || lookingUpCustomer} onSelect={customer => {
-              setCustomerPhone(customer.phone || '');
-              setCustomerEmail(customer.email || '');
-              setRecipientName(customer.fullName || '');
-              setVerifiedCustomer(null); setLookupError(''); setFormError('');
-            }} /></div>}
-            <div>
-              <label htmlFor="store-rental-customer-phone" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Số điện thoại tài khoản khách hàng *</label>
-              <input
-                id="store-rental-customer-phone"
-                name="customerPhone"
-                type="tel"
-                autoComplete="tel"
-                value={customerPhone}
-                onChange={e => { setCustomerPhone(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
-                placeholder="VD: 0901234567"
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
-              />
-            </div>
-            <div>
-              <label htmlFor="store-rental-customer-email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Email tài khoản khách hàng (hoặc nhập SĐT) *</label>
-              <div className="flex gap-2">
-                <input
-                  id="store-rental-customer-email"
-                  name="customerEmail"
-                  type="email"
-                  autoComplete="email"
-                  value={customerEmail}
-                  onChange={e => { setCustomerEmail(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
-                  placeholder="khachhang@email.com"
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleLookupCustomer()}
-                  disabled={lookingUpCustomer || (!customerPhone.trim() && !customerEmail.trim())}
-                  className="shrink-0 rounded-xl border border-[#287DA8] px-3 py-2 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 disabled:opacity-50 dark:hover:bg-sky-950/30"
-                >
-                  {lookingUpCustomer ? 'Đang kiểm tra…' : 'Kiểm tra tài khoản'}
-                </button>
+      {createOpen && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Tạo hợp đồng thuê nút tại cửa hàng" className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-100 px-6 py-4 dark:border-zinc-800">
+              <div>
+                <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">Tạo hợp đồng thuê nút &amp; thu tiền cọc</h2>
+                <p className="mt-0.5 text-xs text-zinc-500">Áp dụng cho khách tại cửa hàng. Sau khi thanh toán xong, mở hợp đồng ở danh sách để gắn nút &amp; kích hoạt.</p>
               </div>
-            </div>
-            {(verifiedCustomer || lookupError) && (
-              <div className="md:col-span-2">
-                {verifiedCustomer && (
-                  <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
-                    Đã xác nhận tài khoản khách hàng: <strong>{verifiedCustomer.fullName || 'Khách hàng'}</strong> ({verifiedCustomer.phone || verifiedCustomer.email || `#${verifiedCustomer.customerId}`})
-                  </p>
-                )}
-                {lookupError && (
-                  <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
-                    {lookupError}
-                  </p>
-                )}
-              </div>
-            )}
-            <div>
-              <label htmlFor="store-rental-recipient-name" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Tên người nhận nút (tùy chọn)</label>
-              <input
-                id="store-rental-recipient-name"
-                name="recipientName"
-                type="text"
-                autoComplete="name"
-                value={recipientName}
-                onChange={e => setRecipientName(e.target.value)}
-                placeholder="VD: Nguyễn Văn A"
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
-              />
-            </div>
-            <div>
-              <label htmlFor="store-rental-package-id" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Chọn gói thuê nút *</label>
-              <select
-                id="store-rental-package-id"
-                name="packageId"
-                value={packageId}
-                onChange={e => {
-                  const nextId = e.target.value;
-                  setPackageId(nextId);
-                  const pkg = packages.find(p => String(p.packageId || (p as any).id) === nextId);
-                  if (pkg) setButtonQuantity(Math.max(1, Number(pkg.buttonQuantity || 1)));
-                }}
-                disabled={packagesLoading}
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setCreateOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
-                {packages.map((pkg) => {
-                  const pid = String(pkg.packageId || (pkg as any).id);
-                  const deposit = Number(pkg.depositFee || 0);
-                  return (
-                    <option key={pid} value={pid}>
-                      {(pkg.packageName || pkg.name)} — Cọc {deposit.toLocaleString('vi-VN')} ₫ ({pkg.buttonQuantity || 1} nút)
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="store-rental-button-quantity" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Số lượng nút thuê *</label>
-              <input
-                id="store-rental-button-quantity"
-                name="buttonQuantity"
-                type="number"
-                min={1}
-                max={100}
-                value={buttonQuantity}
-                onChange={e => setButtonQuantity(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
-              />
-            </div>
-            <div>
-              <label htmlFor="store-rental-note" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Ghi chú hợp đồng</label>
-              <input
-                id="store-rental-note"
-                name="note"
-                type="text"
-                autoComplete="off"
-                value={note}
-                onChange={e => setNote(e.target.value)}
-                placeholder="VD: Khách đến cửa hàng nhận nút trực tiếp"
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
-              />
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div className="md:col-span-2 rounded-xl border border-zinc-200 bg-slate-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50 space-y-2">
-              <label htmlFor="store-rental-pay-at-store" className="flex items-start gap-3 cursor-pointer">
-                <input
-                  id="store-rental-pay-at-store"
-                  name="payAtStore"
-                  type="checkbox"
-                  checked={payAtStore}
-                  onChange={e => setPayAtStore(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#287DA8] focus:ring-[#287DA8]"
-                />
-                <span className="text-sm">
-                  <strong className="block font-semibold text-zinc-900 dark:text-white">Thanh toán tiền cọc tại cửa hàng</strong>
-                  <span className="block text-xs text-zinc-500 mt-0.5">
-                    {payAtStore
-                      ? 'Tick chọn để tạo khoản cọc và xác nhận khách nộp tiền cọc trực tiếp tại quầy, sau đó gắn nút & kích hoạt cho khách.'
-                      : 'Bỏ tick để tạo mã QR PayOS cho khách quét chuyển khoản tiền cọc ngay tại cửa hàng.'}
-                  </span>
-                </span>
-              </label>
-              {selectedPackage && (
-                <p className="text-xs font-semibold text-[#287DA8] pt-1">
-                  Tiền cọc cần thanh toán: {totalDepositPreview.toLocaleString('vi-VN')} ₫ ({buttonQuantity} nút × {perButtonDeposit.toLocaleString('vi-VN')} ₫ · Phí thuê hằng tháng: Miễn phí)
+            <form id="store-rental-create-form" onSubmit={handleCreateStoreRental} className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                <strong>Bắt buộc có tài khoản khách hàng:</strong> Khách phải có tài khoản Smart Order Button (chọn nhanh hoặc nhập SĐT/Email) mới tạo được hợp đồng và thu cọc.
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <section className="space-y-3 rounded-xl border border-zinc-200/80 bg-slate-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-800/30">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-500">1. Thông tin khách hàng</h3>
+                  {storeId && (
+                    <RentalCustomerPicker
+                      storeId={storeId}
+                      disabled={submitting || lookingUpCustomer}
+                      onSelect={customer => {
+                        setCustomerPhone(customer.phone || '');
+                        setCustomerEmail(customer.email || '');
+                        setRecipientName(customer.fullName || '');
+                        setVerifiedCustomer(null); setLookupError(''); setFormError('');
+                      }}
+                    />
+                  )}
+                  <div>
+                    <label htmlFor="store-rental-customer-phone" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Số điện thoại tài khoản *</label>
+                    <input
+                      id="store-rental-customer-phone"
+                      name="customerPhone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={customerPhone}
+                      onChange={e => { setCustomerPhone(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
+                      placeholder="VD: 0901234567"
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="store-rental-customer-email" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Email tài khoản (hoặc nhập SĐT) *</label>
+                    <div className="flex gap-2">
+                      <input
+                        id="store-rental-customer-email"
+                        name="customerEmail"
+                        type="email"
+                        autoComplete="email"
+                        value={customerEmail}
+                        onChange={e => { setCustomerEmail(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
+                        placeholder="khachhang@email.com"
+                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleLookupCustomer()}
+                        disabled={lookingUpCustomer || (!customerPhone.trim() && !customerEmail.trim())}
+                        className="shrink-0 rounded-xl border border-[#287DA8] bg-white px-3 py-2 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 disabled:opacity-50 dark:bg-zinc-900 dark:hover:bg-sky-950/30"
+                      >
+                        {lookingUpCustomer ? 'Đang kiểm tra…' : 'Kiểm tra'}
+                      </button>
+                    </div>
+                  </div>
+                  {(verifiedCustomer || lookupError) && (
+                    <div>
+                      {verifiedCustomer && (
+                        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                          Đã xác nhận: <strong>{verifiedCustomer.fullName || 'Khách hàng'}</strong> ({verifiedCustomer.phone || verifiedCustomer.email || `#${verifiedCustomer.customerId}`})
+                        </p>
+                      )}
+                      {lookupError && (
+                        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+                          {lookupError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div>
+                    <label htmlFor="store-rental-recipient-name" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên người nhận nút (tùy chọn)</label>
+                    <input
+                      id="store-rental-recipient-name"
+                      name="recipientName"
+                      type="text"
+                      autoComplete="name"
+                      value={recipientName}
+                      onChange={e => setRecipientName(e.target.value)}
+                      placeholder="VD: Nguyễn Văn A"
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </div>
+                </section>
+
+                <section className="space-y-3 rounded-xl border border-zinc-200/80 bg-slate-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-800/30">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-500">2. Gói thuê &amp; thanh toán</h3>
+                  <div>
+                    <label htmlFor="store-rental-package-id" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Chọn gói thuê nút *</label>
+                    <select
+                      id="store-rental-package-id"
+                      name="packageId"
+                      value={packageId}
+                      onChange={e => {
+                        const nextId = e.target.value;
+                        setPackageId(nextId);
+                        const pkg = packages.find(p => String(p.packageId || (p as any).id) === nextId);
+                        if (pkg) setButtonQuantity(Math.max(1, Number(pkg.buttonQuantity || 1)));
+                      }}
+                      disabled={packagesLoading}
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                    >
+                      {packages.map((pkg) => {
+                        const pid = String(pkg.packageId || (pkg as any).id);
+                        const deposit = Number(pkg.depositFee || 0);
+                        return (
+                          <option key={pid} value={pid}>
+                            {(pkg.packageName || pkg.name)} — Cọc {deposit.toLocaleString('vi-VN')} ₫ ({pkg.buttonQuantity || 1} nút)
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="store-rental-button-quantity" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Số lượng nút thuê *</label>
+                      <input
+                        id="store-rental-button-quantity"
+                        name="buttonQuantity"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={buttonQuantity}
+                        onChange={e => setButtonQuantity(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
+                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="store-rental-note" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Ghi chú hợp đồng</label>
+                      <input
+                        id="store-rental-note"
+                        name="note"
+                        type="text"
+                        autoComplete="off"
+                        value={note}
+                        onChange={e => setNote(e.target.value)}
+                        placeholder="VD: Nhận nút trực tiếp"
+                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-700 dark:bg-zinc-900">
+                    <label htmlFor="store-rental-pay-at-store" className="flex cursor-pointer items-start gap-3">
+                      <input
+                        id="store-rental-pay-at-store"
+                        name="payAtStore"
+                        type="checkbox"
+                        checked={payAtStore}
+                        onChange={e => setPayAtStore(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#287DA8] focus:ring-[#287DA8]"
+                      />
+                      <span className="text-sm">
+                        <strong className="block font-semibold text-zinc-900 dark:text-white">Thanh toán tiền cọc tại cửa hàng</strong>
+                        <span className="mt-0.5 block text-xs text-zinc-500">
+                          {payAtStore
+                            ? 'Khách nộp tiền cọc trực tiếp tại quầy, sau đó gắn nút & kích hoạt.'
+                            : 'Bỏ tick để tạo mã QR PayOS cho khách quét chuyển khoản tiền cọc.'}
+                        </span>
+                      </span>
+                    </label>
+                    {selectedPackage && (
+                      <div className="flex items-center justify-between border-t border-zinc-100 pt-2 text-xs dark:border-zinc-800">
+                        <span className="text-zinc-500">Tổng tiền cọc ({buttonQuantity} nút · phí thuê 0 ₫)</span>
+                        <strong className="text-sm font-bold text-[#287DA8]">{totalDepositPreview.toLocaleString('vi-VN')} ₫</strong>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </div>
+
+              {formError && (
+                <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
+                  {formError}
                 </p>
               )}
-            </div>
 
-            {formError && (
-              <p role="alert" className="md:col-span-2 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
-                {formError}
-              </p>
-            )}
+              {createdSession && (
+                <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/20">
+                  <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                    Đã tạo hợp đồng #{createdSession.rentalCode || createdSession.rentalId} thành công!
+                  </p>
+                  {createdSession.qrCode && (
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="rounded-xl border border-dashed border-[#287DA8]/40 bg-white p-3">
+                        <QRCodeSVG value={createdSession.qrCode} size={140} />
+                      </div>
+                      <div className="space-y-2 text-xs">
+                        <p>Khách quét mã PayOS để thanh toán tiền cọc.</p>
+                        {createdSession.checkoutUrl && (
+                          <a href={createdSession.checkoutUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-[#287DA8] px-3 py-2 font-semibold text-white">
+                            <QrCode className="h-3.5 w-3.5" />
+                            <span>Mở trang thanh toán PayOS</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                    Sau khi thanh toán xong, đóng cửa sổ này và bấm <strong>Gắn nút &amp; Kích hoạt</strong> ở danh sách hợp đồng.
+                  </p>
+                </div>
+              )}
+            </form>
 
-            <div className="md:col-span-2 flex justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 bg-slate-50/70 px-6 py-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="min-h-10 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              >
+                Đóng
+              </button>
               <button
                 type="submit"
+                form="store-rental-create-form"
                 disabled={submitting || packagesLoading}
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#287DA8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1f668a] disabled:opacity-50"
               >
@@ -422,42 +489,15 @@ export const StoreButtonOrdersPage: React.FC = () => {
                 <span>{submitting ? 'Đang tạo hợp đồng…' : payAtStore ? 'Tạo hợp đồng & Thu cọc tại cửa hàng' : 'Tạo hợp đồng & Lấy QR PayOS'}</span>
               </button>
             </div>
-          </form>
-
-          {createdSession && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/20 space-y-3">
-              <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                Đã tạo hợp đồng #{createdSession.rentalCode || createdSession.rentalId} thành công!
-              </p>
-              {createdSession.qrCode && (
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="rounded-xl border border-dashed border-[#287DA8]/40 bg-white p-3">
-                    <QRCodeSVG value={createdSession.qrCode} size={160} />
-                  </div>
-                  <div className="space-y-2 text-xs">
-                    <p>Khách quét mã PayOS để thanh toán tiền cọc.</p>
-                    {createdSession.checkoutUrl && (
-                      <a href={createdSession.checkoutUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-[#287DA8] px-3 py-2 font-semibold text-white">
-                        <QrCode className="h-3.5 w-3.5" />
-                        <span>Mở trang thanh toán PayOS</span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              )}
-              <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                Sau khi thanh toán tiền cọc xong, bấm <strong>Xem hợp đồng</strong> ở danh sách bên dưới để chọn nút trong kho và kích hoạt cho khách.
-              </p>
-            </div>
-          )}
-        </section>
+          </div>
+        </div>,
+        document.body,
       )}
 
-      {storeId && <StoreRentalInbox key={storeId} storeId={storeId} refreshKey={refreshKey} onActivateContract={(c) => void openHandoverModal(c)} onRefundDeposit={(c) => { setRefundingContract(c); setRefundNote(''); setRefundError(''); }} />}
+      {storeId && <StoreRentalInbox key={storeId} storeId={storeId} refreshKey={refreshKey} initialSelectedId={initialRentalId} onActivateContract={(c) => void openHandoverModal(c)} onRefundDeposit={(c) => { setRefundingContract(c); setRefundNote(''); setRefundError(''); }} />}
 
-      {refundingContract && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      {refundingContract && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" aria-label="Hoàn tiền cọc nút cho khách hàng" className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3 dark:border-zinc-800">
               <div>
@@ -499,11 +539,12 @@ export const StoreButtonOrdersPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {activatingContract && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      {activatingContract && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" aria-label="Gắn nút và kích hoạt hợp đồng" className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3 dark:border-zinc-800">
               <div>
@@ -557,7 +598,8 @@ export const StoreButtonOrdersPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </main>
   );

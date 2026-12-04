@@ -3,11 +3,10 @@ import { formatVndInput, parseVndInput } from '../../utils/input-validation';
 import { useAuth } from '../../context/AuthContext';
 import { formatMetric } from '../../services/dashboard-metrics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowDownToLine,
-  Landmark,
   RefreshCw,
   Wallet,
   CreditCard,
@@ -15,8 +14,7 @@ import {
   Clock,
   AlertCircle,
   ArrowUpRight,
-  Sparkles,
-  ExternalLink,
+  X,
 } from 'lucide-react';
 import {
   walletService,
@@ -29,13 +27,14 @@ import { createStoreFinanceFlow, financeStoreId, type FinanceBankAccount } from 
 import { readPendingWithdrawal, withdrawalRecipient, withdrawalStatusLabel, type PendingWithdrawal } from '../../services/store-withdrawals';
 
 import { StoreWalletTopup } from '../../components/store/StoreWalletTopup';
+import { BankAccountManager } from '../../components/common/BankAccountManager';
 import { codDebtMessage, walletTransactionLabel } from '../../services/store-wallet-policy';
 
 const bankFlow = createStoreFinanceFlow(api);
 
 const formatVND = (value = 0) => `${Number(value).toLocaleString('vi-VN')} ₫`;
 
-const QUICK_AMOUNTS = [200000, 500000, 1000000, 2000000, 5000000];
+const QUICK_AMOUNTS = [50000, 100000, 200000, 500000, 1000000];
 
 export const StoreWalletPage: React.FC = () => {
   const { user } = useAuth();
@@ -56,6 +55,16 @@ export const StoreWalletWorkspace: React.FC = () => {
 
   const [recipient, setRecipient] = useState<FinanceBankAccount | null>(null);
   const [accountsError, setAccountsError] = useState('');
+  const [bankFormOpen, setBankFormOpen] = useState(false);
+  const bankDialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!bankFormOpen || !bankDialogRef.current || typeof document === 'undefined') return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    bankDialogRef.current.querySelector<HTMLButtonElement>('button')?.focus();
+    return () => { document.body.style.overflow = previousOverflow; previousFocus?.focus(); };
+  }, [bankFormOpen]);
   const pendingStorageKey = 'smart_order_withdrawal:' + user?.id + ':' + storeId;
   const [recovery] = useState(() => {
     try { return { pending: readPendingWithdrawal(sessionStorage.getItem(pendingStorageKey)), error: '' }; }
@@ -86,7 +95,7 @@ export const StoreWalletWorkspace: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [historyWarning, setHistoryWarning] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'WITHDRAWALS' | 'TRANSACTIONS'>('WITHDRAWALS');
+  const [activeTab, setActiveTab] = useState<'WITHDRAWALS' | 'TRANSACTIONS'>('TRANSACTIONS');
   const [selectedWithdrawal, setSelectedWithdrawal] = useState('');
   const [withdrawalDetail, setWithdrawalDetail] = useState<WithdrawalItem | null>(null);
   const [detailError, setDetailError] = useState('');
@@ -364,36 +373,33 @@ export const StoreWalletWorkspace: React.FC = () => {
       {/* ── Top Header ── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5 dark:border-zinc-800">
         <div>
-          <div className="flex items-center gap-2">
+          <div>
             <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Ví Cửa Hàng & Rút Tiền
+              Ví cửa hàng
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Số dư & giao dịch
-            </span>
           </div>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Theo dõi số dư, các khoản đang giữ và yêu cầu rút tiền của cửa hàng.
+          <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+            Quản lý số dư, nạp tiền và rút về ngân hàng.
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+        {['STORE_OWNER', 'STORE_MANAGER'].includes(user?.role || '') && <StoreWalletTopup onSuccess={() => void refresh(false)} />}
         <button
           type="button"
           onClick={() => void refresh()}
           disabled={refreshing || withdrawing || !!syncingId}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Làm mới
         </button>
+        </div>
       </div>
 
-      {['STORE_OWNER', 'STORE_MANAGER'].includes(user?.role || '') && <StoreWalletTopup onSuccess={() => void refresh(false)} />}
       {wallet && codDebtMessage(wallet.balance) && <div role="alert" className={`rounded-xl border p-4 text-sm font-semibold ${wallet.balance <= -100000 ? 'border-red-300 bg-red-50 text-red-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{codDebtMessage(wallet.balance)}</div>}
       {new URLSearchParams(window.location.search).has('topup') && <p role="status" className="text-sm text-zinc-500">{new URLSearchParams(window.location.search).get('topup') === 'cancel' ? 'Đã quay lại từ trang hủy nạp tiền. Kiểm tra số dư và lịch sử để biết kết quả thực tế.' : 'Đã quay lại từ PayOS. Số dư và lịch sử được tải lại; chỉ giao dịch đã xác nhận mới được cộng tiền.'}</p>}
       {/* ── Alerts ── */}
-      {loadedAt && <p className="text-xs text-zinc-500 dark:text-zinc-400">Lần tải gần nhất: {new Date(loadedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}{!walletReady && ' · Chưa xác nhận lại số dư. Vui lòng tải lại trước khi rút tiền.'}</p>}
       <AnimatePresence>
         {error && (
           <motion.div
@@ -437,84 +443,43 @@ export const StoreWalletWorkspace: React.FC = () => {
       {/* ── Balance Cards ── */}
       <div className="grid gap-4 sm:grid-cols-3">
         {/* Available Balance */}
-        <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-gradient-to-br from-white to-zinc-50/60 p-5 shadow-xs dark:border-zinc-800 dark:from-zinc-900 dark:to-zinc-900/40">
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-6 dark:border-sky-900 dark:bg-sky-950/20 sm:col-span-2">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               <Wallet className="h-4 w-4 text-[#287DA8]" />
-              Số Dư Khả Dụng
+              Số dư khả dụng
             </span>
             <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
               {walletReady ? 'Đã cập nhật' : 'Chưa xác nhận lại'}
             </span>
           </div>
-          <div className="mt-3 font-mono text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+          <div className="mt-4 text-4xl font-bold tabular-nums tracking-tight text-[#145B7C] dark:text-sky-200">
             {formatMetric(wallet?.availableBalance ?? wallet?.balance, true)}
           </div>
-          <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Số dư khả dụng được hệ thống ghi nhận cho cửa hàng.
+          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+            {!walletReady ? 'Chưa xác nhận lại số dư. Vui lòng làm mới trước khi rút tiền.' : loadedAt ? `Cập nhật lúc ${new Date(loadedAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}` : 'Số tiền hiện có thể sử dụng trong ví.'}
           </p>
         </div>
 
         {/* Pending Balance */}
-        <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-gradient-to-br from-white to-zinc-50/60 p-5 shadow-xs dark:border-zinc-800 dark:from-zinc-900 dark:to-zinc-900/40">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               <Clock className="h-4 w-4 text-amber-500" />
-              Đang Xử Lý / Giữ Chỗ
-            </span>
-            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-400">
-              Tạm giữ
+              Đang giữ cho lệnh rút
             </span>
           </div>
-          <div className="mt-3 font-mono text-3xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400">
+          <div className="mt-4 text-3xl font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-100">
             {formatMetric(wallet?.pendingBalance, true)}
           </div>
-          <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Số tiền trong các lệnh rút đang được ngân hàng đối soát.
+          <p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+            Chờ xử lý hoặc xác nhận chuyển tiền.
           </p>
         </div>
 
-        {/* Payout Liquidity Pool */}
-        <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-gradient-to-br from-white to-zinc-50/60 p-5 shadow-xs dark:border-zinc-800 dark:from-zinc-900 dark:to-zinc-900/40">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              <Landmark className="h-4 w-4 text-indigo-500" />
-              Hạn Mức Chi PayOS
-            </span>
-            <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-400">
-              {wallet?.payosPayoutConnected === true ? 'Đã kết nối' : wallet?.payosPayoutConnected === false ? 'Chưa kết nối' : 'Chưa có thông tin'}
-            </span>
-          </div>
-          <div className="mt-3 font-mono text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-            {formatMetric(wallet?.payosPayoutBalance, true)}
-          </div>
-          <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Hạn mức do cổng chi trả cung cấp, nếu hệ thống đã kết nối.
-          </p>
-        </div>
       </div>
 
-      {/* ── Main Operations Grid ── */}
-      {canWithdraw && <div className="grid gap-6 lg:grid-cols-12">
-        <section aria-labelledby="wallet-recipient-title" className="space-y-4 lg:col-span-5">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <h2 id="wallet-recipient-title" className="flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-[#287DA8]" />Tài khoản nhận tiền rút</h2>
-            {accountsError ? <p role="alert" className="mt-4 text-sm text-amber-700 dark:text-amber-300">{accountsError}</p> : recipient ? <div className="mt-4 space-y-4">
-              <div className="rounded-2xl bg-[#0F2347] p-5 text-white">
-                <p className="font-semibold">{recipient.bankName}</p>
-                <p className="mt-4 break-all font-mono text-xl tracking-wider">{recipient.accountNumberMasked}</p>
-                <p className="mt-3 text-sm font-semibold">{recipient.accountName}</p>
-                <p className="mt-4 flex items-center gap-2 text-xs text-emerald-300"><CreditCard className="h-4 w-4" />Đã lưu tài khoản{recipient.isDefault ? ' · Mặc định' : ''}</p>
-              </div>
-              <p className="text-xs leading-5 text-zinc-500">Lệnh rút dùng tài khoản nhận tiền hiển thị ở đây, không yêu cầu chuyển khoản xác minh 2.000đ. Kiểm tra ngân hàng, số tài khoản và tên chủ tài khoản trước khi rút. Tài khoản nhận thực tế được ghi nhận trong lịch sử từng lệnh.</p>
-            </div> : <p className="mt-4 text-sm leading-6 text-zinc-500">Chưa xác định được tài khoản nhận tiền. Hãy lưu tài khoản ngân hàng và chọn tài khoản mặc định nếu có nhiều tài khoản.</p>}
-            {user?.role === 'STORE_OWNER' && <Link to="/store/finance#store-bank-accounts" className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#287DA8]">Thêm / thay đổi tài khoản nhận tiền<ExternalLink className="h-4 w-4" /></Link>}
-            <button type="button" disabled={refreshing || withdrawing} onClick={() => refresh(false)} className="mt-3 block text-xs font-semibold text-[#287DA8] disabled:opacity-50">Tải lại tài khoản nhận tiền</button>
-          </div>
-        </section>
-
-        {/* ── RIGHT: Withdrawal Form (7 cols) ── */}
-        <div className="space-y-4 lg:col-span-7">
+      {canWithdraw && <section aria-label="Rút tiền và tài khoản nhận">
           <form
             onSubmit={handleRequestWithdrawal}
             noValidate={!!pending}
@@ -524,13 +489,23 @@ export const StoreWalletWorkspace: React.FC = () => {
               <div className="flex items-center gap-2">
                 <ArrowDownToLine className="h-4 w-4 text-emerald-600" />
                 <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  Tạo Lệnh Rút Tiền Về Ngân Hàng
+                  Rút tiền về ngân hàng
                 </h2>
               </div>
-              <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                <Sparkles className="h-3 w-3" />
-                Yêu cầu rút tiền
-              </span>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-100 bg-sky-50/50 p-4 dark:border-sky-900 dark:bg-sky-950/20">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#287DA8] dark:bg-zinc-800"><CreditCard className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-xs text-zinc-500">Tài khoản nhận tiền</p>
+                  {accountsError ? <p role="alert" className="mt-1 text-sm text-amber-700 dark:text-amber-300">{accountsError}</p> : recipient ? <>
+                    <p className="mt-1 break-words text-sm font-semibold">{recipient.bankName} <span className="ml-1 font-mono">{recipient.accountNumberMasked}</span>{recipient.isDefault && <span className="ml-2 text-xs font-normal text-[#287DA8] dark:text-sky-300">Mặc định</span>}</p>
+                    <p className="mt-1 break-words text-xs text-zinc-500">{recipient.accountName}</p>
+                  </> : <p className="mt-1 text-sm font-medium">Thêm tài khoản ngân hàng để nhận tiền rút.</p>}
+                </div>
+              </div>
+              <button type="button" aria-haspopup="dialog" aria-expanded={bankFormOpen} aria-controls="wallet-bank-account-form" disabled={withdrawing || !!pending} onClick={() => setBankFormOpen(true)} className="min-h-10 shrink-0 rounded-lg border border-[#287DA8]/20 bg-white px-3 text-sm font-semibold text-[#287DA8] hover:bg-sky-50 disabled:opacity-40 dark:bg-zinc-900">{recipient ? 'Quản lý tài khoản' : 'Thêm tài khoản'}</button>
             </div>
 
             {storageError && <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{storageError}</p>}
@@ -539,7 +514,7 @@ export const StoreWalletWorkspace: React.FC = () => {
               {/* Amount Input */}
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="wallet-withdrawal-amount" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                     Số tiền cần rút (VNĐ) <span className="text-rose-500">*</span>
                   </label>
                   <span className="text-[11px] text-zinc-500">
@@ -548,7 +523,7 @@ export const StoreWalletWorkspace: React.FC = () => {
                 </div>
 
                 <div className="relative mt-1.5">
-                  <input
+                  <input id="wallet-withdrawal-amount" name="storewalletpage-nhap-so-tien-toi-thieu-50-00-1"
                     required
                     type="text"
                     inputMode="numeric"
@@ -594,27 +569,9 @@ export const StoreWalletWorkspace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Summary Box */}
-              <div className="rounded-xl border border-zinc-100 bg-zinc-50/70 p-3.5 text-xs space-y-1.5 dark:border-zinc-800 dark:bg-zinc-800/40">
-                <div className="flex justify-between text-zinc-500">
-                  <span>Tài khoản nhận:</span>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    {recipient
-                      ? `${recipient.bankName} - ${recipient.accountNumberMasked}`
-                      : canManageBanks ? 'Chưa cấu hình tài khoản' : 'Do hệ thống xác định khi ghi nhận lệnh'}
-                  </span>
-                </div>
-                <div className="flex justify-between text-zinc-500">
-                  <span>Thời gian xử lý:</span>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    Theo trạng thái xử lý của hệ thống
-                  </span>
-                </div>
-                <div className="flex justify-between text-zinc-500">
-                  <span>Phí rút tiền:</span>
-                  <span className="font-semibold text-zinc-500">Chưa có thông tin từ hệ thống</span>
-                </div>
-              </div>
+              <p className="text-xs text-zinc-500">Rút tối thiểu 50.000 ₫ về tài khoản nhận tiền ở trên.</p>
+
+              {walletReady && availableBalance != null && availableBalance < 50000 && !pending && <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Số dư khả dụng {formatVND(availableBalance)} chưa đủ mức rút tối thiểu 50.000 ₫.</p>}
 
               <button
                 type="submit"
@@ -641,10 +598,27 @@ export const StoreWalletWorkspace: React.FC = () => {
               )}
             </div>
           </form>
-        </div>
-      </div>
+      </section>}
 
-      }
+      {bankFormOpen && canManageBanks && !withdrawing && !pending && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-zinc-950/50 p-3 sm:p-6">
+          <div ref={bankDialogRef} id="wallet-bank-account-form" role="dialog" aria-modal="true" aria-label="Quản lý tài khoản nhận tiền" className="max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-6 dark:bg-zinc-900" onKeyDown={event => {
+            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setBankFormOpen(false); return; }
+            if (event.key !== 'Tab') return;
+            const elements = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'));
+            const first = elements[0], last = elements[elements.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+          }}>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="text-xs text-zinc-500">Tài khoản mặc định được dùng để nhận tiền rút.</p>
+              <button type="button" aria-label="Đóng quản lý tài khoản" onClick={() => setBankFormOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700"><X className="h-4 w-4" /></button>
+            </div>
+            <BankAccountManager mode="store" storeId={storeId} initiallyOpen={!recipient} onAccountsChanged={() => { void refresh(false); }} />
+          </div>
+        </div>, document.body,
+      )}
+
       {/* ── Bottom Section: History & Ledger Tabs ── */}
       <div className="rounded-2xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         {historyWarning && (
@@ -653,21 +627,14 @@ export const StoreWalletWorkspace: React.FC = () => {
             <span>{historyWarning}</span>
           </div>
         )}
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 pt-3 dark:border-zinc-800">
-          <div className="flex items-center gap-3">
+        <div className="overflow-x-auto border-b border-zinc-200 px-4 pt-4 sm:px-5 dark:border-zinc-800">
+          <div role="tablist" aria-label="Lịch sử ví cửa hàng" className="flex min-w-max items-center gap-6">
             <button
               type="button"
-              onClick={() => setActiveTab('WITHDRAWALS')}
-              className={`border-b-2 pb-3 text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'WITHDRAWALS'
-                  ? 'border-[#287DA8] text-[#287DA8]'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
-              }`}
-            >
-              Lịch Sử Rút Tiền ({!wallet || historyWarning?.includes('lịch sử rút tiền') ? '—' : withdrawalPagination?.totalItems ?? withdrawals.length})
-            </button>
-            <button
-              type="button"
+              role="tab"
+              id="wallet-transactions-tab"
+              aria-selected={activeTab === 'TRANSACTIONS'}
+              aria-controls="wallet-transactions-panel"
               onClick={() => setActiveTab('TRANSACTIONS')}
               className={`border-b-2 pb-3 text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'TRANSACTIONS'
@@ -675,14 +642,29 @@ export const StoreWalletWorkspace: React.FC = () => {
                   : 'border-transparent text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
               }`}
             >
-              Biến Động Số Dư Ví ({!wallet || historyWarning?.includes('biến động số dư') ? '—' : transactionPagination?.totalItems ?? transactions.length})
+              Biến động số dư ({!wallet || historyWarning?.includes('biến động số dư') ? '—' : transactionPagination?.totalItems ?? transactions.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="wallet-withdrawals-tab"
+              aria-selected={activeTab === 'WITHDRAWALS'}
+              aria-controls="wallet-withdrawals-panel"
+              onClick={() => setActiveTab('WITHDRAWALS')}
+              className={`border-b-2 pb-3 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'WITHDRAWALS'
+                  ? 'border-[#287DA8] text-[#287DA8]'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
+              }`}
+            >
+              Lịch sử rút tiền ({!wallet || historyWarning?.includes('lịch sử rút tiền') ? '—' : withdrawalPagination?.totalItems ?? withdrawals.length})
             </button>
           </div>
         </div>
 
         {/* Tab 1: Withdrawals */}
         {activeTab === 'WITHDRAWALS' && (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <div id="wallet-withdrawals-panel" role="tabpanel" aria-labelledby="wallet-withdrawals-tab" className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {withdrawals.length === 0 ? (
               <div className="p-8 text-center text-xs text-zinc-400">
                 {historyWarning?.includes('lịch sử rút tiền') ? 'Lịch sử rút tiền đang tạm thời không khả dụng.' : 'Chưa có yêu cầu rút tiền nào được tạo.'}
@@ -783,18 +765,18 @@ export const StoreWalletWorkspace: React.FC = () => {
 
         {/* Tab 2: Transactions */}
         {activeTab === 'TRANSACTIONS' && (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <div id="wallet-transactions-panel" role="tabpanel" aria-labelledby="wallet-transactions-tab" className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {transactions.length === 0 ? (
               <div className="p-8 text-center text-xs text-zinc-400">
-                {historyWarning?.includes('biến động số dư') ? 'Lịch sử biến động số dư đang tạm thời không khả dụng.' : 'Chưa có giao dịch nào được ghi nhận. Đơn hàng thành công qua nút Smart Button sẽ được tự động cộng vào ví.'}
+                {historyWarning?.includes('biến động số dư') ? 'Lịch sử biến động số dư đang tạm thời không khả dụng.' : 'Chưa có biến động số dư. Các khoản tiền vào và ra sẽ hiển thị tại đây.'}
               </div>
             ) : (
               transactions.map((tx) => (
                 <div
                   key={tx.id}
-                  className="flex items-center justify-between p-4 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4 text-sm sm:px-5"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                         tx.amount >= 0
@@ -808,19 +790,19 @@ export const StoreWalletWorkspace: React.FC = () => {
                         <ArrowDownToLine className="h-4 w-4" />
                       )}
                     </div>
-                    <div>
-                      <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    <div className="min-w-0">
+                      <div className="break-words font-medium leading-5 text-zinc-900 dark:text-zinc-100">
                         {walletTransactionLabel(tx.type) || tx.description || tx.type || 'Giao dịch ví'}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-zinc-400">
-                        {new Date(tx.createdAt).toLocaleString('vi-VN')} ·{' '}
-                        <span className="font-mono">{tx.status}</span>
+                      <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                        {new Date(tx.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
+                        {tx.status && <span> · {({ SUCCESS: 'Đã ghi nhận', COMPLETED: 'Đã ghi nhận', SUCCEEDED: 'Đã ghi nhận', PAID: 'Đã ghi nhận', PENDING: 'Đang chờ', PROCESSING: 'Đang xử lý', FAILED: 'Không thành công', CANCELLED: 'Đã hủy' } as Record<string, string>)[tx.status] || 'Đang cập nhật'}</span>}
                       </div>
                     </div>
                   </div>
 
                   <span
-                    className={`font-mono font-bold text-sm ${
+                    className={`ml-auto shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums ${
                       tx.amount >= 0
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-zinc-900 dark:text-zinc-100'

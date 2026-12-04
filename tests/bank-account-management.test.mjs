@@ -39,7 +39,7 @@ for (const root of ['src', 'frontend/src']) {
     });
     const app = {
       calls, get text() { return text(tree); }, get nodes() { return nodes(tree); },
-      async flush() { for (let i = 0; i < 25; i++) { if (dirty) { dirty = false; index = 0; tree = exports.BankAccountManager({ mode, storeId: '12' }); jobs.splice(0).forEach(fn => fn()); } await Promise.resolve(); } },
+      async flush() { for (let i = 0; i < 25; i++) { if (dirty) { dirty = false; index = 0; tree = exports.BankAccountManager({ mode, storeId: '12', initiallyOpen: options.initiallyOpen, onAccountsChanged: options.onAccountsChanged }); jobs.splice(0).forEach(fn => fn()); } await Promise.resolve(); } },
       button(label) { const found = nodes(tree).find(node => node.type === 'button' && text(node) === label); assert.ok(found, label); return found; },
       async click(label) { const button = this.button(label); assert.equal(Boolean(button.props.disabled), false, label); await button.props.onClick(); await this.flush(); },
       async fill(label, value) { const node = nodes(tree).find(node => node.props?.['aria-label'] === label); assert.ok(node, label); node.props.onChange({ target: { value } }); await this.flush(); },
@@ -47,6 +47,17 @@ for (const root of ['src', 'frontend/src']) {
     };
     return app;
   }
+  test(`${root}: embedded store bank form saves the holder name and notifies the wallet`, async () => {
+    let changed = 0;
+    const app = screen('store', { initiallyOpen: true, onAccountsChanged: () => { changed++; } });
+    await app.flush();
+    await app.fill('Ngân hàng', '970422'); await app.fill('Số tài khoản', '0012345678'); await app.fill('Tên chủ tài khoản', 'Test Owner');
+    app.nodes.filter(node => node.type === 'input' && node.props.type === 'checkbox').at(-1).props.onChange({ target: { checked: true } });
+    await app.flush();
+    await app.nodes.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await app.flush();
+    assert.equal(changed, 1);
+    assert.equal(app.calls.find(call => call.method === 'put').body.accountHolderName, 'TEST OWNER');
+  });
   for (const mode of ['customer', 'store']) {
     test(`${root}: ${mode} account configuration has no verification requests or UI`, async () => {
       const app = screen(mode); await app.flush();

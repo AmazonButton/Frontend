@@ -28,6 +28,7 @@ import { invalidateRentalMutationCaches } from './rental-cache-invalidation';
 import { toRentalRefundDto, toRentalRefundOperationDto } from './dto/rental-refund-response.dto';
 import { EventsGateway } from '../websocket/events.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
+import { assertRentalPickupWithinRadius } from './rental-pickup-eligibility';
 
 @Injectable()
 export class RentalsService {
@@ -102,6 +103,10 @@ export class RentalsService {
 
   async createRentalContract(customerId: string | number | bigint, dto: CreateRentalOrderDto) {
     const rawCustomerId = BigInt(customerId);
+    if (dto.paymentMethod && dto.paymentMethod !== 'PAYOS') {
+      throw new BadRequestException({ errorCode: 'RENTAL_PREPAYMENT_REQUIRED',
+        message: 'Vui lòng thanh toán tiền cọc qua PayOS trước khi đến cửa hàng nhận nút.' });
+    }
     const rawPackageId = BigInt(dto.packageId);
 
     const pkg = await this.rentalsRepo.findPackageById(rawPackageId);
@@ -128,6 +133,14 @@ export class RentalsService {
       packageDepositFee: contractDepositFee,
     });
 
+    if (dto.addressId && !/^[1-9]\d*$/.test(String(dto.addressId))) {
+      throw new BadRequestException('Mã địa chỉ đặt nút không hợp lệ.');
+    }
+    const address = await this.rentalsRepo.findCustomerDefaultRentalAddress(rawCustomerId, dto.addressId ? BigInt(dto.addressId) : undefined);
+    if (!address?.addressDetail?.trim()) {
+      throw new BadRequestException({ errorCode: 'RENTAL_CUSTOMER_ADDRESS_REQUIRED',
+        message: 'Bạn chưa cập nhật địa chỉ đặt nút. Vui lòng thêm địa chỉ trong hồ sơ trước khi đăng ký thuê nút.' });
+    }
     const rawStoreId = dto.pickupStoreId ?? dto.collectingStoreId;
     let fulfillmentStoreId: bigint | null = null;
     if (rawStoreId !== undefined && rawStoreId !== null && String(rawStoreId).trim() !== '') {
@@ -141,7 +154,10 @@ export class RentalsService {
       if (!store || store.status !== 'ACTIVE') {
         throw new BadRequestException('Cửa hàng nhận nút không tồn tại hoặc đang tạm dừng hoạt động');
       }
+      assertRentalPickupWithinRadius(address, store);
       fulfillmentStoreId = parsedStoreId;
+    } else {
+      throw new BadRequestException('Vui lòng chọn cửa hàng nhận nút trong bán kính 5 km.');
     }
 
     const paymentMethod: 'PAYOS' | 'CASH_STORE' =
@@ -159,7 +175,7 @@ export class RentalsService {
       paymentMethod,
       recipientName: dto.recipientName?.trim() || null,
       recipientPhone: dto.recipientPhone?.trim() || null,
-      deliveryAddress: dto.deliveryAddress?.trim() || null,
+      deliveryAddress: [address.addressDetail, address.ward, address.district, address.province].filter(Boolean).join(', '),
       note: dto.note?.trim() || null,
       monthsRented: 1,
       totalRentAmount: 0,
@@ -769,12 +785,25 @@ export class RentalsService {
           : null,
         depositAmount: r.rental?.depositPerButton !== undefined ? Number(r.rental.depositPerButton) : null,
         depositRefund: refund
-          ? {
-            refundId: String(refund.refundId),
-            refundCode: refund.refundCode,
-            status: refund.status,
-            refundAmount: Number(refund.amount),
-          }
+          ? (() => {
+              const refundAmt = Number(refund.amount || 0);
+              const dedAmt = Number(refund.deductionAmount || 0);
+              const gross = refundAmt + dedAmt;
+              const deductionPercent = gross > 0 ? Math.round((dedAmt * 100) / gross) : 0;
+              const refundPercent = gross > 0 ? Math.max(0, 100 - deductionPercent) : 100;
+              const damageCondition =
+                deductionPercent === 0 ? 'GOOD' : deductionPercent <= 30 ? 'MINOR_DAMAGE' : 'SEVERE_DAMAGE';
+              return {
+                refundId: String(refund.refundId),
+                refundCode: refund.refundCode,
+                status: refund.status,
+                refundAmount: refundAmt,
+                deductionAmount: dedAmt,
+                deductionPercent,
+                refundPercent,
+                damageCondition,
+              };
+            })()
           : null,
       };
     });
@@ -809,31 +838,8 @@ export class RentalsService {
       options,
     );
 
-    let finalRefund = result.depositRefund;
-    let autoPayoutStatus: string = finalRefund?.status || 'PENDING_APPROVAL';
-
-    if (
-      options?.autoPayout !== false &&
-      result.depositRefund?.refundId &&
-      typeof this.rentalsRepo.approveDepositRefundTx === 'function'
-    ) {
-      try {
-        const payoutResult = await this.rentalsRepo.approveDepositRefundTx(
-          result.depositRefund.refundId,
-          user,
-        );
-        if (payoutResult?.status) {
-          autoPayoutStatus = payoutResult.status;
-          finalRefund = {
-            ...result.depositRefund,
-            status: payoutResult.status,
-          };
-        }
-      } catch (err: any) {
-        // Nếu khách chưa có tài khoản ngân hàng VERIFIED, giữ PENDING_APPROVAL để chi sau khi xác minh
-        autoPayoutStatus = err?.message || 'PENDING_APPROVAL';
-      }
-    }
+    const finalRefund = result.depositRefund;
+    const autoPayoutStatus: string = finalRefund?.status || 'REFUNDED';
 
     if (this.cacheService) {
       try {
@@ -1340,6 +1346,45 @@ export class RentalsService {
       phone: customer.phone || customer.user?.phone || null,
       email: customer.user?.email || null,
       status: customer.user?.status || 'ACTIVE',
+    };
+  }
+
+  async searchStoreRentalCustomers(
+    storeIdStr: string,
+    query: { search?: string; page?: number; pageSize?: number },
+    user: any,
+  ) {
+    let storeId: bigint;
+    try {
+      storeId = BigInt(storeIdStr);
+    } catch {
+      throw new BadRequestException('Mã cửa hàng không hợp lệ');
+    }
+    if (!user?.userId) {
+      throw new ForbiddenException('Tài khoản nhân viên không hợp lệ');
+    }
+    await this.rentalsRepo.verifyStoreRentalActorAccess(storeId, BigInt(user.userId));
+
+    const result = await this.rentalsRepo.searchActiveCustomerProfiles({
+      search: query?.search,
+      page: query?.page,
+      pageSize: query?.pageSize,
+    });
+
+    const items = result.items.map((c: any) => ({
+      customerId: c.customerId.toString(),
+      storeId: storeId.toString(),
+      fullName: c.user?.fullName || null,
+      phone: c.phone || c.user?.phone || null,
+      email: c.user?.email || null,
+      status: c.user?.status || 'ACTIVE',
+    }));
+
+    return {
+      items,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
     };
   }
 

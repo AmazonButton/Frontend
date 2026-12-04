@@ -8,40 +8,42 @@ import { notifyCatalogChanged } from '../../services/catalog-sync';
 import './product-discounts.css';
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value);
 const localDate = (value: Date) => new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-const dayPeriod = (hour: number) => {
-  if (hour === 0) return 'Nửa đêm';
-  if (hour >= 1 && hour <= 5) return 'Đêm / Sáng sớm';
-  if (hour >= 6 && hour <= 10) return 'Sáng';
-  if (hour >= 11 && hour <= 12) return 'Trưa';
-  if (hour >= 13 && hour <= 17) return 'Chiều';
-  return 'Tối';
-};
 const dateLabel = (value: string) => {
   const d = new Date(value);
   if (isNaN(d.getTime())) return value;
-  const formatted = d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-  return `${formatted} (${dayPeriod(d.getHours())})`;
+  return d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+};
+const snapTo10Min = (value: Date) => {
+  const d = new Date(value.getTime());
+  d.setMinutes(Math.floor(d.getMinutes() / 10) * 10, 0, 0);
+  return localDate(d);
+};
+const defaultEndSameDay = (startIsoLocal: string) => {
+  const datePart = (startIsoLocal || localDate(new Date())).slice(0, 10);
+  return `${datePart}T23:50`;
 };
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES_10 = ['00', '10', '20', '30', '40', '50'];
 function DateTime24Field({
   label,
   value,
   minDate,
+  maxDate,
   minDateTime,
   onChange,
 }: {
   label: string;
   value: string;
   minDate?: string;
+  maxDate?: string;
   minDateTime?: string;
   onChange: (next: string) => void;
 }) {
   const [datePart = '', timePart = '00:00'] = (value || '').split('T');
   const [rawH = '00', rawM = '00'] = timePart.split(':');
   const hourPart = HOURS_24.includes(rawH) ? rawH : '00';
-  const minutePart = MINUTES_60.includes(rawM) ? rawM : '00';
-  const hNum = Number(hourPart);
+  const snappedM = String(Math.floor(Number(rawM || 0) / 10) * 10).padStart(2, '0');
+  const minutePart = MINUTES_10.includes(rawM) ? rawM : (MINUTES_10.includes(snappedM) ? snappedM : '00');
   const displayDate = datePart ? datePart.split('-').reverse().join('/') : '--/--/----';
   const [minD = '', minT = ''] = (minDateTime || '').split('T');
   const [minH = '', minM = ''] = minT.split(':');
@@ -54,6 +56,7 @@ function DateTime24Field({
           required
           type="date"
           min={minDate}
+          max={maxDate}
           aria-label={`${label} - Ngày`}
           value={datePart}
           onChange={(e) => onChange(`${e.target.value}T${hourPart}:${minutePart}`)}
@@ -65,7 +68,7 @@ function DateTime24Field({
         >
           {HOURS_24.map((hh) => (
             <option key={hh} value={hh} disabled={isOnMinDate && Boolean(minH) && hh < minH}>
-              {hh}h ({dayPeriod(Number(hh))})
+              {hh}h
             </option>
           ))}
         </select>
@@ -74,15 +77,15 @@ function DateTime24Field({
           value={minutePart}
           onChange={(e) => onChange(`${datePart}T${hourPart}:${e.target.value}`)}
         >
-          {MINUTES_60.map((mm) => (
-            <option key={mm} value={mm} disabled={isOnMinDate && Boolean(minH) && hourPart === minH && Boolean(minM) && mm < minM}>
+          {MINUTES_10.map((mm) => (
+            <option key={mm} value={mm} disabled={isOnMinDate && Boolean(minH) && hourPart === minH && Boolean(minM) && mm <= minM}>
               {mm} phút
             </option>
           ))}
         </select>
       </div>
       <small className="discount-datetime-hint">
-        {displayDate} · <strong>{hourPart}:{minutePart}</strong> ({dayPeriod(hNum)})
+        {displayDate} · <strong>{hourPart}:{minutePart}</strong>
       </small>
     </div>
   );
@@ -100,8 +103,8 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
   const [editing, setEditing] = useState<ProductDiscount | null>(null);
   const [kind, setKind] = useState<'percent' | 'amount'>('percent');
   const [value, setValue] = useState('10');
-  const [start, setStart] = useState(() => localDate(new Date()));
-  const [end, setEnd] = useState(() => localDate(new Date(Date.now() + 7 * 86400000)));
+  const [start, setStart] = useState(() => snapTo10Min(new Date()));
+  const [end, setEnd] = useState(() => defaultEndSameDay(snapTo10Min(new Date())));
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [removing, setRemoving] = useState<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -123,8 +126,9 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
     setEditing(item || null);
     setKind(item?.discountAmount != null ? 'amount' : 'percent');
     setValue(String(item?.discountPercent ?? item?.discountAmount ?? 10));
-    setStart(localDate(item ? new Date(item.startAt) : new Date()));
-    setEnd(localDate(item ? new Date(item.endAt) : new Date(Date.now() + 7 * 86400000)));
+    const initialStart = snapTo10Min(item ? new Date(item.startAt) : new Date());
+    setStart(initialStart);
+    setEnd(item ? snapTo10Min(new Date(item.endAt)) : defaultEndSameDay(initialStart));
     setStatus(item?.status || 'ACTIVE');
     setError(''); setFormOpen(true); setRemoving(null);
   };
@@ -145,15 +149,18 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
     const startMs = new Date(start).getTime();
     const endMs = new Date(end).getTime();
     const nowMs = Date.now();
-    // Allow 2 minutes grace from when the form was opened so creating an immediate promo works smoothly
-    if (!editing && startMs < nowMs - 2 * 60 * 1000) {
+    // Allow 10 minutes grace so the current rounded 10-minute slot works smoothly
+    if (!editing && startMs < nowMs - 10 * 60 * 1000) {
       setError('Thời gian bắt đầu không được ở trong quá khứ.'); return;
+    }
+    if (start.slice(0, 10) !== end.slice(0, 10)) {
+      setError('Ưu đãi chỉ áp dụng trong cùng một ngày, không được tạo qua ngày.'); return;
     }
     if (endMs <= nowMs) {
       setError('Thời gian kết thúc phải lớn hơn thời điểm hiện tại.'); return;
     }
     if (startMs >= endMs) {
-      setError('Thời gian kết thúc phải sau thời gian bắt đầu.'); return;
+      setError('Thời gian kết thúc phải sau thời gian bắt đầu (không thể kết thúc trước giờ bắt đầu).'); return;
     }
     if (status === 'ACTIVE') {
       const overlapped = items.find((other) => {
@@ -210,12 +217,13 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
           <div className="discount-preview"><span>Khách mua với giá</span><div><strong>{money(Number.isFinite(previewPrice) ? previewPrice : product.price)}</strong><del>{money(product.price)}</del></div><small>Áp dụng tự động trong thời gian ưu đãi</small></div>
           <div className="discount-dates">
             {(() => {
-              const todayLocal = localDate(new Date());
+              const todayLocal = snapTo10Min(new Date());
               const todayDate = todayLocal.slice(0, 10);
               const startDate = (start || '').slice(0, 10);
               const minStartDate = editing ? undefined : todayDate;
               const minStartDateTime = editing ? undefined : todayLocal;
-              const minEndDate = startDate && startDate > todayDate ? startDate : todayDate;
+              const minEndDate = startDate || todayDate;
+              const maxEndDate = startDate || undefined;
               const minEndDateTime = start && start > todayLocal ? start : todayLocal;
               return (
                 <>
@@ -224,12 +232,19 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
                     value={start}
                     minDate={minStartDate}
                     minDateTime={minStartDateTime}
-                    onChange={setStart}
+                    onChange={(nextStart) => {
+                      setStart(nextStart);
+                      const nextDate = nextStart.slice(0, 10);
+                      const endTime = (end || '').split('T')[1] || '23:50';
+                      const syncedEnd = `${nextDate}T${endTime}`;
+                      setEnd(syncedEnd > nextStart ? syncedEnd : `${nextDate}T23:50`);
+                    }}
                   />
                   <DateTime24Field
                     label="Kết thúc"
                     value={end}
                     minDate={minEndDate}
+                    maxDate={maxEndDate}
                     minDateTime={minEndDateTime}
                     onChange={setEnd}
                   />
