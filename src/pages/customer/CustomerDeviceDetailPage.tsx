@@ -16,9 +16,7 @@ import {
   AlertTriangle,
   Info,
   Hand,
-  UploadCloud,
 } from 'lucide-react';
-import { DeviceOtaModal } from '../../components/devices/DeviceOtaModal';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
 import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
@@ -57,8 +55,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
 
   const [showSimulateConfirm, setShowSimulateConfirm] = useState(false);
   const [simulatingOrder, setSimulatingOrder] = useState(false);
-  const [otaRelease, setOtaRelease] = useState<any | null>(null);
-  const [showOtaModal, setShowOtaModal] = useState(false);
 
   const loadDevice = useCallback(async (isPing = false) => {
     if (!id) return;
@@ -97,17 +93,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   useEffect(() => {
     void loadDevice(false);
   }, [loadDevice]);
-
-  useEffect(() => {
-    if (!id) return;
-    api
-      .get('/devices/ota/releases', { params: { deviceId: id } })
-      .then((res) => {
-        const list = Array.isArray(res.data?.data) ? res.data.data : [];
-        setOtaRelease(list[0] || null);
-      })
-      .catch(() => {});
-  }, [id]);
 
   useEffect(() => {
     if (!user?.customerProfileId) return;
@@ -279,29 +264,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
               Đây là kiểm tra telemetry trực tiếp, không tạo đơn hàng mới.
             </span>
           </div>
-        </div>
-      )}
-
-      {otaRelease && otaRelease.version !== device?.firmwareVersion && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
-          <div className="flex items-start gap-2.5">
-            <UploadCloud className="w-4 h-4 shrink-0 text-[#0E6BA8] mt-0.5" />
-            <div>
-              <p className="font-semibold">
-                Cần cập nhật nút bấm lên Firmware {otaRelease.version}
-              </p>
-              {otaRelease.notes && (
-                <p className="text-[11px] text-sky-800 mt-0.5">{otaRelease.notes}</p>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowOtaModal(true)}
-            className="px-3.5 py-1.5 rounded-lg bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0B5586]"
-          >
-            Cập nhật nút
-          </button>
         </div>
       )}
 
@@ -504,15 +466,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
           </div>
         </div>
       )}
-
-      <DeviceOtaModal
-        isOpen={showOtaModal}
-        onClose={() => setShowOtaModal(false)}
-        deviceId={device?.deviceId || id || ''}
-        defaultBinUrl={otaRelease?.binUrl || ''}
-        targetVersion={otaRelease?.version || ''}
-        defaultIpAddress={device?.ipAddress}
-      />
     </div>
   );
 };
