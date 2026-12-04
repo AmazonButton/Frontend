@@ -972,9 +972,8 @@ export const ProfilePage: React.FC = () => {
         : isSystemStaff
           ? [
               { kind: 'link' as const, to: '/system-staff/devices', label: 'Kho & cấp phát nút', icon: Cpu },
-              { kind: 'link' as const, to: '/system-staff/warranty', label: 'Bảo hành thiết bị', icon: ShieldCheck },
               { kind: 'link' as const, to: '/system-staff/returns', label: 'Nhận nút trả', icon: RotateCcw },
-              { kind: 'link' as const, to: '/system-staff/templates', label: 'Mẫu cấu hình nút', icon: Layers },
+              { kind: 'link' as const, to: '/system-staff/health', label: 'Giám sát pin & kết nối', icon: Battery },
             ]
           : isAdmin
             ? [
