@@ -647,7 +647,6 @@ export const AdminDashboard: React.FC = () => {
   const [usersList, setUsersList] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('ALL');
-  const [platformMemberships, setPlatformMemberships] = useState<any[]>([]);
   const [platformRoleModalUser, setPlatformRoleModalUser] = useState<any | null>(null);
   const [platformRoleTarget, setPlatformRoleTarget] = useState<string>('SYSTEM_STAFF');
   const [platformRoleReason, setPlatformRoleReason] = useState('');
@@ -802,7 +801,7 @@ export const AdminDashboard: React.FC = () => {
     const marker = typeof apiSessionMarker === 'function' ? apiSessionMarker() : null;
     const request = ++adminRead.current;
     try {
-      const [pendingRes, statsRes, logsRes, unassignedRes, storesRes, usersRes, plansRes, allDevicesRes, membershipsRes] = await Promise.all([
+      const [pendingRes, statsRes, logsRes, unassignedRes, storesRes, usersRes, plansRes, allDevicesRes] = await Promise.all([
         api.get('/admin/stores/pending', { params: { pageSize: 100 } }),
         api.get('/admin/stats'),
         api.get('/admin/audit-logs'),
@@ -811,7 +810,6 @@ export const AdminDashboard: React.FC = () => {
         api.get('/admin/users').catch(() => ({ data: { success: false, data: [] } })),
         api.get('/admin/plans').catch(() => ({ data: { success: false, data: [] } })),
         api.get('/devices?pageSize=100&limit=100').catch(() => ({ data: { success: false, data: [] } })),
-        api.get('/admin/platform-memberships', { params: { page: 1, pageSize: 20 } }).catch(() => null),
       ]);
 
       if (adminRead.current !== request || (marker && typeof apiSessionMarker === 'function' && apiSessionMarker() !== marker)) return;
@@ -855,9 +853,6 @@ export const AdminDashboard: React.FC = () => {
       }
       if (plansRes?.data?.success && Array.isArray(plansRes.data.data)) {
         setSubscriptionPlans(plansRes.data.data);
-      }
-      if (membershipsRes?.data?.success && Array.isArray(membershipsRes.data.data)) {
-        setPlatformMemberships(membershipsRes.data.data);
       }
     } catch (e) {
       if (adminRead.current !== request || (marker && typeof apiSessionMarker === 'function' && apiSessionMarker() !== marker)) return;
@@ -1208,7 +1203,11 @@ export const AdminDashboard: React.FC = () => {
   // Filtered Users
   const filteredUsers = useMemo(() => {
     return usersList.filter((u) => {
-      const matchRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
+      const matchRole =
+        userRoleFilter === 'ALL' ||
+        (userRoleFilter === 'ADMIN'
+          ? ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(u.role)
+          : u.role === userRoleFilter);
       const q = userSearch.toLowerCase().trim();
       const matchQuery =
         !q ||
@@ -1793,32 +1792,13 @@ export const AdminDashboard: React.FC = () => {
                 className="px-2.5 py-1 text-xs font-medium rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 cursor-pointer"
               >
                 <option value="ALL">Tất cả vai trò</option>
-                <option value="SUPER_ADMIN">Quản trị viên cấp cao</option>
-                <option value="SYSTEM_ADMIN">Quản trị hệ thống</option>
                 <option value="ADMIN">Quản trị viên</option>
-                <option value="SYSTEM_STAFF">Kỹ thuật hệ thống (SYSTEM_STAFF)</option>
+                <option value="SYSTEM_STAFF">Kỹ thuật hệ thống</option>
                 <option value="STORE_OWNER">Chủ cửa hàng</option>
                 <option value="CUSTOMER">Khách hàng</option>
               </select>
             </div>
           </div>
-
-          {platformMemberships.length > 0 && (
-            <div className="rounded-lg border border-sky-200/80 bg-sky-50/50 dark:border-sky-900/50 dark:bg-sky-950/20 p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-zinc-900 dark:text-white">Thành viên vận hành sàn đang hoạt động ({platformMemberships.length})</span>
-                <span className="text-[11px] text-zinc-500">Dữ liệu từ /admin/platform-memberships</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {platformMemberships.slice(0, 10).map((m: any, idx: number) => (
-                  <span key={m.membershipId || m.userId || idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200">
-                    <span>{m.user?.fullName || m.fullName || `User #${m.userId}`}</span>
-                    <span className="px-1.5 py-0.2 rounded bg-[#0E6BA8]/10 text-[#0E6BA8] text-[10px] font-bold">{m.roleCode || m.role}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Users Table */}
           <div tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem đầy đủ" className="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900">
