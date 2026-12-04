@@ -1466,7 +1466,7 @@ export const StoreDashboard: React.FC = () => {
                   variants={tableContainerVariants}
                   initial="hidden"
                   animate="show"
-                  className="divide-y divide-zinc-200/70 dark:divide-zinc-800 text-sm"
+                  className="divide-y divide-zinc-200/70 dark:divide-zinc-800 text-sm [&_td]:align-top"
                 >
                   {paginatedOrders.map((order) => {
                     const items = Array.isArray(order.items) ? order.items : [];
@@ -1486,21 +1486,21 @@ export const StoreDashboard: React.FC = () => {
                         className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 transition-colors group"
                       >
                         {/* Mã đơn / Giờ */}
-                        <td className="store-orders-code-cell">
+                        <td className="store-orders-code-cell whitespace-nowrap">
                           <div
-                            className="store-orders-code"
+                            className="flex items-center gap-1.5"
                             title={`Mã đầy đủ: #${order.orderNumber}`}
                           >
                             <span className="font-bold text-slate-900 dark:text-zinc-100">
                               #{getOrderShortCode(order.orderNumber)}
                             </span>
                             {order.orderNumber.includes('-') && (
-                              <span className="store-orders-reference">
-                                · {order.orderNumber.slice(0, order.orderNumber.lastIndexOf('-'))}
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                {order.orderNumber.split('-')[0]}
                               </span>
                             )}
                           </div>
-                          <div className="store-orders-time">
+                          <div className="store-orders-time mt-1">
                             {new Date(order.createdAt).toLocaleTimeString('vi-VN', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -1582,8 +1582,9 @@ export const StoreDashboard: React.FC = () => {
                         </td>
 
                         {/* Thao tác */}
-                        <td className="store-orders-action-cell text-right">
+                        <td className="store-orders-action-cell text-right whitespace-nowrap">
                           <fieldset disabled={Boolean(pendingStatusUpdates[order.id])} aria-busy={Boolean(pendingStatusUpdates[order.id])} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60">
+                          <div className="flex flex-col items-end gap-2">
                           {orderStatus === 'PENDING' && (
                             <div className="flex items-center gap-1.5 justify-end">
                               <motion.button
@@ -1675,29 +1676,32 @@ export const StoreDashboard: React.FC = () => {
                           {isCancelled && (
                             <span className="text-xs text-zinc-600 dark:text-zinc-400">Đã hủy</span>
                           )}
-                          {(orderStatus === 'DELIVERED' || orderStatus === 'COMPLETED' || orderStatus === 'DELIVERY_FAILED' || (order as any).podImageUrl) && (
+                          <div className="flex items-center justify-end gap-3">
+                            {(orderStatus === 'DELIVERED' || orderStatus === 'COMPLETED' || orderStatus === 'DELIVERY_FAILED' || (order as any).podImageUrl) && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPodModal(order)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#206588] dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap"
+                              >
+                                <Camera className="w-3.5 h-3.5" />
+                                Xem ảnh POD
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => handleOpenPodModal(order)}
-                              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#206588] dark:text-sky-400 hover:underline cursor-pointer"
+                              onClick={() => {
+                                const targetId = String(order.id);
+                                handledDeepOrderRef.current = targetId;
+                                setInspectedOrderId(targetId);
+                                setOpenedStatusSnapshot(String(order.orderStatus || order.status || ''));
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#206588] hover:underline cursor-pointer whitespace-nowrap"
                             >
-                              <Camera className="w-3 h-3" />
-                              Xem ảnh POD
+                              <Eye className="w-3.5 h-3.5" />
+                              Chi tiết
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const targetId = String(order.id);
-                              handledDeepOrderRef.current = targetId;
-                              setInspectedOrderId(targetId);
-                              setOpenedStatusSnapshot(String(order.orderStatus || order.status || ''));
-                            }}
-                            className="mt-1.5 ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:text-[#206588] hover:underline cursor-pointer"
-                          >
-                            <Eye className="w-3 h-3" />
-                            Chi tiết
-                          </button>
+                          </div>
+                          </div>
                           </fieldset>
                           {pendingStatusUpdates[order.id] && <span role="status" className="mt-1 block text-xs text-zinc-600 dark:text-zinc-400">Đang xác nhận…</span>}
                         </td>
