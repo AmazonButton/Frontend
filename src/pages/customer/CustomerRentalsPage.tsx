@@ -1337,7 +1337,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                         Chọn nhanh địa chỉ đã lưu
                       </label>
-                      <select
+                      <select name="customerrentalspage-select-1"
                         value={selectedSavedAddressId}
                         onChange={(e) => {
                           const id = e.target.value;
@@ -1361,7 +1361,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                         Họ và tên người nhận *
                       </label>
-                      <input
+                      <input name="customerrentalspage-vd-nguyen-van-a-2"
                         type="text"
                         required
                         value={recipientName}
@@ -1374,7 +1374,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                         Số điện thoại *
                       </label>
-                      <input
+                      <input name="customerrentalspage-vd-0901234567-3"
                         type="tel"
                         required
                         value={recipientPhone}
@@ -1389,7 +1389,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                       Địa chỉ nhận nút tận nhà *
                     </label>
-                    <input
+                    <input name="customerrentalspage-so-nha-ten-duong-phuong-xa-q-4"
                       type="text"
                       required
                       value={deliveryAddress}
@@ -1403,7 +1403,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                       Ghi chú thêm (Tùy chọn)
                     </label>
-                    <input
+                    <input name="customerrentalspage-vd-giao-gio-hanh-chinh-goi-t-5"
                       type="text"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
@@ -1462,7 +1462,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
                         {paymentMethod === 'PAYOS' ? 'Chọn cửa hàng đến nhận nút *' : 'Chọn cửa hàng đến đăng ký & thanh toán *'}
                       </label>
-                      <select
+                      <select name="customerrentalspage-select-6"
                         value={collectingStoreId}
                         onChange={(e) => setCollectingStoreId(e.target.value)}
                         className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 outline-none focus:border-[#0E6BA8]"
@@ -1724,7 +1724,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   <label className="block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1">
                     Lý do hủy (Tùy chọn)
                   </label>
-                  <input
+                  <input name="customerrentalspage-vd-doi-nhu-cau-su-dung-dat-n-7"
                     type="text"
                     value={cancelReason}
                     disabled={isCancellingRental}
@@ -1781,7 +1781,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 </p>
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300">
                   Cửa hàng thanh toán:
-                  <select
+                  <select name="customerrentalspage-select-8"
                     required
                     disabled={!!(cashVoucherTarget.fulfillmentStoreId || cashVoucherTarget.pickupStoreId)}
                     value={String(cashVoucherTarget.fulfillmentStoreId || cashVoucherTarget.pickupStoreId || collectingStoreId)}
@@ -1929,7 +1929,7 @@ export const CustomerRentalsPage: React.FC = () => {
               <form onSubmit={handleConfirmExtension} className="space-y-4">
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300">
                   Số tháng gia hạn thêm (1 – 24 tháng):
-                  <input
+                  <input name="customerrentalspage-number-9"
                     type="number"
                     min={1}
                     max={24}

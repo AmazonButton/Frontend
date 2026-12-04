@@ -614,7 +614,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           <strong>{unassignedTotal}</strong> thiết bị chưa phân bổ.
         </p>
         <div className="flex items-center gap-2">
-          <input
+          <input name="platformdevicesworkspace-tim-nut-trong-kho-ma-ten-1"
             type="text"
             value={unassignedSearch}
             onChange={(e) => {
@@ -786,7 +786,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <input name="platformdevicesworkspace-tim-ma-nut-cua-hang-2"
               type="text"
               value={deviceSearchQuery}
               onChange={(e) => {
@@ -796,7 +796,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
               placeholder="Tìm mã nút, cửa hàng..."
               className="w-52 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
             />
-            <select
+            <select name="platformdevicesworkspace-loc-nut-theo-cua-hang-3"
               value={deviceStoreFilter}
               onChange={(e) => {
                 setDeviceStoreFilter(e.target.value);
@@ -1019,7 +1019,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Số lượng nút bấm
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-number-4"
                       type="number"
                       min={1}
                       max={200}
@@ -1033,7 +1033,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Tiền tố mã thiết bị
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-btn-5"
                       type="text"
                       required
                       maxLength={8}
@@ -1104,7 +1104,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Chọn Cửa Hàng nhận bàn giao nút (Trang {storePage}/{storeTotalPages} · {stores.length}/{storeTotal} cửa hàng)
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-tim-cua-hang-theo-ten-hoac-m-6"
                       type="text"
                       value={storeSearchQuery}
                       onChange={(e) => {
@@ -1119,7 +1119,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         {storesError}
                       </p>
                     )}
-                    <select
+                    <select name="platformdevicesworkspace-select-7"
                       required
                       value={selectedStoreId}
                       onChange={(e) => setSelectedStoreId(e.target.value)}
@@ -1237,7 +1237,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
                       Mã thiết bị
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-vd-btn-1891001-8"
                       type="text"
                       required
                       placeholder="VD: BTN-1891001"

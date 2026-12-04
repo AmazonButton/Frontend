@@ -1875,7 +1875,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                       Chọn nút bấm cần nạp Wi-Fi
                     </label>
-                    <select
+                    <select name="customerhomepage-select-1"
                       value={wifiSelectedDevId || changeWifiDevice?.deviceId || (devices[0]?.deviceId || '')}
                       onChange={(e) => {
                         setWifiSelectedDevId(e.target.value);
@@ -1939,7 +1939,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                         })}
                       </div>
                     )}
-                    <input
+                    <input name="customerhomepage-nhap-ten-wi-fi-vd-home-wifi--2"
                       type="text"
                       value={wifiSsidInput}
                       onChange={(e) => setWifiSsidInput(e.target.value)}
@@ -1953,7 +1953,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       Mật khẩu Wi-Fi
                     </label>
                     <div className="relative">
-                      <input
+                      <input name="customerhomepage-nhap-mat-khau-wi-fi-3"
                         type={showWifiPassword ? 'text' : 'password'}
                         value={wifiPasswordInput}
                         onChange={(e) => setWifiPasswordInput(e.target.value)}
@@ -2190,7 +2190,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Tên vị trí nút bấm
                 </label>
-                <input
+                <input name="customerhomepage-vi-du-nuoc-bep-nuoc-phong-kh-4"
                   type="text"
                   value={configCustomName}
                   onChange={(e) => setConfigCustomName(e.target.value)}
@@ -2204,7 +2204,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Cửa hàng cung cấp
                 </label>
-                <select
+                <select name="customerhomepage-select-5"
                   value={configStoreId || String(configModalDevice.storeId || '')}
                   onChange={async (e) => {
                     const nextStoreId = e.target.value;
@@ -2323,7 +2323,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                       Sản phẩm tự động đặt
                     </label>
-                    <select
+                    <select name="customerhomepage-select-6"
                       value={configProductId}
                       onChange={(e) => setConfigProductId(e.target.value)}
                       className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
@@ -2385,7 +2385,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                     Quản lý sổ địa chỉ
                   </Link>
                 </div>
-                <select
+                <select name="customerhomepage-select-7"
                   value={configAddressId}
                   onChange={(e) => {
                     setConfigAddressId(e.target.value);

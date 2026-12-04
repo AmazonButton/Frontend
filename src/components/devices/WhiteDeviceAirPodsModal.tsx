@@ -299,8 +299,8 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
       <ol className="my-5 flex flex-wrap gap-2 text-xs" aria-label="Tiến trình kết nối">{(customer ? ['Nhận diện nút', 'Xác nhận & cấu hình', 'Đã lưu trên hệ thống'] : ['Đọc ID nút', 'Đối chiếu lô cửa hàng']).map((label, i) => <li key={label} className="rounded-lg bg-sky-50 px-3 py-2 text-[#287DA8] dark:bg-sky-950/40">{i + 1}. {label}</li>)}</ol>
       {notice && <p role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm leading-6 dark:border-sky-900 dark:bg-sky-950/30">{notice}</p>}
       {error && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{error}</p>}
-      {step === 'DISCOVER' && <div className="space-y-4">{customer && <Link to="/customer/pair-device" onClick={onClose} className={secondary}>Khôi phục / kiểm tra ghép nối đã gửi</Link>}<button type="button" disabled={!!busy} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button><form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy} autoComplete="off" /></label><button disabled={!!busy} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form></div>}
-      {step === 'PAIRING' && <div className="space-y-4"><p className="text-sm leading-6">Nút đang thuộc cửa hàng cấp phát. Ghép nối bằng mã do cửa hàng cung cấp để giữ đúng nút và đúng cửa hàng.</p><label className="block text-sm">Mã ghép nối hoặc nội dung QR<input value={pairCode} onChange={e => setPairCode(e.target.value)} className={field} disabled={!!busy || uncertain} autoComplete="off" /></label><button type="button" disabled={!!busy || !pairCode.trim() || uncertain} onClick={() => void pairCustomer()} className={primary}>Kiểm tra mã ghép nối</button>{uncertain && <Link to={'/customer/pair-device?deviceId=' + encodeURIComponent(record.deviceId)} onClick={onClose} className={secondary}>Mở trang kiểm tra ghép nối</Link>}</div>}
+      {step === 'DISCOVER' && <div className="space-y-4">{customer && <Link to="/customer/pair-device" onClick={onClose} className={secondary}>Khôi phục / kiểm tra ghép nối đã gửi</Link>}<button type="button" disabled={!!busy} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button><form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy} autoComplete="off" /></label><button disabled={!!busy} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form></div>}
+      {step === 'PAIRING' && <div className="space-y-4"><p className="text-sm leading-6">Nút đang thuộc cửa hàng cấp phát. Ghép nối bằng mã do cửa hàng cung cấp để giữ đúng nút và đúng cửa hàng.</p><label className="block text-sm">Mã ghép nối hoặc nội dung QR<input name="whitedeviceairpodsmodal-input-2" value={pairCode} onChange={e => setPairCode(e.target.value)} className={field} disabled={!!busy || uncertain} autoComplete="off" /></label><button type="button" disabled={!!busy || !pairCode.trim() || uncertain} onClick={() => void pairCustomer()} className={primary}>Kiểm tra mã ghép nối</button>{uncertain && <Link to={'/customer/pair-device?deviceId=' + encodeURIComponent(record.deviceId)} onClick={onClose} className={secondary}>Mở trang kiểm tra ghép nối</Link>}</div>}
       {step === 'IDENTIFIED' && !customer && <div className="space-y-4"><CheckCircle2 className="h-9 w-9 text-[#287DA8]" /><h3 className="font-semibold">Đã đối chiếu ID với kho cửa hàng</h3><p className="text-sm leading-6 text-slate-500">Kết nối này chỉ nhận diện nút trong lô được cấp, không kích hoạt, không đổi Wi-Fi hoặc sản phẩm của khách.</p><button type="button" className={primary} onClick={onClose}>Hoàn tất nhận diện</button></div>}
       {customer && step === 'WIFI_CONFIG' && <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-800/50">
@@ -359,14 +359,14 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
               })}
             </div>
           ) : (
-            <input value={ssid} onChange={e => { setSsid(e.target.value); setWifiVerifiedIp(''); }} className={field} disabled={!!busy} autoComplete="off" placeholder="Nhập tên Wi-Fi 2.4GHz nhà bạn" />
+            <input name="whitedeviceairpodsmodal-nhap-ten-wi-fi-2-4ghz-nha-ba-3" value={ssid} onChange={e => { setSsid(e.target.value); setWifiVerifiedIp(''); }} className={field} disabled={!!busy} autoComplete="off" placeholder="Nhập tên Wi-Fi 2.4GHz nhà bạn" />
           )}
         </div>
 
         <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
           Mật khẩu Wi-Fi
           <div className="relative mt-2">
-            <input
+            <input name="whitedeviceairpodsmodal-nhap-mat-khau-wi-fi-de-nut-k-4"
               type={showWifiPassword ? 'text' : 'password'}
               value={wifiPassword}
               onChange={e => { setWifiPassword(e.target.value); setWifiVerifiedIp(''); }}
@@ -416,7 +416,7 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
             <span>Wi-Fi đã kết nối{wifiVerifiedIp !== 'OK' ? ` (${wifiVerifiedIp})` : ''} · Chọn sản phẩm bên dưới</span>
           </div>
         )}
-        <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Tên nút<input value={buttonName} onChange={e => setButtonName(e.target.value)} className={field} maxLength={100} disabled={!!busy || confirmationSent.current} /></label>
+        <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Tên nút<input name="whitedeviceairpodsmodal-input-5" value={buttonName} onChange={e => setButtonName(e.target.value)} className={field} maxLength={100} disabled={!!busy || confirmationSent.current} /></label>
         <div className="space-y-2">
           <span className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Sản phẩm của cửa hàng ({catalog.length})</span>
           {catalog.length > 0 ? (

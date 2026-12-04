@@ -1410,7 +1410,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         {/* Search Input */}
         <div className="relative w-full sm:w-64">
           <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
-          <input
+          <input name="storedevicespage-tim-theo-device-id-ten-vi-tr-1"
             type="text"
             placeholder="Tìm theo Device ID, Tên, Vị trí..."
             value={searchQuery}
@@ -1432,7 +1432,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 text-xs text-zinc-500">
             <Filter className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
-            <select
+            <select name="storedevicespage-select-2"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="text-xs px-2 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
@@ -1445,7 +1445,7 @@ const StoreDevicesWorkspace: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <select
+            <select name="storedevicespage-select-3"
               value={productFilter}
               onChange={(e) => setProductFilter(e.target.value)}
               className="text-xs px-2 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none max-w-xs truncate cursor-pointer"
@@ -1908,7 +1908,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                 Mã số PIN 6 số hoặc Mã Thiết Bị:
                               </label>
-                              <input
+                              <input name="storedevicespage-vi-du-882910-hoac-btn-8829-w-4"
                                 type="text"
                                 value={quickCodeInput}
                                 onChange={(e) => {
@@ -2022,7 +2022,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Sản phẩm gán cho nút này *
                           </label>
-                          <select
+                          <select name="storedevicespage-select-5"
                             value={quickConfigProductId}
                             onChange={(e) => setQuickConfigProductId(e.target.value)}
                             className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
@@ -2040,7 +2040,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Tên gọi thiết bị (Hiển thị cho khách hàng & quản lý):
                           </label>
-                          <input
+                          <input name="storedevicespage-vd-nut-nuoc-lavie-bep-nut-ga-6"
                             type="text"
                             value={quickConfigCustomName}
                             onChange={(e) => setQuickConfigCustomName(e.target.value)}
@@ -2054,7 +2054,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Số lượng mỗi lần bấm:
                             </label>
-                            <input
+                            <input name="storedevicespage-number-7"
                               type="number"
                               min={1}
                               max={20}
@@ -2067,7 +2067,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Vị trí (Tuỳ chọn):
                             </label>
-                            <input
+                            <input name="storedevicespage-vd-bep-an-phong-khach-8"
                               type="text"
                               value={quickConfigLocation}
                               onChange={(e) => setQuickConfigLocation(e.target.value)}
@@ -2111,7 +2111,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Tên gợi nhớ cho nút bấm *
                           </label>
-                          <input
+                          <input name="storedevicespage-vd-nut-nuoc-lavie-bep-an-nut-9"
                             type="text"
                             required
                             placeholder="VD: Nút Nước Lavie Bếp Ăn, Nút Gas Kho B..."
@@ -2125,7 +2125,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Sản phẩm gán đặt hàng mỗi lần bấm *
                           </label>
-                          <select
+                          <select name="storedevicespage-select-10"
                             value={wizardForm.productId}
                             onChange={(e) => setWizardForm({ ...wizardForm, productId: e.target.value })}
                             className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
@@ -2144,7 +2144,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Số lượng mỗi lần bấm
                             </label>
-                            <input
+                            <input name="storedevicespage-number-11"
                               type="number"
                               min={1}
                               max={10}
@@ -2163,7 +2163,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Vị trí lắp đặt (Tùy chọn)
                             </label>
-                            <input
+                            <input name="storedevicespage-vd-bep-an-phong-khach-kho-12"
                               type="text"
                               placeholder="VD: Bếp ăn, Phòng khách, Kho"
                               value={wizardForm.location}
@@ -2189,7 +2189,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                 <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                                   Mã Device ID (Để trống hệ thống tự sinh SOB-XXXXXX)
                                 </label>
-                                <input
+                                <input name="storedevicespage-tu-dong-sinh-vd-sob-000009-13"
                                   type="text"
                                   placeholder="Tự động sinh (VD: SOB-000009)"
                                   value={wizardForm.deviceId}
@@ -2205,7 +2205,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                                     Địa chỉ MAC (Tùy chọn)
                                   </label>
-                                  <input
+                                  <input name="storedevicespage-vd-24-6f-28-ab-cd-01-14"
                                     type="text"
                                     placeholder="VD: 24:6F:28:AB:CD:01"
                                     value={wizardForm.macAddress}
@@ -2219,7 +2219,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                                     Mã Claim Code (In trên tem)
                                   </label>
-                                  <input
+                                  <input name="storedevicespage-tu-sinh-vd-claim-749201-15"
                                     type="text"
                                     placeholder="Tự sinh (VD: CLAIM-749201)"
                                     value={wizardForm.claimCode}
@@ -2357,7 +2357,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       Chọn Sản Phẩm Mới Trong Kho *
                     </label>
                     <div className="relative mb-2">
-                      <input
+                      <input name="storedevicespage-tim-kiem-san-pham-theo-ten-s-16"
                         type="text"
                         placeholder="Tìm kiếm sản phẩm theo tên, SKU trên toàn kho..."
                         value={modalProductSearch}
@@ -2374,7 +2374,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <select
+                    <select name="storedevicespage-select-17"
                       required
                       value={selectedProductId}
                       onChange={(e) => setSelectedProductId(e.target.value)}
@@ -2403,7 +2403,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Tên Gợi Nhớ Nút (Tùy chọn)
                     </label>
-                    <input
+                    <input name="storedevicespage-vd-nut-gas-bep-chinh-18"
                       type="text"
                       placeholder="VD: Nút Gas Bếp Chính"
                       value={assignCustomName}
@@ -2733,7 +2733,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 </p>
 
                 <div>
-                  <textarea
+                  <textarea name="storedevicespage-textarea-19"
                     rows={5}
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
@@ -2873,7 +2873,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         Mã Thiết Bị (Device ID) *
                       </label>
                       <div className="relative">
-                        <input
+                        <input name="storedevicespage-sob-000101-20"
                           type="text"
                           required
                           value={createForm.deviceId}
@@ -2901,7 +2901,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         Số Serial Phần Cứng *
                       </label>
                       <div className="relative">
-                        <input
+                        <input name="storedevicespage-esp32-xxxx-21"
                           type="text"
                           required
                           value={createForm.serialNumber}
@@ -2930,7 +2930,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Tên Nút Bấm Hiển Thị *
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-nut-lavie-bep-b1-22"
                         type="text"
                         required
                         value={createForm.customName}
@@ -2944,7 +2944,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Địa chỉ MAC (Tùy chọn)
                       </label>
-                      <input
+                      <input name="storedevicespage-24-6f-28-ab-cd-12-23"
                         type="text"
                         value={createForm.macAddress}
                         onChange={(e) => setCreateForm({ ...createForm, macAddress: e.target.value })}
@@ -2966,7 +2966,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Sản phẩm được giao
                         </label>
-                        <select
+                        <select name="storedevicespage-select-24"
                           value={createForm.productId}
                           onChange={(e) => setCreateForm({ ...createForm, productId: e.target.value })}
                           className="w-full px-3 py-2 pr-10 truncate text-xs rounded-lg bg-white dark:bg-black/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
@@ -2984,7 +2984,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Số lượng mặc định
                         </label>
-                        <input
+                        <input name="storedevicespage-number-25"
                           type="number"
                           min={1}
                           max={99}
@@ -3003,7 +3003,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Vị Trí Lắp Đặt
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-phong-bep-tang-2-26"
                         type="text"
                         value={createForm.location}
                         onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
@@ -3016,7 +3016,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Mô Tả / Ghi Chú
                       </label>
-                      <input
+                      <input name="storedevicespage-ghi-chu-them-27"
                         type="text"
                         value={createForm.description}
                         onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
@@ -3032,7 +3032,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Trạng Thái Ban Đầu
                       </label>
-                      <select
+                      <select name="storedevicespage-select-28"
                         value={createForm.status}
                         onChange={(e) => setCreateForm({ ...createForm, status: e.target.value })}
                         className="w-full px-3 py-2 pr-10 truncate text-xs font-semibold rounded-lg bg-white dark:bg-black/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
@@ -3047,7 +3047,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Dung Lượng Pin (%)
                       </label>
-                      <input
+                      <input name="storedevicespage-number-29"
                         type="number"
                         min={0}
                         max={100}
@@ -3061,7 +3061,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Thời Hạn Sử Dụng
                       </label>
-                      <input
+                      <input name="storedevicespage-date-30"
                         type="date"
                         value={createForm.expiresAt}
                         onChange={(e) => setCreateForm({ ...createForm, expiresAt: e.target.value })}
@@ -3160,7 +3160,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Tên Nút Bấm Hiển Thị *
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-nut-nuoc-bep-31"
                         type="text"
                         required
                         value={editForm.customName}
@@ -3174,7 +3174,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Trạng Thái Hoạt Động
                       </label>
-                      <select
+                      <select name="storedevicespage-select-32"
                         value={editForm.status}
                         onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                         className={`w-full px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('status') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
@@ -3198,7 +3198,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Chọn sản phẩm gán mới
                         </label>
-                        <select
+                        <select name="storedevicespage-select-33"
                           value={editForm.productId}
                           onChange={(e) => setEditForm({ ...editForm, productId: e.target.value })}
                           className={`w-full px-3 py-2 pr-10 truncate text-xs rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('productId') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
@@ -3216,7 +3216,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Số lượng mặc định
                         </label>
-                        <input
+                        <input name="storedevicespage-number-34"
                           type="number"
                           min={1}
                           max={99}
@@ -3235,7 +3235,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Vị Trí Lắp Đặt
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-phong-bep-tang-2-35"
                         type="text"
                         value={editForm.location}
                         onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
@@ -3248,7 +3248,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Mô Tả / Ghi Chú
                       </label>
-                      <input
+                      <input name="storedevicespage-ghi-chu-36"
                         type="text"
                         value={editForm.description}
                         onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
@@ -3264,7 +3264,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Dung Lượng Pin Hiện Tại (%)
                       </label>
-                      <input
+                      <input name="storedevicespage-number-37"
                         type="number"
                         min={0}
                         max={100}
@@ -3278,7 +3278,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Thời Hạn Sử Dụng / Bảo Hành
                       </label>
-                      <input
+                      <input name="storedevicespage-date-38"
                         type="date"
                         value={editForm.expiresAt}
                         onChange={(e) => setEditForm({ ...editForm, expiresAt: e.target.value })}
@@ -3765,7 +3765,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                     Mã hợp đồng (rentalId) *
-                    <input
+                    <input name="storedevicespage-vd-125-39"
                       required
                       value={cashRentalId}
                       onChange={(e) => setCashRentalId(e.target.value)}
@@ -3775,7 +3775,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                   </label>
                   <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                     Mã khoản thu (chargeId) *
-                    <input
+                    <input name="storedevicespage-vd-45-40"
                       required
                       value={cashChargeId}
                       onChange={(e) => setCashChargeId(e.target.value)}
@@ -3786,7 +3786,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 </div>
                 <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                   Mã QR Token (64 ký tự hex) *
-                  <input
+                  <input name="storedevicespage-dan-chuoi-vouchertoken-tu-kh-41"
                     required
                     value={cashVoucherToken}
                     onChange={(e) => setCashVoucherToken(e.target.value)}
@@ -3847,7 +3847,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         const checked = cashSelectedButtonIds.includes(bid);
                         return (
                           <label key={bid} className="flex items-center gap-2 p-1 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded cursor-pointer">
-                            <input
+                            <input name="storedevicespage-checkbox-42"
                               type="checkbox"
                               checked={checked}
                               onChange={() => setCashSelectedButtonIds((prev) => checked ? prev.filter((x) => x !== bid) : [...prev, bid])}

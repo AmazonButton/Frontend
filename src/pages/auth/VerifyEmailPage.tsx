@@ -215,7 +215,7 @@ export const VerifyEmailPage: React.FC = () => {
                   <form onSubmit={handleResend} className="flex gap-2">
                     <div className="relative flex-1">
                       <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
+                      <input name="verifyemailpage-nhap-email-cua-ban-1"
                         type="email"
                         required
                         value={resendEmail}

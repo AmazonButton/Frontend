@@ -162,7 +162,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
           <span className="text-xs text-zinc-500">Hỗ trợ dán trực tiếp dữ liệu QR Cash Voucher từ khách hàng</span>
         </div>
 
-        <input
+        <input name="storebuttonorderspage-dan-chuoi-json-tu-qr-cash-vo-1"
           type="text"
           value={qrInput}
           onChange={(e) => handleQrPaste(e.target.value)}
@@ -171,21 +171,21 @@ export const StoreButtonOrdersPage: React.FC = () => {
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <input
+          <input name="storebuttonorderspage-ma-hop-dong-rentalid-2"
             type="text"
             value={lookupId}
             onChange={(e) => setLookupId(e.target.value)}
             placeholder="Mã hợp đồng (rentalId) *"
             className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
           />
-          <input
+          <input name="storebuttonorderspage-ma-khoan-thu-chargeid-3"
             type="text"
             value={chargeId}
             onChange={(e) => setChargeId(e.target.value)}
             placeholder="Mã khoản thu (chargeId) *"
             className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-800"
           />
-          <input
+          <input name="storebuttonorderspage-token-qr-64-ky-tu-hex-4"
             type="text"
             value={voucherToken}
             onChange={(e) => setVoucherToken(e.target.value)}

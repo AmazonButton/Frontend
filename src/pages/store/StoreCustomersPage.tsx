@@ -236,7 +236,7 @@ export const StoreCustomersPage: React.FC = () => {
         >
           <div className="relative flex-1 sm:w-72">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <input name="storecustomerspage-tim-ten-sdt-email-khach-hang-1"
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}

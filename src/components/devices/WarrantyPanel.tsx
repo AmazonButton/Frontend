@@ -597,7 +597,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">Mã nút bấm *</label>
-              <input
+              <input name="warrantypanel-vd-sob-000003-1"
                 type="text"
                 list="warranty-device-options"
                 value={deviceIdInput}
@@ -617,7 +617,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
             {mode === 'admin' && (
               <div>
                 <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">Cửa hàng liên quan</label>
-                <select
+                <select name="warrantypanel-select-2"
                   value={selectedStoreId}
                   onChange={(e) => setSelectedStoreId(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white"
@@ -633,7 +633,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
             )}
             <div>
               <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">Phân nhóm lỗi *</label>
-              <select
+              <select name="warrantypanel-select-3"
                 value={faultGroup}
                 onChange={(e) => handleGroupChange(e.target.value as WarrantyFaultGroup)}
                 className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white"
@@ -648,7 +648,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
             </div>
             <div>
               <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">Mã lỗi chi tiết *</label>
-              <select
+              <select name="warrantypanel-select-4"
                 value={faultCode}
                 onChange={(e) => setFaultCode(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white"
@@ -665,7 +665,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
             </div>
             <div>
               <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">Tiền cọc gốc (VNĐ)</label>
-              <input
+              <input name="warrantypanel-number-5"
                 type="number"
                 min={0}
                 step={10000}
@@ -678,7 +678,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
               <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 % Khấu trừ cọc ({activeGroup.deductionMin}%–{activeGroup.deductionMax}%)
               </label>
-              <input
+              <input name="warrantypanel-number-6"
                 type="number"
                 min={activeGroup.deductionMin}
                 max={activeGroup.deductionMax}
@@ -692,7 +692,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
 
           <div>
             <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">Ghi chú kiểm tra ngoại quan / tình trạng nút</label>
-            <input
+            <input name="warrantypanel-vd-vo-nut-bi-nut-goc-phai-ma-7"
               type="text"
               value={inspectionNote}
               onChange={(e) => setInspectionNote(e.target.value)}
@@ -742,7 +742,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <input name="warrantypanel-tim-theo-ma-nut-vd-sob-8"
           type="text"
           value={deviceSearch}
           onChange={(e) => {
@@ -753,7 +753,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
           aria-label="Tìm phiếu theo mã nút"
           className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
         />
-        <select
+        <select name="warrantypanel-loc-theo-trang-thai-bao-hanh-9"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value as 'ALL' | WarrantyTicketStatus);
@@ -768,7 +768,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
           <option value="RESOLVED">Hoàn tất</option>
           <option value="REJECTED">Từ chối</option>
         </select>
-        <select
+        <select name="warrantypanel-loc-theo-nhom-loi-bao-hanh-10"
           value={groupFilter}
           onChange={(e) => {
             setGroupFilter(e.target.value as 'ALL' | WarrantyFaultGroup);
@@ -784,7 +784,7 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
           <option value="GROUP_D">Nhóm D · Hỏng nặng/Mất (70-100%)</option>
         </select>
         {!isStoreScoped && stores.length > 0 && (
-          <select
+          <select name="warrantypanel-loc-phieu-bao-hanh-theo-cua--11"
             value={storeFilter}
             onChange={(e) => {
               setStoreFilter(e.target.value);

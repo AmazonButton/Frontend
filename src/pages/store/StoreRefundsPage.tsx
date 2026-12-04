@@ -187,7 +187,7 @@ function StoreRefundWorkspace() {
                   <li>✓ Ghi chú đối soát: không bắt buộc (tối đa 255 ký tự).</li>
                 </ul>
               </div>
-              <label className="block text-sm"><span className="flex items-center justify-between"><span>Ghi chú khi hoàn tiền</span><span className="text-xs text-zinc-400">{note.length}/255</span></span><textarea disabled={busy} maxLength={255} placeholder="Nhập ghi chú đối soát hoàn tiền (tùy chọn, tối đa 255 ký tự)…" value={note} onChange={event => setNote(event.target.value)} className="mt-2 block w-full rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900" /></label>
+              <label className="block text-sm"><span className="flex items-center justify-between"><span>Ghi chú khi hoàn tiền</span><span className="text-xs text-zinc-400">{note.length}/255</span></span><textarea name="storerefundspage-nhap-ghi-chu-doi-soat-hoan-t-1" disabled={busy} maxLength={255} placeholder="Nhập ghi chú đối soát hoàn tiền (tùy chọn, tối đa 255 ký tự)…" value={note} onChange={event => setNote(event.target.value)} className="mt-2 block w-full rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900" /></label>
             </section>
           </div>}
         </div>

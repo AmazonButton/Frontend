@@ -32,7 +32,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string; onSelect: (row: Custo
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-4 dark:border-zinc-800">
       <h2 className="font-semibold">Hợp đồng thuê nút tại cửa hàng ({total})</h2>
       <div className="flex flex-wrap gap-2">
-        <select aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="rounded-lg border border-zinc-200 bg-transparent p-2 text-sm"><option value="">Tất cả hình thức</option><option value="CASH_STORE">Trả tiền mặt tại quầy</option><option value="PAYOS">Chuyển khoản</option></select>
+        <select name="storerentalinbox-loc-hinh-thuc-thanh-toan-thu-1" aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="rounded-lg border border-zinc-200 bg-transparent p-2 text-sm"><option value="">Tất cả hình thức</option><option value="CASH_STORE">Trả tiền mặt tại quầy</option><option value="PAYOS">Chuyển khoản</option></select>
         <button type="button" disabled={loading} onClick={() => void load()} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm disabled:opacity-50">{loading ? 'Đang tải…' : 'Tải lại'}</button>
       </div>
     </div>

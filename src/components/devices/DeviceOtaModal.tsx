@@ -114,7 +114,7 @@ export const DeviceOtaModal: React.FC<DeviceOtaModalProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ nút trên Wi-Fi (mDNS hoặc IP)</label>
-          <input
+          <input name="deviceotamodal-http-sob-000054-local-1"
             type="text"
             value={deviceHost}
             onChange={(e) => setDeviceHost(e.target.value)}
@@ -149,7 +149,7 @@ export const DeviceOtaModal: React.FC<DeviceOtaModalProps> = ({
         {mode === 'URL' ? (
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">URL file .bin</label>
-            <input
+            <input name="deviceotamodal-https-firmware-bin-2"
               type="url"
               value={binUrl}
               onChange={(e) => setBinUrl(e.target.value)}
@@ -160,7 +160,7 @@ export const DeviceOtaModal: React.FC<DeviceOtaModalProps> = ({
         ) : (
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Chọn file .bin từ máy tính</label>
-            <input
+            <input name="deviceotamodal-file-3"
               type="file"
               accept=".bin"
               onChange={(e) => setBinFile(e.target.files?.[0] || null)}

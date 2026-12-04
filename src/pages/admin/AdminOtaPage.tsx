@@ -113,7 +113,7 @@ export const AdminOtaPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Phiên bản Firmware</label>
-            <input
+            <input name="adminotapage-vd-4-8-0-esp32s3-ota-test-1"
               type="text"
               value={version}
               onChange={(e) => setVersion(e.target.value)}
@@ -124,7 +124,7 @@ export const AdminOtaPage: React.FC = () => {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Đối tượng nhận thông báo</label>
             <div className="flex gap-2">
-              <select
+              <select name="adminotapage-select-2"
                 value={targetScope}
                 onChange={(e) => setTargetScope(e.target.value as 'ALL' | 'DEVICE')}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white text-slate-900 focus:outline-none focus:border-[#0E6BA8]"
@@ -133,7 +133,7 @@ export const AdminOtaPage: React.FC = () => {
                 <option value="DEVICE">Theo Device ID</option>
               </select>
               {targetScope === 'DEVICE' && (
-                <input
+                <input name="adminotapage-sob-000054-3"
                   type="text"
                   value={targetDeviceId}
                   onChange={(e) => setTargetDeviceId(e.target.value)}
@@ -147,7 +147,7 @@ export const AdminOtaPage: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">URL file .bin</label>
-          <input
+          <input name="adminotapage-https-tantai-ota-test-ino-bi-4"
             type="url"
             value={binUrl}
             onChange={(e) => setBinUrl(e.target.value)}
@@ -158,7 +158,7 @@ export const AdminOtaPage: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú cập nhật</label>
-          <textarea
+          <textarea name="adminotapage-mo-ta-thay-doi-o-ban-firmwar-5"
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

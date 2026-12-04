@@ -1398,7 +1398,7 @@ export const StoreDashboard: React.FC = () => {
           <div className="store-orders-search-sort">
             <div className="store-orders-search relative">
               <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
+              <input name="storedashboard-tim-kiem-don-hang-1"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1418,7 +1418,7 @@ export const StoreDashboard: React.FC = () => {
               )}
             </div>
 
-            <select
+            <select name="storedashboard-sap-xep-don-hang-2"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
               aria-label="Sắp xếp đơn hàng"
@@ -1852,7 +1852,7 @@ export const StoreDashboard: React.FC = () => {
               {/* Search */}
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
+                <input name="storedashboard-tim-kiem-san-pham-thuong-hie-3"
                   type="text"
                   placeholder="Tìm kiếm sản phẩm, thương hiệu..."
                   value={inventorySearch}
@@ -1912,7 +1912,7 @@ export const StoreDashboard: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2 space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Tên sản phẩm *</label>
-                      <input
+                      <input name="storedashboard-vd-nuoc-mam-cot-nhi-ca-com-5-4"
                         type="text"
                         placeholder="VD: Nước Mắm Cốt Nhĩ Cá Cơm 500ml..."
                         value={newProdName}
@@ -1923,7 +1923,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Thương hiệu</label>
-                      <input
+                      <input name="storedashboard-vd-khai-hoan-chinsu-5"
                         type="text"
                         placeholder="VD: Khải Hoàn, Chinsu..."
                         value={newProdBrand}
@@ -1934,7 +1934,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Danh mục</label>
-                      <select
+                      <select name="storedashboard-select-6"
                         value={newProdCategory}
                         onChange={(e) => setNewProdCategory(e.target.value as any)}
                         className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[#0F172A] dark:text-zinc-100 focus:outline-none cursor-pointer"
@@ -1950,7 +1950,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Đơn vị quy cách</label>
-                      <input
+                      <input name="storedashboard-vd-chai-520ml-binh-20l-7"
                         type="text"
                         placeholder="VD: Chai 520ml, Bình 20L..."
                         value={newProdUnit}
@@ -1961,7 +1961,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Giá bán (₫)</label>
-                      <input
+                      <input name="storedashboard-vd-20-000-8"
                         type="text"
                         inputMode="numeric"
                         value={formatVndInput(newProdPrice)}
@@ -1973,7 +1973,7 @@ export const StoreDashboard: React.FC = () => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Tồn kho ban đầu *</label>
-                      <input
+                      <input name="storedashboard-number-9"
                         type="number"
                         min="0"
                         value={newProdStock}
@@ -1985,7 +1985,7 @@ export const StoreDashboard: React.FC = () => {
                     <div className="sm:col-span-2 space-y-1">
                       <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">Ảnh sản phẩm</label>
                       <div className="flex items-center gap-2">
-                        <input
+                        <input name="storedashboard-dan-lien-ket-anh-https-10"
                           type="text"
                           placeholder="Dán liên kết ảnh (https://...)"
                           value={newProdImage}
@@ -1995,7 +1995,7 @@ export const StoreDashboard: React.FC = () => {
                         <label className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 text-xs font-medium cursor-pointer flex items-center gap-1.5 shrink-0 transition-colors border border-slate-200 dark:border-zinc-700">
                           <Camera className="w-3.5 h-3.5" />
                           <span>Tải Ảnh</span>
-                          <input
+                          <input name="storedashboard-file-11"
                             type="file"
                             accept="image/*"
                             className="hidden"
@@ -2126,7 +2126,7 @@ export const StoreDashboard: React.FC = () => {
                         >
                           −
                         </button>
-                        <input
+                        <input name="storedashboard-number-12"
                           type="number"
                           min="0"
                           value={item.stock}
@@ -2560,7 +2560,7 @@ export const StoreDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <textarea
+                  <textarea name="storedashboard-ly-do-tu-choi-nhap-tay-13"
                     maxLength={1000}
                     aria-label="Lý do từ chối nhập tay"
                     value={customRejectReason}

@@ -1535,7 +1535,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="relative min-w-0 sm:w-64">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-                <input
+                <input name="admindashboard-tim-theo-ten-ma-nguoi-dai-di-1"
                   value={storesSearch}
                   onChange={(e) => setStoresSearch(e.target.value)}
                   placeholder="Tìm theo tên, mã, người đại diện…"
@@ -1777,7 +1777,7 @@ export const AdminDashboard: React.FC = () => {
             <div className="admin-search-toolbar flex items-center gap-2 flex-wrap">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-zinc-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input aria-label="Tìm tài khoản theo tên, email hoặc số điện thoại"
+                <input name="admindashboard-tim-tai-khoan-theo-ten-email-2" aria-label="Tìm tài khoản theo tên, email hoặc số điện thoại"
                   type="text"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
@@ -1786,7 +1786,7 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <select aria-label="Lọc tài khoản theo vai trò"
+              <select name="admindashboard-loc-tai-khoan-theo-vai-tro-3" aria-label="Lọc tài khoản theo vai trò"
                 value={userRoleFilter}
                 onChange={(e) => setUserRoleFilter(e.target.value)}
                 className="px-2.5 py-1 text-xs font-medium rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 cursor-pointer"
@@ -1843,7 +1843,7 @@ export const AdminDashboard: React.FC = () => {
                       {u.storeName || u.store?.name || 'Mặc định'}
                     </td>
                     <td className="py-2 px-3">
-                      <select aria-label={`Vai trò của ${u.fullName || u.email}`}
+                      <select name="admindashboard-select-4" aria-label={`Vai trò của ${u.fullName || u.email}`}
                         value={u.role}
                         onChange={(e) => handleChangeUserRole(u.id, e.target.value)}
                         className="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 cursor-pointer text-zinc-800 dark:text-zinc-200"
@@ -1985,10 +1985,10 @@ export const AdminDashboard: React.FC = () => {
 
                 <form onSubmit={handleCreatePlan} className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
                   <div><h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Tạo gói mới</h3><p className="mt-0.5 text-xs text-zinc-500">Gói mới sẽ ở trạng thái hoạt động sau khi tạo.</p></div>
-                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói</label><input required value={newPlan.planCode} onChange={(e) => setNewPlan({ ...newPlan, planCode: e.target.value.toUpperCase() })} placeholder="VD: TRIAL-30" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
-                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói</label><input required value={newPlan.planName} onChange={(e) => setNewPlan({ ...newPlan, planName: e.target.value })} placeholder="VD: Dùng thử 30 ngày" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá (₫)</label><input required type="text" inputMode="numeric" value={formatVndInput(newPlan.price)} onChange={(e) => setNewPlan({ ...newPlan, price: parseVndInput(e.target.value) })} placeholder="VD: 50.000" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Thời hạn (ngày)</label><input required min="1" type="number" value={newPlan.durationDays} onChange={(e) => setNewPlan({ ...newPlan, durationDays: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div></div>
-                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả</label><textarea rows={2} value={newPlan.description} onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })} className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
+                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói</label><input name="admindashboard-vd-trial-30-5" required value={newPlan.planCode} onChange={(e) => setNewPlan({ ...newPlan, planCode: e.target.value.toUpperCase() })} placeholder="VD: TRIAL-30" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
+                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói</label><input name="admindashboard-vd-dung-thu-30-ngay-6" required value={newPlan.planName} onChange={(e) => setNewPlan({ ...newPlan, planName: e.target.value })} placeholder="VD: Dùng thử 30 ngày" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá (₫)</label><input name="admindashboard-vd-50-000-7" required type="text" inputMode="numeric" value={formatVndInput(newPlan.price)} onChange={(e) => setNewPlan({ ...newPlan, price: parseVndInput(e.target.value) })} placeholder="VD: 50.000" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div><div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Thời hạn (ngày)</label><input name="admindashboard-number-8" required min="1" type="number" value={newPlan.durationDays} onChange={(e) => setNewPlan({ ...newPlan, durationDays: e.target.value })} className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div></div>
+                  <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả</label><textarea name="admindashboard-textarea-9" rows={2} value={newPlan.description} onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })} className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <button disabled={planSaving} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"><Plus className="h-3.5 w-3.5" /> {planSaving ? 'Đang tạo…' : 'Tạo gói đang hoạt động'}</button>
                 </form>
               </div>
@@ -2073,7 +2073,7 @@ export const AdminDashboard: React.FC = () => {
 
                     <div className="relative min-w-0 sm:w-64">
                       <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-                      <input
+                      <input name="admindashboard-tim-theo-ten-ma-sdt-10"
                         value={storeSubsSearch}
                         onChange={(e) => setStoreSubsSearch(e.target.value)}
                         placeholder="Tìm theo tên, mã, SĐT…"
@@ -2255,7 +2255,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói *</label>
-                    <input
+                    <input name="admindashboard-vd-pkg-30d-pkg-basic-11"
                       required
                       value={newRentalPackage.packageCode}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, packageCode: e.target.value.toUpperCase() })}
@@ -2265,7 +2265,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói thuê *</label>
-                    <input
+                    <input name="admindashboard-vd-goi-thue-nut-30-ngay-12"
                       required
                       value={newRentalPackage.packageName}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, packageName: e.target.value })}
@@ -2275,7 +2275,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá gói thuê / 30 ngày (₫) *</label>
-                    <input
+                    <input name="admindashboard-vd-15-000-13"
                       required
                       type="text"
                       inputMode="numeric"
@@ -2290,7 +2290,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả gói thuê</label>
-                    <textarea
+                    <textarea name="admindashboard-vd-goi-su-dung-nut-bam-thong-14"
                       rows={2}
                       value={newRentalPackage.description}
                       onChange={(e) => setNewRentalPackage({ ...newRentalPackage, description: e.target.value })}
@@ -2341,7 +2341,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between p-2.5 bg-zinc-50 dark:bg-zinc-850 rounded-lg border border-zinc-200 dark:border-zinc-800">
             <div className="relative flex-1 max-w-md">
               <Search className="w-3.5 h-3.5 text-zinc-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input aria-label="Tìm sản phẩm trong danh mục"
+              <input name="admindashboard-tim-san-pham-trong-danh-muc-15" aria-label="Tìm sản phẩm trong danh mục"
                 type="text"
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
@@ -2514,7 +2514,7 @@ export const AdminDashboard: React.FC = () => {
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       {storeAction === 'SUSPEND' ? 'Lý do ngừng hoạt động' : 'Lý do từ chối'}
                     </label>
-                    <textarea
+                    <textarea name="admindashboard-textarea-16"
                       required
                       rows={3}
                       value={rejectReason}
@@ -2579,7 +2579,7 @@ export const AdminDashboard: React.FC = () => {
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Tên sản phẩm:
                     </label>
-                    <input
+                    <input name="admindashboard-vd-nuoc-mam-nam-ngu-de-nhi-9-17"
                       type="text"
                       required
                       value={newProductForm.name}
@@ -2594,7 +2594,7 @@ export const AdminDashboard: React.FC = () => {
                       <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Nhóm danh mục:
                       </label>
-                      <select
+                      <select name="admindashboard-select-18"
                         value={newProductForm.category}
                         onChange={(e) => setNewProductForm({ ...newProductForm, category: e.target.value as any })}
                         className="w-full px-3 py-1.5 text-xs rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-900"
@@ -2611,7 +2611,7 @@ export const AdminDashboard: React.FC = () => {
                       <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Thương hiệu:
                       </label>
-                      <input
+                      <input name="admindashboard-vd-nam-ngu-19"
                         type="text"
                         value={newProductForm.brand}
                         onChange={(e) => setNewProductForm({ ...newProductForm, brand: e.target.value })}
@@ -2626,7 +2626,7 @@ export const AdminDashboard: React.FC = () => {
                       <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Giá niêm yết (VNĐ):
                       </label>
-                      <input
+                      <input name="admindashboard-number-20"
                         type="number"
                         required
                         value={newProductForm.price}
@@ -2638,7 +2638,7 @@ export const AdminDashboard: React.FC = () => {
                       <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Quy cách:
                       </label>
-                      <input
+                      <input name="admindashboard-vd-chai-900ml-21"
                         type="text"
                         value={newProductForm.unit}
                         onChange={(e) => setNewProductForm({ ...newProductForm, unit: e.target.value })}
@@ -2652,7 +2652,7 @@ export const AdminDashboard: React.FC = () => {
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Đường dẫn ảnh sản phẩm (Image URL):
                     </label>
-                    <input
+                    <input name="admindashboard-text-22"
                       type="text"
                       value={newProductForm.imageUrl}
                       onChange={(e) => setNewProductForm({ ...newProductForm, imageUrl: e.target.value })}
@@ -2686,12 +2686,12 @@ export const AdminDashboard: React.FC = () => {
       {editingRentalPackage && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !rentalPackageSaving) setEditingRentalPackage(null); }}>
         <form onSubmit={handleUpdateRentalPackage} role="dialog" aria-modal="true" aria-labelledby="edit-rental-package-title" className="my-auto w-full max-w-xl space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
           <div className="flex items-start justify-between gap-4"><div><h2 id="edit-rental-package-title" className="text-lg font-bold text-zinc-900 dark:text-white">Chỉnh sửa gói thuê nút</h2><p className="mt-1 text-xs text-zinc-500">Mã gói: {editingRentalPackage.packageCode} (không thể đổi)</p></div><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} aria-label="Đóng" className="rounded-lg px-2 py-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">×</button></div>
-          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói *<input required maxLength={120} value={rentalPackageEdit.packageName} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, packageName: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
-          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả<textarea rows={3} maxLength={1000} value={rentalPackageEdit.description} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, description: e.target.value })} className="mt-1 w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói *<input name="admindashboard-input-23" required maxLength={120} value={rentalPackageEdit.packageName} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, packageName: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả<textarea name="admindashboard-textarea-24" rows={3} maxLength={1000} value={rentalPackageEdit.description} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, description: e.target.value })} className="mt-1 w-full resize-y rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Số nút *<input required type="number" min="1" step="1" value={rentalPackageEdit.buttonQuantity} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, buttonQuantity: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
-            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá / 30 ngày (₫) *<input required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.monthlyPrice)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, monthlyPrice: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
-            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc (₫) *<input required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.depositFee)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, depositFee: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Số nút *<input name="admindashboard-number-25" required type="number" min="1" step="1" value={rentalPackageEdit.buttonQuantity} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, buttonQuantity: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Giá / 30 ngày (₫) *<input name="admindashboard-text-26" required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.monthlyPrice)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, monthlyPrice: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
+            <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Tiền cọc (₫) *<input name="admindashboard-text-27" required type="text" inputMode="numeric" value={formatVndInput(rentalPackageEdit.depositFee)} onChange={(e) => setRentalPackageEdit({ ...rentalPackageEdit, depositFee: parseVndInput(e.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm tabular-nums dark:border-zinc-700 dark:bg-zinc-950" /></label>
           </div>
           <div className="flex justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800"><button type="button" disabled={rentalPackageSaving} onClick={() => setEditingRentalPackage(null)} className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200">Hủy</button><button type="submit" disabled={rentalPackageSaving} className="rounded-lg bg-[#287DA8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#21698e] disabled:opacity-50">{rentalPackageSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div>
         </form>
@@ -2759,7 +2759,7 @@ export const AdminDashboard: React.FC = () => {
 
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Chọn vai trò mới
-              <select
+              <select name="admindashboard-select-28"
                 value={platformRoleTarget}
                 onChange={(e) => setPlatformRoleTarget(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
@@ -2774,7 +2774,7 @@ export const AdminDashboard: React.FC = () => {
 
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Lý do thay đổi quyền (reason)
-              <input
+              <input name="admindashboard-vd-bo-nhiem-nhan-su-truc-kho-29"
                 type="text"
                 value={platformRoleReason}
                 onChange={(e) => setPlatformRoleReason(e.target.value)}
@@ -2825,7 +2825,7 @@ export const AdminDashboard: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                 Tên cửa hàng
-                <input
+                <input name="admindashboard-input-30"
                   required
                   value={editStoreForm.name}
                   onChange={(e) => setEditStoreForm(f => ({ ...f, name: e.target.value }))}
@@ -2834,7 +2834,7 @@ export const AdminDashboard: React.FC = () => {
               </label>
               <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                 Trạng thái
-                <select
+                <select name="admindashboard-select-31"
                   value={editStoreForm.status}
                   onChange={(e) => setEditStoreForm(f => ({ ...f, status: e.target.value }))}
                   className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
@@ -2846,7 +2846,7 @@ export const AdminDashboard: React.FC = () => {
               </label>
               <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                 Số điện thoại (10-11 số)
-                <input
+                <input name="admindashboard-vi-du-02812345678-hoac-09123-32"
                   value={editStoreForm.phone}
                   onChange={(e) => setEditStoreForm(f => ({ ...f, phone: e.target.value }))}
                   className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950" type="tel" inputMode="tel" placeholder="Ví dụ: 02812345678 hoặc 0912345678"
@@ -2854,7 +2854,7 @@ export const AdminDashboard: React.FC = () => {
               </label>
               <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                 Email liên hệ
-                <input
+                <input name="admindashboard-email-33"
                   type="email"
                   value={editStoreForm.email}
                   onChange={(e) => setEditStoreForm(f => ({ ...f, email: e.target.value }))}
@@ -2865,7 +2865,7 @@ export const AdminDashboard: React.FC = () => {
 
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Địa chỉ kho / cửa hàng
-              <input
+              <input name="admindashboard-input-34"
                 value={editStoreForm.address}
                 onChange={(e) => setEditStoreForm(f => ({ ...f, address: e.target.value }))}
                 className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
