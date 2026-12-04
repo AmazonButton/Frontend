@@ -19,8 +19,10 @@ test('store inbox uses server pagination and rejects cross-store contracts inste
   assert.throws(() => rentalStorePage({ ...body, pagination: undefined }, '12'));
 });
 test('official notifications distinguish a cash visit from confirmed payment', () => {
+  assert.ok(RENTAL_STORE_EVENTS.includes('RENTAL_REFUND_PENDING'));
   assert.ok(RENTAL_STORE_EVENTS.includes('RENTAL_REFUNDED'));
   assert.ok(RENTAL_STORE_EVENTS.includes('RENTAL_RETURN_REQUESTED'));
+  assert.match(rentalEventMessage('RENTAL_REFUND_PENDING'), /chờ đối soát/);
   assert.match(rentalEventMessage('RENTAL_CASH_VISIT_CREATED'), /sẽ đến/);
   assert.match(rentalEventMessage('RENTAL_PAYMENT_CONFIRMED'), /đã thanh toán/);
   assert.match(rentalEventMessage('RENTAL_HANDOVER_COMPLETED'), /Đã bàn giao/);
