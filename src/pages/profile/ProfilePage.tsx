@@ -88,8 +88,8 @@ export const ProfilePage: React.FC = () => {
   const allowedTabs: ProfileTab[] = isStoreOwner
     ? ['INFO', 'NOTIFICATIONS', 'SECURITY']
     : isAdmin || isSystemStaff ? ['INFO', 'SECURITY']
-    : isCustomer ? ['INFO', 'ADDRESSES', 'DEVICES', 'ORDERS', 'SECURITY']
-    : ['INFO', 'DEVICES', 'ORDERS', 'ADDRESSES', 'SECURITY'];
+      : isCustomer ? ['INFO', 'ADDRESSES', 'DEVICES', 'ORDERS', 'SECURITY']
+        : ['INFO', 'DEVICES', 'ORDERS', 'ADDRESSES', 'SECURITY'];
   const activeTab: ProfileTab = allowedTabs.includes(requestedTab as ProfileTab)
     ? requestedTab as ProfileTab
     : 'INFO';
@@ -104,8 +104,8 @@ export const ProfilePage: React.FC = () => {
   const [phone, setPhone] = useState(user?.phone || '');
   const [deliveryAddress, setDeliveryAddress] = useState(
     user?.store?.address ||
-      (user as any)?.customerProfile?.deliveryAddress ||
-      ''
+    (user as any)?.customerProfile?.deliveryAddress ||
+    ''
   );
   const [storeName, setStoreName] = useState(user?.store?.name || '');
   const [storePhone, setStorePhone] = useState(user?.store?.phone || user?.phone || '');
@@ -252,12 +252,12 @@ export const ProfilePage: React.FC = () => {
     fullName.trim() !== savedBaseline.fullName.trim() ||
     (isStoreOwner
       ? (storeName.trim() !== savedBaseline.storeName.trim() ||
-         storePhone.trim() !== savedBaseline.storePhone.trim() ||
-         deliveryAddress.trim() !== savedBaseline.deliveryAddress.trim() ||
-         (storeLocation?.lat ?? null) !== savedBaseline.storeLat ||
-         (storeLocation?.lng ?? null) !== savedBaseline.storeLng)
+        storePhone.trim() !== savedBaseline.storePhone.trim() ||
+        deliveryAddress.trim() !== savedBaseline.deliveryAddress.trim() ||
+        (storeLocation?.lat ?? null) !== savedBaseline.storeLat ||
+        (storeLocation?.lng ?? null) !== savedBaseline.storeLng)
       : (phone.trim() !== savedBaseline.phone.trim() ||
-         (!isCustomer && deliveryAddress.trim() !== savedBaseline.deliveryAddress.trim())))
+        (!isCustomer && deliveryAddress.trim() !== savedBaseline.deliveryAddress.trim())))
   );
 
   useEffect(() => {
@@ -517,7 +517,7 @@ export const ProfilePage: React.FC = () => {
           if (typeof window !== 'undefined' && window.sessionStorage) {
             window.sessionStorage.removeItem('sob_cached_admin_stores');
           }
-        } catch {}
+        } catch { }
 
         // 4. Notify other roles and open browser tabs
         const changePayload = {
@@ -533,7 +533,7 @@ export const ProfilePage: React.FC = () => {
         try {
           localStorage.setItem('smart_order_store_changed', JSON.stringify(changePayload));
           localStorage.setItem('smart_order_catalog_changed', `${Date.now()}-${Math.random()}`);
-        } catch {}
+        } catch { }
         window.dispatchEvent(new CustomEvent('store:updated', { detail: changePayload }));
         window.dispatchEvent(new Event('catalog:changed'));
 
@@ -572,7 +572,7 @@ export const ProfilePage: React.FC = () => {
 
         try {
           localStorage.setItem('smart_order_catalog_changed', `${Date.now()}-${Math.random()}`);
-        } catch {}
+        } catch { }
         window.dispatchEvent(new Event('catalog:changed'));
 
         await refreshUser();
@@ -617,7 +617,7 @@ export const ProfilePage: React.FC = () => {
       if (res.data?.success && Array.isArray(res.data.data)) {
         setCustomerAddresses(res.data.data);
       }
-    } catch {}
+    } catch { }
   };
 
   const openAddAddressModal = () => {
@@ -677,7 +677,7 @@ export const ProfilePage: React.FC = () => {
       setAddrModalOpen(false);
       await reloadCustomerAddresses();
       window.dispatchEvent(new CustomEvent('sob_default_address_changed'));
-      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch { }
       setTimeout(() => setSuccessToast(null), 3500);
     } catch (err: any) {
       setErrorToast(err?.response?.data?.message || 'Không thể lưu địa chỉ.');
@@ -691,7 +691,7 @@ export const ProfilePage: React.FC = () => {
       await api.patch(`/customer-addresses/${addrId}`, { isDefault: true });
       await reloadCustomerAddresses();
       window.dispatchEvent(new CustomEvent('sob_default_address_changed', { detail: { addressId: addrId } }));
-      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch { }
       setSuccessToast('Đã đặt làm địa chỉ giao hàng mặc định.');
       setTimeout(() => setSuccessToast(null), 3000);
     } catch (err: any) {
@@ -741,7 +741,7 @@ export const ProfilePage: React.FC = () => {
       setReplacementDefaultId('');
       await reloadCustomerAddresses();
       window.dispatchEvent(new CustomEvent('sob_default_address_changed', { detail: { addressId: replacementDefaultId } }));
-      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch {}
+      try { localStorage.setItem('sob_last_address_update', String(Date.now())); } catch { }
       setSuccessToast('Đã chuyển địa chỉ mặc định mới và xóa địa chỉ cũ.');
       setTimeout(() => setSuccessToast(null), 3500);
     } catch (err: any) {
@@ -961,25 +961,24 @@ export const ProfilePage: React.FC = () => {
     },
     ...(isCustomer
       ? [
-          { kind: 'tab' as const, id: 'ADDRESSES' as ProfileTab, label: 'Địa chỉ giao hàng', icon: MapPin },
-          { kind: 'link' as const, to: '/customer/banking', label: 'Ngân hàng & hoàn tiền', icon: Landmark },
-        ]
+        { kind: 'tab' as const, id: 'ADDRESSES' as ProfileTab, label: 'Địa chỉ giao hàng', icon: MapPin },
+        { kind: 'link' as const, to: '/customer/banking', label: 'Ngân hàng & hoàn tiền', icon: Landmark },
+      ]
       : isStoreOwner
         ? [
-            { kind: 'tab' as const, id: 'NOTIFICATIONS' as ProfileTab, label: 'Thông báo & loa đơn hàng', icon: Bell },
-            { kind: 'link' as const, to: '/store/finance', label: 'Gói dịch vụ & ngân hàng', icon: Landmark },
-          ]
+          { kind: 'tab' as const, id: 'NOTIFICATIONS' as ProfileTab, label: 'Thông báo & loa đơn hàng', icon: Bell },
+          { kind: 'link' as const, to: '/store/finance', label: 'Gói dịch vụ & ngân hàng', icon: Landmark },
+        ]
         : isSystemStaff
           ? [
-              { kind: 'link' as const, to: '/system-staff/devices', label: 'Kho & cấp phát nút', icon: Cpu },
-              { kind: 'link' as const, to: '/system-staff/returns', label: 'Nhận nút trả', icon: RotateCcw },
-              { kind: 'link' as const, to: '/system-staff/health', label: 'Giám sát pin & kết nối', icon: Battery },
-            ]
+            { kind: 'link' as const, to: '/system-staff/devices', label: 'Kho & cấp phát nút', icon: Cpu },
+            { kind: 'link' as const, to: '/system-staff/returns', label: 'Nhận nút trả', icon: RotateCcw },
+          ]
           : isAdmin
             ? [
-                { kind: 'link' as const, to: '/admin/dashboard', label: 'Tổng quan quản trị', icon: LayoutDashboard },
-                { kind: 'link' as const, to: '/admin/dashboard?section=RBAC', label: 'Tài khoản & phân quyền', icon: ShieldCheck },
-              ]
+              { kind: 'link' as const, to: '/admin/dashboard', label: 'Tổng quan quản trị', icon: LayoutDashboard },
+              { kind: 'link' as const, to: '/admin/dashboard?section=RBAC', label: 'Tài khoản & phân quyền', icon: ShieldCheck },
+            ]
             : []),
     { kind: 'link', to: helpPath, label: 'Hướng dẫn sử dụng', icon: BookOpen },
     { kind: 'link', to: '/policies/privacy', label: 'Chính sách bảo mật', icon: FileText },
@@ -1074,11 +1073,10 @@ export const ProfilePage: React.FC = () => {
                     type="button"
                     onClick={() => handleTabChange(row.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative w-full flex items-center justify-between px-4 py-3.5 text-left text-[13.5px] transition-[background-color,color,transform] duration-150 active:scale-[0.99] cursor-pointer ${
-                      isActive
+                    className={`relative w-full flex items-center justify-between px-4 py-3.5 text-left text-[13.5px] transition-[background-color,color,transform] duration-150 active:scale-[0.99] cursor-pointer ${isActive
                         ? 'bg-sky-50/80 text-[#0E6BA8] font-semibold dark:bg-sky-950/30 dark:text-sky-300'
                         : 'text-slate-700 dark:text-zinc-300 font-medium hover:bg-slate-50 dark:hover:bg-zinc-800/60'
-                    }`}
+                      }`}
                   >
                     {isActive && (
                       <motion.span
@@ -1248,10 +1246,10 @@ export const ProfilePage: React.FC = () => {
                         {isUploadingAvatar
                           ? 'Đang lưu...'
                           : isStoreOwner
-                          ? 'Thay đổi logo đại lý'
-                          : isCustomer
-                          ? 'Đổi ảnh'
-                          : 'Thay đổi ảnh'}
+                            ? 'Thay đổi logo đại lý'
+                            : isCustomer
+                              ? 'Đổi ảnh'
+                              : 'Thay đổi ảnh'}
                       </span>
                       <input name="profilepage-file-1"
                         type="file"
@@ -1532,7 +1530,7 @@ export const ProfilePage: React.FC = () => {
                         Địa chỉ nhận hàng {!isCustomer && <span className="text-rose-500">*</span>}
                       </label>
                       {isCustomer ? <p id="customer-profile-address" className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600 dark:bg-zinc-800/40 dark:text-zinc-300">{savedCustomerAddressText || 'Chưa có địa chỉ đã lưu. Thêm tại mục Địa chỉ giao hàng.'}</p> : <textarea
-                          id={isCustomer ? 'customer-profile-address' : undefined}
+                        id={isCustomer ? 'customer-profile-address' : undefined}
                         rows={2}
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
@@ -1811,11 +1809,10 @@ export const ProfilePage: React.FC = () => {
                     return (
                       <div
                         key={addrId}
-                        className={`p-4 rounded-xl border transition-colors ${
-                          addr.isDefault
+                        className={`p-4 rounded-xl border transition-colors ${addr.isDefault
                             ? 'border-[#0E6BA8]/40 bg-[#0E6BA8]/5 dark:border-sky-800 dark:bg-sky-950/20'
                             : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
-                        }`}
+                          }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                           <div className="space-y-1.5 min-w-0">
@@ -1945,15 +1942,13 @@ export const ProfilePage: React.FC = () => {
                     role="switch"
                     aria-checked={isSoundEnabled}
                     onClick={toggleSound}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30 ${
-                      isSoundEnabled ? 'bg-[#0E6BA8]' : 'bg-slate-200 dark:bg-zinc-700'
-                    }`}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30 ${isSoundEnabled ? 'bg-[#0E6BA8]' : 'bg-slate-200 dark:bg-zinc-700'
+                      }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        isSoundEnabled ? 'translate-x-5' : 'translate-x-0'
-                      }`}
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${isSoundEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
                     />
                   </button>
                 </div>
@@ -1988,15 +1983,13 @@ export const ProfilePage: React.FC = () => {
                     role="switch"
                     aria-checked={isVoiceEnabled}
                     onClick={toggleVoice}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30 ${
-                      isVoiceEnabled ? 'bg-[#0E6BA8]' : 'bg-slate-200 dark:bg-zinc-700'
-                    }`}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30 ${isVoiceEnabled ? 'bg-[#0E6BA8]' : 'bg-slate-200 dark:bg-zinc-700'
+                      }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        isVoiceEnabled ? 'translate-x-5' : 'translate-x-0'
-                      }`}
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${isVoiceEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
                     />
                   </button>
                 </div>
@@ -2020,11 +2013,10 @@ export const ProfilePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleRequestNotif}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shrink-0 shadow-2xs ${
-                    notifPermission === 'granted'
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shrink-0 shadow-2xs ${notifPermission === 'granted'
                       ? 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700'
                       : 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white active:scale-[0.98]'
-                  }`}
+                    }`}
                 >
                   {notifPermission === 'granted' ? '✓ Đã kích hoạt' : 'Kích hoạt thông báo'}
                 </button>
@@ -2158,13 +2150,12 @@ export const ProfilePage: React.FC = () => {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Nhập lại mật khẩu mới"
-                      className={`w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border text-slate-900 dark:text-white font-medium focus:outline-none transition-all placeholder:text-slate-400 ${
-                        confirmPassword.length > 0 && !isMatching
+                      className={`w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border text-slate-900 dark:text-white font-medium focus:outline-none transition-all placeholder:text-slate-400 ${confirmPassword.length > 0 && !isMatching
                           ? 'border-rose-400 focus:ring-2 focus:ring-rose-400/20'
                           : confirmPassword.length > 0 && isMatching
-                          ? 'border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-                          : 'border-slate-200 dark:border-zinc-700 focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20'
-                      }`}
+                            ? 'border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
+                            : 'border-slate-200 dark:border-zinc-700 focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20'
+                        }`}
                     />
                     <button
                       type="button"
@@ -2318,13 +2309,12 @@ export const ProfilePage: React.FC = () => {
                   return (
                     <label
                       key={cid}
-                      className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs transition ${
-                        !hasGps
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs transition ${!hasGps
                           ? 'opacity-60 cursor-not-allowed border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/40'
                           : replacementDefaultId === cid
                             ? 'border-[#0E6BA8] bg-sky-50/60 dark:border-sky-600 dark:bg-sky-950/30 cursor-pointer'
                             : 'border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer'
-                      }`}
+                        }`}
                     >
                       <input
                         type="radio"
