@@ -337,7 +337,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
               onClick={() => otpInputRef.current?.focus()}
             >
               {/* Native invisible input handling all typing, paste & IME without race conditions */}
-              <input
+              <input name="forgotpasswordpage-nhap-ma-otp-6-chu-so-1"
                 ref={otpInputRef}
                 type="text"
                 inputMode="numeric"

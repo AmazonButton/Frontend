@@ -1023,7 +1023,7 @@ export const ShopPage: React.FC = () => {
         <div className="shop-search-cart flex gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition focus-within:border-[#287DA8] focus-within:ring-2 focus-within:ring-[#287DA8]/10 sm:w-72">
             <Search size={18} className="shrink-0 text-slate-400"/>
-            <input
+            <input name="shoppage-tim-san-pham-1"
               aria-label="Tìm sản phẩm"
               className="w-full bg-transparent text-sm outline-none"
               placeholder="Tìm sản phẩm..."
@@ -1252,7 +1252,7 @@ export const ShopPage: React.FC = () => {
               ) : (
                 <AnimatePresence initial={false}>
                   <label key="select-all-stores" className="mb-3 flex cursor-pointer items-center gap-2 text-sm font-semibold">
-                    <input type="checkbox" checked={cart.every((line) => line.selected)} onChange={(event) => setCart((old) => old.map((line) => ({ ...line, selected: event.target.checked })))} className="h-4 w-4 accent-[#287DA8]" />
+                    <input name="shoppage-checkbox-2" type="checkbox" checked={cart.every((line) => line.selected)} onChange={(event) => setCart((old) => old.map((line) => ({ ...line, selected: event.target.checked })))} className="h-4 w-4 accent-[#287DA8]" />
                     Chọn tất cả ({cartGroups.length} cửa hàng)
                   </label>
                   {cartGroups.map((group) => {
@@ -1263,7 +1263,7 @@ export const ShopPage: React.FC = () => {
                     <motion.section layout key={group.storeId} className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
                       <div className="flex items-center justify-between border-b pb-2.5">
                         <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-800">
-                          <input
+                          <input name="shoppage-checkbox-3"
                             type="checkbox"
                             checked={isAllGroupSelected}
                             onChange={(event) =>
@@ -1322,7 +1322,7 @@ export const ShopPage: React.FC = () => {
                       className="flex gap-3 border-b py-3.5"
                     >
                       <label className="flex shrink-0 cursor-pointer items-center" title="Chọn sản phẩm để thanh toán">
-                        <input
+                        <input name="shoppage-checkbox-4"
                           type="checkbox"
                           checked={selected}
                           onChange={() => toggleCartSelection(product)}

@@ -885,7 +885,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
           {/* Search Input */}
           <div className="relative">
             <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
+            <input name="adminrefundsworkspace-tim-theo-ma-obl-don-hang-stk-1"
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -905,7 +905,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
 
           {/* Status Filter */}
           <div className="relative">
-            <select
+            <select name="adminrefundsworkspace-loc-trang-thai-hoan-tien-2"
               aria-label="Lọc trạng thái hoàn tiền"
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
@@ -923,7 +923,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
 
           {/* Type Filter */}
           <div className="relative">
-            <select
+            <select name="adminrefundsworkspace-loc-loai-hoan-tien-3"
               aria-label="Lọc loại hoàn tiền"
               value={typeFilter}
               onChange={e => setTypeFilter(e.target.value)}
@@ -1241,7 +1241,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
           {/* Filter Toolbar */}
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="relative">
-              <select
+              <select name="adminrefundsworkspace-loc-trang-thai-tien-thua-4"
                 aria-label="Lọc trạng thái tiền thừa"
                 value={overpaymentStatusFilter}
                 onChange={(e) => setOverpaymentStatusFilter(e.target.value)}
@@ -1400,7 +1400,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <select
+              <select name="adminrefundsworkspace-loc-trang-thai-hoan-coc-5"
                 aria-label="Lọc trạng thái hoàn cọc"
                 value={depositStatusFilter}
                 onChange={(e) => setDepositStatusFilter(e.target.value)}
@@ -2014,7 +2014,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Hình thức xử lý kết luận:
               </label>
-              <select
+              <select name="adminrefundsworkspace-hinh-thuc-xu-ly-ket-luan-6"
                 aria-label="Hình thức xử lý kết luận"
                 value={resolveStatus}
                 onChange={(e) => setResolveStatus(e.target.value as any)}
@@ -2030,7 +2030,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Ghi chú đối soát & căn cứ chứng từ (Bắt buộc):
               </label>
-              <textarea
+              <textarea name="adminrefundsworkspace-nhap-ma-chung-tu-chuyen-hoan-7"
                 rows={3}
                 value={resolveNote}
                 onChange={(e) => setResolveNote(e.target.value)}
@@ -2080,7 +2080,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
             </div>
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Mã tham chiếu giao dịch PayOS Payout (providerReferenceId — nếu nhập tay để đối soát):
-              <input
+              <input name="adminrefundsworkspace-vd-payout-8"
                 type="text"
                 value={payoutProviderRefInput}
                 onChange={(e) => setPayoutProviderRefInput(e.target.value)}

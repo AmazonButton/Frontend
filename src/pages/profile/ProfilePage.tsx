@@ -1276,7 +1276,7 @@ export const ProfilePage: React.FC = () => {
                           ? 'Đổi ảnh'
                           : 'Thay đổi ảnh'}
                       </span>
-                      <input
+                      <input name="profilepage-file-1"
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/jpg"
                         disabled={isUploadingAvatar}
@@ -1337,7 +1337,7 @@ export const ProfilePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                           Tên đại lý / Cửa hàng <span className="text-rose-500">*</span>
                         </label>
-                        <input
+                        <input name="profilepage-vi-du-dai-ly-nuoc-gas-gia-di-2"
                           type="text"
                           required
                           value={storeName}
@@ -1353,7 +1353,7 @@ export const ProfilePage: React.FC = () => {
                           Mã đại lý (Hệ thống cấp)
                         </label>
                         <div className="relative">
-                          <input
+                          <input name="profilepage-text-3"
                             type="text"
                             disabled
                             value={storeCode}
@@ -1370,7 +1370,7 @@ export const ProfilePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                           Người đại diện pháp luật / Chủ shop <span className="text-rose-500">*</span>
                         </label>
-                        <input
+                        <input name="profilepage-vi-du-nguyen-van-dinh-4"
                           type="text"
                           required
                           value={fullName}
@@ -1385,7 +1385,7 @@ export const ProfilePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                           Hotline tiếp nhận & Hỗ trợ khách <span className="text-rose-500">*</span>
                         </label>
-                        <input
+                        <input name="profilepage-0908xxxxxx-5"
                           type="tel"
                           required
                           value={storePhone}
@@ -1403,7 +1403,7 @@ export const ProfilePage: React.FC = () => {
                           Email kinh doanh / Đăng nhập
                         </label>
                         <div className="relative">
-                          <input
+                          <input name="profilepage-chua-cap-nhat-email-6"
                             type="email"
                             disabled
                             value={user?.email || ''}
@@ -1420,7 +1420,7 @@ export const ProfilePage: React.FC = () => {
                           Bán kính & Thời gian cam kết
                         </label>
                         <div className="relative">
-                          <input
+                          <input name="profilepage-text-7"
                             type="text"
                             readOnly
                             value="Bán kính 5km · Giao nhanh 15–20 phút"
@@ -1437,7 +1437,7 @@ export const ProfilePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                           Địa chỉ kho hàng & Điểm kinh doanh chính <span className="text-rose-500">*</span>
                         </label>
-                        <textarea
+                        <textarea name="profilepage-nhap-dia-chi-kho-hang-diem-k-8"
                           rows={2}
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
@@ -2411,7 +2411,7 @@ export const ProfilePage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
                 Tên người nhận
-                <input
+                <input name="profilepage-input-9"
                   required
                   value={addrForm.recipientName}
                   onChange={(e) => setAddrForm(f => ({ ...f, recipientName: e.target.value }))}
@@ -2420,7 +2420,7 @@ export const ProfilePage: React.FC = () => {
               </label>
               <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
                 Số điện thoại
-                <input
+                <input name="profilepage-vi-du-0912345678-hoac-849123-10"
                   required
                   value={addrForm.phone}
                   onChange={(e) => setAddrForm(f => ({ ...f, phone: e.target.value }))}
@@ -2431,7 +2431,7 @@ export const ProfilePage: React.FC = () => {
 
             <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
               Địa chỉ chi tiết
-              <input
+              <input name="profilepage-so-nha-duong-phuong-xa-11"
                 required
                 value={addrForm.addressDetail}
                 onChange={(e) => setAddrForm(f => ({ ...f, addressDetail: e.target.value }))}
@@ -2454,7 +2454,7 @@ export const ProfilePage: React.FC = () => {
             />
 
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300">
-              <input
+              <input name="profilepage-checkbox-12"
                 type="checkbox"
                 checked={addrForm.isDefault}
                 onChange={(e) => setAddrForm(f => ({ ...f, isDefault: e.target.checked }))}

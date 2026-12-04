@@ -223,7 +223,7 @@ export const QuickSetupPage: React.FC = () => {
               ) : (
                 <div className="pt-2 space-y-3 animate-in fade-in">
                   <div className="flex items-center gap-2">
-                    <input
+                    <input name="quicksetuppage-nhap-6-so-pin-vd-882910-1"
                       type="text"
                       maxLength={6}
                       value={pinCode}
@@ -302,7 +302,7 @@ export const QuickSetupPage: React.FC = () => {
                 <label className="block text-xs font-bold text-slate-900 dark:text-slate-100 mb-1.5">
                   Tên Mạng Wi-Fi (SSID 2.4GHz)
                 </label>
-                <input
+                <input name="quicksetuppage-vd-home-wifi-2-4g-2"
                   type="text"
                   value={ssid}
                   onChange={(e) => setSsid(e.target.value)}
@@ -335,7 +335,7 @@ export const QuickSetupPage: React.FC = () => {
                   Mật Khẩu Wi-Fi
                 </label>
                 <div className="relative">
-                  <input
+                  <input name="quicksetuppage-nhap-mat-khau-wi-fi-cua-ban-3"
                     type={showPassword ? 'text' : 'password'}
                     value={wifiPassword}
                     onChange={(e) => setWifiPassword(e.target.value)}

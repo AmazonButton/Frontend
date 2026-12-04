@@ -59,7 +59,7 @@ const adminLinks: NavigationItem[] = [
   { to: '/admin/dashboard?section=STORES', label: 'Cửa hàng', icon: Store },
   { to: '/admin/dashboard?section=RENTALS', label: 'Gói thuê nút bấm', icon: Cpu },
   { to: '/admin/dashboard?section=DEVICES', label: 'Kho nút bấm', icon: Cpu },
-  { to: '/admin/dashboard?section=WARRANTY', label: 'Bảo hành & Cập nhật OTA', icon: ShieldCheck },
+  { to: '/admin/dashboard?section=WARRANTY', label: 'Bảo hành thiết bị', icon: ShieldCheck },
   { to: '/admin/dashboard?section=RBAC', label: 'Tài khoản & phân quyền', icon: UserRound },
   { to: '/admin/dashboard?section=ANALYTICS', label: 'Báo cáo & doanh thu', icon: BarChart3 },
   { to: '/admin/identity', label: 'Xác minh danh tính (eKYC)', icon: ShieldCheck },
@@ -69,7 +69,7 @@ const adminLinks: NavigationItem[] = [
 
 const systemStaffLinks: NavigationItem[] = [
   { to: '/system-staff/devices', label: 'Kho & cấp phát nút', icon: Cpu },
-  { to: '/system-staff/warranty', label: 'Bảo hành & Cập nhật OTA', icon: ShieldCheck },
+  { to: '/system-staff/warranty', label: 'Bảo hành thiết bị', icon: ShieldCheck },
   { to: '/system-staff/returns', label: 'Nhận nút trả', icon: RotateCcw },
   { to: '/system-staff/templates', label: 'Mẫu cấu hình nút', icon: Layers },
   { to: '/system-staff/profile', label: 'Tài khoản', icon: UserRound },

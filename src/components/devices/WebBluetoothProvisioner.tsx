@@ -461,7 +461,7 @@ export const WebBluetoothProvisioner: React.FC<WebBluetoothProvisionerProps> = (
 
           {scannedNetworks.length > 0 && !isManualSsid ? (
             <div className="space-y-1.5">
-              <select
+              <select name="webbluetoothprovisioner-select-1"
                 value={ssid}
                 onChange={(e) => {
                   if (e.target.value === '__MANUAL__') {
@@ -481,7 +481,7 @@ export const WebBluetoothProvisioner: React.FC<WebBluetoothProvisionerProps> = (
               </select>
             </div>
           ) : (
-            <input
+            <input name="webbluetoothprovisioner-vd-home-wifi-2-4g-2"
               type="text"
               value={ssid}
               onChange={(e) => setSsid(e.target.value)}
@@ -496,7 +496,7 @@ export const WebBluetoothProvisioner: React.FC<WebBluetoothProvisionerProps> = (
             Mật Khẩu Wi-Fi:
           </label>
           <div className="relative">
-            <input
+            <input name="webbluetoothprovisioner-nhap-mat-khau-wi-fi-nha-3"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}

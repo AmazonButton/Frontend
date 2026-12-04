@@ -250,7 +250,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
           >
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
+              <input name="customerstoreselectormodal-tim-theo-ten-cua-hang-hoac-d-1"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm theo tên cửa hàng hoặc địa chỉ..."
@@ -271,7 +271,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <MapPin className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
                 <span className="text-slate-400 shrink-0 text-[11px]">Đo từ:</span>
-                <select
+                <select name="customerstoreselectormodal-select-2"
                   value={selectedAddressId}
                   onChange={(e) => void handleSelectModalAddress(e.target.value)}
                   className="rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-slate-800 dark:text-zinc-200 outline-none focus:border-[#0E6BA8] cursor-pointer max-w-[260px] truncate"

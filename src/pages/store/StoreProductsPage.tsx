@@ -941,7 +941,7 @@ export const StoreProductsPage: React.FC = () => {
         {/* Search Input */}
         <div className="relative sm:w-72">
           <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
+          <input name="storeproductspage-tim-ten-sku-nhan-1"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -1079,7 +1079,7 @@ export const StoreProductsPage: React.FC = () => {
                       <td className="py-3 px-4 whitespace-nowrap font-mono font-bold text-zinc-900 dark:text-zinc-100">
                         {editingPriceProductId === prod.id ? (
                           <div className="inline-flex items-center gap-1.5">
-                            <input
+                            <input name="storeproductspage-number-2"
                               type="number"
                               min="1"
                               step="1000"
@@ -1344,7 +1344,7 @@ export const StoreProductsPage: React.FC = () => {
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Tên Sản Phẩm *
                     </label>
-                    <input
+                    <input name="storeproductspage-vd-nuoc-khoang-lavie-20l-3"
                       type="text"
                       required
                       placeholder="VD: Nước khoáng Lavie 20L"
@@ -1360,7 +1360,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Thương Hiệu *
                       </label>
-                      <input
+                      <input name="storeproductspage-vd-nestle-waters-petrolimex-4"
                         type="text"
                         required
                         placeholder="VD: Nestlé Waters / Petrolimex"
@@ -1373,7 +1373,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Mã SKU (Monospace) *
                       </label>
-                      <input
+                      <input name="storeproductspage-vd-wtr-lav-20l-5"
                         type="text"
                         required
                         placeholder="VD: WTR-LAV-20L"
@@ -1390,7 +1390,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Danh Mục
                       </label>
-                      <select
+                      <select name="storeproductspage-select-6"
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors cursor-pointer"
@@ -1406,7 +1406,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Đơn Vị Quy Cách *
                       </label>
-                      <input
+                      <input name="storeproductspage-binh-20l-binh-12kg-bao-25kg-7"
                         type="text"
                         required
                         placeholder="Bình 20L, Bình 12kg, Bao 25kg..."
@@ -1423,7 +1423,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Đơn Giá Bán (VNĐ) *
                       </label>
-                      <input
+                      <input name="storeproductspage-vd-20-000-8"
                         type="text"
                         inputMode="numeric"
                         required
@@ -1437,7 +1437,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Tồn Ban Đầu *
                       </label>
-                      <input
+                      <input name="storeproductspage-number-9"
                         type="number"
                         required
                         value={stock}
@@ -1492,7 +1492,7 @@ export const StoreProductsPage: React.FC = () => {
                       {/* Các lựa chọn: Nhập link hoặc Tải ảnh */}
                       <div className="flex-1 space-y-2">
                         <div className="flex gap-2">
-                          <input
+                          <input name="storeproductspage-dan-link-anh-https-hoac-tai--10"
                             type="text"
                             placeholder="Dán link ảnh (https://...) hoặc tải ảnh từ máy"
                             value={imageUrl}
@@ -1502,7 +1502,7 @@ export const StoreProductsPage: React.FC = () => {
                           <label className="px-3 py-1.5 rounded-md bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer flex items-center gap-1.5 shrink-0 border border-zinc-200 dark:border-zinc-700 transition-colors shadow-2xs">
                             <Upload className="w-3.5 h-3.5 text-[#287DA8]" />
                             <span>Tải từ máy</span>
-                            <input
+                            <input name="storeproductspage-file-11"
                               ref={fileInputRef}
                               type="file"
                               accept="image/*"
@@ -1594,7 +1594,7 @@ export const StoreProductsPage: React.FC = () => {
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Tên Sản Phẩm *
                     </label>
-                    <input
+                    <input name="storeproductspage-text-12"
                       type="text"
                       required
                       value={editName}
@@ -1609,7 +1609,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Thương Hiệu *
                       </label>
-                      <input
+                      <input name="storeproductspage-text-13"
                         type="text"
                         required
                         value={editBrand}
@@ -1621,7 +1621,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Mã SKU
                       </label>
-                      <input
+                      <input name="storeproductspage-text-14"
                         type="text"
                         disabled
                         value={editSku}
@@ -1636,7 +1636,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Danh Mục
                       </label>
-                      <select
+                      <select name="storeproductspage-select-15"
                         value={editCategory}
                         onChange={(e) => setEditCategory(e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors cursor-pointer"
@@ -1655,7 +1655,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Đơn Vị Quy Cách *
                       </label>
-                      <input
+                      <input name="storeproductspage-text-16"
                         type="text"
                         required
                         value={editUnit}
@@ -1671,7 +1671,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Đơn Giá Bán (VNĐ) *
                       </label>
-                      <input
+                      <input name="storeproductspage-vd-20-000-17"
                         type="text"
                         inputMode="numeric"
                         required
@@ -1685,7 +1685,7 @@ export const StoreProductsPage: React.FC = () => {
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Tổng Tồn Kho *
                       </label>
-                      <input
+                      <input name="storeproductspage-number-18"
                         type="number"
                         required
                         value={editStock}
@@ -1739,7 +1739,7 @@ export const StoreProductsPage: React.FC = () => {
                       {/* Các lựa chọn: Nhập link hoặc Tải ảnh */}
                       <div className="flex-1 space-y-2">
                         <div className="flex gap-2">
-                          <input
+                          <input name="storeproductspage-dan-link-anh-https-hoac-tai--19"
                             type="text"
                             placeholder="Dán link ảnh (https://...) hoặc tải ảnh từ máy"
                             value={editImageUrl}
@@ -1749,7 +1749,7 @@ export const StoreProductsPage: React.FC = () => {
                           <label className="px-3 py-1.5 rounded-md bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer flex items-center gap-1.5 shrink-0 border border-zinc-200 dark:border-zinc-700 transition-colors shadow-2xs">
                             <Upload className="w-3.5 h-3.5 text-[#287DA8]" />
                             <span>Tải từ máy</span>
-                            <input
+                            <input name="storeproductspage-file-20"
                               ref={editFileInputRef}
                               type="file"
                               accept="image/*"
@@ -1846,7 +1846,7 @@ export const StoreProductsPage: React.FC = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Tên danh mục *</label>
-                        <input
+                        <input name="storeproductspage-vi-du-do-uong-dong-chai-21"
                           type="text"
                           value={catNameInput}
                           onChange={(e) => setCatNameInput(e.target.value)}
@@ -1857,7 +1857,7 @@ export const StoreProductsPage: React.FC = () => {
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Danh mục cha (tùy chọn)</label>
-                        <select
+                        <select name="storeproductspage-select-22"
                           value={catParentInput}
                           onChange={(e) => setCatParentInput(e.target.value)}
                           className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-[#287DA8] focus:outline-none"
@@ -1874,7 +1874,7 @@ export const StoreProductsPage: React.FC = () => {
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Trạng thái</label>
-                        <select
+                        <select name="storeproductspage-select-23"
                           value={catStatusInput}
                           onChange={(e) => setCatStatusInput(e.target.value as 'ACTIVE' | 'INACTIVE')}
                           className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-[#287DA8] focus:outline-none"

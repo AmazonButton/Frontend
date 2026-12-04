@@ -442,7 +442,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Ngân hàng
-              <select
+              <select name="customerbankingpage-select-1"
                 ref={formRef}
                 className={`${bankInput} mt-1`}
                 value={bankBin}
@@ -465,7 +465,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
 
             <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Số tài khoản
-              <input
+              <input name="customerbankingpage-nhap-so-tai-khoan-2"
                 className={`${bankInput} mt-1`}
                 required
                 type="text"
@@ -511,7 +511,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
 
           <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
             Tên chủ tài khoản
-            <input
+            <input name="customerbankingpage-vi-du-nguyen-van-a-3"
               className={`${bankInput} mt-1 font-semibold uppercase`}
               required
               maxLength={150}
@@ -531,7 +531,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
 
           <div className="space-y-2 pt-1">
             <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer">
-              <input
+              <input name="customerbankingpage-checkbox-4"
                 type="checkbox"
                 checked={isDefault}
                 disabled={!!busy}
@@ -542,7 +542,7 @@ export const CustomerBankingWorkspace: React.FC = () => {
             </label>
 
             <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer">
-              <input
+              <input name="customerbankingpage-checkbox-5"
                 type="checkbox"
                 required
                 checked={confirmed}

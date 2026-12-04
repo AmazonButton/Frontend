@@ -50,7 +50,7 @@ function DateTime24Field({
     <div className="discount-datetime-field">
       <span className="discount-datetime-label">{label}</span>
       <div className="discount-datetime-row">
-        <input
+        <input name="productdiscountpanel-date-1"
           required
           type="date"
           min={minDate}
@@ -58,7 +58,7 @@ function DateTime24Field({
           value={datePart}
           onChange={(e) => onChange(`${e.target.value}T${hourPart}:${minutePart}`)}
         />
-        <select
+        <select name="productdiscountpanel-select-2"
           aria-label={`${label} - Giờ (24h)`}
           value={hourPart}
           onChange={(e) => onChange(`${datePart}T${e.target.value}:${minutePart}`)}
@@ -69,7 +69,7 @@ function DateTime24Field({
             </option>
           ))}
         </select>
-        <select
+        <select name="productdiscountpanel-select-3"
           aria-label={`${label} - Phút`}
           value={minutePart}
           onChange={(e) => onChange(`${datePart}T${hourPart}:${e.target.value}`)}
@@ -206,7 +206,7 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
           <button type="button" className="discount-back" disabled={busy} onClick={() => { setFormOpen(false); setError(''); }}><ArrowLeft size={15}/> Danh sách ưu đãi</button>
           <h3>{editing ? 'Chỉnh sửa ưu đãi' : 'Tạo ưu đãi mới'}</h3>
           <fieldset disabled={busy}><legend>Hình thức giảm giá</legend><div className="discount-segment"><button type="button" aria-pressed={kind === 'percent'} onClick={() => setKind('percent')}>Theo phần trăm (%)</button><button type="button" aria-pressed={kind === 'amount'} onClick={() => setKind('amount')}>Theo số tiền (₫)</button></div>
-          <label>Mức giảm {kind === 'percent' ? '(%)' : '(₫)'}<input required type="number" min="0.01" step="any" max={kind === 'percent' ? 100 : product.price} value={value} onChange={event => setValue(event.target.value)}/></label>
+          <label>Mức giảm {kind === 'percent' ? '(%)' : '(₫)'}<input name="productdiscountpanel-number-4" required type="number" min="0.01" step="any" max={kind === 'percent' ? 100 : product.price} value={value} onChange={event => setValue(event.target.value)}/></label>
           <div className="discount-preview"><span>Khách mua với giá</span><div><strong>{money(Number.isFinite(previewPrice) ? previewPrice : product.price)}</strong><del>{money(product.price)}</del></div><small>Áp dụng tự động trong thời gian ưu đãi</small></div>
           <div className="discount-dates">
             {(() => {
@@ -238,7 +238,7 @@ export function ProductDiscountPanel({ product, onClose }: { product: Product; o
             })()}
           </div>
           <p className="discount-help">Theo giờ trên thiết bị của bạn. Các ưu đãi đang bật của cùng sản phẩm cần có thời gian riêng biệt.</p>
-          <label>Trạng thái<select value={status} onChange={event => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')}><option value="ACTIVE">Bật theo lịch đã chọn</option><option value="INACTIVE">Tạm tắt</option></select></label></fieldset>
+          <label>Trạng thái<select name="productdiscountpanel-select-5" value={status} onChange={event => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')}><option value="ACTIVE">Bật theo lịch đã chọn</option><option value="INACTIVE">Tạm tắt</option></select></label></fieldset>
         </form> : <>
           <div className="discount-list-heading"><h3>Ưu đãi của sản phẩm</h3><button type="button" className="discount-link" onClick={() => openForm()}><Plus size={15}/> Tạo ưu đãi</button></div>
           {!items.length ? <div className="discount-empty"><Tag size={30}/><strong>Thêm ưu đãi đầu tiên</strong><p>Chọn mức giảm và thời gian để sản phẩm có giá ưu đãi trên gian hàng.</p><button type="button" className="discount-primary" onClick={() => openForm()}>Tạo ưu đãi</button></div> : items.map(item => {

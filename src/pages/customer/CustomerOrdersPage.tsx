@@ -899,7 +899,7 @@ export const CustomerOrdersPage: React.FC = () => {
             </div>
             <label className="relative block w-full lg:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
+              <input name="customerorderspage-tim-ma-don-hoac-san-pham-1"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm mã đơn hoặc sản phẩm"

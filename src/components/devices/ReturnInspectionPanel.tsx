@@ -234,7 +234,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
 
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
+          <input name="returninspectionpanel-tim-ma-phieu-ma-nut-ma-hd-1"
             type="text"
             value={search}
             onChange={(e) => {
@@ -526,7 +526,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     {condition === 'SEVERE_DAMAGE' && (
                       <div className="flex items-center justify-between gap-2 pt-1 text-xs">
                         <span className="text-zinc-600 dark:text-zinc-300">Tỷ lệ khấu trừ (70% - 100%):</span>
-                        <input
+                        <input name="returninspectionpanel-number-2"
                           type="number"
                           min={70}
                           max={100}

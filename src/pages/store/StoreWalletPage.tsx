@@ -549,7 +549,7 @@ export const StoreWalletWorkspace: React.FC = () => {
                 </div>
 
                 <div className="relative mt-1.5">
-                  <input
+                  <input name="storewalletpage-nhap-so-tien-toi-thieu-50-00-1"
                     required
                     type="text"
                     inputMode="numeric"

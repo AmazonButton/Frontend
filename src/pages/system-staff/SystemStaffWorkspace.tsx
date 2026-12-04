@@ -17,7 +17,6 @@ import { useAuth } from '../../context/AuthContext';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
 import { WarrantyPanel } from '../../components/devices/WarrantyPanel';
 import { ReturnInspectionPanel } from '../../components/devices/ReturnInspectionPanel';
-import { AdminOtaPage } from '../admin/AdminOtaPage';
 
 interface FleetStatsSummary {
   total: number;
@@ -30,7 +29,6 @@ export const SystemStaffWorkspace: React.FC<{ section: 'DEVICES' | 'WARRANTY' | 
   section,
 }) => {
   const { user } = useAuth();
-  const [warrantySubTab, setWarrantySubTab] = useState<'WARRANTY' | 'OTA'>('WARRANTY');
   const [unassignedDevices, setUnassignedDevices] = useState<any[]>([]);
   const [allDevices, setAllDevices] = useState<any[]>([]);
   const [stores, setStores] = useState<any[]>([]);
@@ -229,43 +227,15 @@ export const SystemStaffWorkspace: React.FC<{ section: 'DEVICES' | 'WARRANTY' | 
         ) : section === 'RETURNS' ? (
           <ReturnInspectionPanel onConfirmed={fetchHardwareData} />
         ) : (
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
-            <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
-              <button
-                type="button"
-                onClick={() => setWarrantySubTab('WARRANTY')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                  warrantySubTab === 'WARRANTY'
-                    ? 'bg-[#0E6BA8] text-white'
-                    : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
-                }`}
-              >
-                Bảo hành thiết bị
-              </button>
-              <button
-                type="button"
-                onClick={() => setWarrantySubTab('OTA')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                  warrantySubTab === 'OTA'
-                    ? 'bg-[#0E6BA8] text-white'
-                    : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
-                }`}
-              >
-                Cập nhật Firmware OTA
-              </button>
-            </div>
-            {warrantySubTab === 'WARRANTY' ? (
-              <WarrantyPanel
-                mode="system_staff"
-                devices={allDevices}
-                stores={stores}
-                currentUserName={user?.fullName}
-                currentUserRole={user?.role}
-                onRefreshDevices={fetchHardwareData}
-              />
-            ) : (
-              <AdminOtaPage />
-            )}
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs">
+            <WarrantyPanel
+              mode="system_staff"
+              devices={allDevices}
+              stores={stores}
+              currentUserName={user?.fullName}
+              currentUserRole={user?.role}
+              onRefreshDevices={fetchHardwareData}
+            />
           </div>
         )}
       </div>

@@ -515,7 +515,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     Tên Mẫu Cấu Hình *
                   </label>
-                  <input
+                  <input name="storedevicetemplatespage-vd-water-button-lavie-20l-1"
                     type="text"
                     required
                     placeholder="VD: WATER BUTTON - Lavie 20L"
@@ -530,7 +530,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Ngành Hàng / Danh Mục
                     </label>
-                    <select
+                    <select name="storedevicetemplatespage-select-2"
                       value={templateForm.category}
                       onChange={(e) => setTemplateForm({ ...templateForm, category: e.target.value })}
                       className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-900 dark:focus:ring-zinc-100/20 dark:focus:border-zinc-100 transition-colors cursor-pointer"
@@ -547,7 +547,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Sản Phẩm SKU Mặc Định {isPlatformOps ? '(Không bắt buộc)' : '*'}
                     </label>
-                    <select
+                    <select name="storedevicetemplatespage-select-3"
                       required={!isPlatformOps}
                       disabled={isPlatformOps && !editingTemplate?.storeId}
                       value={templateForm.defaultProductId}
@@ -576,7 +576,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     Mô Tả Kỹ Thuật
                   </label>
-                  <textarea
+                  <textarea name="storedevicetemplatespage-mo-ta-truong-hop-su-dung-cua-4"
                     rows={2}
                     placeholder="Mô tả trường hợp sử dụng của profile nút này..."
                     value={templateForm.description}
@@ -591,7 +591,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Nhấn 1 lần (Single Click)
                     </label>
-                    <input
+                    <input name="storedevicetemplatespage-text-5"
                       type="text"
                       disabled
                       value="Tạo đơn tự động"
@@ -603,7 +603,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Nhấn 2 lần (Double Click)
                     </label>
-                    <input
+                    <input name="storedevicetemplatespage-text-6"
                       type="text"
                       disabled
                       value="Hủy đơn vừa đặt"
@@ -718,7 +718,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Tiền tố mã thiết bị (Prefix)
                     </label>
-                    <input
+                    <input name="storedevicetemplatespage-vd-water-7"
                       type="text"
                       placeholder="VD: WATER-"
                       value={rangePrefix}
@@ -732,7 +732,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                         Từ số
                       </label>
-                      <input
+                      <input name="storedevicetemplatespage-number-8"
                         type="number"
                         min={1}
                         value={rangeStart}
@@ -744,7 +744,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                         Đến số
                       </label>
-                      <input
+                      <input name="storedevicetemplatespage-number-9"
                         type="number"
                         min={1}
                         value={rangeEnd}
@@ -765,7 +765,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       key={d.id}
                       className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
                     >
-                      <input
+                      <input name="storedevicetemplatespage-checkbox-10"
                         type="checkbox"
                         checked={selectedDeviceIds.includes(d.deviceId)}
                         onChange={(e) => {

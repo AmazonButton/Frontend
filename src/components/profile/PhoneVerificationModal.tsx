@@ -292,7 +292,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                     Số điện thoại của bạn <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
-                    <input
+                    <input name="phoneverificationmodal-vi-du-0912345678-1"
                       type="tel"
                       value={phone}
                       onChange={e => setPhone(e.target.value)}
@@ -348,7 +348,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5 text-center">
                     Nhập mã 6 chữ số
                   </label>
-                  <input
+                  <input name="phoneverificationmodal-text-2"
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]{6}"

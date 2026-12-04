@@ -171,6 +171,8 @@ const CACHEABLE_READ_PREFIXES = [
   '/admin/audit-logs',
   '/admin/users',
   '/admin/plans',
+  '/admin/withdrawals',
+  '/customers/me/dashboard',
   '/analytics',
 ];
 
@@ -189,7 +191,7 @@ export function invalidateApiReadCache() {
 
 function isCacheableReadUrl(url: string): boolean {
   const path = String(url || '').split('?')[0];
-  if (!path || path.includes('/discounts') || path === '/admin/stores/pending') return false;
+  if (!path || path.includes('/discounts')) return false;
   return CACHEABLE_READ_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
