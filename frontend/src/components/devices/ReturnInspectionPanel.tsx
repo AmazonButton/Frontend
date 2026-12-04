@@ -56,29 +56,29 @@ const INSPECTION_PRESETS = [
 ];
 
 const RETURN_GRADE_GROUPS = {
-  GROUP_A: {
-    label: 'Nhóm A · Nguyên vẹn / Lỗi NSX',
-    desc: 'Thiết bị nguyên vẹn, lỗi kỹ thuật tự nhiên hoặc pin yếu — Hoàn 100% cọc (Khấu trừ 0%)',
+  LEVEL_A: {
+    label: 'Mức A · Nguyên vẹn / Lỗi NSX',
+    desc: 'Thiết bị còn tốt, đủ phụ kiện, hoặc lỗi tự nhiên từ NSX / sự cố mạng không gây hỏng — Khấu trừ 0% (Hoàn 100% cọc)',
     condition: 'GOOD' as const,
-    defaultDeduction: 0,
+    deductionPercent: 0,
   },
-  GROUP_B: {
-    label: 'Nhóm B · Sự cố mạng / Tác động nhẹ không hỏng',
-    desc: 'Lỗi Wi-Fi, mất kết nối hoặc bấm nhầm — Thiết bị còn nguyên vẹn, Hoàn 100% cọc (Khấu trừ 0%)',
-    condition: 'GOOD' as const,
-    defaultDeduction: 0,
-  },
-  GROUP_C: {
-    label: 'Nhóm C · Hư hỏng nhẹ (Trầy xước / Móp vỏ)',
-    desc: 'Trầy xước, móp nhẹ vỏ nhưng còn dùng được — Khấu trừ 30% (Hoàn 70% cọc)',
+  LEVEL_B: {
+    label: 'Mức B · Hư hỏng nhẹ',
+    desc: 'Trầy xước bề mặt, cấn móp nhẹ vỏ nhưng nút bấm & kết nối vẫn hoạt động — Khấu trừ 30% (Hoàn 70% cọc)',
     condition: 'MINOR_DAMAGE' as const,
-    defaultDeduction: 30,
+    deductionPercent: 30,
   },
-  GROUP_D: {
-    label: 'Nhóm D · Hư hỏng nặng / Vào nước / Mất linh kiện',
-    desc: 'Vỡ nặng, vào nước, mất phụ kiện hoặc không thu hồi được — Khấu trừ 70% - 100%',
+  LEVEL_C: {
+    label: 'Mức C · Hư hỏng nặng',
+    desc: 'Nứt vỡ lớn, hỏng phím/mạch chức năng, vẫn thu hồi được thiết bị gốc — Khấu trừ 70% (Hoàn 30% cọc)',
     condition: 'SEVERE_DAMAGE' as const,
-    defaultDeduction: 100,
+    deductionPercent: 70,
+  },
+  LEVEL_D: {
+    label: 'Mức D · Hư hỏng hoàn toàn / Mất thiết bị',
+    desc: 'Vào nước chập cháy không sửa được, mất linh kiện hoặc không thu hồi được nút — Khấu trừ 100% (Hoàn 0% cọc)',
+    condition: 'SEVERE_DAMAGE' as const,
+    deductionPercent: 100,
   },
 };
 
@@ -100,7 +100,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
 
   const [inspectingItem, setInspectingItem] = useState<ReturnRequestItem | null>(null);
   const [inspectionNote, setInspectionNote] = useState('');
-  const [gradeGroup, setGradeGroup] = useState<ReturnGradeGroup>('GROUP_A');
+  const [gradeGroup, setGradeGroup] = useState<ReturnGradeGroup>('LEVEL_A');
   const [condition, setCondition] = useState<'GOOD' | 'MINOR_DAMAGE' | 'SEVERE_DAMAGE'>('GOOD');
   const [deductionPercent, setDeductionPercent] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
@@ -156,7 +156,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     setInspectionNote(
       item.inspectionNote || 'Thiết bị hoạt động tốt, đủ phụ kiện, nhận trả hoàn tất'
     );
-    setGradeGroup('GROUP_A');
+    setGradeGroup('LEVEL_A');
     setCondition('GOOD');
     setDeductionPercent(0);
     setSubmitError('');
@@ -171,7 +171,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     try {
       const groupPrefix = `[${RETURN_GRADE_GROUPS[gradeGroup].label.split('·')[0].trim()}]`;
       const rawNote = inspectionNote.trim() || 'Thiết bị hoạt động tốt, nhận trả hoàn tất';
-      const finalNote = rawNote.startsWith('[Nhóm ') ? rawNote : `${groupPrefix} ${rawNote}`;
+      const finalNote = rawNote.startsWith('[Mức ') ? rawNote : `${groupPrefix} ${rawNote}`;
       const res = await api.post(
         `/rentals/returns/${encodeURIComponent(inspectingItem.returnId)}/confirm-receipt`,
         {
@@ -556,7 +556,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       htmlFor="return-condition"
                       className="block text-xs font-semibold text-zinc-700 dark:text-zinc-200"
                     >
-                      Phân loại mức độ thiết bị (Nhóm A / B / C / D)
+                      Đánh giá mức độ thiết bị (Mức A / B / C / D)
                     </label>
                     <select
                       id="return-condition"
@@ -567,35 +567,18 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                         const cfg = RETURN_GRADE_GROUPS[nextGroup];
                         setGradeGroup(nextGroup);
                         setCondition(cfg.condition);
-                        setDeductionPercent(cfg.defaultDeduction);
+                        setDeductionPercent(cfg.deductionPercent);
                       }}
                       className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
                     >
-                      <option value="GROUP_A">Nhóm A · Nguyên vẹn / Lỗi NSX — Hoàn 100% cọc (0% khấu trừ)</option>
-                      <option value="GROUP_B">Nhóm B · Sự cố mạng / Bấm nhầm — Hoàn 100% cọc (0% khấu trừ)</option>
-                      <option value="GROUP_C">Nhóm C · Hư hỏng nhẹ (trầy xước, móp nhẹ) — Khấu trừ 30% (Hoàn 70%)</option>
-                      <option value="GROUP_D">Nhóm D · Hư hỏng nặng / Mất linh kiện — Khấu trừ 70% - 100%</option>
+                      <option value="LEVEL_A">Mức A · Nguyên vẹn / Lỗi NSX — Khấu trừ 0% (Hoàn 100%)</option>
+                      <option value="LEVEL_B">Mức B · Hư hỏng nhẹ — Khấu trừ 30% (Hoàn 70%)</option>
+                      <option value="LEVEL_C">Mức C · Hư hỏng nặng — Khấu trừ 70% (Hoàn 30%)</option>
+                      <option value="LEVEL_D">Mức D · Hư hỏng hoàn toàn / Mất thiết bị — Khấu trừ 100% (Hoàn 0%)</option>
                     </select>
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                       {RETURN_GRADE_GROUPS[gradeGroup].desc}
                     </p>
-                    {condition === 'SEVERE_DAMAGE' && (
-                      <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                        <span className="text-zinc-600 dark:text-zinc-300">Tỷ lệ khấu trừ (70% - 100%):</span>
-                        <input name="returninspectionpanel-number-2"
-                          type="number"
-                          min={70}
-                          max={100}
-                          disabled={submitting}
-                          value={deductionPercent}
-                          onChange={(e) => {
-                            const val = Math.min(100, Math.max(70, Number(e.target.value) || 70));
-                            setDeductionPercent(val);
-                          }}
-                          className="w-20 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1 text-xs text-right tabular-nums"
-                        />
-                      </div>
-                    )}
                   </div>
 
                   <div className="space-y-1.5">

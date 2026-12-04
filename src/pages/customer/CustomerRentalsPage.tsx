@@ -1361,7 +1361,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           </button>
                         )}
 
-                        {(canCancelBeforeHandover || isActive || isExpired) && (
+                        {canCancelBeforeHandover && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1374,9 +1374,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             <span>
                               {isPending
                                 ? 'Hủy đăng ký'
-                                : (isActive || isExpired)
-                                  ? 'Hủy hợp đồng & trả nút'
-                                  : 'Yêu cầu hủy & hoàn tiền'}
+                                : 'Yêu cầu hủy & hoàn tiền'}
                             </span>
                           </button>
                         )}
