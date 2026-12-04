@@ -64,8 +64,10 @@ function StoreRefundWorkspace() {
     if (!['PROCESSING_PAYOUT', 'PENDING_RECONCILIATION'].includes(item.status)) return;
     if (typeof window === 'undefined') return;
     let active = true;
+    let syncing = false;
     const pollSync = async () => {
-      if (!active || lock.current || document.visibilityState === 'hidden') return;
+      if (!active || lock.current || syncing || document.visibilityState === 'hidden') return;
+      syncing = true;
       try {
         const synced = await storePaymentRefunds.sync(selected);
         if (!active || !alive.current) return;
@@ -77,6 +79,8 @@ function StoreRefundWorkspace() {
         }
       } catch {
         // Keep current status; next poll or manual sync will retry
+      } finally {
+        syncing = false;
       }
     };
     const timer = window.setInterval(() => { void pollSync(); }, 2500);
