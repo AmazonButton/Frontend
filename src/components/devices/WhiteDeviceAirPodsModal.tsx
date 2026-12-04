@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Bluetooth, Check, CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, Wifi, X } from 'lucide-react';
+import { Bluetooth, Check, CheckCircle2, Eye, EyeOff, Loader2, MapPin, RefreshCw, Wifi, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -40,6 +40,13 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [uncertain, setUncertain] = useState(false);
+  const [hasEligibleDeposit, setHasEligibleDeposit] = useState<boolean | null>(null);
+  const [addresses, setAddresses] = useState<any[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [showNewAddressForm, setShowNewAddressForm] = useState(false);
+  const [newRecipientName, setNewRecipientName] = useState(user?.fullName || '');
+  const [newPhone, setNewPhone] = useState(user?.phone || '');
+  const [newAddressDetail, setNewAddressDetail] = useState('');
   const connection = useRef<any>(null);
   const locked = useRef(false);
   const generation = useRef(0);
@@ -64,7 +71,32 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
     alive.current = isOpen; generation.current++;
     if (isOpen) {
       setStep('DISCOVER'); setRecord(null); setSession(null); setPairCode(''); setError(''); setNotice(''); setCatalog([]); setScannedNetworks([]); setManualSsidMode(false); setSsid(''); setWifiPassword(''); setShowWifiPassword(false); setWifiVerifiedIp(''); setWifiCheckError(''); setBleBattery(null); setBusy(''); setUncertain(false); locked.current = false; confirmationSent.current = false;
+      setHasEligibleDeposit(customer ? null : true);
+      setAddresses([]); setSelectedAddressId(''); setShowNewAddressForm(false);
+      setNewRecipientName(user?.fullName || ''); setNewPhone(user?.phone || ''); setNewAddressDetail('');
       try { setManualCode(readConnectionDraft(localStorage, user) || ''); } catch { setManualCode(''); }
+      if (customer) {
+        Promise.all([
+          api.get('/rentals/my-rentals').catch(() => null),
+          api.get('/customer-addresses').catch(() => null),
+        ]).then(([rentalRes, addrRes]) => {
+          if (!alive.current) return;
+          const rRaw = rentalRes?.data?.data?.items ?? rentalRes?.data?.data ?? rentalRes?.data?.items ?? rentalRes?.data ?? [];
+          const rList = Array.isArray(rRaw) ? rRaw : [];
+          const eligible = rList.some((r: any) => ['PENDING_HANDOVER', 'ACTIVE'].includes(String(r?.status || '').toUpperCase()));
+          setHasEligibleDeposit(eligible);
+
+          const aRaw = addrRes?.data?.data ?? addrRes?.data ?? [];
+          const aList = Array.isArray(aRaw) ? aRaw : [];
+          setAddresses(aList);
+          const def = aList.find((a: any) => a.isDefault || a.is_default) || aList[0];
+          if (def) {
+            setSelectedAddressId(String(def.id || def.addressId || def.customerAddressId || ''));
+          } else {
+            setShowNewAddressForm(true);
+          }
+        });
+      }
     }
     return () => { alive.current = false; generation.current++; connection.current?.hardware?.gatt?.disconnect(); connection.current = null; };
   }, [isOpen, user?.id, user?.role]);
@@ -77,7 +109,53 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
     finally { if (active()) { locked.current = false; setBusy(''); } }
   };
   const publish = (saved: any) => { onDeviceBound?.(saved); window.dispatchEvent(new CustomEvent(DEVICE_SYNC_EVENT, { detail: { deviceId: saved.deviceId, storeId: saved.storeId, customerId: saved.customerId, device: saved } })); };
+  const ensureDepositEligible = async () => {
+    if (!customer) return true;
+    if (hasEligibleDeposit === true) return true;
+    const rentalRes = await api.get('/rentals/my-rentals');
+    const rRaw = rentalRes?.data?.data?.items ?? rentalRes?.data?.data ?? rentalRes?.data?.items ?? rentalRes?.data ?? [];
+    const rList = Array.isArray(rRaw) ? rRaw : [];
+    const eligible = rList.some((r: any) => ['PENDING_HANDOVER', 'ACTIVE'].includes(String(r?.status || '').toUpperCase()));
+    setHasEligibleDeposit(eligible);
+    if (!eligible) {
+      throw new Error('Bạn cần đặt cọc và thanh toán gói nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.');
+    }
+    return true;
+  };
+  const saveDefaultAddress = async () => run('address', async active => {
+    if (!newRecipientName.trim() || !newPhone.trim() || !newAddressDetail.trim()) {
+      throw new Error('Vui lòng nhập đầy đủ Tên người nhận, Số điện thoại và Địa chỉ giao hàng.');
+    }
+    const res = await api.post('/customer-addresses', {
+      recipientName: newRecipientName.trim(),
+      phone: newPhone.trim(),
+      addressDetail: newAddressDetail.trim(),
+      isDefault: true,
+    });
+    const created = res?.data?.data ?? res?.data;
+    const listRes = await api.get('/customer-addresses').catch(() => null);
+    const aRaw = listRes?.data?.data ?? listRes?.data ?? [];
+    const aList = Array.isArray(aRaw) && aRaw.length > 0 ? aRaw : (created ? [created] : []);
+    if (!active()) return;
+    setAddresses(aList);
+    const newId = String(created?.id || created?.addressId || aList[0]?.id || '');
+    setSelectedAddressId(newId);
+    setShowNewAddressForm(false);
+    setNotice('Đã lưu địa chỉ giao hàng mặc định cho nút bấm.');
+  });
+  const handleSelectDefaultAddress = async (addrId: string) => {
+    setSelectedAddressId(addrId);
+    if (!addrId) return;
+    try {
+      await api.patch(`/customer-addresses/${encodeURIComponent(addrId)}`, { isDefault: true });
+      setAddresses(prev => prev.map((a: any) => ({ ...a, isDefault: String(a.id || a.addressId || a.customerAddressId) === addrId })));
+      setNotice('Đã đặt làm địa chỉ giao hàng mặc định cho nút bấm.');
+    } catch (err) {
+      setError(pairingError(err));
+    }
+  };
   const identify = async (ble: boolean) => run('identify', async active => {
+    await ensureDepositEligible();
     let code = manualCode.trim();
     if (ble) {
       const found = await connectBle(navigator);
@@ -180,6 +258,15 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   });
   const saveProduct = async () => run('save', async active => {
     if (!customer || !record || !selectedProductId || confirmationSent.current) return;
+    const chosenAddr = addresses.find((a: any) => String(a.id || a.addressId || a.customerAddressId) === selectedAddressId)
+      || addresses.find((a: any) => a.isDefault || a.is_default);
+    if (!chosenAddr) {
+      throw new Error('Vui lòng thêm và chọn địa chỉ giao hàng mặc định trước khi lưu nút bấm.');
+    }
+    const chosenId = String(chosenAddr.id || chosenAddr.addressId || chosenAddr.customerAddressId || '');
+    if (chosenId && !(chosenAddr.isDefault || chosenAddr.is_default)) {
+      await api.patch(`/customer-addresses/${encodeURIComponent(chosenId)}`, { isDefault: true });
+    }
     if (session) {
       await confirmAtomicPairing(api, session, user, { productId: selectedProductId, buttonName }, () => { if (!active()) throw new Error('Trang kết nối đã đóng.'); confirmationSent.current = true; try { savePairingProgress(sessionStorage, user, { deviceId: session.deviceId, session, confirmationSent: true, productId: selectedProductId, buttonName }); } catch { } });
     } else {
@@ -299,7 +386,18 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
       <ol className="my-5 flex flex-wrap gap-2 text-xs" aria-label="Tiến trình kết nối">{(customer ? ['Nhận diện nút', 'Xác nhận & cấu hình', 'Đã lưu trên hệ thống'] : ['Đọc ID nút', 'Đối chiếu lô cửa hàng']).map((label, i) => <li key={label} className="rounded-lg bg-sky-50 px-3 py-2 text-[#287DA8] dark:bg-sky-950/40">{i + 1}. {label}</li>)}</ol>
       {notice && <p role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm leading-6 dark:border-sky-900 dark:bg-sky-950/30">{notice}</p>}
       {error && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{error}</p>}
-      {step === 'DISCOVER' && <div className="space-y-4">{customer && <Link to="/customer/pair-device" onClick={onClose} className={secondary}>Khôi phục / kiểm tra ghép nối đã gửi</Link>}<button type="button" disabled={!!busy} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button><form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy} autoComplete="off" /></label><button disabled={!!busy} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form></div>}
+      {step === 'DISCOVER' && <div className="space-y-4">
+        {customer && hasEligibleDeposit === false && (
+          <div role="alert" className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="font-semibold">Chưa có gói cọc nút bấm đủ điều kiện</p>
+            <p className="text-xs leading-5">Bạn cần mua và hoàn tất thanh toán gói cọc nút bấm (trạng thái Chờ nhận nút hoặc Đang hoạt động) trước khi kết nối BLE và cấu hình nút.</p>
+            <Link to="/customer/rentals" onClick={onClose} className={primary + ' w-full'}>Mua gói cọc nút bấm ngay</Link>
+          </div>
+        )}
+        {customer && <Link to="/customer/pair-device" onClick={onClose} className={secondary}>Khôi phục / kiểm tra ghép nối đã gửi</Link>}
+        <button type="button" disabled={!!busy || (customer && hasEligibleDeposit === false)} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button>
+        <form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy || (customer && hasEligibleDeposit === false)} autoComplete="off" /></label><button disabled={!!busy || (customer && hasEligibleDeposit === false)} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form>
+      </div>}
       {step === 'PAIRING' && <div className="space-y-4"><p className="text-sm leading-6">Nút đang thuộc cửa hàng cấp phát. Ghép nối bằng mã do cửa hàng cung cấp để giữ đúng nút và đúng cửa hàng.</p><label className="block text-sm">Mã ghép nối hoặc nội dung QR<input name="whitedeviceairpodsmodal-input-2" value={pairCode} onChange={e => setPairCode(e.target.value)} className={field} disabled={!!busy || uncertain} autoComplete="off" /></label><button type="button" disabled={!!busy || !pairCode.trim() || uncertain} onClick={() => void pairCustomer()} className={primary}>Kiểm tra mã ghép nối</button>{uncertain && <Link to={'/customer/pair-device?deviceId=' + encodeURIComponent(record.deviceId)} onClick={onClose} className={secondary}>Mở trang kiểm tra ghép nối</Link>}</div>}
       {step === 'IDENTIFIED' && !customer && <div className="space-y-4"><CheckCircle2 className="h-9 w-9 text-[#287DA8]" /><h3 className="font-semibold">Đã đối chiếu ID với kho cửa hàng</h3><p className="text-sm leading-6 text-slate-500">Kết nối này chỉ nhận diện nút trong lô được cấp, không kích hoạt, không đổi Wi-Fi hoặc sản phẩm của khách.</p><button type="button" className={primary} onClick={onClose}>Hoàn tất nhận diện</button></div>}
       {customer && step === 'WIFI_CONFIG' && <div className="space-y-4">
@@ -451,6 +549,41 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
             </div>
           ) : (
             <p className="rounded-xl border border-slate-200 p-3 text-sm text-slate-500">Chưa có sản phẩm đang bán trong cửa hàng của nút.</p>
+          )}
+        </div>
+        <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-zinc-200">
+              <MapPin size={15} className="text-[#287DA8]" />Địa chỉ giao hàng mặc định
+            </span>
+            {addresses.length > 0 && (
+              <button type="button" className="text-xs font-medium text-[#287DA8] hover:underline" onClick={() => setShowNewAddressForm(v => !v)}>
+                {showNewAddressForm ? 'Chọn địa chỉ đã lưu' : '+ Thêm địa chỉ mới'}
+              </button>
+            )}
+          </div>
+          {addresses.length > 0 && !showNewAddressForm ? (
+            <select
+              value={selectedAddressId}
+              onChange={e => void handleSelectDefaultAddress(e.target.value)}
+              disabled={!!busy || confirmationSent.current}
+              className={field + ' mt-0'}
+            >
+              {addresses.map((addr: any) => {
+                const aid = String(addr.id || addr.addressId || addr.customerAddressId || '');
+                const label = [addr.recipientName, addr.phone, addr.addressDetail].filter(Boolean).join(' · ');
+                return <option key={aid} value={aid}>{label}{(addr.isDefault || addr.is_default) ? ' (Mặc định)' : ''}</option>;
+              })}
+            </select>
+          ) : (
+            <div className="space-y-2 pt-1">
+              <input value={newRecipientName} onChange={e => setNewRecipientName(e.target.value)} placeholder="Tên người nhận" className={field + ' mt-0'} disabled={!!busy} />
+              <input value={newPhone} onChange={e => setNewPhone(e.target.value)} placeholder="Số điện thoại nhận hàng" className={field + ' mt-0'} disabled={!!busy} />
+              <input value={newAddressDetail} onChange={e => setNewAddressDetail(e.target.value)} placeholder="Địa chỉ chi tiết (số nhà, đường, phường/xã...)" className={field + ' mt-0'} disabled={!!busy} />
+              <button type="button" disabled={!!busy} onClick={() => void saveDefaultAddress()} className={secondary + ' w-full'}>
+                {busy === 'address' ? 'Đang lưu địa chỉ…' : 'Lưu làm địa chỉ mặc định'}
+              </button>
+            </div>
           )}
         </div>
         {confirmationSent.current ? <button type="button" disabled={!!busy} className={`${primary} w-full`} onClick={() => void checkSaved()}><RefreshCw size={16} />Kiểm tra kết quả đã lưu</button> : <button type="button" disabled={!!busy || !selectedProductId || !buttonName.trim()} className={`${primary} w-full`} onClick={() => void saveProduct()}>{busy === 'save' ? 'Đang lưu…' : customer && session ? 'Xác nhận lưu nút vào tài khoản' : 'Lưu sản phẩm cho nút'}</button>}

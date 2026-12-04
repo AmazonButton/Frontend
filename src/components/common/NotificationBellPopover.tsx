@@ -66,7 +66,8 @@ export interface AppNotification {
     | 'DEVICE_OFFLINE'
     | 'DEVICE_INACTIVE'
     | 'LOW_BATTERY'
-    | 'DEVICE_FAULT_ALERT';
+    | 'DEVICE_FAULT_ALERT'
+    | 'ORDER_CREATION_FAILED';
   roleScope: 'CUSTOMER' | 'STORE' | 'ADMIN';
   title: string;
   deviceId?: string;
@@ -706,6 +707,39 @@ export const NotificationBellPopover: React.FC = () => {
       triggerUrgentPopup(newNotif);
     };
 
+    const handleOrderCreationFailed = (payload: any) => {
+      const deviceId = String(payload?.deviceId || payload?.id || '').trim();
+      if (isStore && storeId && payload?.storeId && String(payload.storeId) !== storeId) return;
+      const errorCode = String(payload?.errorCode || payload?.code || 'ORDER_CREATION_FAILED').toUpperCase();
+      const labelName = payload?.buttonName || payload?.customName || deviceId || 'Nút bấm';
+      const scope: AppNotification['roleScope'] = isAdmin ? 'ADMIN' : isStore ? 'STORE' : 'CUSTOMER';
+      const dedupeId = `notif_order_fail_${deviceId || 'btn'}_${errorCode}_${Math.floor(Date.now() / 3000)}`;
+      const title =
+        errorCode === 'DELIVERY_ADDRESS_REQUIRED'
+          ? `Thiếu địa chỉ giao hàng: ${labelName}`
+          : `Đặt hàng qua nút thất bại: ${labelName}`;
+      const summary =
+        payload?.message ||
+        (errorCode === 'DELIVERY_ADDRESS_REQUIRED'
+          ? 'Khách hàng chưa thiết lập địa chỉ giao hàng mặc định cho nút bấm.'
+          : 'Không thể tạo đơn hàng khi bấm nút. Vui lòng kiểm tra cấu hình nút bấm.');
+
+      const newNotif: AppNotification = {
+        id: dedupeId,
+        type: 'ORDER_CREATION_FAILED',
+        roleScope: scope,
+        deviceId: deviceId || undefined,
+        title,
+        itemsSummary: summary,
+        status: errorCode,
+        isRead: false,
+        timestamp: payload?.timestamp || new Date().toISOString(),
+      };
+      setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== dedupeId)]);
+      toast.error(summary, { title, duration: 8000 });
+      triggerUrgentPopup(newNotif);
+    };
+
     const handleDeviceOffline = (payload: any) => {
       const deviceId = String(payload?.deviceId || payload?.id || '').trim();
       if (!deviceId) return;
@@ -870,11 +904,15 @@ export const NotificationBellPopover: React.FC = () => {
         const rid = String(data.rentalId);
         const rentalNotif: AppNotification = {
           id: 'rental_event:' + String(data.eventId || eventType + ':' + rid), type: 'RENTAL_BUTTON_ORDER', roleScope: 'STORE',
-          title: rentalEventMessage(eventType), itemsSummary: 'H?p ??ng #' + (data.rentalCode || rid) + '. V?o ??n n?t b?m tr?c ti?p ?? xem chi ti?t.',
+          title: rentalEventMessage(eventType), itemsSummary: 'Hợp đồng #' + (data.rentalCode || rid) + '. Vào Đơn nút bấm để xem chi tiết.',
           storeId, orderId: rid, totalAmount: data.totalAmount, status: data.status,
           isRead: false, timestamp: data.occurredAt || new Date().toISOString(),
         };
         setNotifications(prev => prev.some(n => n.id === rentalNotif.id) ? prev : [rentalNotif, ...prev]);
+        if (['RENTAL_CREATED', 'RENTAL_CASH_VISIT_CREATED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_CANCELLED'].includes(eventType)) {
+          try { playOrderChime(); } catch {}
+          toast.info(rentalNotif.itemsSummary || rentalNotif.title, { title: rentalNotif.title, duration: 6000 });
+        }
       }]));
 
       const handleDevicesAllocated = (payload: any) => {
@@ -931,6 +969,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('DEVICES_ALLOCATED', handleDevicesAllocated);
       socket.on('devices:allocated', handleDevicesAllocated);
       socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+      socket.on('ORDER_CREATION_FAILED', handleOrderCreationFailed);
       socket.on('device:offline', handleDeviceOffline);
 
       return () => {
@@ -949,6 +988,7 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('DEVICES_ALLOCATED', handleDevicesAllocated);
         socket.off('devices:allocated', handleDevicesAllocated);
         socket.off('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+        socket.off('ORDER_CREATION_FAILED', handleOrderCreationFailed);
         socket.off('device:offline', handleDeviceOffline);
       };
     }
@@ -1228,6 +1268,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('RENTAL_EXPIRED', onRentalExpired);
       socket.on('RENTAL_OVERDUE', onRentalOverdue);
       socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+      socket.on('ORDER_CREATION_FAILED', handleOrderCreationFailed);
       socket.on('WARRANTY_TICKET_CREATED', handleWarrantySocket);
       socket.on('WARRANTY_TICKET_UPDATED', handleWarrantySocket);
       socket.on('device:offline', handleDeviceOffline);
@@ -1254,6 +1295,7 @@ export const NotificationBellPopover: React.FC = () => {
         socket.off('RENTAL_EXPIRED', onRentalExpired);
         socket.off('RENTAL_OVERDUE', onRentalOverdue);
         socket.off('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
+        socket.off('ORDER_CREATION_FAILED', handleOrderCreationFailed);
         socket.off('WARRANTY_TICKET_CREATED', handleWarrantySocket);
         socket.off('WARRANTY_TICKET_UPDATED', handleWarrantySocket);
         socket.off('device:offline', handleDeviceOffline);
@@ -1465,6 +1507,14 @@ export const NotificationBellPopover: React.FC = () => {
       if ((RENTAL_STORE_EVENTS as readonly string[]).includes(notif.type) || ['DEPOSIT_REFUND_COMPLETED', 'RENTAL_EXPIRED', 'RENTAL_RETURN_REQUESTED', 'DEPOSIT_REFUND_APPROVED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_ACTIVATED', 'RENTAL_EXTENDED', 'RENTAL_CANCELLED', 'RENTAL_EXPIRING_SOON', 'RENTAL_OVERDUE'].includes(notif.type)) {
         const rId = (notif as any).rentalId || notif.orderId;
         navigate(`/customer/rentals${rId ? `?id=${encodeURIComponent(rId)}` : ''}`);
+        return;
+      }
+      if (notif.type === 'ORDER_CREATION_FAILED') {
+        if (notif.status === 'DELIVERY_ADDRESS_REQUIRED') {
+          navigate('/customer/profile?tab=ADDRESSES');
+        } else {
+          navigate('/customer/home');
+        }
         return;
       }
       if (['ORDER_REJECTED_STORE_INACTIVE', 'DELIVERY_INELIGIBLE', 'DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY', 'DEVICE_FAULT_ALERT'].includes(notif.type)) {
