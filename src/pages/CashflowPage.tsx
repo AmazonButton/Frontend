@@ -178,10 +178,62 @@ export const CashflowPage: React.FC = () => {
   };
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 sm:p-6 dark:text-slate-100">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><Link to={admin ? '/admin/dashboard?section=ANALYTICS' : '/store/analytics'} className="mb-2 inline-flex items-center gap-1 text-sm text-sky-700 dark:text-sky-300"><ArrowLeft size={16} />Báo cáo doanh thu</Link><h1 className="text-2xl font-bold">Dòng tiền & đối soát</h1><p className="mt-1 text-sm text-slate-500">Tiền thực thu, doanh thu và nghĩa vụ được trình bày riêng.</p></div><button type="button" onClick={refresh} disabled={loading || invalidRange} className={control}><RefreshCw size={15} className={`mr-2 inline ${loading ? 'animate-spin' : ''}`} />Làm mới</button></header>
-    <div className={`${panel} flex flex-wrap items-end gap-3`}><label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><button type="button" onClick={() => fromInputRef.current?.showPicker?.()} aria-label="Mở lịch Từ ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-tu-ngay-1" ref={fromInputRef} aria-label="Từ ngày" type="date" style={{ colorScheme: 'light' }} value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label><label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><button type="button" onClick={() => toInputRef.current?.showPicker?.()} aria-label="Mở lịch Đến ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-den-ngay-2" ref={toInputRef} aria-label="Đến ngày" type="date" style={{ colorScheme: 'light' }} value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label><label className="text-sm font-medium">Gộp theo<select name="cashflowpage-select-3" value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><p className="text-xs text-slate-500">Giờ Việt Nam (UTC+7)</p></div>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2">{[7, 30, 90].map(days => <button key={days} type="button" onClick={() => { setFromDate(inputDate(new Date(Date.now() - (days - 1) * 86400000))); setToDate(inputDate(new Date())); setPage(1); }} className={`${control} text-xs`}>{days} ngày qua</button>)}</div>{!admin && <div className="flex gap-4 text-xs text-sky-700 dark:text-sky-300"><Link to="/store/finance">Gói dịch vụ & ngân hàng ↗</Link><Link to="/store/devices">Nút IoT ↗</Link></div>}</div>
+    <div className={`${panel} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><button type="button" onClick={() => fromInputRef.current?.showPicker?.()} aria-label="Mở lịch Từ ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-tu-ngay-1" ref={fromInputRef} aria-label="Từ ngày" type="date" style={{ colorScheme: 'light' }} value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
+          <label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><button type="button" onClick={() => toInputRef.current?.showPicker?.()} aria-label="Mở lịch Đến ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-den-ngay-2" ref={toInputRef} aria-label="Đến ngày" type="date" style={{ colorScheme: 'light' }} value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
+          <label className="text-sm font-medium">Gộp theo<select name="cashflowpage-select-3" value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {[7, 30, 90].map(days => {
+            const expectedFrom = inputDate(new Date(Date.now() - (days - 1) * 86400000));
+            const isActivePreset = fromDate === expectedFrom && toDate === today;
+            return (
+              <button
+                key={days}
+                type="button"
+                onClick={() => { setFromDate(expectedFrom); setToDate(today); setPage(1); }}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  isActivePreset
+                    ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                {days} ngày qua
+              </button>
+            );
+          })}
+          <span className="text-xs text-slate-400 ml-1">UTC+7</span>
+        </div>
+      </div>
+    </div>
     {invalidRange && <p role="alert" className="text-xs font-medium text-rose-600">{dateError}</p>}
-    <nav aria-label="Báo cáo dòng tiền" className="flex gap-2 overflow-x-auto pb-2">{tabs.map(([key, text]) => <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setPage(1); }} className={`${control} shrink-0 ${tab === key ? '!border-sky-600 !bg-sky-700 text-white' : ''}`}>{text}</button>)}</nav>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Báo cáo dòng tiền" className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/70 p-1.5 overflow-x-auto">
+        {tabs.map(([key, text]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={tab === key}
+            onClick={() => { setTab(key); setPage(1); }}
+            className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              tab === key
+                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800'
+            }`}
+          >
+            {text}
+          </button>
+        ))}
+      </nav>
+      {!admin && (
+        <div className="flex items-center gap-4 text-xs font-medium text-sky-700 dark:text-sky-300">
+          <Link to="/store/finance" className="hover:underline">Gói dịch vụ & ngân hàng ↗</Link>
+          <Link to="/store/devices" className="hover:underline">Nút IoT ↗</Link>
+        </div>
+      )}
+    </div>
     {loading && <p role="status" className={panel}>Đang tải dữ liệu hệ thống…</p>}
     {error && <div role="alert" className={`${panel} text-rose-600`}>{error}<button type="button" onClick={refresh} className="ml-3 font-semibold underline">Thử lại</button></div>}
     {!loading && !error && summary && <>
