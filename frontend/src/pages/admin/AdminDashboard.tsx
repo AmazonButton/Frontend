@@ -14,7 +14,6 @@ const AdminLiveAnalytics = React.lazy(() => import('./AdminLiveData').then(modul
 const AdminLiveDevices = React.lazy(() => import('./AdminLiveData').then(module => ({ default: module.AdminLiveDevices })));
 import { WarrantyPanel } from '../../components/devices/WarrantyPanel';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
-import { AdminOtaPage } from './AdminOtaPage';
 
 const modalBackdropVariants: Variants = {
   hidden: { opacity: 0 },
@@ -1697,9 +1696,7 @@ export const AdminDashboard: React.FC = () => {
               stores={allStores}
               onRefreshDevices={fetchAdminData}
             />
-          ) : (
-            <AdminOtaPage />
-          )}
+          ) : null}
         </div>
       )}
 
