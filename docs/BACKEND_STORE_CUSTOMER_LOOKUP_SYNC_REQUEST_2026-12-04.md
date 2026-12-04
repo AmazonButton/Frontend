@@ -29,3 +29,15 @@
   3. **Tự động đồng bộ `CustomerProfile`:**
      - Ở `lookupStoreCustomer`: nếu tìm thấy `user` (`ACTIVE`), trả về thông tin tài khoản (`userId`, `customerId: user.customerProfile?.customerId ?? null`, `fullName`, `phone`, `email`, `status`).
      - Ở `createStoreRental`: nếu tìm thấy `user` (`ACTIVE`) nhưng chưa có `user.customerProfile`, tự động `upsert` tạo bản ghi `customer_profiles` cho `userId` đó trước khi tạo hợp đồng thuê nút.
+
+---
+
+## 3. Ưu tiên `customerEmail` / `customerId` trước `customerPhone` để tránh gắn nhầm tài khoản khi trùng SĐT
+
+- **Hiện tượng:** Khi cửa hàng chọn khách hàng từ danh sách (gửi lên cả `customerPhone` như `0123456789` và `customerEmail` như `luongthuythanhthao2k4@gmail.com`), hợp đồng tạo thành công nhưng lại không hiện ở tài khoản khách hàng tương ứng nếu trong DB có một tài khoản test khác dùng chung SĐT `0123456789`.
+- **Nguyên nhân:** `findCustomerProfileByPhoneOrEmail` (`src/rentals/rentals.repository.ts:2199-2222`) dùng `findFirst({ where: { OR: [phone, email] } })` không ưu tiên trường unique (`email`), nên có thể lấy nhầm `customerId` của bản ghi khác trùng SĐT.
+- **Đề xuất sửa:**
+  1. Cho phép truyền tùy chọn `customerId` trong `CreateStoreRentalDto` (khi cửa hàng chọn trực tiếp từ danh sách khách hàng) để tìm chính xác `customer_profiles.customer_id`.
+  2. Trong `findCustomerProfileByPhoneOrEmail`, **ưu tiên tìm theo `email` trước** (vì `email` là unique trên `users`), chỉ tìm theo `phone` khi không có `email`.
+  3. Nếu `dto.deliveryAddress` bỏ trống trong `createStoreRental`, tự động lấy thêm địa chỉ mặc định từ `customer_addresses` của khách hàng (nếu có) thay vì lưu `null`.
+

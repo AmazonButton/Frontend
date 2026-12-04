@@ -1648,14 +1648,9 @@ export const StoreDashboard: React.FC = () => {
                             </motion.button>
                           )}
                           {(orderStatus === 'OUT_FOR_DELIVERY' || orderStatus === 'SHIPPING') && (
-                            <motion.button
-                              type="button"
-                              whileTap={{ scale: 0.96 }}
-                              onClick={() => handleUpdateStatus(order.id, 'DELIVERED')}
-                              className="store-orders-action bg-[#237455] hover:bg-[#195a40] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
-                            >
-                              Đã giao ✓
-                            </motion.button>
+                            <span className="text-xs font-medium text-sky-700 dark:text-sky-300">
+                              Chờ tài xế giao hàng
+                            </span>
                           )}
                           {orderStatus === 'DELIVERED' && (
                             <motion.button
@@ -2316,8 +2311,6 @@ export const StoreDashboard: React.FC = () => {
           CONFIRMED: { next: 'PREPARING', label: 'Bắt đầu chuẩn bị' },
           PREPARING: { next: 'READY_FOR_DELIVERY', label: 'Sẵn sàng giao' },
           READY_FOR_DELIVERY: { next: 'SHIPPING', label: 'Bắt đầu giao hàng' },
-          SHIPPING: { next: 'DELIVERED', label: 'Ghi nhận Đã giao ✓' },
-          OUT_FOR_DELIVERY: { next: 'DELIVERED', label: 'Ghi nhận Đã giao ✓' },
           DELIVERED: { next: 'COMPLETED', label: 'Hoàn tất đơn hàng' },
         };
         const nextAction = modalTransitions[liveStatus];

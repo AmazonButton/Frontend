@@ -64,14 +64,14 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
       <caption className="sr-only">Danh sách hợp đồng thuê nút tại cửa hàng. Chọn Xem hợp đồng để mở chi tiết.</caption>
       <thead className="hidden bg-slate-50 text-xs text-slate-500 dark:bg-zinc-800/60 dark:text-zinc-400 lg:table-header-group"><tr>{['Hợp đồng / Gói thuê', 'Khách hàng', 'Thanh toán', 'Trạng thái', ''].map((label, index) => <th scope="col" key={index} className="px-5 py-3 font-medium">{label || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
       <tbody className="block lg:table-row-group">{rows.map(row => <tr key={String(row.rentalId)} className="grid grid-cols-2 gap-x-3 border-t border-zinc-100 p-4 align-middle transition-colors hover:bg-slate-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30 lg:table-row lg:p-0">
-        <td className="col-span-2 block pb-3 lg:table-cell lg:px-5 lg:py-4"><p className="break-words font-semibold tracking-tight">#{row.rentalCode}</p><p className="mt-1 text-xs text-zinc-500">{row.package?.packageName || 'Gói thuê nút'} · {row.monthsRented} tháng · {row.package?.buttonQuantity ?? (row as any).buttonQuantity ?? '—'} nút</p></td>
+        <td className="col-span-2 block pb-3 lg:table-cell lg:px-5 lg:py-4"><p className="break-words font-semibold tracking-tight">#{row.rentalCode}</p><p className="mt-1 text-xs text-zinc-500">{row.package?.packageName || 'Gói thuê nút'} · {row.package?.buttonQuantity ?? (row as any).buttonQuantity ?? '—'} nút</p></td>
         <td className="block py-2 lg:table-cell lg:px-5 lg:py-4"><p className="font-medium">{row.recipientName || 'Chưa có tên người nhận'}</p><p className="mt-1 text-xs text-zinc-500">{row.recipientPhone || 'Chưa có số điện thoại'}</p></td>
         <td className="block py-2 text-right lg:table-cell lg:px-5 lg:py-4 lg:text-left"><p className="whitespace-nowrap font-semibold tabular-nums">{money(row.totalPayableAmount)}</p><p className="mt-1 text-xs text-zinc-500">{row.paymentMethod === 'CASH_STORE' ? 'Tiền mặt tại quầy' : row.paymentMethod === 'PAYOS' ? 'Chuyển khoản' : 'Chưa có hình thức'}</p></td>
         <td className="col-span-2 block py-2 lg:table-cell lg:px-5 lg:py-4">
           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
             row.status === 'CANCELLED'
               ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
-              : row.paymentStatus === 'PAID' && row.status === 'PENDING_HANDOVER'
+              : row.status === 'ACTIVE' || (row.paymentStatus === 'PAID' && row.status === 'PENDING_HANDOVER')
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-200'
           }`}>

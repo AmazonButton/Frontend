@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 
 export interface RentalCustomerChoice {
-  customerId: string | number;
+  userId?: string | number | null;
+  customerId?: string | number | null;
   fullName?: string | null;
   phone?: string | null;
   email?: string | null;
+  defaultAddress?: string | null;
 }
 
 export const RentalCustomerPicker: React.FC<{
@@ -50,7 +52,7 @@ export const RentalCustomerPicker: React.FC<{
       if (body?.success !== true || !Array.isArray(body.data)) throw new Error('Danh sách tài khoản chưa hợp lệ.');
       const totalPages = Number(body.pagination?.totalPages ?? 1);
       if (!Number.isSafeInteger(totalPages) || totalPages < 0) throw new Error('Chưa có thông tin phân trang tài khoản.');
-      if (body.data.some((row: any) => !row || row.customerId == null || (row.storeId != null && String(row.storeId) !== storeId))) throw new Error('Thông tin khách hàng không khớp cửa hàng.');
+      if (body.data.some((row: any) => !row || (row.customerId == null && row.userId == null && !row.email && !row.phone) || (row.storeId != null && String(row.storeId) !== storeId))) throw new Error('Thông tin khách hàng không khớp cửa hàng.');
       const cleanItems = body.data.filter((row: any) => {
         const email = String(row.email || '').trim().toLowerCase();
         return !email.endsWith('.local') && !email.endsWith('@example.com');
@@ -81,7 +83,7 @@ export const RentalCustomerPicker: React.FC<{
         className="min-h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
       />
     </div>
-    {error ? <div role="alert" className="text-xs text-amber-700 dark:text-amber-300">{error}<button type="button" disabled={disabled || loading} onClick={() => setRevision(value => value + 1)} className="ml-2 min-h-9 underline">Thử lại</button></div> : pending ? <p role="status" className="py-3 text-xs text-zinc-500">Đang tìm tài khoản…</p> : items.length ? <ul className="max-h-60 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-700 dark:bg-zinc-900">{items.map(customer => <li key={String(customer.customerId)} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="break-words text-sm font-medium">{customer.fullName || 'Chưa có tên khách hàng'}</p><p className="mt-1 break-words text-xs text-zinc-500">{[customer.phone, customer.email].filter(Boolean).join(' · ') || 'Chưa có SĐT/email'}</p></div><button type="button" disabled={disabled || (!customer.phone && !customer.email)} aria-label={`Chọn tài khoản ${customer.fullName || customer.email || customer.phone || customer.customerId}`} onClick={() => onSelect(customer)} className="min-h-9 shrink-0 rounded-lg border border-[#287DA8]/30 px-3 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 disabled:opacity-40 dark:text-sky-300 dark:hover:bg-sky-950/30">Chọn</button></li>)}</ul> : <p className="py-3 text-xs text-zinc-500">Không tìm thấy tài khoản khách hàng phù hợp. Bạn vẫn có thể nhập SĐT/email tài khoản đã đăng ký bên dưới.</p>}
+    {error ? <div role="alert" className="text-xs text-amber-700 dark:text-amber-300">{error}<button type="button" disabled={disabled || loading} onClick={() => setRevision(value => value + 1)} className="ml-2 min-h-9 underline">Thử lại</button></div> : pending ? <p role="status" className="py-3 text-xs text-zinc-500">Đang tìm tài khoản…</p> : items.length ? <ul className="max-h-60 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-700 dark:bg-zinc-900">{items.map(customer => <li key={String(customer.customerId ?? customer.userId ?? customer.email ?? customer.phone)} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="break-words text-sm font-medium">{customer.fullName || 'Chưa có tên khách hàng'}</p><p className="mt-1 break-words text-xs text-zinc-500">{[customer.phone, customer.email].filter(Boolean).join(' · ') || 'Chưa có SĐT/email'}</p></div><button type="button" disabled={disabled || (!customer.phone && !customer.email)} aria-label={`Chọn tài khoản ${customer.fullName || customer.email || customer.phone || customer.userId || customer.customerId}`} onClick={() => onSelect(customer)} className="min-h-9 shrink-0 rounded-lg border border-[#287DA8]/30 px-3 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 disabled:opacity-40 dark:text-sky-300 dark:hover:bg-sky-950/30">Chọn</button></li>)}</ul> : <p className="py-3 text-xs text-zinc-500">Không tìm thấy tài khoản khách hàng phù hợp. Bạn vẫn có thể nhập SĐT/email tài khoản đã đăng ký bên dưới.</p>}
     {!error && <nav aria-label="Phân trang chọn khách hàng" className="flex items-center justify-between text-xs text-zinc-500"><span>Trang {page}/{pages}</span><div className="flex gap-2"><button type="button" disabled={disabled || pending || page <= 1} onClick={() => setPage(value => value - 1)} className="min-h-9 rounded-lg border px-3 disabled:opacity-40">Trước</button><button type="button" disabled={disabled || pending || page >= pages} onClick={() => setPage(value => value + 1)} className="min-h-9 rounded-lg border px-3 disabled:opacity-40">Sau</button></div></nav>}
   </section>;
 };

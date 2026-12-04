@@ -24,14 +24,17 @@ export const StoreButtonOrdersPage: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [lookingUpCustomer, setLookingUpCustomer] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [verifiedCustomer, setVerifiedCustomer] = useState<{
-    customerId: string;
+    customerId: string | null;
     fullName: string | null;
     phone: string | null;
     email: string | null;
+    defaultAddress?: string | null;
   } | null>(null);
   const [lookupError, setLookupError] = useState('');
   const [recipientName, setRecipientName] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [payAtStore, setPayAtStore] = useState(true);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -160,9 +163,11 @@ export const StoreButtonOrdersPage: React.FC = () => {
     try {
       const found = await rentalsService.lookupStoreCustomer(storeId, query);
       setVerifiedCustomer(found);
+      if (found.customerId) setSelectedCustomerId(String(found.customerId));
       if (found.phone && !customerPhone.trim()) setCustomerPhone(found.phone);
       if (found.email && !customerEmail.trim()) setCustomerEmail(found.email);
       if (found.fullName && !recipientName.trim()) setRecipientName(found.fullName);
+      if (found.defaultAddress && !deliveryAddress.trim()) setDeliveryAddress(found.defaultAddress);
     } catch (err: any) {
       const errCode = err?.response?.data?.errorCode;
       setLookupError(
@@ -193,9 +198,11 @@ export const StoreButtonOrdersPage: React.FC = () => {
     try {
       const currentUrl = typeof window !== 'undefined' ? window.location.href : undefined;
       const result = await rentalsService.createStoreRental(storeId, {
+        ...(selectedCustomerId ? { customerId: selectedCustomerId } : {}),
         ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
         ...(customerEmail.trim() ? { customerEmail: customerEmail.trim() } : {}),
         ...(recipientName.trim() ? { recipientName: recipientName.trim() } : {}),
+        ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
         packageId,
         buttonQuantity: Math.max(1, Math.min(100, Math.floor(buttonQuantity || 1))),
         paymentMethod: payAtStore ? 'CASH_STORE' : 'PAYOS',
@@ -279,12 +286,37 @@ export const StoreButtonOrdersPage: React.FC = () => {
                       storeId={storeId}
                       disabled={submitting || lookingUpCustomer}
                       onSelect={customer => {
+                        const cid = customer.customerId != null ? String(customer.customerId) : '';
+                        setSelectedCustomerId(cid);
                         setCustomerPhone(customer.phone || '');
                         setCustomerEmail(customer.email || '');
                         setRecipientName(customer.fullName || '');
-                        setVerifiedCustomer(null); setLookupError(''); setFormError('');
+                        setDeliveryAddress(customer.defaultAddress || '');
+                        setVerifiedCustomer({
+                          customerId: cid || null,
+                          fullName: customer.fullName || null,
+                          phone: customer.phone || null,
+                          email: customer.email || null,
+                          defaultAddress: customer.defaultAddress || null,
+                        });
+                        setLookupError('');
+                        setFormError('');
                       }}
                     />
+                  )}
+                  {(verifiedCustomer || lookupError) && (
+                    <div>
+                      {verifiedCustomer && (
+                        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                          Đã chọn / xác nhận: <strong>{verifiedCustomer.fullName || 'Khách hàng'}</strong> ({[verifiedCustomer.phone, verifiedCustomer.email].filter(Boolean).join(' · ') || `#${verifiedCustomer.customerId}`})
+                        </p>
+                      )}
+                      {lookupError && (
+                        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+                          {lookupError}
+                        </p>
+                      )}
+                    </div>
                   )}
                   <div>
                     <label htmlFor="store-rental-customer-phone" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Số điện thoại tài khoản *</label>
@@ -294,7 +326,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
                       type="tel"
                       autoComplete="tel"
                       value={customerPhone}
-                      onChange={e => { setCustomerPhone(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
+                      onChange={e => { setCustomerPhone(e.target.value); setSelectedCustomerId(''); setVerifiedCustomer(null); setLookupError(''); }}
                       placeholder="VD: 0901234567"
                       className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
                     />
@@ -308,7 +340,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
                         type="email"
                         autoComplete="email"
                         value={customerEmail}
-                        onChange={e => { setCustomerEmail(e.target.value); setVerifiedCustomer(null); setLookupError(''); }}
+                        onChange={e => { setCustomerEmail(e.target.value); setSelectedCustomerId(''); setVerifiedCustomer(null); setLookupError(''); }}
                         placeholder="khachhang@email.com"
                         className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
                       />
@@ -322,20 +354,6 @@ export const StoreButtonOrdersPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  {(verifiedCustomer || lookupError) && (
-                    <div>
-                      {verifiedCustomer && (
-                        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
-                          Đã xác nhận: <strong>{verifiedCustomer.fullName || 'Khách hàng'}</strong> ({verifiedCustomer.phone || verifiedCustomer.email || `#${verifiedCustomer.customerId}`})
-                        </p>
-                      )}
-                      {lookupError && (
-                        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
-                          {lookupError}
-                        </p>
-                      )}
-                    </div>
-                  )}
                   <div>
                     <label htmlFor="store-rental-recipient-name" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên người nhận nút (tùy chọn)</label>
                     <input
@@ -346,6 +364,19 @@ export const StoreButtonOrdersPage: React.FC = () => {
                       value={recipientName}
                       onChange={e => setRecipientName(e.target.value)}
                       placeholder="VD: Nguyễn Văn A"
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="store-rental-delivery-address" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Địa chỉ khách hàng (tùy chọn)</label>
+                    <input
+                      id="store-rental-delivery-address"
+                      name="deliveryAddress"
+                      type="text"
+                      autoComplete="street-address"
+                      value={deliveryAddress}
+                      onChange={e => setDeliveryAddress(e.target.value)}
+                      placeholder="VD: Tòa S8.01 Vinhomes Grand Park, TP. Thủ Đức"
                       className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900"
                     />
                   </div>

@@ -15,5 +15,7 @@ export function codDebtMessage(balance: number) {
 export function walletTransactionLabel(type: string) {
   if (type === 'COD_COMMISSION_DEBIT') return 'Khấu trừ hoa hồng đơn COD';
   if (type === 'WALLET_TOPUP') return 'Nạp tiền vào ví qua PayOS';
+  if (type === 'RENTAL_CASH_COLLECTION_OFFSET') return 'Cấn trừ ví thu tiền cọc thuê nút tại quầy';
+  if (type === 'STORE_RENTAL_DEPOSIT_REFUND') return 'Hoàn tiền cọc thuê nút cho khách hàng';
   return '';
 }

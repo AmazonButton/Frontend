@@ -28,7 +28,6 @@ import { invalidateRentalMutationCaches } from './rental-cache-invalidation';
 import { toRentalRefundDto, toRentalRefundOperationDto } from './dto/rental-refund-response.dto';
 import { EventsGateway } from '../websocket/events.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
-import { assertRentalPickupWithinRadius } from './rental-pickup-eligibility';
 
 @Injectable()
 export class RentalsService {
@@ -103,10 +102,6 @@ export class RentalsService {
 
   async createRentalContract(customerId: string | number | bigint, dto: CreateRentalOrderDto) {
     const rawCustomerId = BigInt(customerId);
-    if (dto.paymentMethod && dto.paymentMethod !== 'PAYOS') {
-      throw new BadRequestException({ errorCode: 'RENTAL_PREPAYMENT_REQUIRED',
-        message: 'Vui lòng thanh toán tiền cọc qua PayOS trước khi đến cửa hàng nhận nút.' });
-    }
     const rawPackageId = BigInt(dto.packageId);
 
     const pkg = await this.rentalsRepo.findPackageById(rawPackageId);
@@ -133,14 +128,6 @@ export class RentalsService {
       packageDepositFee: contractDepositFee,
     });
 
-    if (dto.addressId && !/^[1-9]\d*$/.test(String(dto.addressId))) {
-      throw new BadRequestException('Mã địa chỉ đặt nút không hợp lệ.');
-    }
-    const address = await this.rentalsRepo.findCustomerDefaultRentalAddress(rawCustomerId, dto.addressId ? BigInt(dto.addressId) : undefined);
-    if (!address?.addressDetail?.trim()) {
-      throw new BadRequestException({ errorCode: 'RENTAL_CUSTOMER_ADDRESS_REQUIRED',
-        message: 'Bạn chưa cập nhật địa chỉ đặt nút. Vui lòng thêm địa chỉ trong hồ sơ trước khi đăng ký thuê nút.' });
-    }
     const rawStoreId = dto.pickupStoreId ?? dto.collectingStoreId;
     let fulfillmentStoreId: bigint | null = null;
     if (rawStoreId !== undefined && rawStoreId !== null && String(rawStoreId).trim() !== '') {
@@ -154,10 +141,7 @@ export class RentalsService {
       if (!store || store.status !== 'ACTIVE') {
         throw new BadRequestException('Cửa hàng nhận nút không tồn tại hoặc đang tạm dừng hoạt động');
       }
-      assertRentalPickupWithinRadius(address, store);
       fulfillmentStoreId = parsedStoreId;
-    } else {
-      throw new BadRequestException('Vui lòng chọn cửa hàng nhận nút trong bán kính 5 km.');
     }
 
     const paymentMethod: 'PAYOS' | 'CASH_STORE' =
@@ -175,7 +159,7 @@ export class RentalsService {
       paymentMethod,
       recipientName: dto.recipientName?.trim() || null,
       recipientPhone: dto.recipientPhone?.trim() || null,
-      deliveryAddress: [address.addressDetail, address.ward, address.district, address.province].filter(Boolean).join(', '),
+      deliveryAddress: dto.deliveryAddress?.trim() || null,
       note: dto.note?.trim() || null,
       monthsRented: 1,
       totalRentAmount: 0,
@@ -230,6 +214,18 @@ export class RentalsService {
     return items.map(RentalResponseDto.fromEntity);
   }
 
+  async listCustomerRentalsByUser(user: any) {
+    let customerProfileId = user?.customerProfileId;
+    if (!customerProfileId && user?.userId) {
+      const resolvedId = await this.rentalsRepo.findCustomerProfileIdByUserId(BigInt(user.userId));
+      customerProfileId = resolvedId?.toString() ?? null;
+    }
+    if (!customerProfileId) {
+      throw new ForbiddenException('Chỉ tài khoản khách hàng mới có thể xem danh sách nút thuê');
+    }
+    return this.listCustomerRentals(customerProfileId);
+  }
+
   async listStoreRentals(
     storeIdStr: string,
     user: any,
@@ -275,36 +271,41 @@ export class RentalsService {
       return { rental, actorType: 'ADMIN' as const, storeId: null };
     }
 
-    // Check Store Owner only (legacy store_staff removed)
+    // Check Store Owner when accessing rentals of their own store
     const isStoreRole = role === 'STORE_OWNER';
     const userStoreId = user?.storeId ? BigInt(user.storeId) : null;
 
-    if (isStoreRole && userStoreId) {
+    if (
+      isStoreRole &&
+      userStoreId &&
+      rental.fulfillmentStoreId != null &&
+      BigInt(rental.fulfillmentStoreId) === userStoreId
+    ) {
       const store = await this.rentalsRepo.findActiveStoreById(userStoreId);
       if (!store || store.status !== 'ACTIVE') {
         throw new ForbiddenException('Cửa hàng của bạn chưa được kích hoạt hoặc đã tạm dừng hoạt động');
       }
 
-      if (!rental.fulfillmentStoreId) {
-        throw new BadRequestException('Hợp đồng thuê chưa được phân bổ Cửa hàng phụ trách');
-      }
-      if (BigInt(rental.fulfillmentStoreId) !== userStoreId) {
-        throw new ForbiddenException('Bạn không có quyền truy cập vào hợp đồng của Cửa hàng khác');
-      }
-
       return { rental, actorType: 'STORE' as const, storeId: userStoreId };
     }
 
-    // Check Customer
+    // Check Customer (also allows STORE_OWNER to access personal rentals rented from another store)
     const currentCustomerProfileId = user?.customerProfileId?.toString();
     const currentUserId = (user?.userId || user?.id || user?.sub)?.toString();
 
     const isCustomerMatch =
       (rental.customerId != null && rental.customerId.toString() === currentCustomerProfileId) ||
-      rental.customer?.userId?.toString() === currentUserId;
+      (currentUserId != null && rental.customer?.userId?.toString() === currentUserId);
 
     if (isCustomerMatch) {
       return { rental, actorType: 'CUSTOMER' as const, storeId: null };
+    }
+
+    if (isStoreRole && userStoreId) {
+      if (!rental.fulfillmentStoreId) {
+        throw new BadRequestException('Hợp đồng thuê chưa được phân bổ Cửa hàng phụ trách');
+      }
+      throw new ForbiddenException('Bạn không có quyền truy cập vào hợp đồng của Cửa hàng khác');
     }
 
     throw new ForbiddenException('Bạn không có quyền truy cập vào hợp đồng thuê này');
@@ -534,24 +535,7 @@ export class RentalsService {
       );
     }
 
-    let finalDepositRefund = res.depositRefund;
-    if (
-      !res.alreadyCancelled &&
-      res.depositRefund?.refundId &&
-      typeof this.rentalsRepo.approveDepositRefundTx === 'function'
-    ) {
-      try {
-        const payoutRes = await this.rentalsRepo.approveDepositRefundTx(
-          res.depositRefund.refundId,
-          user,
-        );
-        if (payoutRes?.status) {
-          finalDepositRefund = { ...res.depositRefund, status: payoutRes.status };
-        }
-      } catch {
-        // Keep PENDING_APPROVAL if customer bank account is not yet VERIFIED
-      }
-    }
+    const finalDepositRefund = res.depositRefund;
 
     await this.invalidateRentalCaches(res.rental?.customer?.userId, res.rental?.fulfillmentStoreId);
 
@@ -590,12 +574,27 @@ export class RentalsService {
       }
       if ((res.rental as any).fulfillmentStore?.ownerUserId && this.notificationsService) {
         await this.notificationsService
-          .dispatchRentalEventNotification({
-            eventType: 'RENTAL_CANCELLED',
+          .createAndDispatchNotification({
             userId: (res.rental as any).fulfillmentStore.ownerUserId,
-            rentalCode: res.rental.rentalCode,
-            eventId,
-            channel: 'IN_APP',
+            type: 'RENTAL_CANCELLED',
+            title: finalDepositRefund
+              ? 'Khách hủy đơn thuê đã thanh toán — Cần hoàn tiền cọc'
+              : 'Khách hủy đơn đăng ký thuê nút (chưa thanh toán)',
+            body: finalDepositRefund
+              ? `Hợp đồng ${res.rental.rentalCode} đã bị hủy trước bàn giao. Khoản cần hoàn cọc: ${Number(finalDepositRefund.amount || 0).toLocaleString('vi-VN')}đ.`
+              : `Hợp đồng ${res.rental.rentalCode} đã bị hủy trước khi thanh toán; không phát sinh hoàn tiền.`,
+            data: {
+              referenceType: 'RENTAL',
+              referenceId: res.rental.rentalId?.toString(),
+              rentalId: res.rental.rentalId?.toString(),
+              rentalCode: res.rental.rentalCode,
+              storeId: res.rental.fulfillmentStoreId ? res.rental.fulfillmentStoreId.toString() : null,
+              refundId: finalDepositRefund?.refundId ? finalDepositRefund.refundId.toString() : null,
+              refundAmount: finalDepositRefund ? Number(finalDepositRefund.amount || 0) : 0,
+              refundStatus: finalDepositRefund?.status ?? null,
+              channel: 'IN_APP',
+            },
+            idempotencyKey: `notif:${eventId}:${(res.rental as any).fulfillmentStore.ownerUserId}:IN_APP`,
           })
           .catch(() => { });
       }
@@ -729,6 +728,31 @@ export class RentalsService {
     };
   }
 
+  /**
+   * Customer submits a return request directly from a device detail screen (`POST /api/v1/devices/:id/return-requests`).
+   */
+  async createDeviceReturnRequest(deviceIdentifier: string, user: any) {
+    const rawUserId = user?.userId || user?.id || user?.sub;
+    if (!rawUserId) {
+      throw new ForbiddenException('Thiếu thông tin người dùng xác thực');
+    }
+    const { createdReturn, customerUserId, targetStoreId } =
+      await this.rentalsRepo.createDeviceReturnRequestTx(deviceIdentifier, BigInt(rawUserId));
+    await this.invalidateRentalCaches(customerUserId, targetStoreId);
+    if (this.cacheService && customerUserId) {
+      await this.cacheService.invalidateKey(`customer:devices:${customerUserId.toString()}`).catch(() => {});
+    }
+    return {
+      returnId: String(createdReturn.returnId),
+      returnCode: createdReturn.returnCode,
+      rentalId: createdReturn.rentalId != null ? String(createdReturn.rentalId) : null,
+      buttonId: String(createdReturn.buttonId),
+      deviceId: createdReturn.button?.deviceId || null,
+      status: createdReturn.status,
+      createdAt: createdReturn.createdAt,
+    };
+  }
+
   async listReturnRequests(user: any, query?: { status?: string; search?: string; page?: any; pageSize?: any; limit?: any }) {
     if (!user) throw new ForbiddenException('Thiếu thông tin người dùng');
     const isPlatformOps = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN', 'SYSTEM_STAFF'].includes(user.role);
@@ -761,7 +785,7 @@ export class RentalsService {
       return {
         returnId: String(r.returnId),
         returnCode: r.returnCode,
-        rentalId: String(r.rentalId),
+        rentalId: r.rentalId != null ? String(r.rentalId) : null,
         rentalCode: r.rental?.rentalCode || null,
         rentalStatus: r.rental?.status || null,
         buttonId: String(r.buttonId),
@@ -774,8 +798,8 @@ export class RentalsService {
         receivedAt: r.receivedAt || null,
         inspectedAt: r.inspectedAt || null,
         createdAt: r.createdAt,
-        customerName: r.rental?.customer?.user?.fullName || null,
-        customerPhone: r.rental?.customer?.user?.phone || null,
+        customerName: r.rental?.customer?.user?.fullName || r.button?.customer?.user?.fullName || null,
+        customerPhone: r.rental?.customer?.user?.phone || r.button?.customer?.user?.phone || null,
         store: storeMeta
           ? {
             storeId: String(storeMeta.storeId),
@@ -839,7 +863,7 @@ export class RentalsService {
     );
 
     const finalRefund = result.depositRefund;
-    const autoPayoutStatus: string = finalRefund?.status || 'REFUNDED';
+    const autoPayoutStatus: string = finalRefund?.status || 'NO_DEPOSIT';
 
     if (this.cacheService) {
       try {
@@ -857,7 +881,7 @@ export class RentalsService {
         rentalId: result.button.rentalId?.toString() ?? null, custodyStoreId: result.button.custodyStoreId?.toString() ?? null,
         inventoryState: result.button.inventoryState, canOrder: result.button.canOrder
       },
-      depositRefund: toRentalRefundDto(finalRefund)
+      depositRefund: finalRefund ? toRentalRefundDto(finalRefund) : null
     };
   }
 
@@ -1103,17 +1127,24 @@ export class RentalsService {
 
     await this.rentalsRepo.verifyStoreRentalActorAccess(storeId, actorUserId);
 
-    const customer = await this.rentalsRepo.findCustomerProfileByPhoneOrEmail(
-      dto.customerPhone,
-      dto.customerEmail,
-    );
-    if (!customer) {
-      throw new NotFoundException({
-        success: false,
-        message: 'Khách hàng chưa có tài khoản hoạt động trên hệ thống. Vui lòng hướng dẫn khách đăng ký tài khoản trước khi thuê nút.',
-        errorCode: 'CUSTOMER_ACCOUNT_REQUIRED',
-      });
+    let parsedCustomerId: bigint | undefined;
+    if (dto.customerId != null && String(dto.customerId).trim() !== '') {
+      try {
+        parsedCustomerId = BigInt(String(dto.customerId).trim());
+        if (parsedCustomerId <= 0n) {
+          throw new Error('non-positive');
+        }
+      } catch {
+        throw new BadRequestException('Mã khách hàng không hợp lệ');
+      }
     }
+
+    const customer = await this.rentalsRepo.ensureStoreRentalCustomerProfile({
+      storeId,
+      customerId: parsedCustomerId,
+      customerPhone: dto.customerPhone,
+      customerEmail: dto.customerEmail,
+    });
 
     const pkg = await this.rentalsRepo.findPackageById(rawPackageId);
     if (!pkg || !pkg.isActive) {
@@ -1327,25 +1358,20 @@ export class RentalsService {
       throw new BadRequestException('Vui lòng nhập số điện thoại hoặc email khách hàng cần tra cứu');
     }
     const isEmail = trimmed.includes('@');
-    const customer = await this.rentalsRepo.findCustomerProfileByPhoneOrEmail(
-      isEmail ? undefined : trimmed,
-      isEmail ? trimmed : undefined,
-    );
-    if (!customer) {
-      throw new NotFoundException({
-        success: false,
-        message: 'Khách hàng chưa có tài khoản hoạt động trên hệ thống. Vui lòng hướng dẫn khách đăng ký tài khoản trước.',
-        errorCode: 'CUSTOMER_ACCOUNT_REQUIRED',
-      });
-    }
+    const resolved = await this.rentalsRepo.resolveStoreRentalAccount({
+      storeId,
+      customerPhone: isEmail ? undefined : trimmed,
+      customerEmail: isEmail ? trimmed : undefined,
+    });
 
     return {
-      customerId: customer.customerId.toString(),
-      userId: customer.userId.toString(),
-      fullName: customer.user?.fullName || null,
-      phone: customer.phone || customer.user?.phone || null,
-      email: customer.user?.email || null,
-      status: customer.user?.status || 'ACTIVE',
+      customerId: resolved.customerProfile ? resolved.customerProfile.customerId.toString() : null,
+      userId: resolved.user.userId.toString(),
+      fullName: resolved.user?.fullName || null,
+      phone: resolved.customerProfile?.phone || resolved.user?.phone || null,
+      email: resolved.user?.email || null,
+      status: resolved.user?.status || 'ACTIVE',
+      defaultAddress: resolved.defaultAddress ?? null,
     };
   }
 
@@ -1369,15 +1395,18 @@ export class RentalsService {
       search: query?.search,
       page: query?.page,
       pageSize: query?.pageSize,
+      storeId,
     });
 
     const items = result.items.map((c: any) => ({
-      customerId: c.customerId.toString(),
+      customerId: c.customerId != null ? c.customerId.toString() : null,
+      userId: c.userId != null ? c.userId.toString() : c.user?.userId?.toString() ?? null,
       storeId: storeId.toString(),
       fullName: c.user?.fullName || null,
       phone: c.phone || c.user?.phone || null,
       email: c.user?.email || null,
       status: c.user?.status || 'ACTIVE',
+      defaultAddress: c.defaultAddress ?? null,
     }));
 
     return {
@@ -1429,9 +1458,10 @@ export class RentalsService {
         amount: result.amount,
         occurredAt,
       };
-      this.eventsGateway?.emitToStore(storeIdStr, 'RENTAL_REFUNDED', payload);
+      const wsEventName = result.status === 'REFUNDED' ? 'RENTAL_REFUNDED' : 'RENTAL_REFUND_PENDING';
+      this.eventsGateway?.emitToStore(storeIdStr, wsEventName, payload);
       if (result.customerId) {
-        this.eventsGateway?.emitToCustomer(result.customerId, 'RENTAL_REFUNDED', payload);
+        this.eventsGateway?.emitToCustomer(result.customerId, wsEventName, payload);
       }
     }
 

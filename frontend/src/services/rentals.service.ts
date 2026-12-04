@@ -424,12 +424,13 @@ export const rentalsService = {
     storeId: string,
     query: string,
   ): Promise<{
-    customerId: string;
+    customerId: string | null;
     userId: string;
     fullName: string | null;
     phone: string | null;
     email: string | null;
     status: string;
+    defaultAddress?: string | null;
   }> {
     const res = await api.get(`/stores/${encodeURIComponent(storeId)}/customers/lookup`, {
       params: { query: query.trim() },
@@ -443,6 +444,7 @@ export const rentalsService = {
   async createStoreRental(
     storeId: string,
     payload: {
+      customerId?: string | number;
       customerPhone?: string;
       customerEmail?: string;
       recipientName?: string;
@@ -456,8 +458,20 @@ export const rentalsService = {
       cancelUrl?: string;
     },
   ): Promise<any> {
-    const res = await api.post(`/stores/${encodeURIComponent(storeId)}/rentals`, payload);
-    return res.data?.data ?? res.data;
+    try {
+      const res = await api.post(`/stores/${encodeURIComponent(storeId)}/rentals`, payload);
+      return res.data?.data ?? res.data;
+    } catch (err: any) {
+      const msg = Array.isArray(err?.response?.data?.message)
+        ? err.response.data.message.join(' ')
+        : String(err?.response?.data?.message || '');
+      if (err?.response?.status === 400 && payload.customerId != null && /customerId should not exist/i.test(msg)) {
+        const { customerId: _ignored, ...fallbackPayload } = payload;
+        const res = await api.post(`/stores/${encodeURIComponent(storeId)}/rentals`, fallbackPayload);
+        return res.data?.data ?? res.data;
+      }
+      throw err;
+    }
   },
 
   /**
