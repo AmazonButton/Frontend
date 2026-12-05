@@ -82,6 +82,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const switchToRegister = (e?: React.MouseEvent) => {
     if (e) e.preventDefault();
     setMode('register');
+    setRegisterPassword('');
+    setConfirmPassword('');
+    setRegisterError(null);
     window.history.pushState(null, '', '/register');
   };
 
@@ -449,6 +452,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     e.preventDefault();
     setRegisterError(null);
 
+    if (role === 'STORE_OWNER' && !storeName.trim()) {
+      setRegisterError('Vui lòng nhập đầy đủ tên cửa hàng / đại lý.');
+      return;
+    }
+    if (!fullName.trim()) {
+      setRegisterError('Vui lòng nhập đầy đủ họ và tên.');
+      return;
+    }
+    if (!username.trim()) {
+      setRegisterError('Vui lòng nhập tên đăng nhập.');
+      return;
+    }
+    if (!registerEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerEmail.trim())) {
+      setRegisterError('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+    if (role === 'STORE_OWNER' && !address.trim()) {
+      setRegisterError('Vui lòng nhập đầy đủ địa chỉ cửa hàng / kho bãi.');
+      return;
+    }
+
     if (usernameStatus && !usernameStatus.available) {
       setRegisterError(usernameStatus.message);
       return;
@@ -459,8 +483,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     }
 
     const cleanPhone = phone.replace(/\D/g, '');
-    if (!/^0\d{9}$/.test(cleanPhone)) {
-      setRegisterError('Số điện thoại phải bắt đầu bằng số 0 và có đúng 10 chữ số.');
+    if (!/^0\d{9,10}$/.test(cleanPhone)) {
+      setRegisterError('Số điện thoại phải bắt đầu bằng số 0 và có 10 hoặc 11 chữ số.');
       return;
     }
     if (duplicatePhones[cleanPhone]) {
@@ -1196,7 +1220,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                         )}
 
                         {/* Form */}
-                        <form onSubmit={handleRegister} className="space-y-3" noValidate>
+                        <form onSubmit={handleRegister} className="space-y-3" autoComplete="off" noValidate>
                           {/* Store Name (if STORE_OWNER) */}
                           {role === 'STORE_OWNER' && (
                             <div>
@@ -1345,18 +1369,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                   id="regPhone"
                                   name="phone"
                                   required
-                                  maxLength={10}
+                                  maxLength={11}
                                   inputMode="numeric"
-                                  pattern="0[0-9]{9}"
+                                  pattern="0[0-9]{9,10}"
                                   value={phone}
                                   onChange={(e) => {
-                                    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 11);
                                     setPhone(digitsOnly);
                                   }}
-                                  placeholder="VD: 0908xxxxxx (10 số)"
+                                  placeholder="VD: 0908xxxxxx (10–11 số)"
                                   className={`${cardInputClasses} pl-10 pr-8`}
                                 />
-                                {phone.length > 0 && /^0\d{9}$/.test(phone) && !duplicatePhones[phone] && (
+                                {phone.length > 0 && /^0\d{9,10}$/.test(phone) && !duplicatePhones[phone] && (
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 absolute right-3 top-1/2 -translate-y-1/2" />
                                 )}
                               </div>
@@ -1365,15 +1389,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                   <p className="text-[10px] mt-0.5 font-medium text-rose-600">
                                     Số điện thoại này đã được đăng ký. Vui lòng nhập số khác.
                                   </p>
-                                ) : !/^0\d{9}$/.test(phone) ? (
+                                ) : !/^0\d{9,10}$/.test(phone) ? (
                                   <p className="text-[10px] mt-0.5 font-medium text-amber-600">
                                     {!phone.startsWith('0')
                                       ? 'Số điện thoại phải bắt đầu bằng số 0'
-                                      : `Vui lòng nhập đủ 10 chữ số (${phone.length}/10)`}
+                                      : `Vui lòng nhập 10 hoặc 11 chữ số (${phone.length}/11)`}
                                   </p>
                                 ) : (
                                   <p className="text-[10px] mt-0.5 font-medium text-emerald-600">
-                                    Số điện thoại hợp lệ (10/10 số)
+                                    Số điện thoại hợp lệ ({phone.length} số)
                                   </p>
                                 )
                               )}
@@ -1447,7 +1471,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                 <input
                                   type={showRegisterPassword ? 'text' : 'password'}
                                   id="regPassword"
-                                  name="password"
+                                  name="regPassword"
+                                  autoComplete="new-password"
                                   required
                                   value={registerPassword}
                                   onChange={(e) => setRegisterPassword(e.target.value)}
@@ -1474,7 +1499,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                 <input
                                   type={showConfirmPassword ? 'text' : 'password'}
                                   id="regConfirmPassword"
-                                  name="confirmPassword"
+                                  name="regConfirmPassword"
+                                  autoComplete="new-password"
                                   required
                                   value={confirmPassword}
                                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -1557,10 +1583,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
                         <div className="flex items-center gap-3 py-1 text-xs text-slate-400"><span className="flex-1 border-t border-slate-200" /><span>hoặc</span><span className="flex-1 border-t border-slate-200" /></div>
                         {googleAuthAction}
-                        <p className="text-center text-xs leading-5 text-slate-500">Vai trò đã chọn được dùng khi tạo tài khoản Google mới. Đăng ký bằng Google không cần nhập email và mật khẩu ở trên.</p>
+                        <p className="text-center text-xs font-medium leading-5 text-slate-800 dark:text-slate-200">Vai trò đã chọn được dùng khi tạo tài khoản Google mới. Đăng ký bằng Google không cần nhập email và mật khẩu ở trên.</p>
 
                         {/* Switch to Login */}
-                        <div className="pt-1 text-center text-xs text-slate-500">
+                        <div className="pt-1 text-center text-xs font-medium text-slate-800 dark:text-slate-200">
                           Đã có tài khoản?{' '}
                           <button
                             type="button"
