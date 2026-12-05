@@ -97,9 +97,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   // ==========================================
   // LOGIN FORM STATES & LOGIC
   // ==========================================
-  const [identifier, setIdentifier] = useState(locationState?.email || 'store@smartorder.local');
+  const [identifier, setIdentifier] = useState(locationState?.email || '');
   const [showForgotModal, setShowForgotModal] = useState(false);
-  const [loginPassword, setLoginPassword] = useState(locationState?.email ? '' : 'Password123!');
+  const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -912,7 +912,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                               setLoginError(null);
                             }}
                             onBlur={() => setIdentifierTouched(true)}
-                            placeholder="Nhập email hoặc tên đăng nhập"
+                            placeholder="VD: email@example.com hoặc tên đăng nhập"
                             className={`${cardInputClasses} pl-10 pr-3.5 ${
                               identifierError ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15' : ''
                             }`}
