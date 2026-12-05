@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { CheckCircle2, Copy, ExternalLink, QrCode, X } from 'lucide-react';
 import { walletService } from '../../services/wallet.service';
 import { validTopupAmount } from '../../services/store-wallet-policy';
+import { VndAmountInput } from '../common/VndAmountInput';
 
 export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền vào ví', onSuccess }: { initialAmount?: number; label?: string; onSuccess?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -107,7 +108,7 @@ export function StoreWalletTopup({ initialAmount = 200000, label = 'Nạp tiền
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-[#12699f]">Mở trang PayOS trong tab mới <ExternalLink size={15} /></a><span className="text-right text-xs text-slate-400">Tự động nhận diện sau khi chuyển</span></div>
           </div>
         </> : <div className="space-y-4 p-7"><h2 className="text-lg font-bold">Nạp tiền vào ví cửa hàng</h2><p className="text-sm">Tiền nạp sẽ bù dư nợ COD trước. Ví chỉ cập nhật sau khi hệ thống xác nhận thanh toán.</p><form id="store-wallet-topup-form" onSubmit={submit} className="space-y-3">
-          <label className="block text-sm">Số tiền (VND)<input name="storewallettopup-vd-200-000-1" autoFocus type="text" inputMode="numeric" required disabled={busy || !!request.current} value={amount ? Number(String(amount).replace(/\D/g, '') || 0).toLocaleString('vi-VN') : ''} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))} placeholder="VD: 200.000" className="mt-2 w-full rounded-lg border border-zinc-300 bg-transparent p-3 tabular-nums" /></label>
+          <label className="block text-sm">Số tiền (VND)<VndAmountInput name="storewallettopup-vd-200-000-1" autoFocus required disabled={busy || !!request.current} value={amount} onValueChange={setAmount} placeholder="VD: 200.000" className="mt-2 w-full rounded-lg border border-zinc-300 bg-transparent p-3 tabular-nums" /></label>
           <p className="text-xs">Từ 10.000đ đến 50.000.000đ mỗi lần nạp.</p>
         </form><div className="flex justify-between gap-3"><button type="button" disabled={busy} onClick={() => setOpen(false)} className="min-h-10 rounded-lg border px-4 py-2">Đóng</button><button type="submit" form="store-wallet-topup-form" disabled={busy} className="min-h-10 rounded-lg bg-[#287DA8] px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Đang xử lý…' : 'Nạp tiền vào ví'}</button></div></div>}
         {error && <p role="alert" className="mx-7 mb-5 text-sm text-red-600">{error}</p>}

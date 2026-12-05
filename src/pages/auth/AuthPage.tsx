@@ -799,7 +799,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     </div>
 
                     {/* Quick Role Demo Accounts Selector */}
-                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 space-y-2">
+                    <div hidden className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 space-y-2">
                       <div className="flex items-center justify-between px-0.5">
                         <span className="text-[11px] font-semibold text-slate-600">
                           Chọn nhanh tài khoản theo vai trò
@@ -1575,7 +1575,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div className="mt-4 border-t border-slate-200 pt-3 text-center"><Link to={`/phone-auth?mode=${mode}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#287DA8] hover:underline"><Phone className="h-4 w-4" />{mode === 'register' ? 'Đăng ký khách hàng bằng điện thoại' : 'Đăng nhập bằng số điện thoại'}</Link></div>
             </div>
           </div>
 

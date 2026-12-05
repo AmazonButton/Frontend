@@ -1,5 +1,5 @@
 import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
-import { formatVndInput, parseVndInput } from '../../utils/input-validation';
+import { VndAmountInput } from '../../components/common/VndAmountInput';
 import { useAuth } from '../../context/AuthContext';
 import { formatMetric } from '../../services/dashboard-metrics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -523,13 +523,11 @@ export const StoreWalletWorkspace: React.FC = () => {
                 </div>
 
                 <div className="relative mt-1.5">
-                  <input id="wallet-withdrawal-amount" name="storewalletpage-nhap-so-tien-toi-thieu-50-00-1"
+                  <VndAmountInput id="wallet-withdrawal-amount" name="storewalletpage-nhap-so-tien-toi-thieu-50-00-1"
                     required
-                    type="text"
-                    inputMode="numeric"
                     disabled={!!pending || withdrawing || !!storageError}
-                    value={formatVndInput(amount)}
-                    onChange={(e) => setAmount(parseVndInput(e.target.value))}
+                    value={amount}
+                    onValueChange={setAmount}
                     placeholder="Nhập số tiền (tối thiểu 50.000 ₫)"
                     className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-base font-mono font-bold shadow-2xs focus:border-[#287DA8] focus:outline-hidden focus:ring-2 focus:ring-[#287DA8]/20 dark:border-zinc-700 dark:bg-zinc-800"
                   />
