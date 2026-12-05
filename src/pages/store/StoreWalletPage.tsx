@@ -131,7 +131,7 @@ export const StoreWalletWorkspace: React.FC = () => {
       if (walletResult.status !== 'fulfilled') throw walletResult.reason;
 
       const nextWallet = walletResult.value.data as StoreWalletInfo;
-      if (!nextWallet || typeof nextWallet !== 'object' || Array.isArray(nextWallet)) throw new Error('Invalid wallet response');
+      if (!nextWallet || typeof nextWallet !== 'object' || Array.isArray(nextWallet)) throw new Error('Dữ liệu ví cửa hàng trả về không hợp lệ.');
       if (storeId && String(nextWallet.storeId) !== storeId) throw new Error('API trả về ví không thuộc cửa hàng hiện tại.');
       setWallet(nextWallet);
       setWalletReady(true); setLoadedAt(new Date().toISOString());

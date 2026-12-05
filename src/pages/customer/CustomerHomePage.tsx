@@ -1354,7 +1354,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                             {(analyticsDetail?.rentals?.rentals || []).slice(0, 4).map((r: any) => (
                               <li key={r.rentalId} className="flex items-center justify-between text-slate-600">
                                 <span className="truncate pr-2">{r.packageName || `Hợp đồng #${r.rentalId}`}</span>
-                                <span className="font-semibold text-slate-900 shrink-0">{r.status}</span>
+                                <span className="font-semibold text-slate-900 shrink-0">{{ ACTIVE: 'Đang hoạt động', PENDING_HANDOVER: 'Chờ bàn giao', PENDING_PAYMENT: 'Chờ thanh toán', RETURN_REQUESTED: 'Chờ thu hồi', RETURNED: 'Đã trả nút', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn' }[String(r.status || '').toUpperCase()] || r.status}</span>
                               </li>
                             ))}
                           </ul>
@@ -1750,7 +1750,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.24, ease: 'easeOut' }}
-                className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-hidden overscroll-contain responsive-modal overflow-y-auto"
+                className="fixed inset-0 z-[100] flex items-center justify-center p-4 overscroll-contain responsive-modal overflow-y-auto"
               >
                 {/* Smooth Backdrop */}
                 <motion.div
@@ -2020,7 +2020,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-hidden overscroll-contain responsive-modal overflow-y-auto"
+                className="fixed inset-0 z-[100] flex items-center justify-center p-4 overscroll-contain responsive-modal overflow-y-auto"
               >
                 {/* Smooth Backdrop */}
                 <motion.div
@@ -2104,7 +2104,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.24, ease: 'easeOut' }}
-                className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-hidden overscroll-contain responsive-modal overflow-y-auto"
+                className="fixed inset-0 z-[100] flex items-center justify-center p-4 overscroll-contain responsive-modal overflow-y-auto"
               >
                 {/* Smooth Backdrop */}
                 <motion.div
@@ -2531,7 +2531,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="fixed inset-0 z-[110] flex items-center justify-center p-4 overflow-hidden overscroll-contain responsive-modal overflow-y-auto"
+                className="fixed inset-0 z-[110] flex items-center justify-center p-4 overscroll-contain responsive-modal overflow-y-auto"
               >
                 {/* Backdrop */}
                 <motion.div

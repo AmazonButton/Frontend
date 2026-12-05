@@ -673,7 +673,7 @@ export const NotificationBellPopover: React.FC = () => {
       const deviceId = String(payload?.deviceId || payload?.id || '').trim();
       if (!deviceId) return;
       if (isStore && storeId && payload?.storeId && String(payload.storeId) !== storeId) return;
-      const alertType = String(payload?.alertType || payload?.type || 'HARDWARE_FAULT').toUpperCase();
+      const alertType = String(payload?.faultType || payload?.alertType || payload?.type || 'HARDWARE_FAULT').toUpperCase();
       const labelName = payload?.buttonName || payload?.customName || deviceId;
       const scope: AppNotification['roleScope'] = isAdmin ? 'ADMIN' : isStore ? 'STORE' : 'CUSTOMER';
       const dedupeId = `notif_fault_${deviceId}_${alertType}`;
@@ -691,7 +691,7 @@ export const NotificationBellPopover: React.FC = () => {
           ? `Nút ${deviceId} bị kẹt cơ học quá lâu. Vui lòng kiểm tra mặt nút bấm.`
           : alertType === 'CHILD_SPAM_DETECTED'
           ? `Nút ${deviceId} vừa bị bấm liên tiếp bất thường và đã kích hoạt khóa chống bấm nhầm.`
-          : `Nút ${deviceId} phát cảnh báo ${alertType}. Kiểm tra kết nối hoặc gửi bảo hành 1-1.`);
+          : `Nút ${deviceId} gặp sự cố kết nối hoặc phần cứng. Vui lòng kiểm tra nguồn pin và Wi-Fi của nút.`);
 
       const newNotif: AppNotification = {
         id: dedupeId,

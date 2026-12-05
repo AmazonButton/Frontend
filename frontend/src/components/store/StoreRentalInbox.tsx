@@ -55,12 +55,12 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
       </div>
       <div className="flex flex-wrap gap-2">
         <label htmlFor="store-rental-payment-method-filter" className="sr-only">Lọc hình thức thanh toán thuê nút</label>
-        <select id="store-rental-payment-method-filter" name="paymentMethodFilter" aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-zinc-200 bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700"><option value="">Tất cả hình thức</option><option value="CASH_STORE">Tiền mặt tại quầy</option><option value="PAYOS">Chuyển khoản</option></select>
+        <select id="store-rental-payment-method-filter" name="paymentMethodFilter" aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"><option value="" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Tất cả hình thức</option><option value="CASH_STORE" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Tiền mặt tại quầy</option><option value="PAYOS" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Chuyển khoản</option></select>
         <button type="button" disabled={loading} onClick={() => void load()} className="min-h-10 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{loading ? 'Đang tải…' : 'Tải lại'}</button>
       </div>
     </div>
     {error && <p role="alert" className="m-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
-    <div className="overflow-x-auto"><table className="block w-full text-left text-sm lg:table">
+    <div className="overflow-x-auto"><table className="store-rental-inbox-table block w-full text-left text-sm lg:table">
       <caption className="sr-only">Danh sách hợp đồng thuê nút tại cửa hàng. Chọn Xem hợp đồng để mở chi tiết.</caption>
       <thead className="hidden bg-slate-50 text-xs text-slate-500 dark:bg-zinc-800/60 dark:text-zinc-400 lg:table-header-group"><tr>{['Hợp đồng / Gói thuê', 'Khách hàng', 'Thanh toán', 'Trạng thái', ''].map((label, index) => <th scope="col" key={index} className="px-5 py-3 font-medium">{label || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
       <tbody className="block lg:table-row-group">{rows.map(row => <tr key={String(row.rentalId)} className="grid grid-cols-2 gap-x-3 border-t border-zinc-100 p-4 align-middle transition-colors hover:bg-slate-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30 lg:table-row lg:p-0">

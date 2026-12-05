@@ -616,7 +616,7 @@
     overscroll-behavior-x: contain;
   }
 
-  .app-content table,
+  .app-content table:not(.store-rental-inbox-table),
   .responsive-modal table {
     min-width: 40rem;
   }

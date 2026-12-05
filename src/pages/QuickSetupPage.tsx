@@ -195,7 +195,7 @@ export const QuickSetupPage: React.FC = () => {
               type="button"
               disabled={isScanning}
               onClick={handleBluetoothScan}
-              className="w-full py-3.5 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-sm transition-all disabled:opacity-60 shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
+              className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all disabled:opacity-60 shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
             >
               {isScanning ? (
                 <>
@@ -242,7 +242,7 @@ export const QuickSetupPage: React.FC = () => {
                       type="button"
                       disabled={isLookingUpPin || pinCode.length < 4}
                       onClick={() => handleLookupPin(pinCode)}
-                      className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 disabled:opacity-50 transition-colors"
+                      className="px-4 py-2.5 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white text-xs font-semibold shrink-0 disabled:opacity-50 transition-colors"
                     >
                       {isLookingUpPin ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Xác nhận'}
                     </button>
@@ -358,7 +358,7 @@ export const QuickSetupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDeployWifi}
-                className="w-full py-3.5 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-sm transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
+                className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
               >
                 <span>Gửi cấu hình vào thiết bị</span>
                 <ArrowRight className="w-4 h-4" />
@@ -441,7 +441,7 @@ export const QuickSetupPage: React.FC = () => {
             <div className="pt-4 space-y-3">
               <Link
                 to="/"
-                className="w-full py-3.5 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-sm transition-all shadow-xs flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all shadow-xs flex items-center justify-center gap-2"
               >
                 <span>Bắt đầu sử dụng</span>
                 <ArrowRight className="w-4 h-4" />

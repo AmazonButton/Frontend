@@ -60,7 +60,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
       </div>
     </div>
     {error && <p role="alert" className="m-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
-    <div className="overflow-x-auto"><table className="block w-full text-left text-sm lg:table">
+    <div className="overflow-x-auto"><table className="store-rental-inbox-table block w-full text-left text-sm lg:table">
       <caption className="sr-only">Danh sách hợp đồng thuê nút tại cửa hàng. Chọn Xem hợp đồng để mở chi tiết.</caption>
       <thead className="hidden bg-slate-50 text-xs text-slate-500 dark:bg-zinc-800/60 dark:text-zinc-400 lg:table-header-group"><tr>{['Hợp đồng / Gói thuê', 'Khách hàng', 'Thanh toán', 'Trạng thái', ''].map((label, index) => <th scope="col" key={index} className="px-5 py-3 font-medium">{label || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
       <tbody className="block lg:table-row-group">{rows.map(row => <tr key={String(row.rentalId)} className="grid grid-cols-2 gap-x-3 border-t border-zinc-100 p-4 align-middle transition-colors hover:bg-slate-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30 lg:table-row lg:p-0">

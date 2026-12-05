@@ -111,12 +111,27 @@ export async function connectBle(navigatorValue: any) {
     let server = hardware.gatt;
     if (!server?.connected) {
       try { server = await hardware.gatt.connect(); }
-      catch (error) { if (hardware.gatt?.connected) server = hardware.gatt; else throw error; }
+      catch (error: any) { if (hardware.gatt?.connected) server = hardware.gatt; else throw friendlyBleError(error); }
     }
     const info = await readBleIdentity(server);
     const networks = await readBleWifiNetworks(server);
     return { hardware, server, info, networks };
-  } catch (error) { if (hardware.gatt?.connected) hardware.gatt.disconnect(); throw error; }
+  } catch (error: any) { if (hardware.gatt?.connected) hardware.gatt.disconnect(); throw friendlyBleError(error); }
+}
+
+function friendlyBleError(error: any): Error {
+  const msg = String(error?.message || error || '');
+  const lower = msg.toLowerCase();
+  if (lower.includes('gatt') || lower.includes('networkerror') || lower.includes('disconnected')) {
+    return new Error('Kết nối Bluetooth với nút bấm bị gián đoạn. Hãy giữ nút 5 giây (đèn xanh dương nhấp nháy), tắt Bluetooth trên thiết bị khác rồi chọn lại nút.');
+  }
+  if (lower.includes('security') || lower.includes('notallowed')) {
+    return new Error('Trình duyệt chưa được cấp quyền Bluetooth. Vui lòng cho phép quyền Bluetooth rồi thử lại.');
+  }
+  if (lower.includes('notsupported')) {
+    return new Error('Thiết bị hoặc trình duyệt hiện tại không hỗ trợ Web Bluetooth.');
+  }
+  return error instanceof Error ? error : new Error(msg || 'Không thể kết nối Bluetooth tới nút bấm.');
 }
 export async function sendBleWifi(
   server: any,
@@ -203,9 +218,9 @@ export async function sendBleWifi(
     else throw new Error('Nút không hỗ trợ ghi cấu hình Wi-Fi có xác nhận.');
     onStatus?.('Đã gửi thông tin Wi-Fi tới nút, đang chờ nút kiểm tra mật khẩu...');
     return await verification;
-  } catch (err) {
+  } catch (err: any) {
     cleanup();
-    throw err;
+    throw friendlyBleError(err);
   }
 }
 export async function saveDeviceProduct(client: any, id: string, productId: string, user: any, name: string, onSent = () => {}, canContinue = () => true) {

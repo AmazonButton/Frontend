@@ -131,7 +131,7 @@ export const StoreWalletWorkspace: React.FC = () => {
       if (walletResult.status !== 'fulfilled') throw walletResult.reason;
 
       const nextWallet = walletResult.value.data as StoreWalletInfo;
-      if (!nextWallet || typeof nextWallet !== 'object' || Array.isArray(nextWallet)) throw new Error('Invalid wallet response');
+      if (!nextWallet || typeof nextWallet !== 'object' || Array.isArray(nextWallet)) throw new Error('Dữ liệu ví cửa hàng trả về không hợp lệ.');
       if (storeId && String(nextWallet.storeId) !== storeId) throw new Error('API trả về ví không thuộc cửa hàng hiện tại.');
       setWallet(nextWallet);
       setWalletReady(true); setLoadedAt(new Date().toISOString());
@@ -574,7 +574,7 @@ export const StoreWalletWorkspace: React.FC = () => {
               <button
                 type="submit"
                 disabled={withdrawing || refreshing || !!storageError || !canWithdraw || (!pending && ((wallet?.balance ?? 0) <= 0 || !walletReady || canManageBanks && (!recipient || !!accountsError) || availableBalance == null || availableBalance < 50000))}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3 text-sm font-bold text-white shadow-md hover:bg-zinc-800 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 transition-all cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#287DA8] py-3 text-sm font-bold text-white shadow-md hover:bg-[#1f6487] disabled:opacity-40 transition-all cursor-pointer"
               >
                 {withdrawing ? (
                   <>

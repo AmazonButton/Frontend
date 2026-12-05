@@ -1486,7 +1486,7 @@ export const StoreDashboard: React.FC = () => {
                         className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 transition-colors group"
                       >
                         {/* Mã đơn / Giờ */}
-                        <td className="store-orders-code-cell whitespace-nowrap">
+                        <td className="store-orders-code-cell">
                           <div
                             className="flex items-center gap-1.5"
                             title={`Mã đầy đủ: #${order.orderNumber}`}
@@ -2315,12 +2315,12 @@ export const StoreDashboard: React.FC = () => {
         };
         const nextAction = modalTransitions[liveStatus];
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
             <div
               onClick={handleCloseDetail}
               className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             />
-            <div className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4">
+            <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
