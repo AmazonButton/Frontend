@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { Link } from 'react-router-dom';
@@ -91,8 +92,12 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
     if (plansRequest.current) return;
     plansRequest.current = true;
     if (!background) setPlansLoading(true);
-    try { const list = await flow.plans(); if (alive.current) { setPlans(list); setPlansError('');
-      if (!busyRef.current && !pendingRef.current && !payosOutstandingRef.current) setSelected(previous => previous && !list.some(plan => plan.planId === previous.planId) ? null : previous); } }
+    try {
+      const list = await flow.plans(); if (alive.current) {
+        setPlans(list); setPlansError('');
+        if (!busyRef.current && !pendingRef.current && !payosOutstandingRef.current) setSelected(previous => previous && !list.some(plan => plan.planId === previous.planId) ? null : previous);
+      }
+    }
     catch (error) { if (alive.current) setPlansError(financeError(error)); }
     finally { plansRequest.current = false; if (alive.current && !background) setPlansLoading(false); }
   }, []);
@@ -147,7 +152,7 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
       if (!alive.current) return;
       savePending(null); setReceipt(registration); setSelected(null); notifyCatalogChanged();
       setNotice('Hệ thống đã ghi nhận đăng ký gói dịch vụ. Quyền đăng sản phẩm được mở theo thời hạn có hiệu lực thực tế.');
-      
+
       await Promise.all([loadCurrent(), loadWallet()]);
     } catch (error: any) {
       if (!alive.current) return;
@@ -155,7 +160,7 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
       if (dispatched && [400, 401, 403, 404, 422].includes(status)) savePending(null);
       setActionError(dispatched && (!status || status >= 500)
         ? 'Chưa xác nhận được kết quả đăng ký. Không chọn gói khác; dùng “Kiểm tra lại yêu cầu” để gửi lại đúng yêu cầu cũ, tránh trừ ví hai lần.' : financeError(error));
-      if (dispatched) { void loadCurrent(); void loadWallet();  }
+      if (dispatched) { void loadCurrent(); void loadWallet(); }
     } finally { if (alive.current) { busyRef.current = false; setBusy(false); } }
   };
   const openCheckout = (plan: StoreServicePlan, preferred?: 'PAYOS' | 'WALLET') => {
@@ -174,7 +179,7 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
     }
     setCheckoutOpen(true);
   };
-  const refreshAll = () => { void loadPlans(); void loadCurrent(); void loadWallet();  };
+  const refreshAll = () => { void loadPlans(); void loadCurrent(); void loadWallet(); };
 
   return <main className="mx-auto w-full max-w-6xl space-y-6 py-2 text-zinc-900 dark:text-zinc-100">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold text-[#287DA8] dark:text-sky-300">Dành cho chủ cửa hàng</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Đăng ký gói dịch vụ</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500 dark:text-zinc-400">Đăng ký gói cho gian hàng của bạn. Gói cần còn hiệu lực theo số ngày sử dụng để duy trì hoạt động bán hàng.</p></div><button type="button" disabled={busy || plansLoading || currentLoading} onClick={refreshAll} className={bankButton}><RefreshCw size={16} />Tải lại</button></header>
@@ -184,8 +189,8 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
     <section className={card} aria-labelledby="service-plans-title"><h2 id="service-plans-title" className="font-semibold">Chọn gói cho gian hàng</h2><p className="mt-1 text-sm leading-6 text-zinc-500">Giá và thời hạn sử dụng được lấy từ danh mục đang cung cấp. Đăng ký khi đã có gói có thể tạo kỳ tiếp theo, theo lịch hệ thống.</p><div className="mt-4"><BankError message={plansError} retry={() => void loadPlans()} busy={plansLoading} /></div>{plansLoading && !plans.length ? <p role="status" className="mt-6 flex items-center gap-2 text-sm text-zinc-500"><Loader2 size={16} className="motion-safe:animate-spin" />Đang tải gói dịch vụ…</p> : plans.length ? <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.map(plan => <article key={plan.planId} className="flex flex-col rounded-xl border border-zinc-200 p-5 dark:border-zinc-800"><Package size={20} className="text-[#287DA8]" /><h3 className="mt-4 font-semibold">{plan.planName}</h3><p className="mt-1 text-xs text-zinc-500">{plan.planCode}</p><p className="mt-4 text-2xl font-semibold tabular-nums">{subscriptionMoney(plan.price)}</p><p className="mt-1 text-xs text-zinc-500">Thời hạn sử dụng: {plan.durationDays} ngày</p><p className="mt-4 text-sm text-zinc-600 dark:text-zinc-300">Không giới hạn sản phẩm</p>{plan.description && <p className="mt-3 flex-1 whitespace-pre-line text-sm leading-6 text-zinc-500">{plan.description}</p>}<button type="button" disabled={busy || plansLoading || !!plansError || !!currentError || currentLoading || !!pending && pending.planId !== plan.planId || !!payosOutstanding && payosOutstanding !== plan.planId} onClick={() => openCheckout(plan)} className={`${primaryButton} mt-5 min-h-11 text-sm`}>{pending?.planId === plan.planId ? 'Kiểm tra lại yêu cầu' : 'Đăng ký gói'}</button></article>)}</div> : !plansError && <p className="mt-6 text-sm text-zinc-500">Chưa có gói dịch vụ đang được cung cấp. Vui lòng liên hệ quản trị viên.</p>}{pending && <p role="status" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Có yêu cầu đăng ký chưa được xác nhận trong phiên này. Chọn “Kiểm tra lại yêu cầu” ở đúng gói đã chọn; chưa tạo thêm giao dịch cho gói khác.</p>}</section>
     {createPortal(<div hidden={!checkoutOpen} className="fixed inset-0 z-[200] bg-slate-950/55 p-3 backdrop-blur-sm sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) closeCheckout(); }}>
       <div className="flex h-full items-center justify-center" onMouseDown={event => { if (event.target === event.currentTarget) closeCheckout(); }}>
-        <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="plan-checkout-title" className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
-          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-100 bg-sky-50/70 px-5 py-3 dark:border-zinc-800 dark:bg-sky-950/20">
+        <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="plan-checkout-title" className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-100 bg-sky-50/70 p-5 dark:border-zinc-800 dark:bg-sky-950/20 sm:px-6">
             <div><p className="text-xs font-semibold text-[#287DA8] dark:text-sky-300">Gói dịch vụ gian hàng</p><h2 id="plan-checkout-title" className="mt-1 text-lg font-semibold">Đăng ký & thanh toán</h2><p className="mt-1 text-xs leading-5 text-zinc-500">Kiểm tra gói và chọn cách thanh toán phù hợp.</p></div>
             <button type="button" aria-label="Đóng cửa sổ đăng ký gói" disabled={busy} onClick={closeCheckout} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-200/60 focus-visible:ring-2 focus-visible:ring-[#287DA8] disabled:opacity-40 dark:hover:bg-zinc-800"><X size={20} /></button>
           </header>
@@ -194,34 +199,33 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
               <button
                 type="button"
                 onClick={() => setPaymentMethod('PAYOS')}
-                className={`flex-1 rounded-lg py-2 text-center text-xs font-semibold sm:text-sm transition ${
-                  paymentMethod === 'PAYOS'
-                    ? 'bg-white text-[#287DA8] shadow-sm dark:bg-zinc-900 dark:text-sky-300'
-                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-                }`}
+                className={`flex-1 rounded-lg py-2 text-center text-xs font-semibold sm:text-sm transition ${paymentMethod === 'PAYOS'
+                  ? 'bg-white text-[#287DA8] shadow-sm dark:bg-zinc-900 dark:text-sky-300'
+                  : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  }`}
               >
                 Cổng thanh toán PayOS
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentMethod('WALLET')}
-                className={`flex-1 rounded-lg py-2 text-center text-xs font-semibold sm:text-sm transition ${
-                  paymentMethod === 'WALLET'
-                    ? 'bg-white text-[#287DA8] shadow-sm dark:bg-zinc-900 dark:text-sky-300'
-                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-                }`}
+                className={`flex-1 rounded-lg py-2 text-center text-xs font-semibold sm:text-sm transition ${paymentMethod === 'WALLET'
+                  ? 'bg-white text-[#287DA8] shadow-sm dark:bg-zinc-900 dark:text-sky-300'
+                  : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  }`}
               >
                 Ví cửa hàng
               </button>
+            </div>
           </div>
-          </div>
-          <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3" data-scrollable="modal">
+          <div className="space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6" data-scrollable="modal">
             {paymentMethod === 'PAYOS' ? (
-              <StorePlanPayosPayment scope={scope} storeId={storeId} selected={selected} catalog={plans} disabled={busy || !!pending || !!plansError || !!currentError || currentLoading} isWalletBusy={() => busyRef.current || !!pendingRef.current} onOutstandingChange={onPayosOutstanding} onConfirmed={() => { void loadCurrent(); void loadWallet();  }} />
+              <StorePlanPayosPayment scope={scope} storeId={storeId} selected={selected} catalog={plans} disabled={busy || !!pending || !!plansError || !!currentError || currentLoading} isWalletBusy={() => busyRef.current || !!pendingRef.current} onOutstandingChange={onPayosOutstanding} onConfirmed={() => { void loadCurrent(); void loadWallet(); }} />
             ) : (
-              selected && <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="confirm-service-plan"><h2 id="confirm-service-plan" ref={confirmationRef} tabIndex={-1} className="font-semibold outline-none">{pending ? 'Kiểm tra lại yêu cầu đăng ký' : 'Xác nhận đăng ký gói dịch vụ'}</h2><dl className="mt-4 grid gap-4 sm:grid-cols-3"><div><dt className="text-xs text-zinc-500">Gói đã chọn</dt><dd className="mt-1 font-semibold">{selected.planName}</dd></div><div><dt className="text-xs text-zinc-500">Phí đăng ký từ ví</dt><dd className="mt-1 font-semibold">{subscriptionMoney(selected.price)}</dd></div><div><dt className="text-xs text-zinc-500">Thời hạn / Giới hạn</dt><dd className="mt-1 text-sm">{selected.durationDays} ngày / {selected.maxProducts} sản phẩm</dd></div></dl><p className="mt-4 text-sm leading-6 text-zinc-500">{pending ? 'Thao tác dùng lại đúng mã yêu cầu trước đó. Hệ thống sẽ trả kết quả đăng ký đã ghi nhận hoặc xử lý yêu cầu đó.' : 'Xác nhận sẽ gửi yêu cầu thanh toán gói bằng ví cửa hàng. Kỳ sử dụng có thể nối tiếp kỳ đã thanh toán; thông tin thời hạn chính xác xuất hiện sau khi hệ thống ghi nhận.'}</p>{balance !== null && balance < selected.price && !pending && <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">Số dư ví chưa đủ để đăng ký gói này.</p>}<div className="mt-4"><BankError message={actionError} /></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={confirm} disabled={busy || !!payosOutstanding || balance === null || !pending && balance < selected.price || !!walletError || !!currentError || !!plansError} className={`${primaryButton} min-h-11 text-sm`}>{busy && <Loader2 size={16} className="motion-safe:animate-spin" />}{pending ? 'Kiểm tra lại yêu cầu' : 'Thanh toán bằng ví cửa hàng'}</button><button type="button" disabled={busy} onClick={closeCheckout} className={bankButton}>Đóng</button></div></section>
+              selected && <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="confirm-service-plan"><h2 id="confirm-service-plan" ref={confirmationRef} tabIndex={-1} className="font-semibold outline-none">{pending ? 'Kiểm tra lại yêu cầu đăng ký' : 'Xác nhận đăng ký gói dịch vụ'}</h2><dl className="mt-4 grid gap-4 sm:grid-cols-3"><div><dt className="text-xs text-zinc-500">Gói đã chọn</dt><dd className="mt-1 font-semibold">{selected.planName}</dd></div><div><dt className="text-xs text-zinc-500">Phí đăng ký từ ví</dt><dd className="mt-1 font-semibold">{subscriptionMoney(selected.price)}</dd></div><div><dt className="text-xs text-zinc-500">Thời hạn</dt><dd className="mt-1 text-sm">{selected.durationDays} ngày · Không giới hạn sản phẩm</dd></div></dl><p className="mt-4 text-sm leading-6 text-zinc-500">{pending ? 'Thao tác dùng lại đúng mã yêu cầu trước đó. Hệ thống sẽ trả kết quả đăng ký đã ghi nhận hoặc xử lý yêu cầu đó.' : 'Xác nhận sẽ gửi yêu cầu thanh toán gói bằng ví cửa hàng. Kỳ sử dụng có thể nối tiếp kỳ đã thanh toán; thông tin thời hạn chính xác xuất hiện sau khi hệ thống ghi nhận.'}</p>{balance !== null && balance < selected.price && !pending && <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">Số dư ví chưa đủ để đăng ký gói này.</p>}<div className="mt-4"><BankError message={actionError} /></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={confirm} disabled={busy || !!payosOutstanding || balance === null || !pending && balance < selected.price || !!walletError || !!currentError || !!plansError} className={`${primaryButton} min-h-11 text-sm`}>{busy && <Loader2 size={16} className="motion-safe:animate-spin" />}{pending ? 'Kiểm tra lại yêu cầu' : 'Thanh toán bằng ví cửa hàng'}</button><button type="button" disabled={busy} onClick={closeCheckout} className={bankButton}>Đóng</button></div></section>
             )}
-          </div>
+
+          </div>
           <footer className="shrink-0 border-t border-zinc-100 px-6 py-3 text-xs leading-5 text-zinc-500 dark:border-zinc-800">Gói được ghi nhận theo xác nhận thanh toán từ hệ thống.</footer>
         </section>
       </div>
