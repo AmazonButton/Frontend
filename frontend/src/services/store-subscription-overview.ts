@@ -46,13 +46,34 @@ export function subscriptionOverview(subscription: any, now = Date.now()) {
   const start = subscriptionDate(subscription?.startDate);
   const end = subscriptionDate(subscription?.endDate);
   const validPeriod = start !== null && end !== null && end > start;
+  const status = typeof subscription?.status === 'string' ? subscription.status.trim().toUpperCase() : '';
   const reportedDays = subscriptionNumber(subscription?.daysRemaining);
-  const days = end !== null ? Math.max(0, Math.ceil((end - now) / DAY)) : reportedDays !== null && reportedDays >= 0 ? Math.ceil(reportedDays) : null;
-  const state = !subscription ? 'NONE' : !validPeriod ? 'UNKNOWN' : end! <= now ? 'EXPIRED' : start! > now ? 'UPCOMING' : subscription.status === 'ACTIVE' ? 'ACTIVE' : 'UNKNOWN';
+  const state = !subscription
+    ? 'NONE'
+    : !validPeriod
+    ? 'UNKNOWN'
+    : subscription.isExpired === true || status === 'EXPIRED' || end! <= now
+    ? 'EXPIRED'
+    : status === 'CANCELLED' || status === 'CANCELED'
+    ? 'CANCELLED'
+    : status === 'INACTIVE' || status === 'SUSPENDED' || status === 'REVOKED'
+    ? 'INACTIVE'
+    : start! > now
+    ? 'UPCOMING'
+    : status === 'ACTIVE'
+    ? 'ACTIVE'
+    : 'UNKNOWN';
+  const days = state === 'EXPIRED'
+    ? 0
+    : end !== null
+    ? Math.max(0, Math.ceil((end - now) / DAY))
+    : reportedDays !== null && reportedDays >= 0
+    ? Math.ceil(reportedDays)
+    : null;
   const urgent = state === 'EXPIRED' || state === 'ACTIVE' && days !== null && days <= 3;
   const expiring = state === 'ACTIVE' && days !== null && days <= 7;
   const progress = validPeriod ? Math.min(100, Math.max(0, (now - start!) / (end! - start!) * 100)) : null;
-  const labels = { NONE: 'Chưa có gói đang hoạt động', UNKNOWN: 'Chưa đủ thông tin hiệu lực', EXPIRED: 'Đã hết hạn', UPCOMING: 'Chưa đến ngày bắt đầu', ACTIVE: expiring ? 'Sắp hết hạn' : 'Đang sử dụng' };
+  const labels = { NONE: 'Chưa có gói đang hoạt động', UNKNOWN: 'Chưa đủ thông tin hiệu lực', EXPIRED: 'Đã hết hạn', CANCELLED: 'Đã hủy', INACTIVE: 'Ngừng hiệu lực', UPCOMING: 'Chưa đến ngày bắt đầu', ACTIVE: expiring ? 'Sắp hết hạn' : 'Đang sử dụng' };
   return { start, end, days, state, urgent, expiring, progress, label: labels[state] };
 }
 

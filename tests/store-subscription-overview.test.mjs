@@ -73,6 +73,11 @@ for (const prefix of ['../src/', '../frontend/src/']) {
     assert.equal(helpers.subscriptionOverview(null, now).state, 'NONE');
     assert.equal(helpers.subscriptionOverview({ ...plan, endDate: 'bad', daysRemaining: null }, now).state, 'UNKNOWN');
     assert.equal(helpers.subscriptionOverview({ endDate: 'bad', daysRemaining: '' }, now).days, null);
+    assert.equal(helpers.subscriptionOverview({ ...plan, status: 'EXPIRED' }, now).state, 'EXPIRED');
+    assert.equal(helpers.subscriptionOverview({ ...plan, status: 'EXPIRED' }, now).days, 0);
+    assert.equal(helpers.subscriptionOverview({ ...plan, isExpired: true }, now).state, 'EXPIRED');
+    assert.equal(helpers.subscriptionOverview({ ...plan, status: 'CANCELLED' }, now).label, 'Đã hủy');
+    assert.equal(helpers.subscriptionOverview({ ...plan, status: 'INACTIVE' }, now).label, 'Ngừng hiệu lực');
   });
 
   test(`${prefix}current subscription cannot be attributed to a different store or malformed success`, () => {
