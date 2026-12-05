@@ -407,7 +407,6 @@ const CustomerHomeWorkspace: React.FC = () => {
   const [configProductId, setConfigProductId] = useState('');
   const [configQuantity, setConfigQuantity] = useState(1);
   const [configStatus, setConfigStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE');
-  const [configChildLock, setConfigChildLock] = useState<boolean>(false);
   const [configLoading, setConfigLoading] = useState(false);
   const [configSuccessMsg, setConfigSuccessMsg] = useState<string | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -1027,7 +1026,6 @@ const CustomerHomeWorkspace: React.FC = () => {
     setConfigProductId(dev.configuration?.productId || dev.productId || '');
     setConfigQuantity(dev.configuration?.defaultQuantity || (dev as any).products?.[0]?.quantity || 1);
     setConfigStatus(dev.status === 'ACTIVE' ? 'ACTIVE' : 'DISABLED');
-    setConfigChildLock(dev.customerChildLock === true);
     setConfigSuccessMsg(null);
     setConfigError(null);
   };
@@ -2434,56 +2432,6 @@ const CustomerHomeWorkspace: React.FC = () => {
                           })
                         )}
                       </select>
-                    </div>
-
-                    {/* 4. Khóa nút trẻ em (customerChildLock) */}
-                    <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 flex items-center justify-between">
-                      <div>
-                        <h4 className="text-sm font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                          <span>Khóa nút trẻ em</span>
-                          {configChildLock && (
-                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                              Đang khóa
-                            </span>
-                          )}
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          {configChildLock
-                            ? 'Nút vật lý đang tạm ngừng nhận lệnh đặt. Bấm để mở lại cho phép đặt hàng.'
-                            : 'Nút đang mở sẵn sàng. Bật khóa để tránh trẻ nhỏ hoặc vô tình bấm nút tạo đơn.'}
-                        </p>
-                      </div>
-                      <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        type="button"
-                        onClick={async () => {
-                          if (!configModalDevice) return;
-                          const nextLock = !configChildLock;
-                          setConfigChildLock(nextLock);
-                          try {
-                            await api.patch(`/devices/${configModalDevice.deviceId}`, {
-                              canOrder: !nextLock,
-                              customerChildLock: nextLock,
-                            });
-                            toast.success(nextLock ? 'Đã bật Khóa trẻ em cho nút' : 'Đã mở khóa trẻ em cho nút');
-                            await fetchData(true);
-                          } catch (err: any) {
-                            setConfigChildLock(!nextLock);
-                            toast.error(err.response?.data?.message || 'Không thể thay đổi trạng thái khóa trẻ em');
-                          }
-                        }}
-                        aria-label="Khóa nút trẻ em"
-                        title={configChildLock ? 'Bấm để mở khóa trẻ em' : 'Bấm để bật khóa trẻ em'}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${configChildLock ? 'bg-amber-500' : 'bg-slate-200 dark:bg-zinc-700'
-                          }`}
-                      >
-                        <motion.span
-                          layout
-                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 ${configChildLock ? 'translate-x-5' : 'translate-x-0'
-                            }`}
-                        />
-                      </motion.button>
                     </div>
                   </div>
 
