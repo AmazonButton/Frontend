@@ -890,7 +890,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     )}
 
                     {/* Form */}
-                    <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
+                    <form onSubmit={handleLogin} className="space-y-3.5" autoComplete="off" noValidate>
                       {/* Identifier Input with User Icon */}
                       <div>
                         <label
@@ -905,7 +905,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             id="loginIdentifier"
                             name="loginIdentifier"
                             type="text"
-                            autoComplete="username email"
+                            autoComplete="off"
                             value={identifier}
                             onChange={(e) => {
                               setIdentifier(e.target.value);
@@ -939,14 +939,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             id="loginPassword"
                             name="loginPassword"
                             type={showLoginPassword ? 'text' : 'password'}
-                            autoComplete="current-password"
+                            autoComplete="new-password"
                             value={loginPassword}
                             onChange={(e) => {
                               setLoginPassword(e.target.value);
                               setLoginError(null);
                             }}
                             onBlur={() => setPasswordTouched(true)}
-                            placeholder="Nhập mật khẩu"
+                            placeholder="VD: Nhập mật khẩu của bạn"
                             className={`${cardInputClasses} pl-10 pr-10 ${
                               passwordError ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15' : ''
                             }`}
