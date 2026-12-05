@@ -1915,7 +1915,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                           </button>
                         </div>
                         {bleWifiNetworks.length > 0 && (
-                          <div className="mb-2 flex flex-wrap gap-1.5">
+                          <div className="mb-2.5 max-h-44 overflow-y-auto rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/60 p-2 space-y-1.5">
                             {bleWifiNetworks.map((ssid) => {
                               const active = wifiSsidInput === ssid;
                               return (
@@ -1923,13 +1923,16 @@ const CustomerHomeWorkspace: React.FC = () => {
                                   key={ssid}
                                   type="button"
                                   onClick={() => setWifiSsidInput(ssid)}
-                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${active
-                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white'
-                                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8]'
+                                  className={`w-full flex items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium text-left transition-colors cursor-pointer ${active
+                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
+                                      : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
                                     }`}
                                 >
-                                  <Wifi className="w-3 h-3" />
-                                  <span>{ssid}</span>
+                                  <span className="inline-flex items-center gap-2.5 min-w-0">
+                                    <Wifi className="w-4 h-4 shrink-0" />
+                                    <span className="truncate">{ssid}</span>
+                                  </span>
+                                  {active && <span className="text-xs font-semibold shrink-0">Đang chọn</span>}
                                 </button>
                               );
                             })}
