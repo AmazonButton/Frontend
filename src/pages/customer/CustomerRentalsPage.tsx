@@ -987,9 +987,6 @@ export const CustomerRentalsPage: React.FC = () => {
                       {isPendingHandover && (
                         <div className="p-3 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-900 text-[11px] text-sky-900 dark:text-sky-200 space-y-1">
                           <p className="font-semibold">Hợp đồng đã thanh toán, đang chờ bàn giao nút từ cửa hàng.</p>
-                          <p>
-                            Nếu cần hủy trước khi nhận nút, bạn có thể bấm Yêu cầu hủy để cửa hàng ghi nhận và hoàn cọc 100% trực tiếp.
-                          </p>
                         </div>
                       )}
 
@@ -1025,7 +1022,7 @@ export const CustomerRentalsPage: React.FC = () => {
                         </button>
                         {statusUpper === 'CANCELLED' && <button type="button" onClick={() => hideCancelledRental(contract)} title="Ẩn hợp đồng đã hủy" aria-label={`Ẩn hợp đồng đã hủy ${contract.rentalCode || contract.rentalId || contract.id}`} className="ml-auto flex items-center justify-center rounded-xl border border-rose-200 px-3 py-2 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"><Trash2 className="h-4 w-4" /></button>}
 
-                        {canCancelBeforeHandover && (
+                        {canCancelBeforeHandover && isPending && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1035,11 +1032,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             className="flex-1 min-w-[160px] py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
-                            <span>
-                              {isPending
-                                ? 'Hủy đăng ký'
-                                : 'Yêu cầu hủy & hoàn tiền'}
-                            </span>
+                            <span>Hủy đăng ký</span>
                           </button>
                         )}
 
