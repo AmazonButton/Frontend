@@ -186,11 +186,16 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
     }
   };
   const identify = async (ble: boolean) => run('identify', async active => {
-    await ensureDepositEligible();
     let code = manualCode.trim();
     if (ble) {
       const found = await connectBle(navigator);
       if (!active()) { found.hardware.gatt.disconnect(); return; }
+      try {
+        await ensureDepositEligible();
+      } catch (err) {
+        found.hardware.gatt.disconnect();
+        throw err;
+      }
       connection.current?.hardware?.gatt?.disconnect(); connection.current = found; code = found.info.deviceId;
       if (typeof found.info?.battery === 'number') {
         setBleBattery({
@@ -204,6 +209,8 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
         setManualSsidMode(false);
         setSsid(prev => (prev && list.includes(prev) ? prev : list[0]));
       }
+    } else {
+      await ensureDepositEligible();
     }
     if (!code) throw new Error('Nhập mã nút hoặc kết nối Bluetooth để đọc mã thiết bị.');
     const lookup = await lookupPairingDevice(api, code);
@@ -436,11 +443,18 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
             <Link to="/customer/rentals" onClick={onClose} className={primary + ' w-full'}>Mua gói cọc nút bấm ngay</Link>
           </div>
         )}
-        {customer && <Link to="/customer/pair-device" onClick={onClose} className={secondary}>Khôi phục / kiểm tra ghép nối đã gửi</Link>}
-        <button type="button" disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm & kết nối Bluetooth</button>
-        <form onSubmit={event => { event.preventDefault(); void identify(false); }}><label className="block text-sm">Hoặc kiểm tra mã nút đã có<input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} className={field} required disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} autoComplete="off" /></label><button disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} className={secondary + ' mt-3'}>Kiểm tra nút trên hệ thống</button></form>
+        <button type="button" disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} onClick={() => void identify(true)} className={primary + ' w-full'}>{busy ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Bluetooth size={18} />}Tìm &amp; kết nối Bluetooth</button>
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-slate-200" />
+          <span className="mx-3 shrink text-xs text-slate-400">Hoặc kiểm tra mã nút đã có</span>
+          <div className="flex-grow border-t border-slate-200" />
+        </div>
+        <form onSubmit={event => { event.preventDefault(); void identify(false); }} className="space-y-3">
+          <input name="whitedeviceairpodsmodal-input-1" value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="VD: SOB-000068" className={field} required disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} autoComplete="off" />
+          <button disabled={!!busy || ((customer || storeOwner) && hasEligibleDeposit === false)} className={secondary + ' w-full'}>Kiểm tra nút trên hệ thống</button>
+        </form>
       </div>}
-      {step === 'PAIRING' && <div className="space-y-4"><p className="text-sm leading-6">Nút đang thuộc cửa hàng cấp phát. Ghép nối bằng mã do cửa hàng cung cấp để giữ đúng nút và đúng cửa hàng.</p><label className="block text-sm">Mã ghép nối hoặc nội dung QR<input name="whitedeviceairpodsmodal-input-2" value={pairCode} onChange={e => setPairCode(e.target.value)} className={field} disabled={!!busy || uncertain} autoComplete="off" /></label><button type="button" disabled={!!busy || !pairCode.trim() || uncertain} onClick={() => void pairCustomer()} className={primary}>Kiểm tra mã ghép nối</button>{uncertain && <Link to={'/customer/pair-device?deviceId=' + encodeURIComponent(record.deviceId)} onClick={onClose} className={secondary}>Mở trang kiểm tra ghép nối</Link>}</div>}
+      {step === 'PAIRING' && <div className="space-y-4"><p className="text-sm leading-6">Nút đang thuộc cửa hàng cấp phát. Ghép nối bằng mã do cửa hàng cung cấp để giữ đúng nút và đúng cửa hàng.</p><label className="block text-sm">Mã ghép nối hoặc nội dung QR<input name="whitedeviceairpodsmodal-input-2" value={pairCode} onChange={e => setPairCode(e.target.value)} className={field} disabled={!!busy || uncertain} autoComplete="off" /></label><button type="button" disabled={!!busy || !pairCode.trim() || uncertain} onClick={() => void pairCustomer()} className={primary + ' w-full'}>Kiểm tra mã ghép nối</button></div>}
       {step === 'IDENTIFIED' && !customer && <div className="space-y-4"><CheckCircle2 className="h-9 w-9 text-[#287DA8]" /><h3 className="font-semibold">Đã đối chiếu ID với kho cửa hàng</h3><p className="text-sm leading-6 text-slate-500">Kết nối này chỉ nhận diện nút trong lô được cấp, không kích hoạt, không đổi Wi-Fi hoặc sản phẩm của khách.</p><button type="button" className={primary} onClick={onClose}>Hoàn tất nhận diện</button></div>}
       {customer && step === 'WIFI_CONFIG' && <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-800/50">

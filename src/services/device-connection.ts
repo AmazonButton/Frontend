@@ -122,6 +122,9 @@ export async function connectBle(navigatorValue: any) {
 function friendlyBleError(error: any): Error {
   const msg = String(error?.message || error || '');
   const lower = msg.toLowerCase();
+  if (lower.includes('user gesture') || lower.includes('must be handling')) {
+    return new Error('Vui lòng bấm trực tiếp vào nút "Tìm & kết nối Bluetooth" trên màn hình để trình duyệt mở hộp thoại kết nối thiết bị.');
+  }
   if (lower.includes('gatt') || lower.includes('networkerror') || lower.includes('disconnected')) {
     return new Error('Kết nối Bluetooth với nút bấm bị gián đoạn. Hãy giữ nút 5 giây (đèn xanh dương nhấp nháy), tắt Bluetooth trên thiết bị khác rồi chọn lại nút.');
   }
