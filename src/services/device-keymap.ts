@@ -37,7 +37,7 @@ export interface KeypadGuideItem {
 
 export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
   {
-    keyLabel: '#',
+    keyLabel: 'Bấm ngắn A',
     title: 'Bật / Tắt nguồn nút',
     description: 'Tắt/mở màn hình OLED (0xAE/0xAF) và hệ thống đèn LED trên thiết bị.',
     tone: 'slate',
@@ -49,9 +49,15 @@ export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
     tone: 'sky',
   },
   {
-    keyLabel: 'Bấm ngắn A',
-    title: 'Đổi cửa hàng trong ngày',
-    description: 'Sổ danh sách cửa hàng (1..9), bấm số chọn cửa hàng rồi bấm # để lưu (* để thoát).',
+    keyLabel: 'Bấm ngắn B',
+    title: 'Đổi số lượng mặt hàng',
+    description: 'Nhập số lượng (1..99), rồi bấm # để lưu cho các lần bấm đặt hàng tiếp theo.',
+    tone: 'amber',
+  },
+  {
+    keyLabel: 'Bấm ngắn C',
+    title: 'Đổi cửa hàng khác',
+    description: 'Hiện danh sách cửa hàng (1..9), bấm phím số chọn cửa hàng để đổi ngay (* để thoát).',
     tone: 'sky',
   },
   {
@@ -61,16 +67,16 @@ export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
     tone: 'emerald',
   },
   {
-    keyLabel: 'Bấm B',
-    title: 'Đổi số lượng mặt hàng',
-    description: 'Nhập số lượng (1..99), rồi bấm # để lưu cho các lần bấm đặt hàng tiếp theo.',
-    tone: 'amber',
-  },
-  {
     keyLabel: 'Bấm *',
     title: 'Hủy đơn trong 2 phút',
     description: 'Hủy đơn vừa đặt trong vòng 2 phút (bấm * → # để xác nhận hủy).',
     tone: 'rose',
+  },
+  {
+    keyLabel: 'Bấm #',
+    title: 'Lật trang / Xác nhận',
+    description: 'Xem tiếp danh sách món trên OLED hoặc xác nhận khi đổi số lượng / hủy đơn.',
+    tone: 'slate',
   },
   {
     keyLabel: 'Giữ D 3 giây',
