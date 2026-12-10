@@ -5,7 +5,6 @@ import { motion, LayoutGroup, AnimatePresence } from 'framer-motion';
 import {
   Activity,
   BarChart3,
-  Bluetooth,
   Boxes,
   Cpu,
   FileText,
@@ -50,7 +49,6 @@ const storeLinks: NavigationItem[] = [
 const customerLinks: NavigationItem[] = [
   { to: '/shop', label: 'Mua sắm', icon: ShoppingCart },
   { to: '/customer/home', label: 'Nút của tôi', icon: Smartphone },
-  { to: '/customer/pair-device', label: 'Ghép nối & BLE nút', icon: Bluetooth },
   { to: '/customer/diagnostics', label: 'Kiểm tra phần cứng', icon: Wrench },
   { to: '/customer/rentals', label: 'Thuê nút bấm', icon: Cpu },
   { to: '/customer/orders', label: 'Đơn hàng', icon: ReceiptText },

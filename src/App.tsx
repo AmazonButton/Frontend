@@ -246,7 +246,7 @@ export const App: React.FC = () => {
           >
             <Route path="/customer" element={<Navigate to="/customer/home" replace />} />
             <Route path="/customer/home" element={<CustomerHomePage />} />
-            <Route path="/customer/pair-device" element={<DevicePairingPage />} />
+            <Route path="/customer/pair-device" element={<Navigate to="/customer/home" replace />} />
             <Route path="/customer/diagnostics" element={<HardwareDiagnosticsPage />} />
             <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
             <Route path="/customer/devices/:id" element={<CustomerDeviceDetailPage />} />
