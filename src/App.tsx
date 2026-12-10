@@ -224,9 +224,13 @@ export const App: React.FC = () => {
           >
             <Route path="/system-staff" element={<Navigate to="/system-staff/devices" replace />} />
             <Route path="/system-staff/devices" element={<SystemStaffWorkspace section="DEVICES" />} />
+            <Route path="/system-staff/allocated" element={<SystemStaffWorkspace section="ALLOCATED" />} />
+            <Route path="/system-staff/contracts" element={<SystemStaffWorkspace section="CONTRACTS" />} />
+            <Route path="/system-staff/diagnostics" element={<SystemStaffWorkspace section="DIAGNOSTICS" />} />
+            <Route path="/system-staff/inspection-warranty" element={<SystemStaffWorkspace section="INSPECTION_WARRANTY" />} />
             <Route path="/system-staff/returns" element={<SystemStaffWorkspace section="RETURNS" />} />
-            <Route path="/system-staff/health" element={<Navigate to="/system-staff/devices" replace />} />
-            <Route path="/system-staff/warranty" element={<Navigate to="/system-staff/devices" replace />} />
+            <Route path="/system-staff/health" element={<Navigate to="/system-staff/diagnostics" replace />} />
+            <Route path="/system-staff/warranty" element={<Navigate to="/system-staff/inspection-warranty" replace />} />
             <Route path="/system-staff/templates" element={<Navigate to="/system-staff/devices" replace />} />
             <Route path="/system-staff/profile" element={<ProfilePage />} />
           </Route>

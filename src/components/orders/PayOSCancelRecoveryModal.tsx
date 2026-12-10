@@ -130,7 +130,8 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
 
       const payload: any = {
         orderId,
-        amount: totalAmount,      };
+        amount: totalAmount,
+      };
 
       if (isAllowedDomain) {
         payload.returnUrl = `${window.location.origin}/shop?payos_status=success&orderId=${encodeURIComponent(orderId)}`;
@@ -286,7 +287,7 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
 
                 <div className="mt-3 flex items-baseline justify-between">
                   <span className="text-xs text-slate-600 dark:text-zinc-400">Tổng thanh toán:</span>
-                  <span className="text-lg font-black text-[#0E6BA8] dark:text-sky-400 tabular-nums">
+                  <span className="text-lg font-black text-[#0D9488] dark:text-sky-400 tabular-nums">
                     {formatMoney(totalAmount)}
                   </span>
                 </div>
@@ -315,7 +316,7 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
                   type="button"
                   disabled={!!busyAction}
                   onClick={handleRetryPayment}
-                  className="group relative flex w-full items-center justify-between rounded-xl bg-[#0E6BA8] p-3.5 text-left text-white shadow-sm transition hover:bg-[#0B5586] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="group relative flex w-full items-center justify-between rounded-xl bg-[#0D9488] p-3.5 text-left text-white shadow-sm transition hover:bg-[#0F766E] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15">

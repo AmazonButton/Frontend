@@ -185,6 +185,7 @@ export interface PlatformDevicesWorkspaceProps {
   allDevices?: any[];
   stores?: any[];
   onRefresh?: () => Promise<void> | void;
+  viewMode?: 'ALL' | 'WAREHOUSE' | 'ALLOCATED';
 }
 
 const PAGE_SIZE = 20;
@@ -205,6 +206,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
   allDevices: initialDevices,
   stores: initialStores = [],
   onRefresh,
+  viewMode = 'ALL',
 }) => {
   // Server-paginated Unassigned Warehouse state (sorted low-to-high)
   const [unassignedList, setUnassignedList] = useState<any[]>(() =>
@@ -503,6 +505,11 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       toast.warning('Vui lòng nhập hoặc chọn mã thiết bị cần khôi phục về kho');
       return;
     }
+    const targetDev = allocatedDevices.find((d) => d.deviceId === targetId);
+    if (targetDev?.customerId && targetDev?.status === 'ACTIVE') {
+      toast.warning('Thiết bị đang được khách thuê. Phải hoàn tất quy trình trả nút/trả hợp đồng trước khi khôi phục về kho trống.');
+      return;
+    }
 
     setIsFactoryResetting(true);
     try {
@@ -554,7 +561,9 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
 
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
-      <div className="admin-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+      {viewMode !== 'ALLOCATED' && (
+        <>
+          <div className="admin-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
         <div className="flex items-center space-x-3">
           <div className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center shrink-0">
             <Cpu className="w-4 h-4" />
@@ -576,7 +585,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           <button
             type="button"
             onClick={() => setShowBatchModal(true)}
-            className="px-3.5 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-medium shadow-sm flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer"
+            className="px-3.5 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium shadow-sm flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Tạo Lô Nút Bấm Mới</span>
@@ -587,7 +596,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
             onClick={() => setShowAllocateModal(true)}
             className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
               selectedDeviceIds.length > 0
-                ? 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white shadow-sm active:scale-[0.97] cursor-pointer'
+                ? 'bg-[#0D9488] hover:bg-[#0F766E] text-white shadow-sm active:scale-[0.97] cursor-pointer'
                 : 'bg-slate-100 border border-slate-200 text-slate-600 cursor-not-allowed dark:bg-zinc-800/40 dark:border-zinc-800 dark:text-zinc-600'
             }`}
           >
@@ -623,14 +632,14 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
             }}
             placeholder="Tìm nút trong kho (mã / tên)..."
             aria-label="Tìm nút chưa phân bổ"
-            className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
+            className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0D9488]"
           />
           <button
             type="button"
             disabled={loadingUnassigned}
             onClick={() => void loadUnassigned()}
             aria-label="Tải lại kho trống"
-            className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-[#0E6BA8] cursor-pointer disabled:opacity-40"
+            className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-[#0D9488] cursor-pointer disabled:opacity-40"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingUnassigned ? 'animate-spin' : ''}`} />
           </button>
@@ -668,7 +677,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     >
                       {selectedDeviceIds.length === unassignedList.length &&
                       unassignedList.length > 0 ? (
-                        <CheckSquare className="w-4 h-4 text-[#0E6BA8]" />
+                        <CheckSquare className="w-4 h-4 text-[#0D9488]" />
                       ) : (
                         <Square className="w-4 h-4 text-zinc-600" />
                       )}
@@ -702,7 +711,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         className="cursor-pointer"
                       >
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-[#0E6BA8]" />
+                          <CheckSquare className="w-4 h-4 text-[#0D9488]" />
                         ) : (
                           <Square className="w-4 h-4 text-zinc-600" />
                         )}
@@ -771,13 +780,16 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           )}
         </div>
       )}
+        </>
+      )}
 
+      {viewMode !== 'WAREHOUSE' && (
       <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
               <span>Nút Bấm Đã Cấp Cho Cửa Hàng</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 dark:bg-sky-950/40 text-[#0E6BA8] dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 dark:bg-sky-950/40 text-[#0D9488] dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                 {allocatedTotal} nút
               </span>
             </h3>
@@ -794,7 +806,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 setAllocatedPage(1);
               }}
               placeholder="Tìm mã nút, cửa hàng..."
-              className="w-52 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
+              className="w-52 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0D9488]"
             />
             <select name="platformdevicesworkspace-loc-nut-theo-cua-hang-3"
               value={deviceStoreFilter}
@@ -803,7 +815,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 setAllocatedPage(1);
               }}
               aria-label="Lọc nút theo cửa hàng"
-              className="w-56 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
+              className="w-56 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0D9488]"
             >
               <option value="ALL">Tất cả cửa hàng ({allocatedTotal} nút)</option>
               {stores.map((store) => {
@@ -820,7 +832,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
               disabled={loadingAllocated}
               onClick={() => void loadAllocated()}
               aria-label="Tải lại nút đã cấp"
-              className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-[#0E6BA8] cursor-pointer disabled:opacity-40"
+              className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-[#0D9488] cursor-pointer disabled:opacity-40"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingAllocated ? 'animate-spin' : ''}`} />
             </button>
@@ -856,7 +868,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         className="flex items-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {allAllocatedSelected ? (
-                          <CheckSquare className="w-4 h-4 text-[#0E6BA8]" />
+                          <CheckSquare className="w-4 h-4 text-[#0D9488]" />
                         ) : (
                           <Square className="w-4 h-4 text-zinc-500" />
                         )}
@@ -892,7 +904,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                           className="flex items-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                         >
                           {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-[#0E6BA8]" />
+                            <CheckSquare className="w-4 h-4 text-[#0D9488]" />
                           ) : (
                             <Square className="w-4 h-4 text-zinc-500" />
                           )}
@@ -923,19 +935,34 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       <td className="py-2.5 px-3">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                            dev.status === 'ACTIVE'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                            dev.customerId && dev.status === 'ACTIVE'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                              : dev.status === 'ACTIVE'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
                           }`}
                         >
-                          {dev.status === 'ACTIVE'
-                            ? 'Đang hoạt động'
-                            : dev.status === 'INACTIVE' || dev.status === 'UNASSIGNED'
-                              ? 'Chưa kích hoạt'
-                              : dev.status || '—'}
+                          {dev.customerId && dev.status === 'ACTIVE'
+                            ? 'Đang thuê · Chờ trả nút'
+                            : dev.status === 'ACTIVE'
+                              ? 'Đang hoạt động'
+                              : dev.status === 'INACTIVE' || dev.status === 'UNASSIGNED'
+                                ? 'Chưa kích hoạt'
+                                : dev.status || '—'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right">
+                        {dev.customerId && dev.status === 'ACTIVE' ? (
+                          <button
+                            type="button"
+                            onClick={() => toast.warning('Phải hoàn tất quy trình trả nút/trả hợp đồng trước khi khôi phục về kho trống.')}
+                            className="px-2 py-1 rounded text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 transition-colors inline-flex items-center gap-1 cursor-not-allowed"
+                            title="Hoàn tất trả nút trước khi khôi phục về kho"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Chờ trả nút</span>
+                          </button>
+                        ) : (
                         <button
                           type="button"
                           onClick={() => {
@@ -947,6 +974,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                           <RotateCcw className="w-3 h-3" />
                           <span>Khôi phục về kho</span>
                         </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -982,6 +1010,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         </div>
         )}
       </div>
+      )}
 
       {/* Batch Generate Modal */}
       {createPortal(
@@ -1055,7 +1084,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <button
                       type="submit"
                       disabled={isProcessingBatch}
-                      className="px-4 py-1.5 text-xs font-medium text-white bg-[#0E6BA8] hover:bg-[#0B5586] rounded-lg cursor-pointer shadow-sm"
+                      className="px-4 py-1.5 text-xs font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg cursor-pointer shadow-sm"
                     >
                       {isProcessingBatch ? 'Đang tạo...' : 'Xác Nhận Tạo Lô Nút'}
                     </button>
@@ -1112,7 +1141,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         setStorePage(1);
                       }}
                       placeholder="Tìm cửa hàng theo tên hoặc mã trên máy chủ..."
-                      className="mb-2 w-full px-3 py-1.5 text-xs border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white focus:outline-none focus:border-[#0E6BA8]"
+                      className="mb-2 w-full px-3 py-1.5 text-xs border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white focus:outline-none focus:border-[#0D9488]"
                     />
                     {storesError && (
                       <p className="mb-2 text-[11px] text-rose-600 dark:text-rose-400">
@@ -1188,7 +1217,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <button
                       type="submit"
                       disabled={isProcessingBatch}
-                      className="px-4 py-1.5 text-xs font-medium text-white bg-[#0E6BA8] hover:bg-[#0B5586] rounded-lg cursor-pointer shadow-sm"
+                      className="px-4 py-1.5 text-xs font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg cursor-pointer shadow-sm"
                     >
                       {isProcessingBatch ? 'Đang bàn giao...' : 'Xác Nhận Bàn Giao'}
                     </button>
@@ -1243,7 +1272,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       placeholder="VD: BTN-1891001"
                       value={resetDeviceIdInput}
                       onChange={(e) => setResetDeviceIdInput(e.target.value.toUpperCase())}
-                      className="w-full px-3 py-2 text-xs font-bold border border-zinc-200 dark:border-zinc-700 rounded-lg bg-zinc-50 dark:bg-zinc-950 text-slate-900 dark:text-white focus:outline-none focus:border-[#0E6BA8]"
+                      className="w-full px-3 py-2 text-xs font-bold border border-zinc-200 dark:border-zinc-700 rounded-lg bg-zinc-50 dark:bg-zinc-950 text-slate-900 dark:text-white focus:outline-none focus:border-[#0D9488]"
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-2">

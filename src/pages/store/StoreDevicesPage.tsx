@@ -3525,7 +3525,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 {/* Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#0E6BA8]/10 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center border border-[#0E6BA8]/20">
+                    <div className="w-9 h-9 rounded-xl bg-[#0D9488]/10 text-[#0D9488] dark:text-sky-400 flex items-center justify-center border border-[#0D9488]/20">
                       <Sliders className="w-4 h-4 stroke-[2]" />
                     </div>
                     <div>
@@ -3557,7 +3557,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <div
                         key={g.key}
                         className={`p-3.5 rounded-xl border transition-all ${isMenuOpen
-                          ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-xs'
+                          ? 'border-[#0D9488]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-xs'
                           : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/30'
                           }`}
                       >
@@ -3584,7 +3584,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           type="button"
                           onClick={() => setOpenGestureMenu(isMenuOpen ? null : g.menuKey)}
                           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${isMenuOpen
-                            ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 bg-white dark:bg-zinc-900'
+                            ? 'border-[#0D9488] ring-2 ring-[#0D9488]/20 bg-white dark:bg-zinc-900'
                             : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
                             }`}
                         >
@@ -3604,7 +3604,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             </div>
                           </div>
                           <ChevronDown
-                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isMenuOpen ? 'rotate-180 text-[#0E6BA8]' : ''
+                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isMenuOpen ? 'rotate-180 text-[#0D9488]' : ''
                               }`}
                           />
                         </button>
@@ -3664,7 +3664,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                         </div>
                                       </div>
                                       {isSelected && (
-                                        <div className="w-4 h-4 rounded-full bg-[#0E6BA8] text-white flex items-center justify-center shrink-0">
+                                        <div className="w-4 h-4 rounded-full bg-[#0D9488] text-white flex items-center justify-center shrink-0">
                                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                                         </div>
                                       )}
@@ -3694,7 +3694,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                     type="button"
                     disabled={behaviorSaving}
                     onClick={handleSaveBehavior}
-                    className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                    className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
                   >
                     {behaviorSaving ? (
                       <>

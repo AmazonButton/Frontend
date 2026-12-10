@@ -910,7 +910,7 @@ export const ShopPage: React.FC = () => {
             {/* Label */}
             <motion.p
               variants={{ hidden: { opacity: 0, y: 15 }, visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } } }}
-              className="mb-3 flex items-center gap-2 text-xs font-bold tracking-[0.15em] text-[#0E6BA8] uppercase"
+              className="mb-3 flex items-center gap-2 text-xs font-bold tracking-[0.15em] text-[#0D9488] uppercase"
             >
               <ShoppingBag size={15} className="shrink-0" />
               <span>CỬA HÀNG TRỰC TUYẾN</span>
@@ -1495,7 +1495,7 @@ export const ShopPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowAddressModal(true)}
-                        className="text-xs font-bold text-[#0E6BA8] hover:text-[#084b75] hover:underline cursor-pointer flex items-center gap-1"
+                        className="text-xs font-bold text-[#0D9488] hover:text-[#084b75] hover:underline cursor-pointer flex items-center gap-1"
                       >
                         Thay đổi
                       </button>
@@ -1529,7 +1529,7 @@ export const ShopPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowAddressModal(true)}
-                        className="self-start sm:self-center shrink-0 rounded-lg border border-[#0E6BA8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-50 hover:border-[#084b75] transition-colors cursor-pointer shadow-2xs"
+                        className="self-start sm:self-center shrink-0 rounded-lg border border-[#0D9488] bg-white px-3 py-1.5 text-xs font-semibold text-[#0D9488] hover:bg-sky-50 hover:border-[#084b75] transition-colors cursor-pointer shadow-2xs"
                       >
                         Đổi địa chỉ
                       </button>
@@ -1567,7 +1567,7 @@ export const ShopPage: React.FC = () => {
                       <p className="font-semibold">Ghim vị trí để cửa hàng dễ tìm địa chỉ giao hàng</p>
                       <p className="text-[11px]">Hãy bấm vào bản đồ hoặc cập nhật tọa độ trong Sổ địa chỉ.</p>
                       {isCustomerLoggedIn && (
-                        <Link to="/customer/profile?tab=ADDRESSES" className="inline-block font-semibold text-[#0E6BA8] hover:underline">
+                        <Link to="/customer/profile?tab=ADDRESSES" className="inline-block font-semibold text-[#0D9488] hover:underline">
                           Mở Sổ địa chỉ & ghim GPS →
                         </Link>
                       )}
@@ -1585,7 +1585,7 @@ export const ShopPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleRevertToSaved}
-                        className="text-xs font-bold text-[#0E6BA8] hover:underline cursor-pointer self-start sm:self-auto"
+                        className="text-xs font-bold text-[#0D9488] hover:underline cursor-pointer self-start sm:self-auto"
                       >
                         ← Dùng lại địa chỉ mặc định ({savedAddresses.length})
                       </button>
@@ -1802,7 +1802,7 @@ export const ShopPage: React.FC = () => {
                 <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                   <div>
                     <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <MapPin className="w-4.5 h-4.5 text-[#0E6BA8]" />
+                      <MapPin className="w-4.5 h-4.5 text-[#0D9488]" />
                       Xác nhận địa chỉ giao hàng
                     </h3>
                     <p className="text-xs text-slate-500 mt-1">
@@ -1914,14 +1914,14 @@ export const ShopPage: React.FC = () => {
                   onClick={() => handleSelectSavedAddress(addr)}
                   className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
                     isSelected
-                      ? 'border-[#0E6BA8] bg-sky-50/70 ring-1 ring-[#0E6BA8]/30 shadow-xs'
+                      ? 'border-[#0D9488] bg-sky-50/70 ring-1 ring-[#0D9488]/30 shadow-xs'
                       : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <div className="mt-1 shrink-0">
                       <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        isSelected ? 'border-[#0E6BA8] bg-[#0E6BA8]' : 'border-slate-300 bg-white'
+                        isSelected ? 'border-[#0D9488] bg-[#0D9488]' : 'border-slate-300 bg-white'
                       }`}>
                         {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                       </div>
@@ -1945,7 +1945,7 @@ export const ShopPage: React.FC = () => {
                               e.stopPropagation();
                               void handleMakeAddressDefault(addr);
                             }}
-                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-[#0E6BA8] hover:text-[#0E6BA8] hover:bg-sky-50/50 transition cursor-pointer"
+                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-[#0D9488] hover:text-[#0D9488] hover:bg-sky-50/50 transition cursor-pointer"
                           >
                             Đặt làm mặc định
                           </button>
@@ -1975,7 +1975,7 @@ export const ShopPage: React.FC = () => {
             <button
               type="button"
               onClick={handleUseNewAddress}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#0E6BA8] hover:text-[#0E6BA8] hover:bg-sky-50 transition cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#0D9488] hover:text-[#0D9488] hover:bg-sky-50 transition cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Giao đến địa chỉ mới (Nhập thủ công)

@@ -855,7 +855,7 @@ export const ProfilePage: React.FC = () => {
       case 'SYSTEM_STAFF':
         return { label: 'Kỹ thuật hệ thống', color: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300' };
       case 'STORE_OWNER':
-        return { label: 'Chủ Cửa Hàng (Store Owner)', color: 'bg-blue-50 text-[#0E6BA8] border-blue-200 dark:bg-blue-950/40 dark:text-[#38a5da]' };
+        return { label: 'Chủ Cửa Hàng (Store Owner)', color: 'bg-blue-50 text-[#0D9488] border-blue-200 dark:bg-blue-950/40 dark:text-[#38a5da]' };
       case 'CUSTOMER':
       default:
         return { label: 'Khách Hàng', color: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400' };
@@ -919,7 +919,7 @@ export const ProfilePage: React.FC = () => {
         return {
           label: 'Đang giao',
           className:
-            'bg-blue-50 text-[#0E6BA8] border border-blue-200 dark:bg-blue-950/40 dark:text-[#38a5da] dark:border-blue-800/60',
+            'bg-blue-50 text-[#0D9488] border border-blue-200 dark:bg-blue-950/40 dark:text-[#38a5da] dark:border-blue-800/60',
         };
       case 'PREPARING':
         return {
@@ -1042,7 +1042,7 @@ export const ProfilePage: React.FC = () => {
         <aside className="profile-navigation lg:col-span-3 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
           {/* Compact Identity Header */}
           <div className="flex items-center gap-3 px-3.5 py-3 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/60">
-            <div className="w-11 h-11 rounded-full bg-[#0E6BA8] text-white flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+            <div className="w-11 h-11 rounded-full bg-[#0D9488] text-white flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
               {avatarPreview ? (
                 <img src={avatarPreview} alt="" className="w-full h-full object-cover" onError={() => setAvatarPreview(null)} />
               ) : (
@@ -1074,7 +1074,7 @@ export const ProfilePage: React.FC = () => {
                     onClick={() => handleTabChange(row.id)}
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative w-full flex items-center justify-between px-3.5 py-2.5 text-left text-[13px] transition-[background-color,color,transform] duration-150 active:scale-[0.99] cursor-pointer ${isActive
-                        ? 'bg-sky-50/80 text-[#0E6BA8] font-semibold dark:bg-sky-950/30 dark:text-sky-300'
+                        ? 'bg-sky-50/80 text-[#0D9488] font-semibold dark:bg-sky-950/30 dark:text-sky-300'
                         : 'text-slate-700 dark:text-zinc-300 font-medium hover:bg-slate-50 dark:hover:bg-zinc-800/60'
                       }`}
                   >
@@ -1082,14 +1082,14 @@ export const ProfilePage: React.FC = () => {
                       <motion.span
                         layoutId="profile-active-indicator"
                         transition={{ type: 'spring', stiffness: 480, damping: 36, mass: 0.8 }}
-                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#0E6BA8]"
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#0D9488]"
                       />
                     )}
                     <span className="flex items-center gap-3 min-w-0">
-                      <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#0E6BA8] dark:text-sky-400' : 'text-[#2563EB] dark:text-sky-400'}`} strokeWidth={1.75} />
+                      <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#0D9488] dark:text-sky-400' : 'text-[#2563EB] dark:text-sky-400'}`} strokeWidth={1.75} />
                       <span className="truncate">{row.label}</span>
                     </span>
-                    <ChevronRight className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#0E6BA8]' : 'text-slate-300 dark:text-zinc-600'}`} />
+                    <ChevronRight className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#0D9488]' : 'text-slate-300 dark:text-zinc-600'}`} />
                   </button>
                 );
               }
@@ -1208,7 +1208,7 @@ export const ProfilePage: React.FC = () => {
 
                 <div className={isCustomer ? 'account-avatar-actions space-y-1.5' : 'space-y-1.5'}>
                   <div className="flex items-center gap-2.5">
-                    <label className={`px-3.5 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all flex items-center gap-1.5 ${isUploadingAvatar ? 'opacity-60 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}`}>
+                    <label className={`px-3.5 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all flex items-center gap-1.5 ${isUploadingAvatar ? 'opacity-60 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}`}>
                       {isUploadingAvatar ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
@@ -1268,7 +1268,7 @@ export const ProfilePage: React.FC = () => {
                           value={storeName}
                           onChange={(e) => setStoreName(e.target.value)}
                           placeholder="Ví dụ: Đại lý Nước & Gas Gia Định"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all"
                         />
                       </div>
 
@@ -1301,7 +1301,7 @@ export const ProfilePage: React.FC = () => {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Ví dụ: Nguyễn Văn Định"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all"
                         />
                       </div>
 
@@ -1316,7 +1316,7 @@ export const ProfilePage: React.FC = () => {
                           value={storePhone}
                           onChange={(e) => setStorePhone(e.target.value)}
                           placeholder="0908xxxxxx"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all tabular-nums" inputMode="tel"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all tabular-nums" inputMode="tel"
                         />
                       </div>
                     </div>
@@ -1367,7 +1367,7 @@ export const ProfilePage: React.FC = () => {
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
                           placeholder="Nhập địa chỉ kho hàng & điểm kinh doanh chính..."
-                          className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-normal placeholder:text-slate-400 focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all resize-none"
+                          className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-normal placeholder:text-slate-400 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all resize-none"
                         />
                       </div>
 
@@ -1375,7 +1375,7 @@ export const ProfilePage: React.FC = () => {
                       <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/60 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                            <MapPin className="w-3.5 h-3.5 text-[#0D9488]" />
                             Định vị GPS kho hàng (Dùng để tính bán kính giao hàng ≤ 5 km)
                           </span>
                           {storeLocation ? (
@@ -1419,7 +1419,7 @@ export const ProfilePage: React.FC = () => {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Nhập họ và tên..."
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all"
                         />
                       </div>
 
@@ -1435,7 +1435,7 @@ export const ProfilePage: React.FC = () => {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="0908xxxxxx"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all tabular-nums" inputMode="tel"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white font-normal focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all tabular-nums" inputMode="tel"
                         />
                       </div>
                     </div>
@@ -1485,7 +1485,7 @@ export const ProfilePage: React.FC = () => {
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="Nhập địa chỉ giao hàng..."
-                        className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-normal placeholder:text-slate-400 focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all resize-none"
+                        className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-normal placeholder:text-slate-400 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all resize-none"
                       />}
                       {!isCustomer && <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 mt-1.5"><span>Đại lý phục vụ: <strong>{linkedStoreName}</strong></span><span className="text-slate-300 dark:text-zinc-600">·</span><span className="text-emerald-600 dark:text-emerald-400 font-medium">Đang kết nối</span></div>}
                     </div>
@@ -1497,7 +1497,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-medium px-5 py-2 rounded-lg text-sm transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-xs"
+                    className="bg-[#0D9488] hover:bg-[#0F766E] text-white font-medium px-5 py-2 rounded-lg text-sm transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-xs"
                   >
                     {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
@@ -1548,7 +1548,7 @@ export const ProfilePage: React.FC = () => {
                 </span>
                 <Link
                   to={isStoreOwner ? '/store/devices' : '/customer/home'}
-                  className="text-xs font-semibold text-[#0E6BA8] hover:underline flex items-center gap-1"
+                  className="text-xs font-semibold text-[#0D9488] hover:underline flex items-center gap-1"
                 >
                   <span>{isStoreOwner ? 'Mở danh sách nút bấm' : 'Mở bảng điều khiển'}</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -1659,7 +1659,7 @@ export const ProfilePage: React.FC = () => {
                 {isStoreOwner && (
                   <Link
                     to="/store/dashboard"
-                    className="text-xs font-semibold text-[#0E6BA8] hover:underline flex items-center gap-1"
+                    className="text-xs font-semibold text-[#0D9488] hover:underline flex items-center gap-1"
                   >
                     <span>Mở Trạm Điều Phối Đơn Hàng</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -1738,7 +1738,7 @@ export const ProfilePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openAddAddressModal}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Thêm địa chỉ mới</span>
@@ -1760,7 +1760,7 @@ export const ProfilePage: React.FC = () => {
                       <div
                         key={addrId}
                         className={`p-4 rounded-xl border transition-colors ${addr.isDefault
-                            ? 'border-[#0E6BA8]/40 bg-[#0E6BA8]/5 dark:border-sky-800 dark:bg-sky-950/20'
+                            ? 'border-[#0D9488]/40 bg-[#0D9488]/5 dark:border-sky-800 dark:bg-sky-950/20'
                             : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
                           }`}
                       >
@@ -1770,7 +1770,7 @@ export const ProfilePage: React.FC = () => {
                               <span className="font-bold text-xs text-slate-900 dark:text-white">{addr.recipientName}</span>
                               <span className="text-xs text-slate-500 tabular-nums">· {addr.phone}</span>
                               {addr.isDefault && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#0E6BA8] text-white">Mặc định</span>
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#0D9488] text-white">Mặc định</span>
                               )}
                               {hasGps ? (
                                 <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900">
@@ -1831,13 +1831,13 @@ export const ProfilePage: React.FC = () => {
               transition={{ duration: 0.2 }}
               className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4"
             >
-              <div className="p-4 rounded-xl border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 space-y-2">
+              <div className="p-4 rounded-xl border border-[#0D9488]/30 bg-[#0D9488]/5 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-[#0E6BA8]" />
+                    <MapPin className="w-4 h-4 text-[#0D9488]" />
                     <span className="font-bold text-xs text-slate-900 dark:text-white">Địa chỉ giao hàng mặc định</span>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#0E6BA8] text-white">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#0D9488] text-white">
                     Mặc định
                   </span>
                 </div>
@@ -1892,7 +1892,7 @@ export const ProfilePage: React.FC = () => {
                     role="switch"
                     aria-checked={isSoundEnabled}
                     onClick={toggleSound}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30 ${isSoundEnabled ? 'bg-[#0E6BA8]' : 'bg-slate-200 dark:bg-zinc-700'
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 ${isSoundEnabled ? 'bg-[#0D9488]' : 'bg-slate-200 dark:bg-zinc-700'
                       }`}
                   >
                     <span
@@ -1924,7 +1924,7 @@ export const ProfilePage: React.FC = () => {
                   onClick={handleRequestNotif}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shrink-0 shadow-2xs ${notifPermission === 'granted'
                       ? 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700'
-                      : 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white active:scale-[0.98]'
+                      : 'bg-[#0D9488] hover:bg-[#0F766E] text-white active:scale-[0.98]'
                     }`}
                 >
                   {notifPermission === 'granted' ? '✓ Đã kích hoạt' : 'Kích hoạt thông báo'}
@@ -1972,7 +1972,7 @@ export const ProfilePage: React.FC = () => {
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Nhập mật khẩu đang dùng"
-                      className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all placeholder:text-slate-400"
+                      className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all placeholder:text-slate-400"
                     />
                     <button
                       type="button"
@@ -1999,7 +1999,7 @@ export const ProfilePage: React.FC = () => {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Tối thiểu 8 ký tự, chữ hoa, số & ký tự đặc biệt"
-                      className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 transition-all placeholder:text-slate-400"
+                      className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 transition-all placeholder:text-slate-400"
                     />
                     <button
                       type="button"
@@ -2063,7 +2063,7 @@ export const ProfilePage: React.FC = () => {
                           ? 'border-rose-400 focus:ring-2 focus:ring-rose-400/20'
                           : confirmPassword.length > 0 && isMatching
                             ? 'border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-                            : 'border-slate-200 dark:border-zinc-700 focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20'
+                            : 'border-slate-200 dark:border-zinc-700 focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20'
                         }`}
                     />
                     <button
@@ -2087,7 +2087,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isChangingPass || !isPasswordValid || !isMatching}
-                    className="px-6 py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:bg-slate-300 dark:disabled:bg-zinc-800 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:bg-slate-300 dark:disabled:bg-zinc-800 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer flex items-center gap-2"
                   >
                     {isChangingPass ? (
                       <>
@@ -2164,7 +2164,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPendingNav(null)}
-                className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer"
               >
                 Ở lại lưu
               </button>
@@ -2221,7 +2221,7 @@ export const ProfilePage: React.FC = () => {
                       className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs transition ${!hasGps
                           ? 'opacity-60 cursor-not-allowed border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/40'
                           : replacementDefaultId === cid
-                            ? 'border-[#0E6BA8] bg-sky-50/60 dark:border-sky-600 dark:bg-sky-950/30 cursor-pointer'
+                            ? 'border-[#0D9488] bg-sky-50/60 dark:border-sky-600 dark:bg-sky-950/30 cursor-pointer'
                             : 'border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer'
                         }`}
                     >
@@ -2232,7 +2232,7 @@ export const ProfilePage: React.FC = () => {
                         disabled={!hasGps || addrDeleting}
                         checked={replacementDefaultId === cid}
                         onChange={() => setReplacementDefaultId(cid)}
-                        className="mt-0.5 accent-[#0E6BA8]"
+                        className="mt-0.5 accent-[#0D9488]"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="font-semibold text-slate-900 dark:text-white">
@@ -2334,7 +2334,7 @@ export const ProfilePage: React.FC = () => {
                 type="checkbox"
                 checked={addrForm.isDefault}
                 onChange={(e) => setAddrForm(f => ({ ...f, isDefault: e.target.checked }))}
-                className="accent-[#0E6BA8]"
+                className="accent-[#0D9488]"
               />
               <span>Đặt làm địa chỉ giao hàng mặc định</span>
             </label>
@@ -2351,7 +2351,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="submit"
                 disabled={addrSaving}
-                className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
               >
                 {addrSaving ? 'Đang lưu...' : 'Lưu địa chỉ'}
               </button>

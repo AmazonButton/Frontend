@@ -260,7 +260,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 dark:bg-sky-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0E6BA8] dark:text-sky-300 border border-sky-200/80 dark:border-sky-800">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 dark:bg-sky-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0D9488] dark:text-sky-300 border border-sky-200/80 dark:border-sky-800">
               <Layers className="w-3 h-3" />
               Cấu hình chuẩn hóa
             </span>
@@ -277,7 +277,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="px-3.5 py-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-4 h-4" strokeWidth={2} />
             <span>Tạo Mẫu Thiết Bị Mới</span>
@@ -321,7 +321,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="mt-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              className="mt-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={2} />
               <span>Tạo Mẫu Thiết Bị Mới</span>
@@ -433,7 +433,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       setDeployingTemplate(t);
                       setDeployResult(null);
                     }}
-                    className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-medium text-xs px-3.5 py-2 rounded-lg transition-all active:scale-[0.98] cursor-pointer shadow-xs"
+                    className="bg-[#0D9488] hover:bg-[#0F766E] text-white font-medium text-xs px-3.5 py-2 rounded-lg transition-all active:scale-[0.98] cursor-pointer shadow-xs"
                   >
                     Triển khai hàng loạt
                   </button>
@@ -446,12 +446,12 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-[#0E6BA8]/50 dark:hover:border-[#0E6BA8]/50 rounded-xl p-6 flex flex-col items-center justify-center text-slate-400 hover:text-[#0E6BA8] dark:hover:text-[#0E6BA8] cursor-pointer transition-all min-h-[300px] group bg-white/40 dark:bg-slate-900/40 hover:bg-slate-50/50 dark:hover:bg-slate-900/80"
+            className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-[#0D9488]/50 dark:hover:border-[#0D9488]/50 rounded-xl p-6 flex flex-col items-center justify-center text-slate-400 hover:text-[#0D9488] dark:hover:text-[#0D9488] cursor-pointer transition-all min-h-[300px] group bg-white/40 dark:bg-slate-900/40 hover:bg-slate-50/50 dark:hover:bg-slate-900/80"
           >
-            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3 group-hover:scale-105 group-hover:bg-[#0E6BA8]/10 transition-all">
-              <Plus className="w-5 h-5 text-slate-500 group-hover:text-[#0E6BA8] transition-colors" strokeWidth={2} />
+            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3 group-hover:scale-105 group-hover:bg-[#0D9488]/10 transition-all">
+              <Plus className="w-5 h-5 text-slate-500 group-hover:text-[#0D9488] transition-colors" strokeWidth={2} />
             </div>
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 group-hover:text-[#0E6BA8] transition-colors">
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 group-hover:text-[#0D9488] transition-colors">
               Tạo mẫu thiết bị mới
             </span>
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 text-center">
@@ -623,7 +623,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={modalLoading}
-                    className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                   >
                     {modalLoading ? 'Đang lưu...' : 'Lưu Template'}
                   </button>
@@ -668,7 +668,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
             >
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center space-x-2">
-                  <Rocket className="w-4 h-4 text-[#0E6BA8]" strokeWidth={2} />
+                  <Rocket className="w-4 h-4 text-[#0D9488]" strokeWidth={2} />
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     Triển Khai Mẫu: {deployingTemplate.name}
                   </h3>
@@ -693,7 +693,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   onClick={() => setDeployMode('range')}
                   className={`pb-2 px-3 transition-colors cursor-pointer ${
                     deployMode === 'range'
-                      ? 'border-b-2 border-[#0E6BA8] text-[#0E6BA8] font-semibold'
+                      ? 'border-b-2 border-[#0D9488] text-[#0D9488] font-semibold'
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
@@ -704,7 +704,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   onClick={() => setDeployMode('select')}
                   className={`pb-2 px-3 transition-colors cursor-pointer ${
                     deployMode === 'select'
-                      ? 'border-b-2 border-[#0E6BA8] text-[#0E6BA8] font-semibold'
+                      ? 'border-b-2 border-[#0D9488] text-[#0D9488] font-semibold'
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
@@ -723,7 +723,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       placeholder="VD: WATER-"
                       value={rangePrefix}
                       onChange={(e) => setRangePrefix(e.target.value.toUpperCase())}
-                      className="w-full px-3 py-1.5 text-xs tabular-nums rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-colors"
+                      className="w-full px-3 py-1.5 text-xs tabular-nums rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-colors"
                     />
                   </div>
 
@@ -737,7 +737,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                         min={1}
                         value={rangeStart}
                         onChange={(e) => setRangeStart(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs tabular-nums rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-colors"
+                        className="w-full px-3 py-1.5 text-xs tabular-nums rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-colors"
                       />
                     </div>
                     <div>
@@ -749,7 +749,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                         min={1}
                         value={rangeEnd}
                         onChange={(e) => setRangeEnd(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs tabular-nums rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-colors"
+                        className="w-full px-3 py-1.5 text-xs tabular-nums rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-colors"
                       />
                     </div>
                   </div>
@@ -775,7 +775,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                             setSelectedDeviceIds(selectedDeviceIds.filter((id) => id !== d.deviceId));
                           }
                         }}
-                        className="rounded text-[#0E6BA8] focus:ring-[#0E6BA8]/20 border-slate-300 cursor-pointer"
+                        className="rounded text-[#0D9488] focus:ring-[#0D9488]/20 border-slate-300 cursor-pointer"
                       />
                       <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{d.deviceId}</span>
                       <span className="text-slate-400 truncate">({d.customName || 'Không tên'})</span>
@@ -839,7 +839,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   type="button"
                   disabled={deployLoading}
                   onClick={handleExecuteDeploy}
-                  className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {deployLoading ? 'Đang triển khai...' : 'Bắt Đầu Triển Khai'}
                 </button>

@@ -68,7 +68,7 @@ const ReturnInspectionSummaryList: React.FC<{
           Kiểm tra trả nút &amp; Hoàn cọc
         </p>
         {onRefresh && (
-          <button type="button" onClick={onRefresh} className="text-[11px] font-semibold text-[#0E6BA8] underline">
+          <button type="button" onClick={onRefresh} className="text-[11px] font-semibold text-[#0D9488] underline">
             Cập nhật
           </button>
         )}
@@ -151,7 +151,7 @@ const ReturnInspectionSummaryList: React.FC<{
                 </div>
                 <div>
                   <span className="text-slate-500 dark:text-zinc-400 block">Số tiền được hoàn</span>
-                  <strong className="text-sm text-[#0E6BA8] dark:text-[#38a5da] tabular-nums">
+                  <strong className="text-sm text-[#0D9488] dark:text-[#38a5da] tabular-nums">
                     {refundAmt.toLocaleString('vi-VN')} ₫
                   </strong>
                 </div>
@@ -515,7 +515,7 @@ export const CustomerRentalsPage: React.FC = () => {
     return (
       <section role="status" aria-live="polite" aria-busy="true" aria-label="Đang tải gói thuê nút bấm" className="customer-ui customer-rentals min-h-[65vh] px-4 py-12 sm:px-6">
         <div className="mx-auto max-w-6xl">
-          <div className="flex min-h-32 flex-col items-center justify-center gap-3 text-[#0E6BA8] dark:text-sky-300">
+          <div className="flex min-h-32 flex-col items-center justify-center gap-3 text-[#0D9488] dark:text-sky-300">
             <RefreshCw aria-hidden="true" className="h-7 w-7 motion-safe:animate-spin" />
             <p className="text-sm font-medium">Đang tải các gói thuê nút bấm…</p>
           </div>
@@ -542,7 +542,7 @@ export const CustomerRentalsPage: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 mb-1.5 font-medium">
                 <span
-                  className="hover:text-[#0E6BA8] cursor-pointer"
+                  className="hover:text-[#0D9488] cursor-pointer"
                   onClick={() => navigate(user?.role === 'CUSTOMER' ? '/customer/home' : '/store/dashboard')}
                 >
                   {user?.role === 'CUSTOMER' ? 'Khách hàng' : 'Cửa hàng'}
@@ -551,7 +551,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <span className="text-slate-800 dark:text-zinc-200 font-semibold">Gói thuê nút bấm IoT</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-                <Cpu className="w-6 h-6 text-[#0E6BA8] dark:text-[#38a5da]" />
+                <Cpu className="w-6 h-6 text-[#0D9488] dark:text-[#38a5da]" />
                 <span>
                   {user?.role === 'CUSTOMER'
                     ? 'Dịch Vụ Thuê Nút Bấm Đặt Hàng Thông Minh'
@@ -580,7 +580,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/customer/home')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white transition-colors cursor-pointer shadow-xs"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Nút của tôi</span>
@@ -589,7 +589,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/store/devices')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white transition-colors cursor-pointer shadow-xs"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Kho thiết bị</span>
@@ -615,7 +615,7 @@ export const CustomerRentalsPage: React.FC = () => {
               onClick={() => setActiveTab('PACKAGES')}
               aria-pressed={activeTab === 'PACKAGES'}
               className={`relative px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'PACKAGES'
-                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                ? 'bg-[#0D9488] text-white shadow-xs'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
             >
@@ -631,7 +631,7 @@ export const CustomerRentalsPage: React.FC = () => {
               onClick={() => setActiveTab('MY_RENTALS')}
               aria-pressed={activeTab === 'MY_RENTALS'}
               className={`relative px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'MY_RENTALS'
-                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                ? 'bg-[#0D9488] text-white shadow-xs'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
             >
@@ -705,11 +705,11 @@ export const CustomerRentalsPage: React.FC = () => {
               <div role="alert" className="rounded-3xl border border-amber-200 bg-white p-10 text-center dark:border-amber-900 dark:bg-zinc-900">
                 <AlertCircle aria-hidden="true" className="mx-auto mb-3 h-6 w-6 text-amber-600" />
                 <p className="text-sm">{packagesError}</p>
-                <button type="button" onClick={handleRefresh} disabled={isRefreshing} className="mt-4 rounded-xl bg-[#0E6BA8] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thử lại</button>
+                <button type="button" onClick={handleRefresh} disabled={isRefreshing} className="mt-4 rounded-xl bg-[#0D9488] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thử lại</button>
               </div>
             ) : packages.length === 0 ? (
               <div className="py-16 px-6 text-center rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/40 text-[#0E6BA8] dark:text-[#38a5da] mx-auto flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/40 text-[#0D9488] dark:text-[#38a5da] mx-auto flex items-center justify-center">
                   <Cpu className="w-6 h-6" />
                 </div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -721,7 +721,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleRefresh}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0c598c] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold hover:bg-[#0F766E] transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Kiểm tra lại dữ liệu</span>
@@ -743,13 +743,13 @@ export const CustomerRentalsPage: React.FC = () => {
                         ? { duration: 0.24, delay: Math.min(idx * 0.03, 0.12), ease: [0.22, 1, 0.36, 1] }
                         : { delay: idx * 0.1 }}
                       className={`rental-package relative rounded-3xl p-6 flex flex-col justify-between transition-all bg-white dark:bg-zinc-900 border shadow-sm ${isHighlight
-                        ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 dark:ring-[#38a5da]/20 shadow-md scale-[1.02]'
+                        ? 'border-[#0D9488] ring-2 ring-[#0D9488]/20 dark:ring-[#38a5da]/20 shadow-md scale-[1.02]'
                         : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
                         }`}
                     >
                       {/* Highlight Badge */}
                       {isHighlight && (
-                        <div className="rental-recommendation absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0E6BA8] to-sky-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-xs flex items-center gap-1">
+                        <div className="rental-recommendation absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0D9488] to-sky-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-xs flex items-center gap-1">
                           <Sparkles className="w-3 h-3" />
                           <span>Khuyên Dùng Cho Gia Đình</span>
                         </div>
@@ -758,7 +758,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       <div>
                         {/* Header */}
                         <div className="flex items-center justify-between gap-2 mb-3">
-                          <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-[#0E6BA8] dark:text-[#38a5da] flex items-center justify-center font-bold font-mono">
+                          <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-[#0D9488] dark:text-[#38a5da] flex items-center justify-center font-bold font-mono">
                             {pkg.buttonQuantity}x
                           </div>
                           <span className="text-[11px] font-mono text-slate-400 dark:text-zinc-500 font-semibold">
@@ -776,7 +776,7 @@ export const CustomerRentalsPage: React.FC = () => {
                         {/* Pricing (Deposit-Only) */}
                         <div className="rental-pricing my-5 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800 space-y-1.5">
                           <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-extrabold text-[#0E6BA8] dark:text-[#38a5da] tracking-tight">
+                            <span className="text-2xl font-extrabold text-[#0D9488] dark:text-[#38a5da] tracking-tight">
                               {depositFee > 0 ? depositFee.toLocaleString('vi-VN') : '0'}
                             </span>
                             <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
@@ -831,13 +831,13 @@ export const CustomerRentalsPage: React.FC = () => {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-4"
           >
-            {hiddenRentalIds.length > 0 && <div className="mb-3 flex justify-end"><button type="button" className="text-xs font-semibold text-[#0E6BA8] underline" onClick={() => {
+            {hiddenRentalIds.length > 0 && <div className="mb-3 flex justify-end"><button type="button" className="text-xs font-semibold text-[#0D9488] underline" onClick={() => {
               try { localStorage.removeItem(hiddenRentalsKey); setHiddenRentalsRevision(value => value + 1); }
               catch { toast.error('Không thể khôi phục danh sách trên trình duyệt này.'); }
             }}>Hiện lại hợp đồng đã ẩn</button></div>}
             {isRentalsLoading ? (
               <div className="p-12 text-center text-slate-500 dark:text-zinc-400 space-y-2">
-                <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#0E6BA8]" />
+                <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#0D9488]" />
                 <p className="text-xs font-medium">Đang tải danh sách hợp đồng thuê nút...</p>
               </div>
             ) : rentalsError ? (
@@ -845,7 +845,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <AlertCircle aria-hidden="true" className="mx-auto mb-3 h-6 w-6 text-amber-600" />
                 <h3 className="font-semibold">Chưa tải được hợp đồng thuê</h3>
                 <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500 dark:text-zinc-400">{rentalsError}</p>
-                <button type="button" onClick={handleRefresh} disabled={isRefreshing} className="mt-4 rounded-xl bg-[#0E6BA8] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thử lại</button>
+                <button type="button" onClick={handleRefresh} disabled={isRefreshing} className="mt-4 rounded-xl bg-[#0D9488] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thử lại</button>
               </div>
             ) : visibleRentals.length === 0 ? (
               <div className="p-12 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800 space-y-4">
@@ -863,7 +863,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('PACKAGES')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   <Layers className="w-4 h-4" />
                   <span>Khám phá các gói nút bấm</span>
@@ -959,7 +959,7 @@ export const CustomerRentalsPage: React.FC = () => {
                         </div>
                         <div>
                           <span className="text-[11px] text-slate-400 dark:text-zinc-500 block">Tiền cọc thiết bị</span>
-                          <span className="font-bold text-[#0E6BA8] dark:text-[#38a5da] text-xs">
+                          <span className="font-bold text-[#0D9488] dark:text-[#38a5da] text-xs">
                             {Number(contract.depositAmount ?? contract.totalPayableAmount ?? 0).toLocaleString('vi-VN')} ₫
                           </span>
                         </div>
@@ -972,7 +972,7 @@ export const CustomerRentalsPage: React.FC = () => {
                             <span>{refund.refundCode || 'Khoản hoàn'} · {Number(refund.amount || 0).toLocaleString('vi-VN')} ₫</span>
                             <strong>{({ PENDING_APPROVAL: 'Chờ duyệt', APPROVED: 'Đã duyệt, chờ chi', PENDING_PAYOUT: 'Chờ chi trả', PROCESSING: 'Đang xử lý', PENDING_RECONCILIATION: 'Chờ đối soát', REFUNDED: 'Đã hoàn tiền', COMPLETED: 'Đã hoàn tiền', FAILED: 'Hoàn tiền chưa thành công', REJECTED: 'Yêu cầu bị từ chối' } as Record<string, string>)[refund.status] || 'Đang cập nhật'}</strong>
                           </div>)}
-                          <button type="button" onClick={() => void fetchData()} className="font-semibold text-[#0E6BA8] underline">Kiểm tra tiến độ hoàn tiền</button>
+                          <button type="button" onClick={() => void fetchData()} className="font-semibold text-[#0D9488] underline">Kiểm tra tiến độ hoàn tiền</button>
                         </div>
                       )}
                       {!isCancelled && (
@@ -981,7 +981,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       {contract.pickupStore && <div className="rounded-xl border border-slate-100 p-3 text-xs dark:border-zinc-800">
                         <p className="font-semibold">Cửa hàng nhận nút: {contract.pickupStore.name}</p>
                         {contract.pickupStore.address && <p className="mt-1">{contract.pickupStore.address}</p>}
-                        {contract.pickupStore.phone && <a href={`tel:${contract.pickupStore.phone}`} className="mt-1 inline-block font-semibold text-[#0E6BA8]">{contract.pickupStore.phone}</a>}
+                        {contract.pickupStore.phone && <a href={`tel:${contract.pickupStore.phone}`} className="mt-1 inline-block font-semibold text-[#0D9488]">{contract.pickupStore.phone}</a>}
                         <p className="mt-1 text-slate-500">{contract.paymentMethod === 'CASH_STORE' ? 'Thanh toán tiền mặt tại quầy' : 'Thanh toán chuyển khoản'}</p>
                       </div>}
                       {isPendingHandover && (
@@ -1002,7 +1002,7 @@ export const CustomerRentalsPage: React.FC = () => {
                                 key={btn.buttonId || btn.deviceId}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-zinc-800 font-mono text-[11px] font-semibold text-slate-700 dark:text-zinc-300"
                               >
-                                <Smartphone className="w-3 h-3 text-[#0E6BA8]" />
+                                <Smartphone className="w-3 h-3 text-[#0D9488]" />
                                 <span>{btn.deviceId || btn.code || `BTN-${btn.buttonId}`}</span>
                               </span>
                             ))}
@@ -1040,7 +1040,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => navigate('/customer/home')}
-                            className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                            className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                           >
                             <Smartphone className="w-3.5 h-3.5" />
                             <span>Xem Nút Tại Trang Chủ</span>
@@ -1119,7 +1119,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     disabled={isCancellingRental}
                     onChange={(e) => setCancelReason(e.target.value)}
                     placeholder="VD: Đổi nhu cầu sử dụng, đặt nhầm gói..."
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white outline-none focus:border-[#0E6BA8]"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-white outline-none focus:border-[#0D9488]"
                   />
                 </div>
 
@@ -1233,7 +1233,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 name="returnButtonId"
                 value={returnModal.selectedButtonId}
                 onChange={(e) => setReturnModal(prev => prev ? { ...prev, selectedButtonId: e.target.value } : null)}
-                className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs font-medium outline-none focus:border-[#0E6BA8]"
+                className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs font-medium outline-none focus:border-[#0D9488]"
               >
                 {returnModal.buttons.map((btn: any) => {
                   const bid = String(btn.buttonId || btn.id);
@@ -1280,7 +1280,7 @@ export const CustomerRentalsPage: React.FC = () => {
           <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#0E6BA8]" />
+                <Calendar className="w-4 h-4 text-[#0D9488]" />
                 <span>Gia hạn hợp đồng #{extendingContract.rentalCode}</span>
               </h3>
               <button type="button" onClick={() => setExtendingContract(null)} className="w-7 h-7 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
@@ -1310,7 +1310,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     d.setMonth(d.getMonth() + extensionMonths);
                     return d.toLocaleDateString('vi-VN');
                   })()}</strong></p>
-                  <p>Phí dự kiến: <strong className="text-[#0E6BA8]">{(Number(extendingContract.package?.monthlyPrice || 0) * extensionMonths).toLocaleString('vi-VN')} ₫</strong></p>
+                  <p>Phí dự kiến: <strong className="text-[#0D9488]">{(Number(extendingContract.package?.monthlyPrice || 0) * extensionMonths).toLocaleString('vi-VN')} ₫</strong></p>
                 </div>
                 <div className="flex justify-end gap-2">
                   <button type="button" disabled={submittingExtension} onClick={() => setExtendingContract(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 font-semibold">
@@ -1319,7 +1319,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submittingExtension}
-                    className="px-4 py-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white font-semibold flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-50 text-white font-semibold flex items-center gap-1.5"
                   >
                     {submittingExtension && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                     <span>Tạo yêu cầu gia hạn</span>
@@ -1337,7 +1337,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setExtendingContract(null)}
-                  className="w-full py-2.5 rounded-xl bg-[#0E6BA8] text-white font-semibold"
+                  className="w-full py-2.5 rounded-xl bg-[#0D9488] text-white font-semibold"
                 >
                   Đóng & Cập nhật danh sách
                 </button>

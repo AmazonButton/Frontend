@@ -3,8 +3,11 @@ import ReactDOM from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, LayoutGroup, AnimatePresence } from 'framer-motion';
 import {
+  Activity,
   BarChart3,
+  Boxes,
   Cpu,
+  FileText,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -65,7 +68,11 @@ const adminLinks: NavigationItem[] = [
 ];
 
 const systemStaffLinks: NavigationItem[] = [
-  { to: '/system-staff/devices', label: 'Kho & cấp phát nút', icon: Cpu },
+  { to: '/system-staff/devices', label: 'Kho nút bấm trống', icon: Cpu },
+  { to: '/system-staff/allocated', label: 'Nút đã cấp & Khôi phục', icon: Boxes },
+  { to: '/system-staff/contracts', label: 'Hợp đồng nút bấm', icon: FileText },
+  { to: '/system-staff/diagnostics', label: 'Báo lỗi mạch & BLE', icon: Activity },
+  { to: '/system-staff/inspection-warranty', label: 'Kiểm tra & Bảo hành trả', icon: ShieldCheck },
   { to: '/system-staff/returns', label: 'Nhận nút trả', icon: RotateCcw },
   { to: '/system-staff/profile', label: 'Tài khoản', icon: UserRound },
 ];

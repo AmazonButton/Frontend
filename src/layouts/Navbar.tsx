@@ -176,7 +176,7 @@ export const Navbar: React.FC = () => {
                 to={to}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                   isActive(to)
-                    ? 'bg-white text-[#0E6BA8] shadow-xs dark:bg-zinc-800 dark:text-sky-400'
+                    ? 'bg-white text-[#0D9488] shadow-xs dark:bg-zinc-800 dark:text-sky-400'
                     : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                 }`}
               >
@@ -278,7 +278,7 @@ export const Navbar: React.FC = () => {
                   title="Tài khoản của tôi"
                   className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 sm:px-2.5 text-left transition hover:border-[#287DA8]/40 hover:bg-sky-50/50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
                 >
-                  <span className="w-7 h-7 rounded-lg bg-[#0E6BA8] text-white flex items-center justify-center overflow-hidden text-[11px] font-bold shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#0D9488] text-white flex items-center justify-center overflow-hidden text-[11px] font-bold shrink-0">
                     {userAvatar ? (
                       <img src={userAvatar} alt="" className="w-full h-full object-cover" onError={() => setUserAvatar(null)} />
                     ) : (

@@ -216,7 +216,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
         <header className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 px-5 py-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0E6BA8]">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488]">
                 Mạng lưới cửa hàng
               </span>
               {resolvedCustomerLocation && (
@@ -254,12 +254,12 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm theo tên cửa hàng hoặc địa chỉ..."
-                className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 py-2 pl-9 pr-3 text-xs outline-none focus:border-[#0E6BA8] dark:focus:border-[#287DA8] transition"
+                className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 py-2 pl-9 pr-3 text-xs outline-none focus:border-[#0D9488] dark:focus:border-[#287DA8] transition"
               />
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-[#0E6BA8] hover:bg-[#0b5382] px-3.5 text-xs font-semibold text-white transition cursor-pointer"
+              className="rounded-lg bg-[#0D9488] hover:bg-[#0b5382] px-3.5 text-xs font-semibold text-white transition cursor-pointer"
             >
               Tìm
             </button>
@@ -269,12 +269,12 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
           {savedAddresses.length > 1 && (
             <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <MapPin className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
                 <span className="text-slate-400 shrink-0 text-[11px]">Đo từ:</span>
                 <select name="customerstoreselectormodal-select-2"
                   value={selectedAddressId}
                   onChange={(e) => void handleSelectModalAddress(e.target.value)}
-                  className="rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-slate-800 dark:text-zinc-200 outline-none focus:border-[#0E6BA8] cursor-pointer max-w-[260px] truncate"
+                  className="rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-slate-800 dark:text-zinc-200 outline-none focus:border-[#0D9488] cursor-pointer max-w-[260px] truncate"
                   title="Chọn địa chỉ để tính lại khoảng cách tới từng cửa hàng"
                 >
                   {savedAddresses.map((a) => {
@@ -299,7 +299,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                 onClick={() => setOnlyNearbyFilter(!onlyNearbyFilter)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
                   onlyNearbyFilter
-                    ? 'bg-[#0E6BA8] text-white shadow-xs'
+                    ? 'bg-[#0D9488] text-white shadow-xs'
                     : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200/80'
                 }`}
               >
@@ -339,12 +339,12 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                   }}
                   className={`flex w-full items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-[#0E6BA8] bg-sky-50/70 dark:bg-sky-950/20 ring-1 ring-[#0E6BA8]/30 shadow-xs'
+                      ? 'border-[#0D9488] bg-sky-50/70 dark:bg-sky-950/20 ring-1 ring-[#0D9488]/30 shadow-xs'
                       : 'border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50/60 dark:hover:bg-zinc-900/50'
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <div className="rounded-lg bg-[#0E6BA8]/10 dark:bg-sky-950/40 p-2 text-[#0E6BA8] shrink-0 mt-0.5">
+                    <div className="rounded-lg bg-[#0D9488]/10 dark:bg-sky-950/40 p-2 text-[#0D9488] shrink-0 mt-0.5">
                       <Store className="h-4 w-4" />
                     </div>
 
@@ -383,7 +383,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                   </div>
 
                   {isSelected && (
-                    <div className="h-5 w-5 rounded-full bg-[#0E6BA8] text-white flex items-center justify-center shrink-0 mt-1 shadow-xs">
+                    <div className="h-5 w-5 rounded-full bg-[#0D9488] text-white flex items-center justify-center shrink-0 mt-1 shadow-xs">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                     </div>
                   )}
