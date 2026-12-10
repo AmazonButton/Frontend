@@ -65,7 +65,9 @@ export function resolveSocketUrl(): string {
   const envSocketUrl = (import.meta as any).env?.VITE_SOCKET_URL;
   if (typeof envSocketUrl === 'string' && envSocketUrl.startsWith('http') && !envSocketUrl.includes('workers.dev')) return envSocketUrl.trim().replace(/\/+$/, '');
   const resolved = typeof resolveApiUrl === 'function' ? resolveApiUrl() : API_URL;
-  if (typeof resolved === 'string' && resolved.startsWith('http') && !resolved.includes('workers.dev')) return resolved.trim().replace(/\/+$/, '');
+  if (typeof resolved === 'string' && resolved.startsWith('http') && !resolved.includes('workers.dev')) {
+    return resolved.trim().replace(/\/+$/, '').replace(/\/api\/v1$/, '').replace(/\/api$/, '');
+  }
   // API calls can use a same-origin proxy while WebSockets connect directly
   // to the backend configured for that proxy.
   const backendUrl = (import.meta as any).env?.VITE_BACKEND_URL

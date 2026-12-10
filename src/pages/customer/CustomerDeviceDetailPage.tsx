@@ -14,11 +14,21 @@ import {
   Store,
   Wifi,
   AlertTriangle,
+  Bluetooth,
   Info,
   Hand,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
+import {
+  KEYPAD_GUIDE_ITEMS,
+  connectBleForKeymap,
+  isProductOutOfStock,
+  normalizeKeymapProduct,
+  normalizeStoreLink,
+  sendBleCloudUrl,
+  syncBleKeymap,
+} from '../../services/device-keymap';
 import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { getApiRetryUntil } from '../../services/request-backoff';
 import { rentalsService } from '../../services/rentals.service';
@@ -58,6 +68,49 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const [simulatingOrder, setSimulatingOrder] = useState(false);
   const [showReturnConfirm, setShowReturnConfirm] = useState(false);
   const [submittingReturn, setSubmittingReturn] = useState(false);
+  const [bleCloudUrl, setBleCloudUrl] = useState('http://10.1.151.23:3000');
+  const [bleBusy, setBleBusy] = useState(false);
+  const [bleStatusMsg, setBleStatusMsg] = useState<string | null>(null);
+
+  const handleSendBleCloudUrl = async () => {
+    setBleBusy(true);
+    setBleStatusMsg(null);
+    let server: any = null;
+    try {
+      const conn = await connectBleForKeymap(navigator);
+      server = conn.server;
+      const sentUrl = await sendBleCloudUrl(server, bleCloudUrl);
+      setBleStatusMsg(`Đã gửi URL:${sentUrl} qua BLE FFF2 thành công.`);
+      toast.success(`Đã đẩy Cloud URL (${sentUrl}) xuống nút qua BLE FFF2`);
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể gửi Cloud URL qua BLE FFF2.';
+      setBleStatusMsg(msg);
+      toast.error(msg);
+    } finally {
+      try { server?.disconnect?.(); } catch {}
+      setBleBusy(false);
+    }
+  };
+
+  const handleSyncBleFff6 = async () => {
+    setBleBusy(true);
+    setBleStatusMsg(null);
+    let server: any = null;
+    try {
+      const conn = await connectBleForKeymap(navigator);
+      server = conn.server;
+      await syncBleKeymap(server, 'SYNC');
+      setBleStatusMsg('Đã gửi lệnh đồng bộ keymap FFF6. OLED sẽ cập nhật theo cấu hình mới.');
+      toast.success('Đã đồng bộ cấu hình phím 1..9 qua BLE FFF6');
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể đồng bộ BLE FFF6. Vui lòng dùng Chrome/Edge có bật Bluetooth.';
+      setBleStatusMsg(msg);
+      toast.error(msg);
+    } finally {
+      try { server?.disconnect?.(); } catch {}
+      setBleBusy(false);
+    }
+  };
 
   const loadDevice = useCallback(async (isPing = false) => {
     if (!id) return;
@@ -409,10 +462,15 @@ export const CustomerDeviceDetailPage: React.FC = () => {
           </h2>
 
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500">Sản phẩm đặt nhanh</span>
-              <span className="font-bold text-slate-900">
-                {device?.product?.name || device?.deployedTemplate?.productName || 'Chưa gán sản phẩm'}
+              <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                <span>{device?.product?.name || device?.deployedTemplate?.productName || 'Chưa gán sản phẩm'}</span>
+                {device?.product && isProductOutOfStock(device.product) && (
+                  <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                    Hết hàng
+                  </span>
+                )}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -467,29 +525,130 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Gesture Guide */}
+      {/* Keypad Keymap, Stock Status & BLE FFF2/FFF6 Sync */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
+            <span>Đồng bộ BLE (FFF2 / FFF6) &amp; Tồn kho phím 1..9</span>
+          </h2>
+          <span className="text-[11px] font-medium text-slate-500">
+            Khuyên dùng Chrome hoặc Edge (Desktop/Android) có bật Bluetooth
+          </span>
+        </div>
+
+        {(() => {
+          const storeLinks = Array.isArray(device?.storeLinks)
+            ? device.storeLinks.map(normalizeStoreLink)
+            : [];
+          const keymapProducts = storeLinks.length > 0
+            ? storeLinks.flatMap((s: any) => s.products.map((p: any) => ({ ...p, storeName: s.storeName })))
+            : Array.isArray(device?.products)
+              ? device.products.map((p: any, idx: number) => normalizeKeymapProduct(p, idx))
+              : [];
+          if (keymapProducts.length === 0) return null;
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              {keymapProducts.slice(0, 9).map((item: any, idx: number) => (
+                <div
+                  key={`${item.productId || idx}-${idx}`}
+                  className={`rounded-xl border p-3 flex items-start justify-between gap-2 ${
+                    item.isOutOfStock
+                      ? 'border-rose-200 bg-rose-50/70'
+                      : 'border-slate-200 bg-slate-50/70'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">
+                      Phím {item.keyNumber || idx + 1}: {item.name}
+                    </p>
+                    {item.storeName && (
+                      <p className="text-[11px] text-slate-500 truncate">{item.storeName}</p>
+                    )}
+                    {item.stock !== null && (
+                      <p className="text-[11px] text-slate-600 mt-0.5">Tồn kho: {item.stock}</p>
+                    )}
+                  </div>
+                  {item.isOutOfStock && (
+                    <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      Hết hàng
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={bleCloudUrl}
+              onChange={(e) => setBleCloudUrl(e.target.value)}
+              placeholder="http://10.1.151.23:3000"
+              className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30"
+            />
+            <button
+              type="button"
+              disabled={bleBusy}
+              onClick={() => void handleSendBleCloudUrl()}
+              className="rounded-lg border border-[#0E6BA8] bg-white px-3.5 py-2 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-50 disabled:opacity-50 cursor-pointer"
+            >
+              Đẩy Cloud URL (FFF2)
+            </button>
+            <button
+              type="button"
+              disabled={bleBusy}
+              onClick={() => void handleSyncBleFff6()}
+              className="rounded-lg bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"
+            >
+              Đồng bộ Keymap (FFF6)
+            </button>
+          </div>
+          {bleStatusMsg && (
+            <p className="text-[11px] font-medium text-slate-700">{bleStatusMsg}</p>
+          )}
+          <p className="text-[11px] text-slate-500">
+            Sau khi đổi cửa hàng liên kết hoặc phím 1..9 trên Web, bấm <strong>Đồng bộ Keymap (FFF6)</strong> qua Bluetooth hoặc đợi nút tự đồng bộ <code>GET /api/v1/iot/config</code> để màn hình OLED cập nhật ngay.
+          </p>
+        </div>
+      </div>
+
+      {/* Keypad 4x4 & OLED Gesture Guide */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
         <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <Hand className="w-4 h-4 text-[#0E6BA8]" />
-          <span>Hướng dẫn thao tác vật lý trên nút bấm</span>
+          <span>Hướng dẫn thao tác phím cứng (ESP32-S3 + OLED + Keypad 4×4)</span>
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-xl bg-sky-50/70 border border-sky-100 p-3.5 space-y-1">
-            <p className="font-bold text-sky-900">Nhấn 1 lần (Single Press)</p>
-            <p className="text-sky-800/80 leading-relaxed">Đặt ngay 1 đơn hàng tự động với sản phẩm và số lượng đã gán.</p>
-          </div>
-          <div className="rounded-xl bg-amber-50/70 border border-amber-100 p-3.5 space-y-1">
-            <p className="font-bold text-amber-900">Nhấn giữ 2 giây (Long Press)</p>
-            <p className="text-amber-800/80 leading-relaxed">Hủy nhanh đơn hàng gần nhất nếu đơn vẫn đang ở trạng thái chờ cửa hàng tiếp nhận.</p>
-          </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 space-y-1">
-            <p className="font-bold text-slate-800">Nhấn giữ 5 giây (BLE Setup)</p>
-            <p className="text-slate-600 leading-relaxed">Đưa nút về chế độ phát Bluetooth để ghép nối hoặc thay đổi mạng Wi-Fi 2.4GHz.</p>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          {KEYPAD_GUIDE_ITEMS.map((item) => {
+            const boxStyle =
+              item.tone === 'sky'
+                ? 'bg-sky-50/70 border-sky-100 text-sky-900'
+                : item.tone === 'emerald'
+                  ? 'bg-emerald-50/70 border-emerald-100 text-emerald-900'
+                  : item.tone === 'amber'
+                    ? 'bg-amber-50/70 border-amber-100 text-amber-900'
+                    : item.tone === 'rose'
+                      ? 'bg-rose-50/70 border-rose-100 text-rose-900'
+                      : 'bg-slate-50 border-slate-200/70 text-slate-900';
+            return (
+              <div key={item.keyLabel} className={`rounded-xl border p-3.5 space-y-1 ${boxStyle}`}>
+                <p className="font-bold">
+                  <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] mr-1.5 border border-current/15">
+                    {item.keyLabel}
+                  </span>
+                  {item.title}
+                </p>
+                <p className="opacity-85 leading-relaxed">{item.description}</p>
+              </div>
+            );
+          })}
         </div>
         <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1">
           <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span>Hệ thống có cơ chế chống bấm trùng trong 30 giây để tránh phát sinh đơn ngoài ý muốn.</span>
+          <span>Khi bấm phím 1..9 mà sản phẩm hết hàng hoặc nút bị khóa, thiết bị sẽ nháy LED Đỏ và báo trên màn hình OLED.</span>
         </div>
       </div>
 

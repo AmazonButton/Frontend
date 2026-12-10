@@ -617,6 +617,7 @@ const CustomerHomeWorkspace: React.FC = () => {
 
     socket.on('connect', handleSocketReconnect);
     socket.on('ORDER_CREATED', handleOrderCreated);
+    socket.on('KEYPAD_ORDER', handleOrderCreated);
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
     socket.on('ORDER_CONFIRMED', handleOrderUpdated);
     socket.on('ORDER_DELIVERED', handleOrderUpdated);
@@ -655,6 +656,7 @@ const CustomerHomeWorkspace: React.FC = () => {
       window.removeEventListener('sob_device_claimed_success', handleDeviceClaimed);
       socket.off('connect', handleSocketReconnect);
       socket.off('ORDER_CREATED', handleOrderCreated);
+      socket.off('KEYPAD_ORDER', handleOrderCreated);
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
       socket.off('ORDER_CONFIRMED', handleOrderUpdated);
       socket.off('ORDER_DELIVERED', handleOrderUpdated);

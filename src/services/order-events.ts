@@ -42,9 +42,11 @@ export function normalizeOrder(raw: any): Order {
     } catch {}
   }
   const cancellationReason = raw?.cancellationReason || raw?.cancellation_reason || raw?.cancelReason || raw?.cancel_reason || raw?.rejectionReason || raw?.rejection_reason || raw?.failureNote || raw?.failure_note || raw?.notes || storedReason || null;
+  const storeId = raw?.storeId != null ? String(raw.storeId) : raw?.store?.storeId != null ? String(raw.store.storeId) : raw?.store?.id != null ? String(raw.store.id) : undefined;
   return {
     ...raw,
     id,
+    ...(storeId ? { storeId } : {}),
     orderNumber: raw?.orderNumber || raw?.orderCode || id,
     status: raw?.status || raw?.orderStatus || 'PENDING',
     ...getOrderRecipient(raw),
