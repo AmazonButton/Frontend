@@ -106,7 +106,12 @@ export async function rescanBleWifiNetworks(server: any): Promise<string[]> {
 }
 export async function connectBle(navigatorValue: any) {
   if (!navigatorValue?.bluetooth) throw new Error('Trình duyệt chưa hỗ trợ Web Bluetooth. Hãy dùng Chrome hoặc Edge có hỗ trợ Bluetooth.');
-  const hardware = await navigatorValue.bluetooth.requestDevice({ filters: [{ services: [BLE_SERVICE] }, { namePrefix: 'BTN' }, { namePrefix: 'SmartOrder' }, { namePrefix: 'SmartButton' }, { namePrefix: 'ESP' }, { namePrefix: 'SOB' }], optionalServices: [BLE_SERVICE] });
+  let hardware: any;
+  try {
+    hardware = await navigatorValue.bluetooth.requestDevice({ filters: [{ services: [BLE_SERVICE] }, { namePrefix: 'BTN' }, { namePrefix: 'SmartOrder' }, { namePrefix: 'SmartButton' }, { namePrefix: 'ESP' }, { namePrefix: 'SOB' }], optionalServices: [BLE_SERVICE] });
+  } catch (error: any) {
+    throw friendlyBleError(error);
+  }
   try {
     let server = hardware.gatt;
     if (!server?.connected) {
@@ -122,8 +127,14 @@ export async function connectBle(navigatorValue: any) {
 function friendlyBleError(error: any): Error {
   const msg = String(error?.message || error || '');
   const lower = msg.toLowerCase();
+  if (lower.includes('cancel') || lower.includes('chooser')) {
+    return new Error('Bạn đã hủy chọn thiết bị Bluetooth. Hãy bấm "Tìm & kết nối Bluetooth" và chọn nút bấm trong danh sách.');
+  }
   if (lower.includes('user gesture') || lower.includes('must be handling')) {
     return new Error('Vui lòng bấm trực tiếp vào nút "Tìm & kết nối Bluetooth" trên màn hình để trình duyệt mở hộp thoại kết nối thiết bị.');
+  }
+  if (lower.includes('adapter') || lower.includes('turned off')) {
+    return new Error('Bluetooth trên thiết bị đang tắt hoặc không khả dụng. Vui lòng bật Bluetooth rồi thử lại.');
   }
   if (lower.includes('gatt') || lower.includes('networkerror') || lower.includes('disconnected')) {
     return new Error('Kết nối Bluetooth với nút bấm bị gián đoạn. Hãy giữ nút 5 giây (đèn xanh dương nhấp nháy), tắt Bluetooth trên thiết bị khác rồi chọn lại nút.');
