@@ -1,6 +1,6 @@
 /* Customer presentation only. Shared store/admin pages opt in by customer role. */
 .customer-ui {
-  --customer-blue: #0D9488;
+  --customer-blue: #0E6BA8;
   --customer-line: #e2e8f0;
   color: #0f172a;
   line-height: 1.5;
@@ -34,7 +34,7 @@
 .customer-shop { min-height: 0; border-radius: 0; }
 .customer-shop .shop-hero h1 { font-size: clamp(2rem, 3.3vw, 3rem); line-height: 1.15; color: #0c2340; }
 .customer-shop .shop-hero-back button { color: #475569; }
-.customer-shop .shop-hero-back button:hover { color: #0D9488; background: rgb(255 255 255 / .65); }
+.customer-shop .shop-hero-back button:hover { color: #0E6BA8; background: rgb(255 255 255 / .65); }
 .customer-shop .shop-catalog { padding: 24px 24px 32px; }
 .customer-shop .shop-tools { align-items: flex-start; margin-bottom: 20px; }
 .customer-shop .shop-tools h2 { font-size: 18px; }
@@ -90,7 +90,7 @@
 .customer-rentals .rental-header p { max-width: 650px; font-size: 14px; line-height: 1.6; }
 .customer-rentals .rental-tabs { margin-top: 24px; gap: 20px; border-top: 0; border-bottom: 1px solid var(--customer-line); overflow-x: auto; }
 .customer-rentals .rental-tabs > button { min-height: 48px; flex-shrink: 0; padding: 8px 0 12px; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; box-shadow: none; color: #64748b; }
-.customer-rentals .rental-tabs > button[aria-pressed=true] { color: #0D9488; border-bottom-color: #0D9488; }
+.customer-rentals .rental-tabs > button[aria-pressed=true] { color: #0E6BA8; border-bottom-color: #0E6BA8; }
 .customer-rentals .rental-tabs > button > span:last-child:not(:first-child) { color: inherit; }
 .customer-rentals .rental-content { padding: 24px 8px 0; }
 .customer-rentals .rental-package-section { display: flex; flex-direction: column; gap: 24px; }
@@ -102,12 +102,12 @@
 .customer-rentals .rental-benefits p { font-size: 12px; line-height: 1.7; }
 .customer-rentals .rental-packages { gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .customer-rentals .rental-package { padding: 24px; border-color: var(--customer-line); border-radius: 10px; box-shadow: none; transform: none; --tw-ring-shadow: 0 0 #0000; }
-.customer-rentals .rental-recommendation { position: static; transform: none; width: fit-content; border-radius: 4px; margin-bottom: 16px; background: #EAF4F9; color: #0D9488; box-shadow: none; letter-spacing: 0; text-transform: none; }
+.customer-rentals .rental-recommendation { position: static; transform: none; width: fit-content; border-radius: 4px; margin-bottom: 16px; background: #EAF4F9; color: #0E6BA8; box-shadow: none; letter-spacing: 0; text-transform: none; }
 .customer-rentals .rental-package h3 { font-size: 18px; }
 .customer-rentals .rental-package h3 + p { display: block; overflow: visible; min-height: 0; line-height: 1.6; -webkit-line-clamp: unset; }
 .customer-rentals .rental-pricing { padding: 16px 0; border: 0; border-radius: 0; border-top: 1px solid var(--customer-line); border-bottom: 1px solid var(--customer-line); background: transparent; }
 .customer-rentals .rental-pricing > div:last-child { font-size: 13px; gap: 12px; flex-wrap: wrap; }
-.customer-rentals .rental-package > button { min-height: 44px; margin-top: 24px; border-radius: 6px; background: #0D9488; color: white; box-shadow: none; }
+.customer-rentals .rental-package > button { min-height: 44px; margin-top: 24px; border-radius: 6px; background: #0E6BA8; color: white; box-shadow: none; }
 
 /* Orders: a ledger with status filters, not a KPI dashboard. */
 .customer-orders { max-width: 1024px; padding: 12px 8px 28px; }
@@ -120,7 +120,7 @@
 .customer-orders .orders-list { margin-top: 24px; border-radius: 10px; box-shadow: none; }
 .customer-orders .orders-filters { flex-wrap: wrap; overflow: visible; gap: 6px; }
 .customer-orders .orders-filters button { min-height: 40px; border-radius: 6px; }
-.customer-orders .orders-filters button[aria-pressed=true] { background: #EAF4F9; color: #0D9488; box-shadow: none; }
+.customer-orders .orders-filters button[aria-pressed=true] { background: #EAF4F9; color: #0E6BA8; box-shadow: none; }
 .customer-orders .order-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(140px, 220px); align-items: start; }
 .customer-orders .order-identity p { white-space: normal; }
 .customer-orders .order-total { justify-content: flex-end; min-width: 0; }
@@ -135,7 +135,7 @@
 .customer-verification > section:first-child :is(h1, h2) { color: #0f172a; }
 .customer-verification > section:first-child p { color: #64748b; line-height: 1.65; }
 .customer-verification > section:first-child > div > div:first-child > div { color: #287DA8; }
-.customer-verification > section:first-child button { min-height: 44px; background: #0D9488; color: white; border-radius: 6px; box-shadow: none; }
+.customer-verification > section:first-child button { min-height: 44px; background: #0E6BA8; color: white; border-radius: 6px; box-shadow: none; }
 .customer-verification .verification-main { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px; align-items: start; }
 .customer-verification .verification-status, .customer-verification .verification-process { border-radius: 10px; padding: 24px; box-shadow: none; min-width: 0; }
 .customer-verification .verification-status { order: 2; }

@@ -864,7 +864,7 @@ export const CustomerOrdersPage: React.FC = () => {
                   onClick={() => setFilter(item.id)}
                   aria-pressed={filter === item.id}
                   className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${filter === item.id
-                    ? 'bg-[#0D9488] text-white shadow-sm'
+                    ? 'bg-[#0E6BA8] text-white shadow-sm'
                     : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'}`}
                 >
                   {item.label}
@@ -896,7 +896,7 @@ export const CustomerOrdersPage: React.FC = () => {
             <div className="py-16 flex flex-col items-center text-center">
               <CircleAlert className="w-8 h-8 text-rose-400" />
               <p className="mt-3 text-sm font-medium text-slate-700 dark:text-zinc-200">{error}</p>
-              <button type="button" onClick={() => void loadOrders(true)} className="mt-4 text-xs font-semibold text-[#0D9488] hover:text-[#0F766E]">Thử lại</button>
+              <button type="button" onClick={() => void loadOrders(true)} className="mt-4 text-xs font-semibold text-[#0E6BA8] hover:text-[#0B5586]">Thử lại</button>
             </div>
           ) : filteredOrders.length === 0 ? (
             <div className="py-16 flex flex-col items-center text-center">
@@ -1192,7 +1192,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                           setIsCreatingPayosLink(null);
                                         }
                                       }}
-                                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0F766E] disabled:opacity-60"
+                                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0B5586] disabled:opacity-60"
                                     >
                                       {isCreatingPayosLink === String(order.id || (order as any).orderId) ? (
                                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1293,7 +1293,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                             setIsCreatingPayosLink(null);
                                           }
                                         }}
-                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0F766E] disabled:opacity-60"
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0B5586] disabled:opacity-60"
                                       >
                                         {isCreatingPayosLink === String(order.id || (order as any).orderId) ? (
                                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1375,7 +1375,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                       event.stopPropagation();
                                       void handleOpenReorder(order);
                                     }}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#0D9488]/30 bg-[#0D9488]/5 px-3 py-1.5 text-xs font-semibold text-[#0D9488] transition hover:bg-[#0D9488]/10 cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] transition hover:bg-[#0E6BA8]/10 cursor-pointer"
                                   >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     Đặt lại đơn này
@@ -1405,7 +1405,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                     event.stopPropagation();
                                     void handleOpenReorder(order);
                                   }}
-                                  className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-[#0D9488]/30 bg-[#0D9488]/5 px-3 py-1.5 text-xs font-semibold text-[#0D9488] transition hover:bg-[#0D9488]/10 cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] transition hover:bg-[#0E6BA8]/10 cursor-pointer"
                                 >
                                   <RotateCcw className="w-3.5 h-3.5" />
                                   Đặt lại đơn này
@@ -1440,7 +1440,7 @@ export const CustomerOrdersPage: React.FC = () => {
                   key={item}
                   onClick={() => setCurrentPage(item)}
                   aria-current={currentPage === item ? 'page' : undefined}
-                  className={`min-h-9 min-w-9 rounded-lg px-2 text-xs font-semibold transition ${currentPage === item ? 'bg-[#0D9488] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
+                  className={`min-h-9 min-w-9 rounded-lg px-2 text-xs font-semibold transition ${currentPage === item ? 'bg-[#0E6BA8] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
                 >
                   {item}
                 </button>
@@ -1517,7 +1517,7 @@ export const CustomerOrdersPage: React.FC = () => {
             >
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <Camera className="w-5 h-5 text-[#0D9488] dark:text-sky-400" />
+                  <Camera className="w-5 h-5 text-[#0E6BA8] dark:text-sky-400" />
                   <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
                     Ảnh Bằng Chứng Giao Hàng (POD)
                   </h3>
@@ -1534,7 +1534,7 @@ export const CustomerOrdersPage: React.FC = () => {
               <div className="mt-4">
                 {podLoading ? (
                   <div className="flex flex-col items-center justify-center py-12 text-slate-500">
-                    <RefreshCw className="w-8 h-8 text-[#0D9488] animate-spin mb-3" />
+                    <RefreshCw className="w-8 h-8 text-[#0E6BA8] animate-spin mb-3" />
                     <p className="text-sm">Đang tải ảnh bằng chứng an toàn...</p>
                   </div>
                 ) : podData?.viewUrl ? (
@@ -1627,7 +1627,7 @@ export const CustomerOrdersPage: React.FC = () => {
                           {line.currentPrice !== line.oldUnitPrice ? (
                             <>
                               Giá cũ: <span className="line-through">{formatPrice(line.oldUnitPrice)}</span> → Mới:{' '}
-                              <span className="font-semibold text-[#0D9488]">{formatPrice(line.currentPrice)}</span>
+                              <span className="font-semibold text-[#0E6BA8]">{formatPrice(line.currentPrice)}</span>
                             </>
                           ) : (
                             <span>Đơn giá: {formatPrice(line.currentPrice)}</span>
@@ -1657,7 +1657,7 @@ export const CustomerOrdersPage: React.FC = () => {
                       onClick={() => setReorderPaymentMethod('CASH_ON_DELIVERY')}
                       className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
                         reorderPaymentMethod === 'CASH_ON_DELIVERY'
-                          ? 'border-[#0D9488] bg-[#0D9488]/5 text-[#0D9488]'
+                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/5 text-[#0E6BA8]'
                           : 'border-slate-200 text-slate-600'
                       }`}
                     >
@@ -1668,7 +1668,7 @@ export const CustomerOrdersPage: React.FC = () => {
                       onClick={() => setReorderPaymentMethod('PAYOS')}
                       className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
                         reorderPaymentMethod === 'PAYOS'
-                          ? 'border-[#0D9488] bg-[#0D9488]/5 text-[#0D9488]'
+                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/5 text-[#0E6BA8]'
                           : 'border-slate-200 text-slate-600'
                       }`}
                     >
@@ -1679,7 +1679,7 @@ export const CustomerOrdersPage: React.FC = () => {
 
                 <div className="flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 pt-3 text-sm font-bold text-slate-900 dark:text-white">
                   <span>Tổng ước tính mới</span>
-                  <span className="text-[#0D9488] tabular-nums">
+                  <span className="text-[#0E6BA8] tabular-nums">
                     {formatPrice(
                       reorderLines
                         .filter((l) => l.inStock)
@@ -1703,7 +1703,7 @@ export const CustomerOrdersPage: React.FC = () => {
                 type="button"
                 disabled={reorderLoading || reorderSubmitting || reorderLines.every((l) => !l.inStock)}
                 onClick={() => void handleConfirmReorder()}
-                className="rounded-lg bg-[#0D9488] hover:bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {reorderSubmitting ? 'Đang tạo đơn...' : 'Xác nhận đặt lại'}
               </button>

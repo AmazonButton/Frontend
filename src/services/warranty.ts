@@ -49,7 +49,7 @@ export const WARRANTY_GROUPS: Record<WarrantyFaultGroup, WarrantyGroupConfig> = 
     defaultDeduction: 0,
     customerPolicy: 'Miễn phí 100% (0đ): Hỗ trợ cấu hình lại Wi-Fi qua BLE hoặc bật Khóa Trẻ Em / tăng giữ nút 2s.',
     storeAdminPolicy: 'Không phát sinh chi phí phần cứng giữa Store và Admin.',
-    badgeClass: 'bg-sky-50 text-[#0D9488] border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+    badgeClass: 'bg-sky-50 text-[#0E6BA8] border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
     faults: [
       { code: 'WIFI_CHANGED', label: 'Đổi mật khẩu Wi-Fi / Đổi Router', description: 'Nút nháy đèn đỏ mất kết nối do đổi mạng Wi-Fi gia đình.' },
       { code: 'CHILD_SPAM_DETECTED', label: 'Trẻ em bấm phá liên tục', description: 'Cần bật Khóa Trẻ Em từ xa hoặc tăng thời gian nhấn giữ lên 2 giây.' },

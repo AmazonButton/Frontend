@@ -107,7 +107,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
           }}
           aria-expanded={expanded}
           className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs border transition-all z-10 cursor-pointer ${expanded
-              ? 'bg-sky-50 border-sky-300 text-[#0D9488]'
+              ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
               : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
             }`}
           title={expanded ? 'Đóng cài đặt' : 'Cài đặt thiết bị'}
@@ -153,7 +153,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
         {/* Price summary display (web orders are placed on /shop; button triggers physical orders) */}
         <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/75 to-slate-50 border border-sky-200/60 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
           <span className="text-slate-500">Ước tính mỗi lần bấm</span>
-          <span className="font-bold text-[#0D9488] tabular-nums">
+          <span className="font-bold text-[#0E6BA8] tabular-nums">
             {priceStr || 'Chưa gán sản phẩm'}
           </span>
         </div>
@@ -172,7 +172,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
               <div className="pt-3 border-t border-slate-100 space-y-2.5">
                 {/* Gesture guide as crisp tinted pills */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full border border-sky-200/80 bg-sky-50/80 text-[10px] text-[#0D9488] font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full border border-sky-200/80 bg-sky-50/80 text-[10px] text-[#0E6BA8] font-semibold">
                     1 chạm: Đặt đơn
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full border border-rose-200/80 bg-rose-50/70 text-[10px] text-rose-700 font-semibold">
@@ -189,7 +189,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onConfigOpen(dev)}
-                    className="px-2.5 py-2 rounded-xl border border-[#0D9488] bg-[#0D9488] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                   >
                     <Sliders className="w-3.5 h-3.5 shrink-0" />
                     <span>Cấu hình</span>
@@ -198,15 +198,15 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onWifiOpen(dev)}
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0D9488]/50 hover:text-[#0D9488] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs group"
                   >
-                    <Wifi className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D9488] transition-colors shrink-0" />
+                    <Wifi className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
                     <span>Wi-Fi</span>
                   </motion.button>
                   <Link
                     to={`/customer/devices/${dev.deviceId}`}
                     title="Xem chi tiết phần cứng & telemetry"
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0D9488]/50 hover:text-[#0D9488] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
                   >
                     <Cpu className="w-3.5 h-3.5 shrink-0" />
                     <span>Chi tiết</span>
@@ -1159,7 +1159,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <p className="devices-greeting">Xin chào, {user?.fullName || 'Cư Dân'}. Quản lý nút bấm và đặt lại sản phẩm quen dùng.</p>
               <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500">
                 <span className="text-slate-500 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                  <MapPin className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
                   {(() => {
                     const defAddr =
                       customerAddresses.find((a: any) => a.isDefault || a.is_default) ||
@@ -1179,7 +1179,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       );
                     }
                     return (
-                      <Link to="/customer/profile?tab=ADDRESSES" className="text-[#0D9488] hover:underline">
+                      <Link to="/customer/profile?tab=ADDRESSES" className="text-[#0E6BA8] hover:underline">
                         Chưa có địa chỉ giao mặc định (Cập nhật tại Sổ địa chỉ)
                       </Link>
                     );
@@ -1202,7 +1202,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowAirPodsModal(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm nút mới</span>
@@ -1240,7 +1240,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Link
                   to="/customer/orders"
-                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 hover:border-[#0D9488]/40 transition-colors"
+                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 hover:border-[#0E6BA8]/40 transition-colors"
                 >
                   <p className="text-[11px] font-medium text-slate-500">Đơn hàng của tôi</p>
                   <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
@@ -1253,10 +1253,10 @@ const CustomerHomeWorkspace: React.FC = () => {
 
                 <Link
                   to="/customer/orders?status=COMPLETED"
-                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 hover:border-[#0D9488]/40 transition-colors"
+                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 hover:border-[#0E6BA8]/40 transition-colors"
                 >
                   <p className="text-[11px] font-medium text-slate-500">Tổng chi tiêu</p>
-                  <p className="mt-1 text-lg font-bold text-[#0D9488] tabular-nums">
+                  <p className="mt-1 text-lg font-bold text-[#0E6BA8] tabular-nums">
                     {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(
                       Number(customerDashboard.ordersSummary?.totalSpent || 0)
                     )}
@@ -1280,7 +1280,7 @@ const CustomerHomeWorkspace: React.FC = () => {
 
                 <Link
                   to="/customer/rentals"
-                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 hover:border-[#0D9488]/40 transition-colors"
+                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 hover:border-[#0E6BA8]/40 transition-colors"
                 >
                   <p className="text-[11px] font-medium text-slate-500">Hợp đồng thuê nút</p>
                   <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
@@ -1298,7 +1298,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleToggleDetailedAnalytics()}
-                  className="text-xs font-semibold text-[#0D9488] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[#0E6BA8] hover:underline inline-flex items-center gap-1"
                 >
                   <span>{analyticsOpen ? 'Thu gọn thống kê chi tiết' : 'Xem thống kê chi tiết'}</span>
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${analyticsOpen ? 'rotate-180' : ''}`} />
@@ -1334,7 +1334,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                           <ul className="space-y-1.5">
                             {(analyticsDetail?.devices?.devices || []).slice(0, 4).map((d: any) => (
                               <li key={d.deviceId} className="flex items-center justify-between text-slate-600">
-                                <Link to={`/customer/devices/${d.deviceId}`} className="truncate pr-2 text-[#0D9488] hover:underline">
+                                <Link to={`/customer/devices/${d.deviceId}`} className="truncate pr-2 text-[#0E6BA8] hover:underline">
                                   {d.buttonName || d.buttonCode || `#${d.deviceId}`}
                                 </Link>
                                 <span className="font-semibold text-slate-800 shrink-0">
@@ -1454,7 +1454,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/customer/rentals')}
-                className="text-xs text-[#0D9488] hover:text-[#0F766E] font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 transition-colors cursor-pointer"
+                className="text-xs text-[#0E6BA8] hover:text-[#0B5586] font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 transition-colors cursor-pointer"
               >
                 <Cpu className="w-3.5 h-3.5" />
                 <span>Thuê nút bấm mới</span>
@@ -1472,7 +1472,7 @@ const CustomerHomeWorkspace: React.FC = () => {
 
           {loading ? (
             <div className="py-16 text-center text-slate-400 text-sm">
-              <div className="w-5 h-5 border-2 border-slate-300 border-t-[#0D9488] rounded-full animate-spin mx-auto mb-3" />
+              <div className="w-5 h-5 border-2 border-slate-300 border-t-[#0E6BA8] rounded-full animate-spin mx-auto mb-3" />
               Đang tải dữ liệu thiết bị...
             </div>
           ) : !homeDevicesReady ? <div role="status" className="py-12 text-center text-sm text-amber-800 dark:text-amber-300">Chưa đọc được danh sách nút từ hệ thống. Thiết bị đã lưu không bị xóa. <button type="button" onClick={() => void fetchData()} className="ml-2 font-semibold underline">Tải lại danh sách</button></div> : devices.length === 0 ? (
@@ -1492,7 +1492,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   onClick={() => navigate('/customer/rentals')}
-                  className="px-4 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
                 >
                   <Cpu className="w-3.5 h-3.5" />
                   Đăng ký thuê nút mới
@@ -1702,7 +1702,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                                 setShowSuccessModal(true);
                                 setSecondsRemaining(0);
                               }}
-                              className="bg-[#0D9488] hover:bg-[#0F766E] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
+                              className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
                             >
                               <QrCode className="w-3 h-3" />
                               <span>Thanh toán</span>
@@ -1858,7 +1858,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                                 handleConnectBluetooth();
                               }
                             }}
-                            className="text-xs font-medium text-[#0D9488] hover:underline cursor-pointer"
+                            className="text-xs font-medium text-[#0E6BA8] hover:underline cursor-pointer"
                           >
                             Đổi thiết bị
                           </button>
@@ -1879,7 +1879,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                             const d = devices.find((x) => x.deviceId === e.target.value);
                             if (d) setChangeWifiDevice(d);
                           }}
-                          className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white tabular-nums focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 focus:outline-none transition-colors"
+                          className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white tabular-nums focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 focus:outline-none transition-colors"
                         >
                           {devices.map((d) => (
                             <option key={d.id} value={d.deviceId}>
@@ -1908,7 +1908,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                             type="button"
                             onClick={() => void handleRescanWifi()}
                             disabled={isRescanningWifi || isBleScanning}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488] hover:underline disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E6BA8] hover:underline disabled:opacity-50 cursor-pointer"
                           >
                             <RefreshCw className={`w-3 h-3 ${(isRescanningWifi || isBleScanning) ? 'animate-spin' : ''}`} />
                             <span>{isRescanningWifi || isBleScanning ? 'Đang quét Wi-Fi...' : 'Quét Wi-Fi từ nút'}</span>
@@ -1924,8 +1924,8 @@ const CustomerHomeWorkspace: React.FC = () => {
                                   type="button"
                                   onClick={() => setWifiSsidInput(ssid)}
                                   className={`w-full flex items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium text-left transition-colors cursor-pointer ${active
-                                      ? 'border-[#0D9488] bg-[#0D9488] text-white shadow-xs'
-                                      : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0D9488]/60 hover:text-[#0D9488]'
+                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
+                                      : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
                                     }`}
                                 >
                                   <span className="inline-flex items-center gap-2.5 min-w-0">
@@ -1943,7 +1943,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                           value={wifiSsidInput}
                           onChange={(e) => setWifiSsidInput(e.target.value)}
                           placeholder="Nhập tên Wi-Fi (VD: Home_WiFi_2.4G)"
-                          className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 focus:outline-none transition-colors"
+                          className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 focus:outline-none transition-colors"
                         />
                       </div>
 
@@ -1957,7 +1957,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                             value={wifiPasswordInput}
                             onChange={(e) => setWifiPasswordInput(e.target.value)}
                             placeholder="Nhập mật khẩu Wi-Fi"
-                            className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20 focus:outline-none pr-14 transition-colors"
+                            className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0E6BA8] focus:ring-2 focus:ring-[#0E6BA8]/20 focus:outline-none pr-14 transition-colors"
                           />
                           <button
                             type="button"
@@ -1989,7 +1989,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       type="button"
                       onClick={handleSaveAndProvisionWifi}
                       disabled={wifiUpdating}
-                      className="px-5 py-2 rounded-lg text-sm font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                      className="px-5 py-2 rounded-lg text-sm font-medium text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {wifiUpdating ? (
                         <>
@@ -2168,7 +2168,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       {/GPS|tọa độ|Sổ địa chỉ/i.test(configError) && (
                         <Link
                           to="/customer/profile?tab=ADDRESSES"
-                          className="inline-block font-semibold text-[#0D9488] hover:underline pl-6"
+                          className="inline-block font-semibold text-[#0E6BA8] hover:underline pl-6"
                         >
                           Cập nhật tọa độ GPS tại Sổ địa chỉ →
                         </Link>
@@ -2194,7 +2194,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                         value={configCustomName}
                         onChange={(e) => setConfigCustomName(e.target.value)}
                         placeholder="Ví dụ: Nước Bếp, Nước Phòng Khách, Gas Kho..."
-                        className="w-full px-3.5 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-all"
+                        className="w-full px-3.5 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                       />
                     </div>
 
@@ -2225,7 +2225,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                           }
                           setConfigProductId(storeProds[0] ? String(storeProds[0].id) : '');
                         }}
-                        className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-all"
+                        className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                       >
                         {(() => {
                           const selectedAddr = customerAddresses.find(
@@ -2325,7 +2325,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                           <select name="customerhomepage-select-6"
                             value={configProductId}
                             onChange={(e) => setConfigProductId(e.target.value)}
-                            className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-all"
+                            className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                           >
                             <option value="">-- Chọn sản phẩm --</option>
                             {availableProducts.filter(p => String(p.storeId) === String(configStoreId || configModalDevice.storeId)).map((p) => (
@@ -2392,7 +2392,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                         </label>
                         <Link
                           to="/customer/profile?tab=ADDRESSES"
-                          className="text-xs font-medium text-[#0D9488] hover:underline"
+                          className="text-xs font-medium text-[#0E6BA8] hover:underline"
                         >
                           Quản lý sổ địa chỉ
                         </Link>
@@ -2403,7 +2403,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                           setConfigAddressId(e.target.value);
                           setConfigError(null);
                         }}
-                        className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488] transition-all"
+                        className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/20 focus:border-[#0E6BA8] transition-all"
                       >
                         {customerAddresses.length === 0 ? (
                           <option value="">Chưa có địa chỉ nào trong Sổ địa chỉ</option>
@@ -2450,7 +2450,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       type="button"
                       onClick={handleSaveConfig}
                       disabled={configLoading}
-                      className="px-5 py-2 rounded-lg text-sm font-medium text-white bg-[#0D9488] hover:bg-[#0F766E] shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                      className="px-5 py-2 rounded-lg text-sm font-medium text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {configLoading ? (
                         <>

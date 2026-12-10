@@ -1652,7 +1652,7 @@ export const NotificationBellPopover: React.FC = () => {
                   disabled={unreadCount === 0}
                   className={`text-xs font-medium transition-colors ${
                     unreadCount > 0
-                      ? 'text-[#0D9488] dark:text-sky-400 hover:underline cursor-pointer'
+                      ? 'text-[#0E6BA8] dark:text-sky-400 hover:underline cursor-pointer'
                       : 'text-slate-400 dark:text-zinc-600 cursor-default'
                   }`}
                 >
@@ -1729,7 +1729,7 @@ export const NotificationBellPopover: React.FC = () => {
                             : isWithdPending
                             ? 'bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400'
                             : isDevice
-                            ? 'bg-blue-50 text-[#0D9488] dark:bg-blue-950/40 dark:text-sky-400'
+                            ? 'bg-blue-50 text-[#0E6BA8] dark:bg-blue-950/40 dark:text-sky-400'
                             : isDelivered || isRefundSuccess
                             ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
                             : isNewOrder
@@ -1800,7 +1800,7 @@ export const NotificationBellPopover: React.FC = () => {
                           ) : isDeviceHealthAlert ? (
                             <span className="text-amber-600 dark:text-amber-400 font-medium">Bấm để kiểm tra kết nối & pin nút bấm →</span>
                           ) : isDevice ? (
-                            <span className="text-[#0D9488] dark:text-sky-400 font-medium">Bấm để quản lý kho thiết bị →</span>
+                            <span className="text-[#0E6BA8] dark:text-sky-400 font-medium">Bấm để quản lý kho thiết bị →</span>
                           ) : isCancel ? (
                             notif.reason || 'Khách hủy đơn'
                           ) : isCustomer ? (
@@ -1814,7 +1814,7 @@ export const NotificationBellPopover: React.FC = () => {
                       {/* Unread Indicator Dot */}
                       {!notif.isRead && (
                         <div className="shrink-0 mt-2">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] dark:bg-sky-400 block" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0E6BA8] dark:bg-sky-400 block" />
                         </div>
                       )}
                     </div>
@@ -1884,7 +1884,7 @@ export const NotificationBellPopover: React.FC = () => {
                     setUrgentPopup(null);
                     navigate(isAdmin ? '/admin/dashboard' : isStore ? '/store/devices' : '/customer');
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0D9488] text-white hover:bg-[#0B5585] shadow-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0E6BA8] text-white hover:bg-[#0B5585] shadow-xs cursor-pointer"
                 >
                   Kiểm tra thiết bị
                 </button>

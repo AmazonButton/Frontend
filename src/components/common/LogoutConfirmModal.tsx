@@ -174,7 +174,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                   </div>
                 </div>
 
-                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-[#0D9488] border border-blue-200/80 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-800 shrink-0">
+                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-[#0E6BA8] border border-blue-200/80 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-800 shrink-0">
                   {getRoleLabel(user.role)}
                 </span>
               </div>

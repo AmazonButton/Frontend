@@ -63,7 +63,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Bluetooth className="w-4 h-4 text-[#0D9488]" />
+              <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
               <span>Kiểm tra nhanh mạch ESP32-S3 &amp; BLE (FFF0–FFF6)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -93,7 +93,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
             type="button"
             disabled={bleBusy}
             onClick={() => void handleTestBleAndUrl()}
-            className="rounded-xl bg-[#0D9488] hover:bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+            className="rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
           >
             {bleBusy ? 'Đang kết nối BLE...' : 'Kết nối BLE · Test FFF2 & FFF6'}
           </button>
@@ -103,7 +103,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
 
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Activity className="w-4 h-4 text-[#0D9488]" />
+          <Activity className="w-4 h-4 text-[#0E6BA8]" />
           <span>Thiết bị cảnh báo pin yếu / mất kết nối ({issueDevices.length})</span>
         </h3>
         {issueDevices.length === 0 ? (

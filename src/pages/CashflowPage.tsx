@@ -181,8 +181,8 @@ export const CashflowPage: React.FC = () => {
     <div className={`${panel} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><button type="button" onClick={() => fromInputRef.current?.showPicker?.()} aria-label="Mở lịch Từ ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0D9488] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-tu-ngay-1" ref={fromInputRef} aria-label="Từ ngày" type="date" style={{ colorScheme: 'light' }} value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
-          <label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><button type="button" onClick={() => toInputRef.current?.showPicker?.()} aria-label="Mở lịch Đến ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0D9488] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-den-ngay-2" ref={toInputRef} aria-label="Đến ngày" type="date" style={{ colorScheme: 'light' }} value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
+          <label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><button type="button" onClick={() => fromInputRef.current?.showPicker?.()} aria-label="Mở lịch Từ ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-tu-ngay-1" ref={fromInputRef} aria-label="Từ ngày" type="date" style={{ colorScheme: 'light' }} value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
+          <label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><button type="button" onClick={() => toInputRef.current?.showPicker?.()} aria-label="Mở lịch Đến ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-den-ngay-2" ref={toInputRef} aria-label="Đến ngày" type="date" style={{ colorScheme: 'light' }} value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
           <label className="text-sm font-medium">Gộp theo<select name="cashflowpage-select-3" value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -196,7 +196,7 @@ export const CashflowPage: React.FC = () => {
                 onClick={() => { setFromDate(expectedFrom); setToDate(today); setPage(1); }}
                 className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   isActivePreset
-                    ? 'border-[#0D9488] bg-sky-50 text-[#0D9488] dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                    ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
                     : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
@@ -219,7 +219,7 @@ export const CashflowPage: React.FC = () => {
             onClick={() => { setTab(key); setPage(1); }}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               tab === key
-                ? 'bg-[#0D9488] text-white shadow-xs'
+                ? 'bg-[#0E6BA8] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800'
             }`}
           >

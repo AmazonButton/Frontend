@@ -220,7 +220,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
         <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-[#0D9488] dark:text-sky-400 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center shrink-0">
             <ClipboardCheck className="w-4 h-4" />
           </div>
           <div>
@@ -263,7 +263,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                 statusFilter === tab.key
-                  ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                  ? 'bg-[#0E6BA8] text-white border-[#0E6BA8]'
                   : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
               }`}
             >
@@ -283,7 +283,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
             }}
             placeholder="Tìm mã phiếu, mã nút, mã HĐ..."
             aria-label="Tìm phiếu trả nút"
-            className="pl-8 pr-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0D9488] w-full sm:w-64"
+            className="pl-8 pr-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8] w-full sm:w-64"
           />
         </div>
       </div>
@@ -363,7 +363,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-zinc-900 dark:text-white inline-flex items-center gap-1">
-                          <Cpu className="w-3.5 h-3.5 text-[#0D9488]" />
+                          <Cpu className="w-3.5 h-3.5 text-[#0E6BA8]" />
                           <span>{item.deviceId || `#${item.buttonId}`}</span>
                         </div>
                         {item.buttonCode && (
@@ -423,7 +423,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                           onClick={() => openInspectModal(item)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                             isPending
-                              ? 'bg-[#0D9488] hover:bg-[#0F766E] text-white'
+                              ? 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white'
                               : 'border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                           }`}
                         >
@@ -536,7 +536,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     <button
                       type="button"
                       onClick={() => setInspectingItem(null)}
-                      className="px-4 py-2 rounded-lg bg-[#0D9488] text-white text-xs font-semibold cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#0E6BA8] text-white text-xs font-semibold cursor-pointer"
                     >
                       Quay về danh sách trả nút
                     </button>
@@ -573,7 +573,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                         setCondition(cfg.condition);
                         setDeductionPercent(cfg.deductionPercent);
                       }}
-                      className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0D9488]"
+                      className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
                     >
                       <option value="LEVEL_A">Mức A · Nguyên vẹn / Lỗi NSX — Khấu trừ 0% (Hoàn 100%)</option>
                       <option value="LEVEL_B">Mức B · Hư hỏng nhẹ — Khấu trừ 30% (Hoàn 70%)</option>
@@ -613,7 +613,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                       disabled={submitting}
                       value={inspectionNote}
                       onChange={(e) => setInspectionNote(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0D9488]"
+                      className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
                       placeholder="Nhập tình trạng nút bấm, phụ kiện khi tiếp nhận..."
                     />
                   </div>
@@ -670,7 +670,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
                       {submitting ? 'Đang xác nhận...' : 'Xác nhận tiếp nhận về kho'}
                     </button>

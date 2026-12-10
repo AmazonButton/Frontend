@@ -300,7 +300,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-4">
         <Link
           to="/customer/home"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[#0D9488] hover:underline"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6BA8] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Quay lại Nút của tôi</span>
@@ -334,13 +334,13 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         <div className="space-y-1">
           <Link
             to="/customer/home"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D9488] hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E6BA8] hover:underline"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại Nút của tôi</span>
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Cpu className="w-6 h-6 text-[#0D9488]" />
+            <Cpu className="w-6 h-6 text-[#0E6BA8]" />
             <span>{device?.customName || device?.deviceName || device?.buttonCode || `Thiết bị #${id}`}</span>
           </h1>
           <p className="text-xs text-slate-500">
@@ -357,7 +357,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             onClick={() => void loadDevice(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#0D9488] ${checkingPing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#0E6BA8] ${checkingPing ? 'animate-spin' : ''}`} />
             <span>{checkingPing ? 'Đang kiểm tra...' : 'Kiểm tra kết nối thiết bị'}</span>
           </button>
 
@@ -365,7 +365,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             type="button"
             disabled={!runtime?.canOrder}
             onClick={() => setShowSimulateConfirm(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ShoppingCart className="w-3.5 h-3.5" />
             <span>Đặt đơn thử ngay</span>
@@ -403,7 +403,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Radio className="w-4 h-4 text-[#0D9488]" />
+              <Radio className="w-4 h-4 text-[#0E6BA8]" />
               <span>Thông số & Telemetry phần cứng</span>
             </h2>
             <span
@@ -457,7 +457,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         {/* Assigned Product & Store */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Package className="w-4 h-4 text-[#0D9488]" />
+            <Package className="w-4 h-4 text-[#0E6BA8]" />
             <span>Sản phẩm & Cửa hàng đang gán</span>
           </h2>
 
@@ -481,7 +481,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-500">Ước tính mỗi đơn</span>
-              <span className="font-bold text-[#0D9488] tabular-nums">
+              <span className="font-bold text-[#0E6BA8] tabular-nums">
                 {unitPrice > 0 ? formatVnd(unitPrice * qty) : 'Theo giá niêm yết'}
               </span>
             </div>
@@ -501,7 +501,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
           <div className="pt-2 flex flex-wrap items-center gap-2">
             <Link
               to="/customer/orders"
-              className="rounded-lg border border-[#0D9488]/30 bg-[#0D9488]/5 px-3 py-1.5 text-xs font-semibold text-[#0D9488] hover:bg-[#0D9488]/10"
+              className="rounded-lg border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-[#0E6BA8]/10"
             >
               Xem lịch sử đơn hàng
             </Link>
@@ -529,7 +529,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Bluetooth className="w-4 h-4 text-[#0D9488]" />
+            <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
             <span>Đồng bộ BLE (FFF2 / FFF6) &amp; Tồn kho phím 1..9</span>
           </h2>
           <span className="text-[11px] font-medium text-slate-500">
@@ -587,13 +587,13 @@ export const CustomerDeviceDetailPage: React.FC = () => {
               value={bleCloudUrl}
               onChange={(e) => setBleCloudUrl(e.target.value)}
               placeholder="http://10.1.151.23:3000"
-              className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30"
+              className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30"
             />
             <button
               type="button"
               disabled={bleBusy}
               onClick={() => void handleSendBleCloudUrl()}
-              className="rounded-lg border border-[#0D9488] bg-white px-3.5 py-2 text-xs font-semibold text-[#0D9488] hover:bg-sky-50 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg border border-[#0E6BA8] bg-white px-3.5 py-2 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-50 disabled:opacity-50 cursor-pointer"
             >
               Đẩy Cloud URL (FFF2)
             </button>
@@ -601,7 +601,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
               type="button"
               disabled={bleBusy}
               onClick={() => void handleSyncBleFff6()}
-              className="rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0F766E] disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"
             >
               Đồng bộ Keymap (FFF6)
             </button>
@@ -618,7 +618,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       {/* Keypad 4x4 & OLED Gesture Guide */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
         <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-          <Hand className="w-4 h-4 text-[#0D9488]" />
+          <Hand className="w-4 h-4 text-[#0E6BA8]" />
           <span>Hướng dẫn thao tác phím cứng (ESP32-S3 + OLED + Keypad 4×4)</span>
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
@@ -686,7 +686,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
                 type="button"
                 disabled={simulatingOrder}
                 onClick={() => void handleConfirmRealOrderPress()}
-                className="rounded-lg bg-[#0D9488] hover:bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {simulatingOrder ? 'Đang gửi lệnh...' : 'Xác nhận đặt đơn'}
               </button>

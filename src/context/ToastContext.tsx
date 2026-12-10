@@ -109,9 +109,9 @@ const ToastCard = React.forwardRef<
       icon: <AlertTriangle className="w-5 h-5 shrink-0" />,
     },
     info: {
-      accent: 'from-[#0D9488] to-sky-500',
-      iconBg: 'bg-sky-50 dark:bg-sky-950/50 border-sky-200/70 dark:border-sky-800/50 text-[#0D9488] dark:text-sky-400',
-      progressBar: 'bg-[#0D9488]',
+      accent: 'from-[#0E6BA8] to-sky-500',
+      iconBg: 'bg-sky-50 dark:bg-sky-950/50 border-sky-200/70 dark:border-sky-800/50 text-[#0E6BA8] dark:text-sky-400',
+      progressBar: 'bg-[#0E6BA8]',
       icon: <Info className="w-5 h-5 shrink-0" />,
     },
   }[item.type];

@@ -249,7 +249,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
             {/* Header Icon & Title */}
             <div className="flex items-center gap-3.5 mb-5">
-              <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-[#0D9488] dark:text-sky-400 flex items-center justify-center shrink-0 shadow-xs border border-sky-100 dark:border-sky-900/50">
+              <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center shrink-0 shadow-xs border border-sky-100 dark:border-sky-900/50">
                 <Phone className="w-5 h-5" />
               </div>
               <div>
@@ -276,7 +276,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
             {notice && stage !== 'complete' && (
               <div className="mb-4 flex items-start gap-2.5 p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 text-sky-800 dark:text-sky-300 text-xs leading-relaxed animate-in fade-in">
-                <CheckCircle2 className="w-4 h-4 text-[#0D9488] dark:text-sky-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-[#0E6BA8] dark:text-sky-400 shrink-0 mt-0.5" />
                 <span className="flex-1 font-medium">{notice}</span>
               </div>
             )}
@@ -300,7 +300,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                       required
                       disabled={busy}
                       autoFocus
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 text-slate-900 dark:text-white placeholder-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0D9488] focus:border-transparent transition-all"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 text-slate-900 dark:text-white placeholder-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0E6BA8] focus:border-transparent transition-all"
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
@@ -321,7 +321,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   <button
                     type="submit"
                     disabled={busy || !phone.trim() || cooldown > 0}
-                    className="px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {busy ? (
                       <>
@@ -360,7 +360,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                     autoFocus
                     required
                     disabled={busy}
-                    className="w-full text-center text-2xl font-mono font-bold tracking-[0.35em] py-3 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D9488] focus:border-transparent transition-all"
+                    className="w-full text-center text-2xl font-mono font-bold tracking-[0.35em] py-3 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0E6BA8] focus:border-transparent transition-all"
                   />
                   <div className="mt-2 flex items-center justify-between text-xs">
                     <span className="text-slate-500 dark:text-zinc-400">
@@ -370,7 +370,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                       type="button"
                       onClick={resetForm}
                       disabled={busy}
-                      className="text-[#0D9488] hover:underline font-semibold cursor-pointer"
+                      className="text-[#0E6BA8] hover:underline font-semibold cursor-pointer"
                     >
                       Đổi số điện thoại
                     </button>
@@ -381,7 +381,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   <button
                     type="submit"
                     disabled={busy || otp.length !== 6}
-                    className="w-full py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {busy ? (
                       <>
@@ -405,7 +405,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                     {cooldown > 0 ? (
                       `Chưa nhận được mã? Gửi lại sau (${cooldown}s)`
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[#0D9488] font-semibold">
+                      <span className="inline-flex items-center gap-1 text-[#0E6BA8] font-semibold">
                         <RefreshCw className="w-3.5 h-3.5" /> Gửi lại mã OTP
                       </span>
                     )}

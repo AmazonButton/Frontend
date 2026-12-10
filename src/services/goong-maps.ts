@@ -134,7 +134,7 @@ export async function loadGoongMaps(apiKey: string, mapKey?: string): Promise<Ma
     },
     Geocoder: class { geocode(request: { address?: string; location?: DeliveryLocation }) { return geocodeGoong(apiKey, request); } },
     marker: { AdvancedMarkerElement: class implements MapMarker {
-      private native = new sdk.Marker({ color: '#0d9488' });
+      private native = new sdk.Marker({ color: '#0E6BA8' });
       private currentMap: MapInstance | null;
       private point: DeliveryLocation | null;
       constructor(options: { map: MapInstance; position: DeliveryLocation | null }) { this.currentMap = options.map; this.point = options.position; this.sync(); }

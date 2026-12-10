@@ -1354,7 +1354,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
                                 type="button"
                                 disabled={refundingExcessId === item.obligationId}
                                 onClick={() => void handleRefundExcess(item)}
-                                className="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-[#0D9488] hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                                className="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-[#0E6BA8] hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                               >
                                 <Send className="w-3 h-3" />
                                 <span>Hoàn tiền dư</span>
@@ -1467,7 +1467,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3 px-3 text-zinc-600 dark:text-zinc-300">{item.sourceLabel}</td>
-                        <td className="py-3 px-3 font-bold text-[#0D9488] dark:text-sky-400">{adminMoney(item.amount)}</td>
+                        <td className="py-3 px-3 font-bold text-[#0E6BA8] dark:text-sky-400">{adminMoney(item.amount)}</td>
                         <td className="py-3 px-3">
                           {item.recipientAccountNumberMasked ? (
                             <div className="text-[11px]">
@@ -1483,7 +1483,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
                             item.status === 'REFUNDED'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : item.status === 'PENDING_PAYOUT'
-                                ? 'bg-sky-50 text-[#0D9488] border border-sky-200'
+                                ? 'bg-sky-50 text-[#0E6BA8] border border-sky-200'
                                 : 'bg-amber-50 text-amber-700 border border-amber-200'
                           }`}>
                             {item.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' : item.status === 'PENDING_PAYOUT' ? 'Chờ chi trả' : item.status === 'REFUNDED' ? 'Đã hoàn cọc' : item.status}
@@ -2076,7 +2076,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
           <form onSubmit={handleConfirmDepositPayout} className="space-y-4">
             <div className="rounded-xl bg-zinc-50 dark:bg-zinc-800 p-3.5 text-xs space-y-1">
               <p>Hợp đồng: <strong>{confirmPayoutTarget.rentalCode}</strong> · Khách: <strong>{confirmPayoutTarget.customerName}</strong></p>
-              <p>Số tiền hoàn cọc: <strong className="text-[#0D9488]">{adminMoney(confirmPayoutTarget.amount)}</strong></p>
+              <p>Số tiền hoàn cọc: <strong className="text-[#0E6BA8]">{adminMoney(confirmPayoutTarget.amount)}</strong></p>
             </div>
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Mã tham chiếu giao dịch PayOS Payout (providerReferenceId — nếu nhập tay để đối soát):

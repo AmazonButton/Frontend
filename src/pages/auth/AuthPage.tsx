@@ -672,7 +672,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             type="button"
             disabled={googleLoading}
             onClick={handleGoogleClick}
-            className="mt-5 w-full rounded-xl bg-[#0D9488] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+            className="mt-5 w-full rounded-xl bg-[#0E6BA8] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
           >
             {googleLoading ? 'Đang kết nối Google...' : 'Chọn tài khoản Google'}
           </button>
@@ -776,7 +776,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
               {/* Badge 4: Kết nối thiết bị IoT */}
               <div className="flex flex-col items-center group w-18 sm:w-20">
-                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ecfdf5] border border-[#a7f3d0] text-[#0d9488] flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ecfdf5] border border-[#a7f3d0] text-[#0E6BA8] flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
                   <Wifi className="w-5 h-5 sm:w-5.5 sm:h-5.5 stroke-[2.2]" />
                 </div>
                 <span className="text-[11px] font-semibold text-slate-700 text-center mt-1.5 leading-tight">
@@ -854,8 +854,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                               }}
                               className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
                                 selected
-                                  ? 'border-[#0D9488] bg-[#0D9488] text-white shadow-xs'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 hover:text-[#0D9488]'
+                                  ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 hover:text-[#0E6BA8]'
                               }`}
                             >
                               <DemoIcon className="w-3.5 h-3.5 shrink-0" />
@@ -1423,7 +1423,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                   <button
                                     type="button"
                                     onClick={() => setShowStoreGpsMap((prev) => !prev)}
-                                    className="text-[11px] font-semibold text-[#0D9488] hover:underline cursor-pointer"
+                                    className="text-[11px] font-semibold text-[#0E6BA8] hover:underline cursor-pointer"
                                   >
                                     {showStoreGpsMap ? 'Ẩn bản đồ' : 'Ghim bản đồ GPS'}
                                   </button>

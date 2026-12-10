@@ -5,7 +5,7 @@ import { getKycStatusLabel } from '../../utils/kyc.mjs';
 
 export const card = 'rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-900';
 
-export const primaryButton = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_2px_8px_rgba(14,107,168,0.22)] transition-colors hover:bg-[#0F766E] disabled:cursor-not-allowed disabled:opacity-50';
+export const primaryButton = 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_2px_8px_rgba(14,107,168,0.22)] transition-colors hover:bg-[#0B5586] disabled:cursor-not-allowed disabled:opacity-50';
 
 export const StatusPill: React.FC<{ value?: string }> = ({ value }) => {
   const normalized = (value || 'PENDING').toUpperCase();
