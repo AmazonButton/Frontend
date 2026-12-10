@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Bluetooth, Check, CheckCircle2, Eye, EyeOff, Loader2, MapPin, RefreshCw, Wifi, X } from 'lucide-react';
+import { Bluetooth, Check, CheckCircle2, Eye, EyeOff, Loader2, MapPin, Minus, Plus, RefreshCw, Store, Wifi, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import { claimDeviceViaBle, connectBle, finishPairedProduct, DEVICE_SYNC_EVENT, deviceData, deviceId, deviceProductIds, readConnectionDraft, readScopedDevice, rememberBleReceipt, rescanBleWifiNetworks, saveConnectionDraft, saveDeviceProduct, sendBleWifi } from '../../services/device-connection';
+import { claimDeviceViaBle, connectBle, finishPairedProduct, DEVICE_SYNC_EVENT, deviceData, deviceId, deviceProductIds, readConnectionDraft, readScopedDevice, rememberBleReceipt, rescanBleWifiNetworks, saveConnectionDraft, saveDeviceKeymap, sendBleWifi } from '../../services/device-connection';
+import { syncBleKeymap } from '../../services/device-keymap';
 import { clearPairingProgress, savePairingProgress, confirmAtomicPairing, createPairingSession, loadPairingStore, lookupPairingDevice, pairingError, parsePairingInput, readOwnedPairedDevice, verifyPairingSession } from '../../pages/customer/device-pairing.mjs';
 
 interface WhiteDeviceAirPodsModalProps {
@@ -27,6 +28,16 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   const [pairCode, setPairCode] = useState('');
   const [session, setSession] = useState<any>(null);
   const [catalog, setCatalog] = useState<any[]>([]);
+  const [stores, setStores] = useState<any[]>([]);
+  const [activeStoreId, setActiveStoreId] = useState('');
+  const [selectedKeymapSlots, setSelectedKeymapSlots] = useState<Array<{
+    storeId: string;
+    storeName: string;
+    productId: string;
+    productName: string;
+    quantity: number;
+    price: number;
+  }>>([]);
   const [selectedProductId, setSelectedProductId] = useState('');
   const [buttonName, setButtonName] = useState('');
   const [ssid, setSsid] = useState('');
@@ -72,7 +83,7 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
   useEffect(() => {
     alive.current = isOpen; generation.current++;
     if (isOpen) {
-      setStep('DISCOVER'); setRecord(null); setSession(null); setPairCode(''); setError(''); setNotice(''); setCatalog([]); setScannedNetworks([]); setManualSsidMode(false); setSsid(''); setWifiPassword(''); setShowWifiPassword(false); setWifiVerifiedIp(''); setWifiCheckError(''); setBleBattery(null); setBusy(''); setUncertain(false); locked.current = false; confirmationSent.current = false;
+      setStep('DISCOVER'); setRecord(null); setSession(null); setPairCode(''); setError(''); setNotice(''); setCatalog([]); setStores([]); setActiveStoreId(''); setSelectedKeymapSlots([]); setScannedNetworks([]); setManualSsidMode(false); setSsid(''); setWifiPassword(''); setShowWifiPassword(false); setWifiVerifiedIp(''); setWifiCheckError(''); setBleBattery(null); setBusy(''); setUncertain(false); locked.current = false; confirmationSent.current = false;
       setHasEligibleDeposit(customer || storeOwner ? null : true);
       setAddresses([]); setSelectedAddressId(''); setShowNewAddressForm(false);
       setNewRecipientName(user?.fullName || ''); setNewPhone(user?.phone || ''); setNewAddressDetail('');
@@ -287,20 +298,120 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
       throw readErr;
     }
   };
+  const hydrateStoresAndKeymap = async (current: any, targetStoreId?: string) => {
+    const fallbackStoreId = String(targetStoreId || current.activeStoreId || current.storeId || '');
+    const [storeRes, allStoresRes] = await Promise.all([
+      api.get(`/stores/${encodeURIComponent(fallbackStoreId)}`),
+      api.get('/stores').catch(() => null),
+    ]);
+    const store = deviceData(storeRes);
+    if (String(store.storeId || store.id) !== fallbackStoreId || store.status !== 'ACTIVE') {
+      throw new Error('Cửa hàng của nút chưa sẵn sàng.');
+    }
+    const rawList = allStoresRes?.data?.data?.items ?? allStoresRes?.data?.data ?? allStoresRes?.data ?? [];
+    const activeStores = (Array.isArray(rawList) ? rawList : []).filter(
+      (s: any) => String(s?.status || 'ACTIVE').toUpperCase() === 'ACTIVE',
+    );
+    const mergedStores = activeStores.some((s: any) => String(s.storeId || s.id) === fallbackStoreId)
+      ? activeStores
+      : [store, ...activeStores];
+    setStores(mergedStores);
+    setActiveStoreId(fallbackStoreId);
+    setCatalog((store.products || []).filter((p: any) => p.status === 'ACTIVE' && (!p.storeId || String(p.storeId) === fallbackStoreId)));
+
+    // Khởi tạo danh sách sản phẩm đã gắn (ưu tiên device.keymaps nếu có)
+    if (Array.isArray(current.keymaps) && current.keymaps.length > 0) {
+      setSelectedKeymapSlots(
+        current.keymaps.slice(0, 9).map((km: any) => ({
+          storeId: String(km.storeId || fallbackStoreId),
+          storeName: String(km.storeName || store.storeName || store.name || 'Cửa hàng'),
+          productId: String(km.productId || ''),
+          productName: String(km.label || km.productName || 'Sản phẩm'),
+          quantity: Math.max(1, Number(km.quantity || 1)),
+          price: Number(km.basePrice ?? km.price ?? 0) || 0,
+        })),
+      );
+    } else if (Array.isArray(current.products) && current.products.length > 0) {
+      setSelectedKeymapSlots(
+        current.products.slice(0, 9).map((p: any) => ({
+          storeId: fallbackStoreId,
+          storeName: String(store.storeName || store.name || 'Cửa hàng'),
+          productId: String(p.productId || p.id || ''),
+          productName: String(p.productName || p.name || 'Sản phẩm'),
+          quantity: Math.max(1, Number(p.quantity || 1)),
+          price: Number(p.basePrice ?? p.price ?? 0) || 0,
+        })),
+      );
+    }
+    return store;
+  };
+  const handleSwitchStore = async (newStoreId: string) => run('catalog', async active => {
+    if (!newStoreId) return;
+    const store = deviceData(await api.get(`/stores/${encodeURIComponent(newStoreId)}`));
+    if (!active()) return;
+    setActiveStoreId(newStoreId);
+    setCatalog((store.products || []).filter((p: any) => p.status === 'ACTIVE' && (!p.storeId || String(p.storeId) === newStoreId)));
+  });
+  const toggleProductSlot = (p: any) => {
+    const pid = String(p.productId || p.id || '');
+    const sid = String(activeStoreId || record?.storeId || '');
+    if (!pid || !sid) return;
+    setSelectedProductId(pid);
+    setSelectedKeymapSlots(prev => {
+      const existsIdx = prev.findIndex(item => item.storeId === sid && item.productId === pid);
+      if (existsIdx >= 0) {
+        return prev.filter((_, i) => i !== existsIdx);
+      }
+      if (prev.length >= 9) {
+        setError('Tối đa gắn được 9 sản phẩm tương ứng 9 phím (1..9). Hãy bỏ bớt 1 món trước khi thêm.');
+        return prev;
+      }
+      const stObj = stores.find((s: any) => String(s.storeId || s.id) === sid);
+      const stName = String(stObj?.storeName || stObj?.name || 'Cửa hàng');
+      return [
+        ...prev,
+        {
+          storeId: sid,
+          storeName: stName,
+          productId: pid,
+          productName: String(p.productName || p.name || 'Sản phẩm'),
+          quantity: 1,
+          price: Number(p.basePrice ?? p.price ?? 0) || 0,
+        },
+      ];
+    });
+  };
+  const updateSlotQty = (idx: number, delta: number) => {
+    setSelectedKeymapSlots(prev =>
+      prev.map((item, i) =>
+        i === idx ? { ...item, quantity: Math.max(1, Math.min(99, item.quantity + delta)) } : item,
+      ),
+    );
+  };
   const loadCatalog = async () => run('catalog', async active => {
     if (!customer || !record) return;
     const current = await ensureBleClaimed();
-    const store = deviceData(await api.get(`/stores/${encodeURIComponent(current.storeId)}`));
-    if (String(store.storeId || store.id) !== String(current.storeId) || store.status !== 'ACTIVE') throw new Error('Cửa hàng của nút chưa sẵn sàng.');
+    await hydrateStoresAndKeymap(current);
     if (!active()) return;
     setRecord({ ...current, isClaimed: true });
     setButtonName(prev => prev || current.customName || current.name || 'Nút bấm của tôi');
     setSelectedProductId(prev => prev || deviceProductIds(current)[0] || '');
-    setCatalog((store.products || []).filter((p: any) => p.status === 'ACTIVE' && (!p.storeId || String(p.storeId) === String(current.storeId))));
     setStep('SELECT_PRODUCT');
   });
   const saveProduct = async () => run('save', async active => {
-    if (!customer || !record || !selectedProductId || confirmationSent.current) return;
+    const slotsToSave = selectedKeymapSlots.length > 0
+      ? selectedKeymapSlots
+      : (selectedProductId
+        ? [{
+            storeId: String(activeStoreId || record?.storeId || ''),
+            storeName: '',
+            productId: selectedProductId,
+            productName: catalog.find(p => String(p.productId || p.id) === selectedProductId)?.productName || 'Sản phẩm',
+            quantity: 1,
+            price: 0,
+          }]
+        : []);
+    if (!customer || !record || slotsToSave.length === 0 || confirmationSent.current) return;
     const chosenAddr = addresses.find((a: any) => String(a.id || a.addressId || a.customerAddressId) === selectedAddressId)
       || addresses.find((a: any) => a.isDefault || a.is_default);
     if (!chosenAddr) {
@@ -310,20 +421,43 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
     if (chosenId && !(chosenAddr.isDefault || chosenAddr.is_default)) {
       await api.patch(`/customer-addresses/${encodeURIComponent(chosenId)}`, { isDefault: true });
     }
+    const firstSlot = slotsToSave[0];
     if (session) {
-      await confirmAtomicPairing(api, session, user, { productId: selectedProductId, buttonName }, () => { if (!active()) throw new Error('Trang kết nối đã đóng.'); confirmationSent.current = true; try { savePairingProgress(sessionStorage, user, { deviceId: session.deviceId, session, confirmationSent: true, productId: selectedProductId, buttonName }); } catch { } });
+      await confirmAtomicPairing(api, session, user, { productId: firstSlot.productId, buttonName }, () => { if (!active()) throw new Error('Trang kết nối đã đóng.'); confirmationSent.current = true; try { savePairingProgress(sessionStorage, user, { deviceId: session.deviceId, session, confirmationSent: true, productId: firstSlot.productId, buttonName }); } catch { } });
     } else {
-      // The existing server API changes the mapping of the same stored device.
-      await saveDeviceProduct(api, record.deviceId, selectedProductId, user, buttonName, () => { confirmationSent.current = true; }, active);
+      confirmationSent.current = true;
+      await api.put(`/devices/${encodeURIComponent(record.deviceId)}/customer-config`, {
+        buttonName: buttonName.trim(),
+        productId: firstSlot.productId,
+        storeId: firstSlot.storeId,
+        quantity: firstSlot.quantity,
+        ...(chosenId ? { addressId: chosenId } : {}),
+      });
+      await saveDeviceKeymap(api, record.deviceId, {
+        activeStoreId: activeStoreId || firstSlot.storeId,
+        addressId: chosenId || undefined,
+        replaceAll: true,
+        keymap: slotsToSave.map((slot, idx) => ({
+          keyCode: String(idx + 1),
+          storeId: slot.storeId,
+          productId: slot.productId,
+          quantity: slot.quantity,
+          label: slot.productName,
+          enabled: true,
+        })),
+      });
     }
-    let saved = session ? await readOwnedPairedDevice(api, record.deviceId, user, { storeId: session.storeId, productId: selectedProductId }) : await readScopedDevice(api, record.deviceId, user);
-    if (session) saved = await finishPairedProduct(api, saved, user, session.storeId, selectedProductId, buttonName, active);
+    let saved = session ? await readOwnedPairedDevice(api, record.deviceId, user, { storeId: session.storeId, productId: firstSlot.productId }) : await readScopedDevice(api, record.deviceId, user);
+    if (session) saved = await finishPairedProduct(api, saved, user, session.storeId, firstSlot.productId, buttonName, active);
+    if (connection.current?.server?.connected) {
+      try { await syncBleKeymap(connection.current.server, 'SYNC'); } catch { /* Best-effort BLE keymap sync */ }
+    }
     if (!active()) return;
     try { if (customer) clearPairingProgress(sessionStorage, user); } catch { }
     setRecord({ ...saved, isClaimed: true }); publish(saved);
     if (wifiVerifiedIp) {
       setStep('BOUND_SUCCESS');
-      setNotice('Đã lưu sản phẩm cho nút thành công. Wi-Fi và sản phẩm đã sẵn sàng!');
+      setNotice(`Đã lưu ${slotsToSave.length} sản phẩm cho nút thành công. Wi-Fi và sản phẩm đã sẵn sàng!`);
     } else {
       setStep('WIFI_CONFIG');
       setNotice('Máy chủ đã lưu nút và sản phẩm. Nhập Wi-Fi 2.4GHz để nạp cho nút ngay.');
@@ -361,14 +495,13 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
         if (isOwnedRecord(record)) publish(record);
         try {
           const current = await ensureBleClaimed();
-          const store = deviceData(await api.get(`/stores/${encodeURIComponent(current.storeId)}`));
-          if (active() && String(store.storeId || store.id) === String(current.storeId) && store.status === 'ACTIVE') {
+          await hydrateStoresAndKeymap(current);
+          if (active()) {
             setRecord({ ...current, isClaimed: true });
             setButtonName(prev => prev || current.customName || current.name || 'Nút bấm của tôi');
             setSelectedProductId(prev => prev || deviceProductIds(current)[0] || '');
-            setCatalog((store.products || []).filter((p: any) => p.status === 'ACTIVE' && (!p.storeId || String(p.storeId) === String(current.storeId))));
             setStep('SELECT_PRODUCT');
-            setNotice(`Kết nối Wi-Fi "${ssid.trim()}" thành công${result.ip ? ` (${result.ip})` : ''}! Chọn sản phẩm của cửa hàng để gán cho nút.`);
+            setNotice(`Kết nối Wi-Fi "${ssid.trim()}" thành công${result.ip ? ` (${result.ip})` : ''}! Chọn cửa hàng & sản phẩm (tối đa 9 phím) để gán cho nút.`);
             return;
           }
         } catch (catalogErr: any) {
@@ -571,20 +704,47 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
           </div>
         )}
         <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Tên nút<input name="whitedeviceairpodsmodal-input-5" value={buttonName} onChange={e => setButtonName(e.target.value)} className={field} maxLength={100} disabled={!!busy || confirmationSent.current} /></label>
+
+        {stores.length > 0 && (
+          <div className="space-y-1.5">
+            <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-zinc-200">
+              <Store size={15} className="text-[#287DA8]" />
+              <span>Đổi cửa hàng để chọn món ({stores.length})</span>
+            </label>
+            <select
+              value={activeStoreId}
+              onChange={e => void handleSwitchStore(e.target.value)}
+              disabled={!!busy || confirmationSent.current}
+              className={field + ' mt-0'}
+            >
+              {stores.map((st: any) => {
+                const sid = String(st.storeId || st.id || '');
+                const sname = String(st.storeName || st.name || 'Cửa hàng');
+                return <option key={sid} value={sid}>{sname}</option>;
+              })}
+            </select>
+          </div>
+        )}
+
         <div className="space-y-2">
-          <span className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Sản phẩm của cửa hàng ({catalog.length})</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Sản phẩm của cửa hàng ({catalog.length})</span>
+            <span className="text-xs font-medium text-[#287DA8]">Bấm để thêm/bỏ (tối đa 9 phím)</span>
+          </div>
           {catalog.length > 0 ? (
-            <div className="max-h-60 space-y-2 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-2 dark:border-zinc-800 dark:bg-zinc-950/40">
+            <div className="max-h-52 space-y-2 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-2 dark:border-zinc-800 dark:bg-zinc-950/40">
               {catalog.map(p => {
                 const pid = String(p.productId || p.id);
-                const activeProd = selectedProductId === pid;
+                const sid = String(activeStoreId || record?.storeId || '');
+                const slotIdx = selectedKeymapSlots.findIndex(item => item.storeId === sid && item.productId === pid);
+                const activeProd = slotIdx >= 0 || (selectedKeymapSlots.length === 0 && selectedProductId === pid);
                 const priceNum = Number(p.basePrice ?? p.price);
                 return (
                   <button
                     key={pid}
                     type="button"
                     disabled={!!busy || confirmationSent.current}
-                    onClick={() => setSelectedProductId(pid)}
+                    onClick={() => toggleProductSlot(p)}
                     className={`flex w-full items-center justify-between gap-3 rounded-xl p-2.5 text-left transition-all ${activeProd ? 'border border-[#287DA8] bg-white shadow-sm dark:bg-zinc-900' : 'border border-transparent hover:bg-white/80 dark:hover:bg-zinc-900/60'}`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -598,15 +758,48 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
                         <p className="text-xs font-semibold text-slate-500 dark:text-zinc-400">{Number.isFinite(priceNum) ? `${priceNum.toLocaleString('vi-VN')} ₫` : ''}</p>
                       </div>
                     </div>
-                    {activeProd && <Check size={18} className="shrink-0 text-[#287DA8]" />}
+                    {slotIdx >= 0 ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-[#287DA8]">
+                        Phím {slotIdx + 1} <Check size={14} />
+                      </span>
+                    ) : (
+                      activeProd && <Check size={18} className="shrink-0 text-[#287DA8]" />
+                    )}
                   </button>
                 );
               })}
             </div>
           ) : (
-            <p className="rounded-xl border border-slate-200 p-3 text-sm text-slate-500">Chưa có sản phẩm đang bán trong cửa hàng của nút.</p>
+            <p className="rounded-xl border border-slate-200 p-3 text-sm text-slate-500">Chưa có sản phẩm đang bán trong cửa hàng này.</p>
           )}
         </div>
+
+        {selectedKeymapSlots.length > 0 && (
+          <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/50 p-3 dark:border-sky-900 dark:bg-sky-950/20">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-zinc-200">
+              <span>Danh sách sản phẩm gắn cho nút ({selectedKeymapSlots.length}/9 phím)</span>
+              <span className="text-[#287DA8]">Có thể gắn từ nhiều cửa hàng</span>
+            </div>
+            <div className="max-h-40 space-y-1.5 overflow-y-auto">
+              {selectedKeymapSlots.map((slot, idx) => (
+                <div key={`${slot.storeId}:${slot.productId}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-900 dark:text-zinc-100">
+                      Phím {idx + 1}: {slot.productName}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">{slot.storeName}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button type="button" disabled={!!busy || confirmationSent.current} onClick={() => updateSlotQty(idx, -1)} className="rounded-md border border-slate-200 p-1 hover:bg-slate-100 dark:border-zinc-700" aria-label="Giảm số lượng"><Minus size={12} /></button>
+                    <span className="w-6 text-center font-bold">{slot.quantity}</span>
+                    <button type="button" disabled={!!busy || confirmationSent.current} onClick={() => updateSlotQty(idx, 1)} className="rounded-md border border-slate-200 p-1 hover:bg-slate-100 dark:border-zinc-700" aria-label="Tăng số lượng"><Plus size={12} /></button>
+                    <button type="button" disabled={!!busy || confirmationSent.current} onClick={() => setSelectedKeymapSlots(prev => prev.filter((_, i) => i !== idx))} className="ml-1 rounded-md p-1 text-rose-500 hover:bg-rose-50" aria-label="Bỏ sản phẩm"><X size={13} /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-zinc-200">
@@ -642,7 +835,7 @@ export const WhiteDeviceAirPodsModal: React.FC<WhiteDeviceAirPodsModalProps> = (
             </div>
           )}
         </div>
-        {confirmationSent.current ? <button type="button" disabled={!!busy} className={`${primary} w-full`} onClick={() => void checkSaved()}><RefreshCw size={16} />Kiểm tra kết quả đã lưu</button> : <button type="button" disabled={!!busy || !selectedProductId || !buttonName.trim()} className={`${primary} w-full`} onClick={() => void saveProduct()}>{busy === 'save' ? 'Đang lưu…' : customer && session ? 'Xác nhận lưu nút vào tài khoản' : 'Lưu sản phẩm cho nút'}</button>}
+        {confirmationSent.current ? <button type="button" disabled={!!busy} className={`${primary} w-full`} onClick={() => void checkSaved()}><RefreshCw size={16} />Kiểm tra kết quả đã lưu</button> : <button type="button" disabled={!!busy || (selectedKeymapSlots.length === 0 && !selectedProductId) || !buttonName.trim()} className={`${primary} w-full`} onClick={() => void saveProduct()}>{busy === 'save' ? 'Đang lưu…' : customer && session ? 'Xác nhận lưu nút vào tài khoản' : `Lưu ${selectedKeymapSlots.length || 1} sản phẩm cho nút`}</button>}
       </div>}
       {customer && step === 'BOUND_SUCCESS' && <div className="space-y-4"><CheckCircle2 className="h-10 w-10 text-emerald-600" /><h3 className="font-semibold">Đã xác nhận dữ liệu lưu trên máy chủ</h3><p className="text-sm">Nút {record.deviceId} · {record.product?.name || record.products?.[0]?.productName || 'Sản phẩm đã lưu'}</p><p className="text-sm text-slate-500">Bạn có thể tải lại trang. Nút giữ nguyên ID, cửa hàng và sản phẩm; trạng thái mạng được cập nhật riêng.</p><button type="button" disabled={!!busy} className={secondary} onClick={() => setStep('WIFI_CONFIG')}>Kết nối Wi-Fi cho nút này</button><button type="button" className={primary} onClick={onClose}>Hoàn tất & đóng</button></div>}
       {!!busy && <p role="status" className="mt-4 flex items-center gap-2 text-sm text-[#287DA8]"><Loader2 size={16} className="motion-safe:animate-spin" />Đang kiểm tra dữ liệu thực tế…</p>}
