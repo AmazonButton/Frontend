@@ -5,7 +5,24 @@ export function pairingData(response) {
 }
 export function pairingError(error) {
   const message = error?.response?.data?.message || error?.message;
-  return Array.isArray(message) ? message.join('. ') : (typeof message === 'string' && message ? message : 'Chưa hoàn tất ghép nối. Vui lòng kiểm tra lại.');
+  const raw = Array.isArray(message) ? message.join('. ') : (typeof message === 'string' && message ? message : '');
+  const lower = raw.toLowerCase();
+  if (lower.includes('cancel') || lower.includes('chooser')) {
+    return 'Bạn đã hủy chọn thiết bị Bluetooth. Hãy bấm "Tìm & kết nối Bluetooth" và chọn nút bấm trong danh sách.';
+  }
+  if (lower.includes('user gesture') || lower.includes('must be handling')) {
+    return 'Vui lòng bấm trực tiếp vào nút "Tìm & kết nối Bluetooth" trên màn hình để trình duyệt mở hộp thoại kết nối thiết bị.';
+  }
+  if (lower.includes('adapter') || lower.includes('turned off') || lower.includes('globally disabled')) {
+    return 'Bluetooth trên thiết bị đang tắt hoặc chưa được bật. Vui lòng bật Bluetooth rồi thử lại.';
+  }
+  if (lower.includes('notallowed') || lower.includes('permission')) {
+    return 'Trình duyệt chưa được cấp quyền Bluetooth. Vui lòng cho phép quyền Bluetooth rồi thử lại.';
+  }
+  if (lower.includes('gatt') || lower.includes('disconnected')) {
+    return 'Kết nối Bluetooth với nút bấm bị gián đoạn. Hãy giữ nút 5 giây (đèn xanh dương nhấp nháy) rồi thử kết nối lại.';
+  }
+  return raw || 'Chưa hoàn tất ghép nối. Vui lòng kiểm tra lại.';
 }
 export function pairingCustomer(user) {
   if (user?.role !== 'CUSTOMER' || !/^[1-9]\d*$/.test(String(user.customerProfileId || ''))) throw new Error('Tài khoản cần có hồ sơ khách hàng để thêm nút bấm.');

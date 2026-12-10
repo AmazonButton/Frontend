@@ -164,9 +164,31 @@ export const WebBluetoothProvisioner: React.FC<WebBluetoothProvisionerProps> = (
       }
 
       const rawMsg = err.message || '';
+      const lowerMsg = rawMsg.toLowerCase();
       // On Windows, Chrome often throws "GATT operation failed for unknown reason" even when connected
       if (/gatt/i.test(rawMsg) && (selectedDevice || connectedBleDevice)) {
         setErrorMsg(null);
+        return;
+      }
+
+      if (lowerMsg.includes('cancel') || lowerMsg.includes('chooser')) {
+        setErrorMsg('Bạn đã hủy chọn thiết bị Bluetooth. Hãy bấm lại và chọn nút bấm trong danh sách.');
+        return;
+      }
+      if (lowerMsg.includes('user gesture') || lowerMsg.includes('must be handling')) {
+        setErrorMsg('Vui lòng bấm trực tiếp vào nút quét Bluetooth trên màn hình để trình duyệt mở hộp thoại kết nối.');
+        return;
+      }
+      if (lowerMsg.includes('adapter') || lowerMsg.includes('turned off') || lowerMsg.includes('globally disabled')) {
+        setErrorMsg('Bluetooth trên thiết bị đang tắt hoặc chưa được bật. Vui lòng bật Bluetooth rồi thử lại.');
+        return;
+      }
+      if (lowerMsg.includes('notallowed') || lowerMsg.includes('permission')) {
+        setErrorMsg('Trình duyệt chưa được cấp quyền Bluetooth. Vui lòng cho phép quyền Bluetooth rồi thử lại.');
+        return;
+      }
+      if (lowerMsg.includes('gatt') || lowerMsg.includes('disconnected')) {
+        setErrorMsg('Kết nối Bluetooth với nút bấm bị gián đoạn. Hãy giữ nút 5 giây rồi thử kết nối lại.');
         return;
       }
 
