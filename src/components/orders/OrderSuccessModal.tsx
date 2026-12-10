@@ -140,7 +140,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 
   if (!order) return null;
 
-  const totalCancelWindow = (order as any).cancelWindowSeconds || 60;
+  const totalCancelWindow = (order as any).cancelWindowSeconds || 120;
   const progressPercent = Math.max(0, Math.min(100, (secondsRemaining / totalCancelWindow) * 100));
   const recipient = getOrderRecipient(order);
 

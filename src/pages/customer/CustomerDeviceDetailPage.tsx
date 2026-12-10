@@ -178,6 +178,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       'device:product_changed',
       'device:configured',
       'device:deleted',
+      'DEVICE_FACTORY_RESET',
     ] as const;
 
     LIVE_HARDWARE_SIGNAL_EVENTS.forEach(event => socket.on(event, onLiveSignal));
@@ -538,14 +539,29 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
 
         {(() => {
+          const rawKeymaps = Array.isArray(device?.keymaps) ? device.keymaps : [];
           const storeLinks = Array.isArray(device?.storeLinks)
             ? device.storeLinks.map(normalizeStoreLink)
             : [];
-          const keymapProducts = storeLinks.length > 0
-            ? storeLinks.flatMap((s: any) => s.products.map((p: any) => ({ ...p, storeName: s.storeName })))
-            : Array.isArray(device?.products)
-              ? device.products.map((p: any, idx: number) => normalizeKeymapProduct(p, idx))
-              : [];
+          const keymapProducts = rawKeymaps.length > 0
+            ? rawKeymaps.map((km: any, idx: number) => ({
+                ...normalizeKeymapProduct(
+                  {
+                    productId: km.productId,
+                    name: km.label || km.productName || 'Sản phẩm',
+                    keyNumber: km.keyCode ?? km.key ?? idx + 1,
+                    status: km.enabled === false ? 'INACTIVE' : 'ACTIVE',
+                  },
+                  idx,
+                ),
+                storeName: km.storeName || device?.activeStore?.name || device?.storeName,
+                quantity: km.quantity ?? 1,
+              }))
+            : storeLinks.length > 0
+              ? storeLinks.flatMap((s: any) => s.products.map((p: any) => ({ ...p, storeName: s.storeName })))
+              : Array.isArray(device?.products)
+                ? device.products.map((p: any, idx: number) => normalizeKeymapProduct(p, idx))
+                : [];
           if (keymapProducts.length === 0) return null;
           return (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">

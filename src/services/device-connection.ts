@@ -275,6 +275,29 @@ export async function saveCustomerDeviceConfig(client: any, id: string, productI
   if (String(saved.storeId) !== expectedStoreId || ids.length !== 1 || ids[0] !== productId || Number(saved.products?.[0]?.quantity) !== quantity) throw new Error('Yêu cầu đã gửi nhưng cấu hình đọc lại chưa khớp. Hãy tải lại nút trước khi gửi thêm.');
   return saved;
 }
+export interface DeviceKeymapSlotPayload {
+  keyCode: string;
+  storeId: string | number;
+  productId: string | number;
+  quantity?: number;
+  label?: string;
+  enabled?: boolean;
+}
+export async function saveDeviceKeymap(
+  client: any,
+  id: string,
+  payload: {
+    activeStoreId?: string | number | null;
+    addressId?: string | number | null;
+    replaceAll?: boolean;
+    keymap: DeviceKeymapSlotPayload[];
+  },
+) {
+  if (!Array.isArray(payload.keymap) || payload.keymap.length < 1 || payload.keymap.length > 9) {
+    throw new Error('Cấu hình keymap cần tối thiểu 1 và tối đa 9 phím (1..9).');
+  }
+  return deviceData(await client.put(`/devices/${encodeURIComponent(id)}/keymap`, payload));
+}
 export function connectionDraftKey(user: any) { return `sob_device_connection:${user?.id || ''}:${user?.role || ''}:${user?.storeId || user?.customerProfileId || ''}`; }
 export function saveConnectionDraft(storage: Storage, user: any, value: any) {
   storage.setItem(connectionDraftKey(user), JSON.stringify({ deviceId: deviceId(value.deviceId) }));

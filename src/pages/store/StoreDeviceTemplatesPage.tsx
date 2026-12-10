@@ -55,7 +55,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
     doublePressAction: 'CANCEL_ORDER',
     longPressAction: 'WIFI_CONFIGURATION',
     defaultQuantity: 1,
-    cancelWindowSeconds: 60,
+    cancelWindowSeconds: 120,
   });
   const [modalLoading, setModalLoading] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -118,7 +118,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
       doublePressAction: 'CANCEL_ORDER',
       longPressAction: 'WIFI_CONFIGURATION',
       defaultQuantity: 1,
-      cancelWindowSeconds: 60,
+      cancelWindowSeconds: 120,
     });
     setModalError(null);
     setShowModal(true);
