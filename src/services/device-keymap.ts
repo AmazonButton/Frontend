@@ -5,6 +5,7 @@ export const BLE_CHAR_INFO_UUID = '0000fff1-0000-1000-8000-00805f9b34fb';
 export const BLE_CHAR_WIFI_UUID = '0000fff2-0000-1000-8000-00805f9b34fb';
 export const BLE_CHAR_STATUS_UUID = '0000fff3-0000-1000-8000-00805f9b34fb';
 export const BLE_CHAR_SCAN_UUID = '0000fff4-0000-1000-8000-00805f9b34fb';
+export const BLE_CHAR_DIAGNOSTICS_UUID = '0000fff5-0000-1000-8000-00805f9b34fb';
 export const BLE_CHAR_KEYMAP_UUID = '0000fff6-0000-1000-8000-00805f9b34fb';
 
 export interface NormalizedKeymapProduct {
@@ -196,6 +197,18 @@ export async function syncBleKeymap(server: any, payload = 'SYNC'): Promise<stri
     return new TextDecoder().decode(val).trim();
   } catch {
     return 'SYNC_SENT';
+  }
+}
+
+export async function sendBleDiagnosticsCmd(server: any, command: string): Promise<string> {
+  const service = await bleService(server);
+  const characteristic = await service.getCharacteristic(BLE_CHAR_DIAGNOSTICS_UUID);
+  await writeCharacteristicText(characteristic, command);
+  try {
+    const val = await characteristic.readValue();
+    return new TextDecoder().decode(val).trim();
+  } catch {
+    return 'OK';
   }
 }
 
