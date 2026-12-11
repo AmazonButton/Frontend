@@ -742,8 +742,8 @@ export const StoreDashboard: React.FC = () => {
       toast.error('Vui lòng ghi nhận kết quả tại mục Giao hàng với ảnh bằng chứng.');
       return;
     }
-    if (nextStatus === 'SHIPPING' && (String(previous.orderStatus || previous.status) !== 'READY_FOR_DELIVERY' || previous.assignedDriverId)) {
-      toast.error('Đơn hàng đã được nhận hoặc chưa sẵn sàng giao. Hãy tải lại để kiểm tra.');
+    if (nextStatus === 'SHIPPING' && previous.assignedDriverId && ['SHIPPING', 'OUT_FOR_DELIVERY'].includes(String(previous.orderStatus || previous.status))) {
+      toast.error('Đơn hàng đã được nhận giao. Hãy tải lại để kiểm tra.');
       void fetchOrders(); return;
     }
     // Claim and settlement are shown only after the dedicated API confirms them.
@@ -772,9 +772,25 @@ export const StoreDashboard: React.FC = () => {
     });
 
     try {
-      const res = nextStatus === 'SHIPPING'
-        ? { data: await driversService.claimOrder(orderId, { publishEvent: false }) }
-        : await api.patch(`/orders/${orderId}/status`, { status: nextStatus });
+      let res: { data: any };
+      if (nextStatus === 'SHIPPING') {
+        let cur = String(previous.orderStatus || previous.status).toUpperCase();
+        if (cur === 'PENDING') {
+          await api.patch(`/orders/${orderId}/status`, { status: 'CONFIRMED' });
+          cur = 'CONFIRMED';
+        }
+        if (cur === 'CONFIRMED') {
+          await api.patch(`/orders/${orderId}/status`, { status: 'PREPARING' });
+          cur = 'PREPARING';
+        }
+        if (cur === 'PREPARING') {
+          await api.patch(`/orders/${orderId}/status`, { status: 'READY_FOR_DELIVERY' });
+          cur = 'READY_FOR_DELIVERY';
+        }
+        res = { data: await driversService.claimOrder(orderId, { publishEvent: false }) };
+      } else {
+        res = await api.patch(`/orders/${orderId}/status`, { status: nextStatus });
+      }
       if (statusUpdatesRef.current.get(orderId) !== operation) return;
       ++orderListRevision.current;
       if (res.data.success) {
@@ -957,9 +973,10 @@ export const StoreDashboard: React.FC = () => {
       const matchStatus =
         statusFilter === 'ALL' ||
         o.status === statusFilter ||
-        (statusFilter === 'CANCELLED' && (o.status as string) === 'REJECTED') ||
-        (statusFilter === 'COMPLETED' && (o.status as string) === 'DELIVERED') ||
-        (statusFilter === 'OUT_FOR_DELIVERY' && ['SHIPPING', 'READY_FOR_DELIVERY'].includes(o.status as string));
+        (statusFilter === 'PREPARING' && ['CONFIRMED', 'PREPARING', 'READY_FOR_DELIVERY'].includes(o.status as string)) ||
+        (statusFilter === 'CANCELLED' && ['CANCELLED', 'REJECTED'].includes(o.status as string)) ||
+        (statusFilter === 'COMPLETED' && ['COMPLETED', 'DELIVERED'].includes(o.status as string)) ||
+        (statusFilter === 'OUT_FOR_DELIVERY' && ['OUT_FOR_DELIVERY', 'SHIPPING', 'DELIVERY_FAILED'].includes(o.status as string));
       const matchSearch =
         !q ||
         (o.orderNumber && o.orderNumber.toLowerCase().includes(q)) ||
@@ -1350,9 +1367,8 @@ export const StoreDashboard: React.FC = () => {
             {[
               { key: 'ALL', label: 'Tất cả', count: orders.length },
               { key: 'PENDING', label: 'Chờ xử lý', count: pendingCount, urgent: pendingCount > 0 },
-              { key: 'CONFIRMED', label: 'Đã nhận', count: orders.filter(order => order.status === 'CONFIRMED').length },
-              { key: 'PREPARING', label: 'Chuẩn bị', count: orders.filter(order => order.status === 'PREPARING').length },
-              { key: 'OUT_FOR_DELIVERY', label: 'Đang giao', count: orders.filter(order => ['OUT_FOR_DELIVERY', 'SHIPPING', 'READY_FOR_DELIVERY'].includes(order.status as string)).length },
+              { key: 'PREPARING', label: 'Đang chuẩn bị', count: orders.filter(order => ['CONFIRMED', 'PREPARING', 'READY_FOR_DELIVERY'].includes(order.status as string)).length },
+              { key: 'OUT_FOR_DELIVERY', label: 'Đang giao', count: orders.filter(order => ['OUT_FOR_DELIVERY', 'SHIPPING', 'DELIVERY_FAILED'].includes(order.status as string)).length },
               { key: 'COMPLETED', label: 'Đã giao', count: completedCount },
               { key: 'CANCELLED', label: 'Đã hủy', count: orders.filter(order => ['CANCELLED', 'REJECTED'].includes(order.status as string)).length },
             ].map((tab) => {
@@ -1605,17 +1621,17 @@ export const StoreDashboard: React.FC = () => {
                               </motion.button>
                             </div>
                           )}
-                          {orderStatus === 'CONFIRMED' && (
+                          {(orderStatus === 'CONFIRMED' || orderStatus === 'PREPARING' || orderStatus === 'READY_FOR_DELIVERY') && (
                             <div className="flex flex-wrap items-center gap-1.5 justify-end">
                             <motion.button
                               type="button"
                               whileTap={{ scale: 0.96 }}
-                              onClick={() => handleUpdateStatus(order.id, 'PREPARING')}
+                              onClick={() => handleUpdateStatus(order.id, 'SHIPPING')}
                               className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
                             >
-                              Chuẩn bị
+                              Bắt đầu giao
                             </motion.button>
-                            {String(order.paymentStatus || '').toUpperCase() === 'PAID' && !['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase()) && (
+                            {orderStatus === 'CONFIRMED' && String(order.paymentStatus || '').toUpperCase() === 'PAID' && !['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase()) && (
                               <motion.button
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
@@ -1626,26 +1642,6 @@ export const StoreDashboard: React.FC = () => {
                               </motion.button>
                             )}
                             </div>
-                          )}
-                          {orderStatus === 'PREPARING' && (
-                            <motion.button
-                              type="button"
-                              whileTap={{ scale: 0.96 }}
-                              onClick={() => handleUpdateStatus(order.id, 'READY_FOR_DELIVERY')}
-                              className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
-                            >
-                              Xuất giao
-                            </motion.button>
-                          )}
-                          {orderStatus === 'READY_FOR_DELIVERY' && (
-                            <motion.button
-                              type="button"
-                              whileTap={{ scale: 0.96 }}
-                              onClick={() => handleUpdateStatus(order.id, 'SHIPPING')}
-                              className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
-                            >
-                              Bắt đầu giao
-                            </motion.button>
                           )}
                           {(orderStatus === 'OUT_FOR_DELIVERY' || orderStatus === 'SHIPPING') && (
                             <span className="text-xs font-medium text-sky-700 dark:text-sky-300">
