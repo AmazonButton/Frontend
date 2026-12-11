@@ -37,12 +37,6 @@ export interface KeypadGuideItem {
 
 export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
   {
-    keyLabel: 'Bấm ngắn A',
-    title: 'Bật / Tắt nguồn nút',
-    description: 'Tắt/mở màn hình OLED (0xAE/0xAF) và hệ thống đèn LED trên thiết bị.',
-    tone: 'slate',
-  },
-  {
     keyLabel: 'Giữ A 5 giây',
     title: 'Bật BLE Provisioning',
     description: 'Mở Bluetooth để cấu hình Wi-Fi & Cloud URL qua Chrome/Edge hoặc App Mobile.',
@@ -51,7 +45,7 @@ export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
   {
     keyLabel: 'Bấm ngắn B',
     title: 'Đổi số lượng mặt hàng',
-    description: 'Nhập số lượng (1..99), rồi bấm # để lưu cho các lần bấm đặt hàng tiếp theo.',
+    description: 'Chọn món (1..9), nhập số lượng (1..99), rồi bấm # để lưu.',
     tone: 'amber',
   },
   {
@@ -59,6 +53,12 @@ export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
     title: 'Đổi cửa hàng khác',
     description: 'Hiện danh sách cửa hàng (1..9), bấm phím số chọn cửa hàng để đổi ngay (* để thoát).',
     tone: 'sky',
+  },
+  {
+    keyLabel: 'Bấm ngắn D',
+    title: 'Bật / Tắt nguồn nút',
+    description: 'Tắt/mở màn hình OLED (0xAE/0xAF) và hệ thống đèn LED trên thiết bị.',
+    tone: 'slate',
   },
   {
     keyLabel: 'Bấm 1..9',
