@@ -17,8 +17,10 @@ import {
   Bluetooth,
   Info,
   Hand,
+  Grid3x3,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { KeymapConfiguratorPanel } from '../../components/devices/KeymapConfiguratorPanel';
 import { normalizeDevice } from '../../services/device-connection';
 import {
   KEYPAD_GUIDE_ITEMS,
@@ -56,6 +58,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const [error, setError] = useState('');
   const [checkingPing, setCheckingPing] = useState(false);
   const [lastPingMessage, setLastPingMessage] = useState<string | null>(null);
+  const [showKeymapEditor, setShowKeymapEditor] = useState(false);
   const deviceTelemetry = useRef(createDeviceTelemetry());
   const [deviceNow, setDeviceNow] = useState(Date.now);
 
@@ -533,10 +536,27 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
             <span>Đồng bộ BLE (FFF2 / FFF6) &amp; Tồn kho phím 1..9</span>
           </h2>
-          <span className="text-[11px] font-medium text-slate-500">
-            Khuyên dùng Chrome hoặc Edge (Desktop/Android) có bật Bluetooth
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowKeymapEditor((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5586] cursor-pointer"
+            >
+              <Grid3x3 className="w-3.5 h-3.5" />
+              <span>{showKeymapEditor ? 'Đóng cấu hình 9 phím' : 'Cấu hình 9 phím (Mặc định / Cá nhân hóa)'}</span>
+            </button>
+          </div>
         </div>
+
+        {showKeymapEditor && (
+          <KeymapConfiguratorPanel
+            device={device}
+            onSaved={async () => {
+              await loadDevice(false);
+            }}
+            onClose={() => setShowKeymapEditor(false)}
+          />
+        )}
 
         {(() => {
           const rawKeymaps = Array.isArray(device?.keymaps) ? device.keymaps : [];
