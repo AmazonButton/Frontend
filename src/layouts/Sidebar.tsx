@@ -24,7 +24,7 @@ import {
   Users,
   Wallet,
   Wrench,
-  Grid3x3,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
@@ -50,8 +50,7 @@ const storeLinks: NavigationItem[] = [
 const customerLinks: NavigationItem[] = [
   { to: '/shop', label: 'Mua sắm', icon: ShoppingCart },
   { to: '/customer/home', label: 'Nút của tôi', icon: Smartphone },
-  { to: '/customer/keymap', label: 'Cấu hình 9 phím', icon: Grid3x3 },
-  { to: '/customer/diagnostics', label: 'Kiểm tra phần cứng', icon: Wrench },
+  { to: '/customer/keymap', label: 'Cấu hình & Kiểm tra', icon: SlidersHorizontal },
   { to: '/customer/rentals', label: 'Thuê nút bấm', icon: Cpu },
   { to: '/customer/orders', label: 'Đơn hàng', icon: ReceiptText },
   { to: '/customer/profile', label: 'Tài khoản', icon: UserRound },
