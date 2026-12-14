@@ -691,6 +691,12 @@ export const NotificationBellPopover: React.FC = () => {
           ? `Nút ${deviceId} bị kẹt cơ học quá lâu. Vui lòng kiểm tra mặt nút bấm.`
           : alertType === 'CHILD_SPAM_DETECTED'
           ? `Nút ${deviceId} vừa bị bấm liên tiếp bất thường và đã kích hoạt khóa chống bấm nhầm.`
+          : alertType === 'BLE_HARDWARE_FAULT'
+          ? `Nút ${deviceId} phát hiện lỗi chip/stack Bluetooth (BLE) khi tự kiểm tra phần cứng.`
+          : alertType.startsWith('KEY_STUCK_')
+          ? `Nút ${deviceId} phát hiện kẹt/chập phím ${alertType.replace('KEY_STUCK_', '')} trên bàn phím 4×4.`
+          : alertType === 'KEYPAD_FAULT'
+          ? `Nút ${deviceId} phát hiện có phím bấm hỏng/không phản hồi khi kiểm tra bàn phím 4×4.`
           : `Nút ${deviceId} gặp sự cố kết nối hoặc phần cứng. Vui lòng kiểm tra nguồn pin và Wi-Fi của nút.`);
 
       const newNotif: AppNotification = {

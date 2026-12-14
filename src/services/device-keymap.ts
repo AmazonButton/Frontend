@@ -56,8 +56,8 @@ export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
   },
   {
     keyLabel: 'Bấm ngắn D',
-    title: 'Bật / Tắt nguồn nút',
-    description: 'Tắt/mở màn hình OLED (0xAE/0xAF) và hệ thống đèn LED trên thiết bị.',
+    title: 'Tắt / Mở nguồn Pin (Deep Sleep)',
+    description: 'Ngắt nguồn Pin & tắt hẳn OLED/Wi-Fi để tiết kiệm pin; bấm D lại để mở nguồn.',
     tone: 'slate',
   },
   {
@@ -80,8 +80,8 @@ export const KEYPAD_GUIDE_ITEMS: KeypadGuideItem[] = [
   },
   {
     keyLabel: 'Giữ D 3 giây',
-    title: 'Chế độ test 18 phím cứng',
-    description: 'Kiểm tra 18 phím cứng mà không gửi đơn ảo lên server; giữ * 3 giây để thoát.',
+    title: 'Kiểm tra phần cứng & Báo lỗi',
+    description: 'Quét phím kẹt, test 16 phím, giữ A 2s để check Bluetooth BLE và bấm # để báo lỗi về Web/App; giữ * 3s để thoát.',
     tone: 'slate',
   },
 ];
