@@ -58,7 +58,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const [error, setError] = useState('');
   const [checkingPing, setCheckingPing] = useState(false);
   const [lastPingMessage, setLastPingMessage] = useState<string | null>(null);
-  const [showKeymapEditor, setShowKeymapEditor] = useState(true);
   const deviceTelemetry = useRef(createDeviceTelemetry());
   const [deviceNow, setDeviceNow] = useState(Date.now);
 
@@ -529,92 +528,25 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Keypad Keymap, Stock Status & BLE FFF2/FFF6 Sync */}
+      {/* Standalone 9-Key Configurator (Default 1-9 / Personalized) */}
+      <KeymapConfiguratorPanel
+        device={device}
+        onSaved={async () => {
+          await loadDevice(false);
+        }}
+      />
+
+      {/* Standalone BLE FFF2/FFF6 Sync */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
-            <span>Đồng bộ BLE (FFF2 / FFF6) &amp; Tồn kho phím 1..9</span>
+            <span>Đồng bộ BLE (FFF2 / FFF6)</span>
           </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowKeymapEditor((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5586] cursor-pointer"
-            >
-              <Grid3x3 className="w-3.5 h-3.5" />
-              <span>{showKeymapEditor ? 'Đóng cấu hình 9 phím' : 'Cấu hình 9 phím (Mặc định / Cá nhân hóa)'}</span>
-            </button>
-          </div>
+          <span className="text-[11px] font-medium text-slate-500">
+            Khuyên dùng Chrome hoặc Edge (Desktop/Android) có bật Bluetooth
+          </span>
         </div>
-
-        {showKeymapEditor && (
-          <KeymapConfiguratorPanel
-            device={device}
-            onSaved={async () => {
-              await loadDevice(false);
-            }}
-            onClose={() => setShowKeymapEditor(false)}
-          />
-        )}
-
-        {!showKeymapEditor && (() => {
-          const rawKeymaps = Array.isArray(device?.keymaps) ? device.keymaps : [];
-          const storeLinks = Array.isArray(device?.storeLinks)
-            ? device.storeLinks.map(normalizeStoreLink)
-            : [];
-          const keymapProducts = rawKeymaps.length > 0
-            ? rawKeymaps.map((km: any, idx: number) => ({
-                ...normalizeKeymapProduct(
-                  {
-                    productId: km.productId,
-                    name: km.label || km.productName || 'Sản phẩm',
-                    keyNumber: km.keyCode ?? km.key ?? idx + 1,
-                    status: km.enabled === false ? 'INACTIVE' : 'ACTIVE',
-                  },
-                  idx,
-                ),
-                storeName: km.storeName || device?.activeStore?.name || device?.storeName,
-                quantity: km.quantity ?? 1,
-              }))
-            : storeLinks.length > 0
-              ? storeLinks.flatMap((s: any) => s.products.map((p: any) => ({ ...p, storeName: s.storeName })))
-              : Array.isArray(device?.products)
-                ? device.products.map((p: any, idx: number) => normalizeKeymapProduct(p, idx))
-                : [];
-          if (keymapProducts.length === 0) return null;
-          return (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              {keymapProducts.slice(0, 9).map((item: any, idx: number) => (
-                <div
-                  key={`${item.productId || idx}-${idx}`}
-                  className={`rounded-xl border p-3 flex items-start justify-between gap-2 ${
-                    item.isOutOfStock
-                      ? 'border-rose-200 bg-rose-50/70'
-                      : 'border-slate-200 bg-slate-50/70'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="font-bold text-slate-900 truncate">
-                      Phím {item.keyNumber || idx + 1}: {item.name}
-                    </p>
-                    {item.storeName && (
-                      <p className="text-[11px] text-slate-500 truncate">{item.storeName}</p>
-                    )}
-                    {item.stock !== null && (
-                      <p className="text-[11px] text-slate-600 mt-0.5">Tồn kho: {item.stock}</p>
-                    )}
-                  </div>
-                  {item.isOutOfStock && (
-                    <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                      Hết hàng
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          );
-        })()}
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
           <div className="flex flex-col sm:flex-row gap-2">
