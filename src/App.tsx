@@ -53,6 +53,7 @@ const DriverDeliveryPage = React.lazy(() => import('./pages/operations/DriverDel
 const DriverShiftManagement = React.lazy(() => import('./pages/operations/DriverShiftManagement').then(module => ({ default: module.DriverShiftPage })));
 const PhoneAuthPage = React.lazy(() => import('./pages/auth/PhoneAuthPage').then(module => ({ default: module.PhoneAuthPage })));
 const DevicePairingPage = React.lazy(() => import('./pages/customer/DevicePairingPage').then(module => ({ default: module.DevicePairingPage })));
+const CustomerKeymapPage = React.lazy(() => import('./pages/customer/CustomerKeymapPage').then(module => ({ default: module.CustomerKeymapPage })));
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-[12rem] w-full flex items-center justify-center" role="status" aria-label="Đang tải nội dung">
@@ -246,6 +247,7 @@ export const App: React.FC = () => {
           >
             <Route path="/customer" element={<Navigate to="/customer/home" replace />} />
             <Route path="/customer/home" element={<CustomerHomePage />} />
+            <Route path="/customer/keymap" element={<CustomerKeymapPage />} />
             <Route path="/customer/pair-device" element={<Navigate to="/customer/home" replace />} />
             <Route path="/customer/diagnostics" element={<HardwareDiagnosticsPage />} />
             <Route path="/customer/rentals" element={<CustomerRentalsPage />} />

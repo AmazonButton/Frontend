@@ -20,7 +20,6 @@ import {
   Grid3x3,
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { KeymapConfiguratorPanel } from '../../components/devices/KeymapConfiguratorPanel';
 import { normalizeDevice } from '../../services/device-connection';
 import {
   KEYPAD_GUIDE_ITEMS,
@@ -528,14 +527,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Standalone 9-Key Configurator (Default 1-9 / Personalized) */}
-      <KeymapConfiguratorPanel
-        device={device}
-        onSaved={async () => {
-          await loadDevice(false);
-        }}
-      />
-
       {/* Standalone BLE FFF2/FFF6 Sync */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -543,9 +534,13 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
             <span>Đồng bộ BLE (FFF2 / FFF6)</span>
           </h2>
-          <span className="text-[11px] font-medium text-slate-500">
-            Khuyên dùng Chrome hoặc Edge (Desktop/Android) có bật Bluetooth
-          </span>
+          <Link
+            to={`/customer/keymap?deviceId=${encodeURIComponent(String(device?.deviceId || id || ''))}`}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5586]"
+          >
+            <Grid3x3 className="w-3.5 h-3.5" />
+            <span>Mở trang Cấu hình 9 phím →</span>
+          </Link>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
