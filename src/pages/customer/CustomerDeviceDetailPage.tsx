@@ -558,7 +558,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
           />
         )}
 
-        {(() => {
+        {!showKeymapEditor && (() => {
           const rawKeymaps = Array.isArray(device?.keymaps) ? device.keymaps : [];
           const storeLinks = Array.isArray(device?.storeLinks)
             ? device.storeLinks.map(normalizeStoreLink)

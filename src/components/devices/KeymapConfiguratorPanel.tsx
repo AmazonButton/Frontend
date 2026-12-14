@@ -7,11 +7,11 @@ import {
   Package,
   Plus,
   Search,
-  SlidersHorizontal,
   Sparkles,
   Store,
   Trash2,
   Unlock,
+  X,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { saveDeviceKeymap } from '../../services/device-connection';
@@ -322,462 +322,453 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-      {/* Executive Header + Mode Switcher */}
-      <div className="bg-linear-to-r from-slate-50 via-sky-50/60 to-white border-b border-slate-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0E6BA8]/10 text-[#0E6BA8] flex items-center justify-center shrink-0">
-            <Grid3x3 className="w-4.5 h-4.5" />
+    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+      {/* Header gọn 1 hàng */}
+      <div className="border-b border-slate-100 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#0E6BA8]/10 text-[#0E6BA8] flex items-center justify-center shrink-0">
+            <Grid3x3 className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Thiết lập 9 phím đặt hàng (1–9)
+            <h3 className="text-sm font-bold text-slate-900 leading-tight">
+              Cấu hình 9 phím (1–9)
             </h3>
-            <p className="text-xs text-slate-500">
-              Chọn chế độ mặc định chia đều 1, 2, 3... theo từng cửa hàng hoặc cá nhân hóa riêng từng phím.
+            <p className="text-[11.5px] text-slate-500">
+              Mặc định chia đều theo cửa hàng hoặc cá nhân hóa từng phím
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-200/75 p-1 text-xs">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1 text-xs">
             <button
               type="button"
               onClick={() => setIsCustomMode(false)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 !isCustomMode
-                  ? 'bg-white text-[#0E6BA8] shadow-xs'
+                  ? 'bg-white text-[#0E6BA8] shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Store className="w-3.5 h-3.5" />
-              <span>Mặc định (1, 2, 3...)</span>
+              <span>Mặc định 1–9</span>
             </button>
             <button
               type="button"
               onClick={() => setIsCustomMode(true)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 isCustomMode
-                  ? 'bg-white text-[#0E6BA8] shadow-xs'
+                  ? 'bg-white text-[#0E6BA8] shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Cá nhân hóa riêng</span>
+              <span>Cá nhân hóa</span>
             </button>
           </div>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              title="Thu gọn"
+              className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-700 cursor-pointer"
             >
-              Thu gọn
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
 
-      <div className="p-5 space-y-5">
+      <div className="p-5">
         {loadingInit ? (
           <div className="py-10 text-center text-xs text-slate-500">
-            Đang tải danh sách cửa hàng &amp; cấu hình phím...
+            Đang tải cấu hình...
           </div>
-        ) : (
-          <>
-            {/* Store Pill Selector */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mr-1">
-                <Store className="w-3.5 h-3.5 text-[#0E6BA8]" />
-                Chọn cửa hàng:
-              </span>
-              {stores.map((st) => {
-                const active = st.id === selectedStoreId;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setSelectedStoreId(st.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#0E6BA8] text-white shadow-xs'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:border-[#0E6BA8] hover:text-[#0E6BA8]'
-                    }`}
-                  >
-                    {st.name}
-                  </button>
-                );
-              })}
+        ) : !isCustomMode ? (
+          /* MODE 1: MẶC ĐỊNH THEO CỬA HÀNG (1, 2, 3...) */
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-600">Cửa hàng:</span>
+                {stores.map((st) => {
+                  const active = st.id === selectedStoreId;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setSelectedStoreId(st.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#0E6BA8] text-white shadow-2xs'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      {st.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => fillFromStore(true)}
+                disabled={products.length === 0}
+                className="text-xs font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer"
+              >
+                Chuyển sang Cá nhân hóa →
+              </button>
             </div>
 
-            {!isCustomMode ? (
-              /* MODE 1: MẶC ĐỊNH THEO CỬA HÀNG (1, 2, 3...) */
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">
-                      Bố cục mặc định · {currentStoreName}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Tự động gán các món của cửa hàng theo thứ tự phím 1 đến 9. Trên nút cứng, bấm phím C để chuyển nhanh sang cửa hàng khác.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => fillFromStore(true)}
-                    disabled={products.length === 0}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-100 disabled:opacity-40 cursor-pointer"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Chuyển sang Cá nhân hóa từ đây</span>
-                  </button>
-                </div>
-
-                {loadingProducts ? (
-                  <p className="text-xs text-slate-500 py-8 text-center">
-                    Đang tải danh sách sản phẩm...
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    {Array.from({ length: 9 }, (_, i) => {
-                      const p = products[i];
-                      const oos = p ? isProductOutOfStock(p) : false;
-                      return (
-                        <div
-                          key={i}
-                          className={`rounded-xl border p-3.5 transition-colors ${
-                            !p
-                              ? 'border-dashed border-slate-200 bg-slate-50/70 text-slate-400'
-                              : oos
-                                ? 'border-rose-200 bg-rose-50/60'
-                                : 'border-slate-200 bg-white shadow-2xs'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <span
-                              className={`inline-flex items-center justify-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                                p
-                                  ? 'bg-[#0E6BA8] text-white'
-                                  : 'bg-slate-200 text-slate-500'
-                              }`}
-                            >
-                              Phím {i + 1}
-                            </span>
-                            {oos ? (
-                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                Hết hàng
-                              </span>
-                            ) : p ? (
-                              <span className="text-[11px] font-bold text-[#0E6BA8]">
-                                {formatVnd(Number(p.price || 0))}
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="font-bold text-slate-900 truncate">
-                            {p ? p.name || p.productName : 'Chưa có sản phẩm'}
-                          </p>
-                          {p && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                              {currentStoreName} · Mặc định x1
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    disabled={saving || products.length === 0}
-                    onClick={() => void handleSaveDefault()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0B5586] shadow-xs disabled:opacity-50 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>
-                      {saving
-                        ? 'Đang lưu cấu hình...'
-                        : `Áp dụng mặc định ${currentStoreName} (Phím 1–${Math.min(9, products.length)})`}
-                    </span>
-                  </button>
-                </div>
-              </div>
+            {loadingProducts ? (
+              <p className="text-xs text-slate-500 py-8 text-center">
+                Đang tải sản phẩm...
+              </p>
             ) : (
-              /* MODE 2: CÁ NHÂN HÓA RIÊNG (2 CỘT CHUYÊN NGHIỆP) */
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                {/* Cột trái (5/12): Mô phỏng bàn phím 3x3 */}
-                <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">
-                      Bàn phím 1–9 ({assignedCount}/9 đã gán)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => fillFromStore(false)}
-                      disabled={products.length === 0}
-                      className="text-[11px] font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer"
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {Array.from({ length: 9 }, (_, i) => {
+                  const p = products[i];
+                  const oos = p ? isProductOutOfStock(p) : false;
+                  return (
+                    <div
+                      key={i}
+                      className={`rounded-xl border p-3.5 ${
+                        !p
+                          ? 'border-dashed border-slate-200 bg-slate-50/60 text-slate-400'
+                          : oos
+                            ? 'border-rose-200 bg-rose-50/50'
+                            : 'border-slate-200 bg-white'
+                      }`}
                     >
-                      Điền nhanh 1–9 từ shop
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {slots.map((slot) => {
-                      const isSel = slot.keyNum === selectedKey;
-                      const has = Boolean(slot.productId && slot.storeId);
-                      return (
-                        <button
-                          key={slot.keyNum}
-                          type="button"
-                          onClick={() => setSelectedKey(slot.keyNum)}
-                          className={`group text-left rounded-xl border p-2.5 min-h-[84px] flex flex-col justify-between transition-all cursor-pointer ${
-                            isSel
-                              ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/25 bg-white shadow-sm'
-                              : has
-                                ? 'border-sky-200 bg-white hover:border-[#0E6BA8]/70 shadow-2xs'
-                                : 'border-dashed border-slate-300 bg-white/70 hover:border-slate-400'
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                            p ? 'bg-[#0E6BA8] text-white' : 'bg-slate-200 text-slate-500'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
-                                isSel
-                                  ? 'bg-[#0E6BA8] text-white'
-                                  : has
-                                    ? 'bg-sky-50 text-[#0E6BA8]'
-                                    : 'bg-slate-100 text-slate-500'
-                              }`}
-                            >
-                              {slot.keyNum}
-                            </span>
-                            {has && (
-                              <span
-                                className={`text-[10px] font-extrabold ${
-                                  slot.enabled ? 'text-emerald-700' : 'text-rose-600'
-                                }`}
-                              >
-                                x{slot.qty}
-                                {!slot.enabled ? ' 🔒' : ''}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1.5">
-                            <p
-                              className={`text-[11.5px] font-bold leading-tight line-clamp-2 ${
-                                has ? 'text-slate-900' : 'text-slate-400'
-                              }`}
-                            >
-                              {has ? slot.productName : 'Trống'}
-                            </p>
-                            {has && slot.storeName && (
-                              <p className="text-[10px] text-slate-500 truncate mt-0.5">
-                                {slot.storeName}
-                              </p>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Cột phải (7/12): Tinh chỉnh phím & Chọn món */}
-                <div className="lg:col-span-7 space-y-3.5">
-                  {/* Card chỉnh phím đang chọn */}
-                  <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-[#0E6BA8] px-2 py-0.5 text-[11px] font-bold text-white">
-                          Phím {selectedKey}
+                          Phím {i + 1}
                         </span>
-                        <p className="text-xs font-bold text-slate-900 truncate">
-                          {currentSlot.productId
-                            ? currentSlot.productName
-                            : 'Chưa gán sản phẩm — chọn món bên dưới'}
-                        </p>
+                        {oos ? (
+                          <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            Hết hàng
+                          </span>
+                        ) : p ? (
+                          <span className="font-bold text-[#0E6BA8]">
+                            {formatVnd(Number(p.price || 0))}
+                          </span>
+                        ) : null}
                       </div>
-                      {currentSlot.storeName && (
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Cửa hàng: {currentSlot.storeName}
-                        </p>
-                      )}
+                      <p className="font-bold text-slate-900 truncate">
+                        {p ? p.name || p.productName : 'Trống'}
+                      </p>
                     </div>
-
-                    {currentSlot.productId && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSlots((prev) =>
-                              prev.map((s) =>
-                                s.keyNum === selectedKey
-                                  ? { ...s, qty: Math.max(1, s.qty - 1) }
-                                  : s,
-                              ),
-                            )
-                          }
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="w-7 text-center text-xs font-extrabold">
-                          {currentSlot.qty}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSlots((prev) =>
-                              prev.map((s) =>
-                                s.keyNum === selectedKey
-                                  ? { ...s, qty: Math.min(99, s.qty + 1) }
-                                  : s,
-                              ),
-                            )
-                          }
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title={currentSlot.enabled ? 'Khóa phím' : 'Mở khóa phím'}
-                          onClick={() =>
-                            setSlots((prev) =>
-                              prev.map((s) =>
-                                s.keyNum === selectedKey
-                                  ? { ...s, enabled: !s.enabled }
-                                  : s,
-                              ),
-                            )
-                          }
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
-                        >
-                          {currentSlot.enabled ? (
-                            <Unlock className="w-3.5 h-3.5 text-emerald-600" />
-                          ) : (
-                            <Lock className="w-3.5 h-3.5 text-amber-600" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          title="Xóa phím"
-                          onClick={() =>
-                            setSlots((prev) =>
-                              prev.map((s) =>
-                                s.keyNum === selectedKey
-                                  ? {
-                                      ...s,
-                                      productId: '',
-                                      productName: '',
-                                      storeId: '',
-                                      storeName: '',
-                                      qty: 1,
-                                      enabled: true,
-                                    }
-                                  : s,
-                              ),
-                            )
-                          }
-                          className="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Tìm kiếm món */}
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder={`Tìm món của ${currentStoreName} để gán vào Phím ${selectedKey}...`}
-                      className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30"
-                    />
-                  </div>
-
-                  {/* Danh sách sản phẩm */}
-                  <div className="max-h-64 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pr-0.5">
-                    {loadingProducts ? (
-                      <p className="text-slate-500 col-span-full text-center py-6">
-                        Đang tải sản phẩm...
-                      </p>
-                    ) : filteredProducts.length === 0 ? (
-                      <p className="text-slate-500 col-span-full text-center py-6">
-                        Không tìm thấy sản phẩm phù hợp.
-                      </p>
-                    ) : (
-                      filteredProducts.map((p) => {
-                        const pid = String(p.productId || p.id || '');
-                        const oos = isProductOutOfStock(p);
-                        const img = p.imageUrl || p.image;
-                        return (
-                          <button
-                            key={pid}
-                            type="button"
-                            onClick={() => assignProduct(p)}
-                            className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5 text-left hover:border-[#0E6BA8] hover:shadow-2xs transition-all cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {img ? (
-                                <img
-                                  src={img}
-                                  alt={p.name || p.productName}
-                                  className="w-9 h-9 rounded-lg object-cover border border-slate-100 shrink-0"
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
-                                  <Package className="w-4 h-4" />
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-bold text-slate-900 truncate">
-                                    {p.name || p.productName}
-                                  </span>
-                                  {oos && (
-                                    <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-700">
-                                      Hết
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-[11px] font-semibold text-[#0E6BA8]">
-                                  {formatVnd(Number(p.price || 0))}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="shrink-0 rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-bold text-[#0E6BA8]">
-                              + Phím {selectedKey}
-                            </span>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {/* Nút lưu cá nhân hóa */}
-                  <div className="flex items-center justify-end pt-2 border-t border-slate-100">
-                    <button
-                      type="button"
-                      disabled={saving || assignedCount === 0}
-                      onClick={() => void handleSaveCustom()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0B5586] shadow-xs disabled:opacity-50 cursor-pointer"
-                    >
-                      <Check className="w-4 h-4" />
-                      <span>
-                        {saving
-                          ? 'Đang lưu cấu hình...'
-                          : `Lưu cấu hình cá nhân hóa (${assignedCount}/9 phím)`}
-                      </span>
-                    </button>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             )}
-          </>
+
+            <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <p className="text-[11.5px] text-slate-500">
+                Trên nút bấm cứng, bấm phím <span className="font-bold text-slate-700">C</span> để đổi nhanh giữa các cửa hàng.
+              </p>
+              <button
+                type="button"
+                disabled={saving || products.length === 0}
+                onClick={() => void handleSaveDefault()}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                <Check className="w-4 h-4" />
+                <span>
+                  {saving
+                    ? 'Đang lưu...'
+                    : `Áp dụng ${currentStoreName} (1–${Math.min(9, products.length)})`}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* MODE 2: CÁ NHÂN HÓA RIÊNG (2 CỘT SẠCH SẼ, CÂN ĐỐI) */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Cột trái (5/12): Bàn phím 3x3 */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800">
+                  Bàn phím nút ({assignedCount}/9 đã gán)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fillFromStore(false)}
+                  disabled={products.length === 0}
+                  className="text-[11px] font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer"
+                >
+                  Điền nhanh từ shop
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                {slots.map((slot) => {
+                  const isSel = slot.keyNum === selectedKey;
+                  const has = Boolean(slot.productId && slot.storeId);
+                  return (
+                    <button
+                      key={slot.keyNum}
+                      type="button"
+                      onClick={() => setSelectedKey(slot.keyNum)}
+                      className={`text-left rounded-xl border p-2.5 h-[94px] flex flex-col justify-between transition-all cursor-pointer ${
+                        isSel
+                          ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 bg-white shadow-sm'
+                          : has
+                            ? 'border-slate-200 bg-white hover:border-[#0E6BA8]/60 shadow-2xs'
+                            : 'border-dashed border-slate-300 bg-white/60 hover:border-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`w-5 h-5 rounded-md inline-flex items-center justify-center text-[11px] font-extrabold ${
+                            isSel
+                              ? 'bg-[#0E6BA8] text-white'
+                              : has
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {slot.keyNum}
+                        </span>
+                        {has && (
+                          <span
+                            className={`text-[10.5px] font-extrabold ${
+                              slot.enabled ? 'text-[#0E6BA8]' : 'text-rose-600'
+                            }`}
+                          >
+                            ×{slot.qty}
+                            {!slot.enabled ? ' 🔒' : ''}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <p
+                          className={`text-[11.5px] font-bold leading-snug line-clamp-2 ${
+                            has ? 'text-slate-900' : 'text-slate-400'
+                          }`}
+                        >
+                          {has ? slot.productName : 'Trống'}
+                        </p>
+                        {has && slot.storeName && (
+                          <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                            {slot.storeName}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cột phải (7/12): Chi tiết phím + Chọn shop + Danh sách món thoáng 1 cột */}
+            <div className="lg:col-span-7 space-y-3.5">
+              {/* Thanh chỉnh phím đang chọn */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md bg-[#0E6BA8] px-2 py-0.5 text-[11px] font-bold text-white shrink-0">
+                      Phím {selectedKey}
+                    </span>
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {currentSlot.productId
+                        ? currentSlot.productName
+                        : 'Chưa gán món — bấm chọn món bên dưới'}
+                    </p>
+                  </div>
+                  {currentSlot.storeName && (
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      {currentSlot.storeName}
+                    </p>
+                  )}
+                </div>
+
+                {currentSlot.productId && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSlots((prev) =>
+                          prev.map((s) =>
+                            s.keyNum === selectedKey
+                              ? { ...s, qty: Math.max(1, s.qty - 1) }
+                              : s,
+                          ),
+                        )
+                      }
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-6 text-center text-xs font-extrabold">
+                      {currentSlot.qty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSlots((prev) =>
+                          prev.map((s) =>
+                            s.keyNum === selectedKey
+                              ? { ...s, qty: Math.min(99, s.qty + 1) }
+                              : s,
+                          ),
+                        )
+                      }
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title={currentSlot.enabled ? 'Khóa phím' : 'Mở khóa phím'}
+                      onClick={() =>
+                        setSlots((prev) =>
+                          prev.map((s) =>
+                            s.keyNum === selectedKey
+                              ? { ...s, enabled: !s.enabled }
+                              : s,
+                          ),
+                        )
+                      }
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+                    >
+                      {currentSlot.enabled ? (
+                        <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5 text-amber-600" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      title="Xóa phím"
+                      onClick={() =>
+                        setSlots((prev) =>
+                          prev.map((s) =>
+                            s.keyNum === selectedKey
+                              ? {
+                                  ...s,
+                                  productId: '',
+                                  productName: '',
+                                  storeId: '',
+                                  storeName: '',
+                                  qty: 1,
+                                  enabled: true,
+                                }
+                              : s,
+                          ),
+                        )
+                      }
+                      className="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Chọn cửa hàng + Tìm món trên 1 hàng gọn */}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <select
+                  value={selectedStoreId}
+                  onChange={(e) => setSelectedStoreId(e.target.value)}
+                  className="sm:w-52 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30"
+                >
+                  {stores.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={`Tìm món gán vào Phím ${selectedKey}...`}
+                    className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30"
+                  />
+                </div>
+              </div>
+
+              {/* Danh sách món 1 cột rộng rãi, không bị cắt chữ */}
+              <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white">
+                {loadingProducts ? (
+                  <p className="text-xs text-slate-500 text-center py-6">
+                    Đang tải sản phẩm...
+                  </p>
+                ) : filteredProducts.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-6">
+                    Không tìm thấy sản phẩm phù hợp.
+                  </p>
+                ) : (
+                  filteredProducts.map((p) => {
+                    const pid = String(p.productId || p.id || '');
+                    const oos = isProductOutOfStock(p);
+                    const img = p.imageUrl || p.image;
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => assignProduct(p)}
+                        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-sky-50/50 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          {img ? (
+                            <img
+                              src={img}
+                              alt={p.name || p.productName}
+                              className="w-10 h-10 rounded-lg object-cover border border-slate-100 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                              <Package className="w-4 h-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {p.name || p.productName}
+                              </span>
+                              {oos && (
+                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                                  Hết hàng
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11.5px] font-semibold text-[#0E6BA8]">
+                              {formatVnd(Number(p.price || 0))}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-[#0E6BA8]">
+                          + Phím {selectedKey}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  disabled={saving || assignedCount === 0}
+                  onClick={() => void handleSaveCustom()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>
+                    {saving
+                      ? 'Đang lưu...'
+                      : `Lưu cấu hình (${assignedCount}/9 phím)`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
