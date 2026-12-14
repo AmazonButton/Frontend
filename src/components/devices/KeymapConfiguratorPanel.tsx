@@ -56,6 +56,9 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
+  const [dragOverKey, setDragOverKey] = useState<number | null>(null);
+  const [draggingFromKey, setDraggingFromKey] = useState<number | null>(null);
+  const [draggingProduct, setDraggingProduct] = useState<any | null>(null);
   const [slots, setSlots] = useState<KeySlotDraft[]>(() =>
     Array.from({ length: 9 }, (_, i) => ({
       keyNum: i + 1,
@@ -225,7 +228,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
     }
   };
 
-  const assignProduct = (p: any) => {
+  const assignProductToKey = (p: any, targetKey: number, autoAdvance = false) => {
     const pid = String(p?.productId || p?.id || '');
     if (!pid || !selectedStoreId) return;
     const pname = String(p?.name || p?.productName || 'Sản phẩm');
@@ -233,7 +236,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
 
     setSlots((prev) => {
       const next = prev.map((s) =>
-        s.keyNum === selectedKey
+        s.keyNum === targetKey
           ? {
               ...s,
               storeId: selectedStoreId,
@@ -246,10 +249,33 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
             }
           : s,
       );
-      const nextEmpty = next.find((s) => !s.productId && s.keyNum > selectedKey);
-      if (nextEmpty) setSelectedKey(nextEmpty.keyNum);
+      if (autoAdvance) {
+        const nextEmpty = next.find((s) => !s.productId && s.keyNum > targetKey);
+        if (nextEmpty) setSelectedKey(nextEmpty.keyNum);
+      }
       return next;
     });
+    setSelectedKey(targetKey);
+  };
+
+  const assignProduct = (p: any) => assignProductToKey(p, selectedKey, true);
+
+  const swapKeys = (fromKey: number, toKey: number) => {
+    if (fromKey === toKey) return;
+    setSlots((prev) => {
+      const src = prev[fromKey - 1];
+      const dst = prev[toKey - 1];
+      return prev.map((s) => {
+        if (s.keyNum === toKey) {
+          return { ...src, keyNum: toKey };
+        }
+        if (s.keyNum === fromKey) {
+          return { ...dst, keyNum: fromKey };
+        }
+        return s;
+      });
+    });
+    setSelectedKey(toKey);
   };
 
   const handleSaveDefault = async () => {
@@ -490,14 +516,19 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
             {/* Cột trái (5/12): Bàn phím 3x3 */}
             <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">
-                  Bàn phím nút ({assignedCount}/9 đã gán)
-                </span>
+                <div>
+                  <span className="text-xs font-bold text-slate-800 block">
+                    Bàn phím nút ({assignedCount}/9 đã gán)
+                  </span>
+                  <span className="text-[10.5px] text-slate-500">
+                    Kéo món thả vào phím hoặc kéo giữa các phím để đổi chỗ
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => fillFromStore(false)}
                   disabled={products.length === 0}
-                  className="text-[11px] font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer"
+                  className="text-[11px] font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer shrink-0"
                 >
                   Điền nhanh từ shop
                 </button>
@@ -507,17 +538,47 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                 {slots.map((slot) => {
                   const isSel = slot.keyNum === selectedKey;
                   const has = Boolean(slot.productId && slot.storeId);
+                  const isDropTarget = dragOverKey === slot.keyNum;
                   return (
                     <button
                       key={slot.keyNum}
                       type="button"
+                      draggable={has}
+                      onDragStart={() => {
+                        setDraggingFromKey(slot.keyNum);
+                        setDraggingProduct(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggingFromKey(null);
+                        setDragOverKey(null);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverKey !== slot.keyNum) setDragOverKey(slot.keyNum);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverKey === slot.keyNum) setDragOverKey(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragOverKey(null);
+                        if (draggingProduct) {
+                          assignProductToKey(draggingProduct, slot.keyNum, false);
+                          setDraggingProduct(null);
+                        } else if (draggingFromKey !== null) {
+                          swapKeys(draggingFromKey, slot.keyNum);
+                          setDraggingFromKey(null);
+                        }
+                      }}
                       onClick={() => setSelectedKey(slot.keyNum)}
-                      className={`text-left rounded-xl border p-2.5 h-[94px] flex flex-col justify-between transition-all cursor-pointer ${
-                        isSel
-                          ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 bg-white shadow-sm'
-                          : has
-                            ? 'border-slate-200 bg-white hover:border-[#0E6BA8]/60 shadow-2xs'
-                            : 'border-dashed border-slate-300 bg-white/60 hover:border-slate-400'
+                      className={`text-left rounded-xl border p-2.5 h-[94px] flex flex-col justify-between transition-all cursor-pointer select-none ${
+                        isDropTarget
+                          ? 'border-[#0E6BA8] bg-sky-50 ring-2 ring-[#0E6BA8]/40 scale-[1.02]'
+                          : isSel
+                            ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/20 bg-white shadow-sm'
+                            : has
+                              ? 'border-slate-200 bg-white hover:border-[#0E6BA8]/60 shadow-2xs cursor-grab active:cursor-grabbing'
+                              : 'border-dashed border-slate-300 bg-white/60 hover:border-slate-400'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -712,8 +773,17 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                       <button
                         key={pid}
                         type="button"
+                        draggable
+                        onDragStart={() => {
+                          setDraggingProduct(p);
+                          setDraggingFromKey(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingProduct(null);
+                          setDragOverKey(null);
+                        }}
                         onClick={() => assignProduct(p)}
-                        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-sky-50/50 transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-sky-50/50 transition-colors cursor-grab active:cursor-grabbing select-none"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           {img ? (
