@@ -58,7 +58,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const [error, setError] = useState('');
   const [checkingPing, setCheckingPing] = useState(false);
   const [lastPingMessage, setLastPingMessage] = useState<string | null>(null);
-  const [showKeymapEditor, setShowKeymapEditor] = useState(false);
+  const [showKeymapEditor, setShowKeymapEditor] = useState(true);
   const deviceTelemetry = useRef(createDeviceTelemetry());
   const [deviceNow, setDeviceNow] = useState(Date.now);
 
