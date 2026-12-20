@@ -621,6 +621,7 @@ const CustomerHomeWorkspace: React.FC = () => {
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
     socket.on('ORDER_CONFIRMED', handleOrderUpdated);
     socket.on('ORDER_DELIVERED', handleOrderUpdated);
+    socket.on('ORDER_DELIVERY_FAILED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
@@ -642,14 +643,15 @@ const CustomerHomeWorkspace: React.FC = () => {
     socket.on('DEVICE_UPDATED', handleDeviceClaimed);
     socket.on('device:wifi_changed', handleDeviceClaimed);
     socket.on('DEVICE_PROVISIONED', handleDeviceClaimed);
+    socket.on('DEVICE_FACTORY_RESET', handleDeviceClaimed);
     socket.on('device:product_changed', handleDeviceClaimed);
     socket.on('device:configured', handleDeviceClaimed);
     socket.on('device:deleted', handleDeviceClaimed);
 
-    // Background polling ensures real-time parity even if WebSocket drops
+    // Background polling ensures real-time parity even if WebSocket drops (60s safety interval)
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && !getApiRetryUntil()) void fetchData(true);
-    }, 15000);
+    }, 60000);
 
     return () => {
       clearInterval(pollInterval);
@@ -660,6 +662,7 @@ const CustomerHomeWorkspace: React.FC = () => {
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
       socket.off('ORDER_CONFIRMED', handleOrderUpdated);
       socket.off('ORDER_DELIVERED', handleOrderUpdated);
+      socket.off('ORDER_DELIVERY_FAILED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
@@ -681,6 +684,7 @@ const CustomerHomeWorkspace: React.FC = () => {
       socket.off('DEVICE_UPDATED', handleDeviceClaimed);
       socket.off('device:wifi_changed', handleDeviceClaimed);
       socket.off('DEVICE_PROVISIONED', handleDeviceClaimed);
+      socket.off('DEVICE_FACTORY_RESET', handleDeviceClaimed);
       socket.off('device:product_changed', handleDeviceClaimed);
       socket.off('device:configured', handleDeviceClaimed);
       socket.off('device:deleted', handleDeviceClaimed);
