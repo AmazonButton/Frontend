@@ -142,7 +142,7 @@ export const HardwareDiagnosticsPage: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
             Trạng thái 18 phím cứng ({testedCount}/18 đã nhận tín hiệu)
           </h2>
@@ -154,15 +154,16 @@ export const HardwareDiagnosticsPage: React.FC = () => {
             Đặt lại bảng phím
           </button>
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-4 gap-2.5">
           {KEYPAD_KEYS.map((key) => {
             const passed = Boolean(testedKeys[key]);
+            const isWide = key === 'BOOT' || key === 'EXT';
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => setTestedKeys((prev) => ({ ...prev, [key]: !prev[key] }))}
-                className={`rounded-xl border px-3 py-3 text-center text-xs font-bold transition-colors cursor-pointer ${
+                className={`${isWide ? 'col-span-2' : ''} rounded-xl border px-3 py-3 text-center text-xs font-bold transition-colors cursor-pointer ${
                   passed
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                     : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'

@@ -148,7 +148,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
         </div>
 
         {/* Clean Segmented Module Switcher + Live Fleet KPIs */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800">
           <nav aria-label="Phân hệ kỹ thuật" className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100/80 dark:bg-zinc-800/70 p-1">
             {[
               { to: '/system-staff/devices', key: 'DEVICES', label: 'Kho nút bấm trống', icon: Cpu },
@@ -185,7 +185,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
           </nav>
 
           {fleetStats && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
               <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/40 px-3 py-1.5">
                 <Cpu className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
                 <div>

@@ -1512,7 +1512,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         </div>
       )}
 
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-x-auto lg:overflow-visible">
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-x-auto">
         {loading ? (
           <div className="py-16 text-center">
             <div className="inline-flex items-center gap-2 text-xs font-mono text-zinc-400">
@@ -1601,13 +1601,6 @@ const StoreDevicesWorkspace: React.FC = () => {
                             {runtime.label}
                           </span>
                         </div>
-                        {(device as any).customerChildLock && (
-                          <div className="mt-1">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900" title="Khách hàng đang bật Khóa trẻ em (customerChildLock)">
-                              👶 Khách bật khóa trẻ em
-                            </span>
-                          </div>
-                        )}
                         {runtime.hint && <p className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-zinc-500">{runtime.hint}</p>}
                         {deviceErrors[device.deviceId] && <p role="alert" className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-amber-700 dark:text-amber-300">{deviceErrors[device.deviceId]}</p>}
                       </td>

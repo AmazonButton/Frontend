@@ -57,7 +57,6 @@ import {
 
 import { LogoutConfirmModal } from '../../components/common/LogoutConfirmModal';
 import { PushNotificationSettings } from '../../components/operations/PushNotificationSettings';
-import { PhoneVerificationModal } from '../../components/profile/PhoneVerificationModal';
 import { DeliveryAddressMap } from '../../components/orders/DeliveryAddressMap';
 import type { DeliveryLocation } from '../../services/delivery-location';
 import { Edit3, Plus } from 'lucide-react';
@@ -71,7 +70,6 @@ export const ProfilePage: React.FC = () => {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
 
   const isStoreOwner = user?.role === 'STORE_OWNER';
   const isCustomer = user?.role === 'CUSTOMER';
@@ -1207,7 +1205,7 @@ export const ProfilePage: React.FC = () => {
                 {isCustomer && <div className="account-profile-identity"><h2>{user?.fullName ? cleanFullName(user.fullName) : 'Tài khoản của bạn'}</h2><p>{getRoleLabel(user?.role)}</p></div>}
 
                 <div className={isCustomer ? 'account-avatar-actions space-y-1.5' : 'space-y-1.5'}>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <label className={`px-3.5 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all flex items-center gap-1.5 ${isUploadingAvatar ? 'opacity-60 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}`}>
                       {isUploadingAvatar ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2132,19 +2130,6 @@ export const ProfilePage: React.FC = () => {
           navigate('/login', { replace: true });
         }}
         user={user}
-      />
-
-      {/* Phone Verification Modal Popup */}
-      <PhoneVerificationModal
-        isOpen={isPhoneModalOpen}
-        onClose={() => setIsPhoneModalOpen(false)}
-        initialPhone={isStoreOwner ? (user?.phone || storePhone || phone) : (user?.phone || phone)}
-        onSuccess={(verifiedPhone) => {
-          if (!phone) setPhone(verifiedPhone);
-          if (isStoreOwner && !storePhone) setStorePhone(verifiedPhone);
-          setSuccessToast(`Đã xác minh số điện thoại ${verifiedPhone} thành công!`);
-          setTimeout(() => setSuccessToast(null), 4000);
-        }}
       />
 
       {/* Item 1.3: Unsaved Changes Confirm Modal */}

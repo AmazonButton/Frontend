@@ -226,7 +226,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
   if (user?.role !== 'STORE_OWNER') return null;
 
   return (
-    <main className="mx-auto max-w-[1400px] space-y-5 p-4 text-zinc-900 dark:text-zinc-100 sm:p-6">
+    <div className="mx-auto max-w-[1400px] space-y-5 text-zinc-900 dark:text-zinc-100">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -598,6 +598,6 @@ export const StoreButtonOrdersPage: React.FC = () => {
         </div>,
         document.body,
       )}
-    </main>
+    </div>
   );
 };

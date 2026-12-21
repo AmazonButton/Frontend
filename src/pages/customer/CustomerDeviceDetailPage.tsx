@@ -5,7 +5,6 @@ import {
   Battery,
   CheckCircle2,
   Cpu,
-  Lock,
   MapPin,
   Package,
   Radio,
@@ -387,18 +386,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
       )}
 
-      {device?.customerChildLock && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
-          <Lock className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
-          <div>
-            <p className="font-semibold">Đang bật Khóa trẻ em (Child Lock)</p>
-            <p className="text-[11px] text-amber-800 mt-0.5">
-              Nút vật lý tạm thời không tự động phát sinh đơn khi trẻ nhỏ bấm nhầm. Bạn có thể tắt trong mục Cấu hình ở Trang chủ.
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Telemetry & Product Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Hardware Telemetry */}
@@ -457,7 +444,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
 
         {/* Assigned Product & Store */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col gap-4 shadow-xs">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Package className="w-4 h-4 text-[#0E6BA8]" />
             <span>Sản phẩm & Cửa hàng đang gán</span>
@@ -500,7 +487,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-auto pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
             <Link
               to="/customer/orders"
               className="rounded-lg border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-[#0E6BA8]/10"
@@ -579,12 +566,12 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       </div>
 
       {/* Keypad 4x4 & OLED Gesture Guide */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 shadow-xs">
         <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <Hand className="w-4 h-4 text-[#0E6BA8]" />
           <span>Hướng dẫn thao tác phím cứng (ESP32-S3 + OLED + Keypad 4×4)</span>
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {KEYPAD_GUIDE_ITEMS.map((item) => {
             const boxStyle =
               item.tone === 'sky'
@@ -597,7 +584,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
                       ? 'bg-rose-50/70 border-rose-100 text-rose-900'
                       : 'bg-slate-50 border-slate-200/70 text-slate-900';
             return (
-              <div key={item.keyLabel} className={`rounded-xl border p-3.5 space-y-1 ${boxStyle}`}>
+              <div key={item.keyLabel} className={`h-full rounded-xl border p-3.5 space-y-1.5 ${boxStyle}`}>
                 <p className="font-bold">
                   <span className="inline-block rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] mr-1.5 border border-current/15">
                     {item.keyLabel}

@@ -529,9 +529,9 @@ export const StoreWalletWorkspace: React.FC = () => {
                     value={amount}
                     onValueChange={setAmount}
                     placeholder="Nhập số tiền (tối thiểu 50.000 ₫)"
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-base font-mono font-bold shadow-2xs focus:border-[#287DA8] focus:outline-hidden focus:ring-2 focus:ring-[#287DA8]/20 dark:border-zinc-700 dark:bg-zinc-800"
+                    className="w-full rounded-xl border border-zinc-200 bg-white pl-3.5 pr-14 py-3 text-base font-mono font-bold shadow-2xs focus:border-[#287DA8] focus:outline-hidden focus:ring-2 focus:ring-[#287DA8]/20 dark:border-zinc-700 dark:bg-zinc-800"
                   />
-                  <div className="absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-zinc-400">
+                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-zinc-400">
                     VNĐ
                   </div>
                 </div>

@@ -15,7 +15,7 @@ export const AdminRefundsPage: React.FC = () => {
       transition={{ duration: 0.22 }}
       className="admin-ui admin-payouts mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6"
     >
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="mb-1 text-xs font-semibold text-[#287DA8]">Quản trị hệ thống</p>
           <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">Hoàn tiền nền tảng</h1>
@@ -23,7 +23,7 @@ export const AdminRefundsPage: React.FC = () => {
             Xử lý tiền thừa, đơn khách vãng lai, tiền xác minh và hoàn cọc. Đơn hủy thông thường do chủ cửa hàng hoàn tiền.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 w-fit shrink-0 border border-zinc-200/80 dark:border-zinc-700/80">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 w-fit max-w-full border border-zinc-200/80 dark:border-zinc-700/80">
           <Link
             to="/admin/payouts"
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"

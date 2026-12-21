@@ -195,7 +195,6 @@ export interface Device {
   customer?: CustomerProfile | null;
   canOrder?: boolean;
   canOrderReason?: string | null;
-  customerChildLock?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

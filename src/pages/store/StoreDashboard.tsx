@@ -2186,8 +2186,8 @@ export const StoreDashboard: React.FC = () => {
 
       {/* ── POD View Modal (Proof of Delivery Photo Viewer) ── */}
       {showPodModal && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/70 backdrop-blur-xs p-4">
+          <div className="my-auto max-h-[90dvh] overflow-y-auto w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
               <div className="flex items-center gap-2">
                 <Camera className="w-5 h-5 text-[#206588] dark:text-sky-400" />

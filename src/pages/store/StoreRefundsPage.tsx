@@ -120,7 +120,7 @@ function StoreRefundWorkspace() {
       setError(err?.response?.data?.message || err.message || 'Chưa xác nhận được kết quả. Hãy đồng bộ trạng thái.');
     } finally { lock.current = false; if (alive.current) { setBusy(false); setLoading(false); } }
   }
-  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 text-zinc-900 dark:text-zinc-100">
+  return <div className="mx-auto max-w-[1500px] space-y-5 text-zinc-900 dark:text-zinc-100">
     <header className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Hoàn tiền đơn hủy</h1><p className="mt-2 text-sm text-zinc-500">Hoàn tiền về tài khoản khách đã được đối soát theo giao dịch gốc.</p></div><button className={button} disabled={loading || busy} onClick={() => void refresh()}>Tải lại</button></header>
     <div role="tablist" aria-label="Lọc trạng thái hoàn tiền" className="flex flex-wrap gap-2">
       {([
@@ -189,5 +189,5 @@ function StoreRefundWorkspace() {
         {item && <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-zinc-200 px-6 py-4 dark:border-zinc-700"><button className={button} disabled={busy} onClick={() => void act(false)}>Đồng bộ trạng thái</button><button className={`${button} border-[#287DA8] bg-[#287DA8] text-white`} disabled={busy || item.canPayout !== true || uncertain} onClick={() => void act(true)}>{busy ? 'Đang xử lý…' : 'Hoàn tiền cho khách'}</button><button className={button} disabled={busy} onClick={() => { setSelected(''); setItem(null); }}>Đóng</button></footer>}
       </section>
     </div>, document.body)}
-  </main>;
+  </div>;
 }

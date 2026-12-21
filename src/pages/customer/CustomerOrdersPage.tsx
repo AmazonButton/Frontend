@@ -1,7 +1,7 @@
 import { loadCustomerOrderList } from '../../services/customer-order-list';
 // @refresh reset
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown,
@@ -72,9 +72,6 @@ export const CustomerOrdersPage: React.FC = () => {
   const { playOrderChime } = useSound();
   const { user } = useAuth();
   const location = useLocation();
-  useLayoutEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-  }, [location.key]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
@@ -85,17 +82,16 @@ export const CustomerOrdersPage: React.FC = () => {
           if (Array.isArray(p) && p.length > 0) return p.map(normalizeOrder);
         }
       }
-    } catch {}
+    } catch { }
     return [];
   });
-  const hasPendingRefund = orders.some(order => String(order.paymentStatus || '').toUpperCase() === 'REFUND_PENDING');
   const [isLoading, setIsLoading] = useState(() => {
     try {
       if (typeof window !== 'undefined') {
         const raw = window.localStorage?.getItem('sob_cached_cust_orders') || window.sessionStorage?.getItem('sob_cached_cust_orders');
         return !raw;
       }
-    } catch {}
+    } catch { }
     return true;
   });
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -233,13 +229,13 @@ export const CustomerOrdersPage: React.FC = () => {
       });
       try {
         window.history.replaceState({}, '', window.location.pathname);
-      } catch {}
+      } catch { }
     } else if (isSuccess && targetOrderId) {
       toast.success(`Đã nhận được kết quả thanh toán PayOS! Đang cập nhật trạng thái đơn...`);
       loadOrders();
       try {
         window.history.replaceState({}, '', window.location.pathname);
-      } catch {}
+      } catch { }
     }
   }, [location.search]);
 
@@ -267,7 +263,7 @@ export const CustomerOrdersPage: React.FC = () => {
               window.localStorage?.setItem('sob_cached_cust_orders', JSON.stringify(mappedOrders));
               window.sessionStorage?.setItem('sob_cached_cust_orders', JSON.stringify(mappedOrders));
             }
-          } catch {}
+          } catch { }
           setError(null);
         } catch {
           if (requests.generation !== generation) return;
@@ -314,31 +310,28 @@ export const CustomerOrdersPage: React.FC = () => {
           if (incoming?.orderNumber || incoming?.orderCode) {
             localStorage.setItem(`sob_order_rejection_reason_${incoming?.orderNumber || incoming?.orderCode}`, reason);
           }
-        } catch {}
+        } catch { }
       }
       if (targetId && (nextStatus || nextPaymentStatus)) {
         setOrders((prev) =>
           prev.map((o) =>
             String(o.id || (o as any).orderId) === targetId
               ? {
-                  ...o,
-                  ...(nextStatus ? { status: nextStatus, orderStatus: nextStatus } : {}),
-                  ...(nextPaymentStatus ? { paymentStatus: nextPaymentStatus } : {}),
-                  ...(reason ? { cancellationReason: reason, cancelReason: reason, failureNote: reason } : {}),
-                }
+                ...o,
+                ...(nextStatus ? { status: nextStatus, orderStatus: nextStatus } : {}),
+                ...(nextPaymentStatus ? { paymentStatus: nextPaymentStatus } : {}),
+                ...(reason ? { cancellationReason: reason, cancelReason: reason, failureNote: reason } : {}),
+              }
               : o,
           ),
         );
       }
       if (['CANCELLED', 'REJECTED'].includes(String(nextStatus))) {
         const orderNum = incoming?.orderNumber || incoming?.orderCode || targetId;
-        const isCustomerCancel =
-          String(nextStatus) !== 'REJECTED' &&
-          (!reason || /khách hàng.*hủy|khách.*hủy|hủy thanh toán|tự hủy|customer.*cancel|hết hạn|timeout/i.test(reason));
-        if (reason && !isCustomerCancel) {
+        if (reason) {
           toast.warning(`Cửa hàng từ chối tiếp nhận đơn #${orderNum}: ${reason}`, { title: 'Cửa hàng từ chối tiếp nhận đơn', duration: 7000 });
         } else {
-          toast.info(`Đơn hàng #${orderNum} đã được hủy.`);
+          toast.info(`Đơn hàng #${orderNum} đã bị hủy.`);
         }
       }
       loadOrders();
@@ -374,7 +367,7 @@ export const CustomerOrdersPage: React.FC = () => {
           if (incoming?.orderNumber || incoming?.orderCode) {
             localStorage.setItem(`sob_order_rejection_reason_${incoming?.orderNumber || incoming?.orderCode}`, reason);
           }
-        } catch {}
+        } catch { }
       }
       if (targetId) {
         setOrders((prev) =>
@@ -383,8 +376,8 @@ export const CustomerOrdersPage: React.FC = () => {
             if (oId === targetId) {
               return {
                 ...o,
-                status: String(incoming?.orderStatus || incoming?.status || '').toUpperCase() === 'REJECTED' ? 'REJECTED' : 'CANCELLED',
-                orderStatus: String(incoming?.orderStatus || incoming?.status || '').toUpperCase() === 'REJECTED' ? 'REJECTED' : 'CANCELLED',
+                status: 'CANCELLED',
+                orderStatus: 'CANCELLED',
                 cancellationReason: reason || o.cancellationReason,
                 cancelReason: reason || o.cancelReason,
                 failureNote: reason || o.failureNote,
@@ -395,13 +388,10 @@ export const CustomerOrdersPage: React.FC = () => {
         );
       }
       const orderCode = incoming?.orderCode || incoming?.orderNumber || targetId;
-      const isCustomerCancel =
-        String(incoming?.orderStatus || incoming?.status || '') !== 'REJECTED' &&
-        (!reason || /khách hàng.*hủy|khách.*hủy|hủy thanh toán|tự hủy|customer.*cancel|hết hạn|timeout/i.test(reason));
-      if (reason && !isCustomerCancel) {
+      if (reason) {
         toast.warning(`Cửa hàng đã từ chối tiếp nhận đơn hàng #${orderCode}. Lý do: ${reason}`, { title: 'Cửa hàng từ chối tiếp nhận đơn', duration: 7000 });
       } else {
-        toast.info(`Đơn hàng #${orderCode} đã được hủy.`);
+        toast.info(`Đơn hàng #${orderCode} đã bị hủy.`);
       }
       loadOrders();
     };
@@ -442,10 +432,10 @@ export const CustomerOrdersPage: React.FC = () => {
           prev.map((o) =>
             String(o.id || (o as any).orderId) === targetId
               ? {
-                  ...o,
-                  paymentMethod: incoming.paymentMethod,
-                  paymentStatus: incoming.paymentStatus || o.paymentStatus,
-                }
+                ...o,
+                paymentMethod: incoming.paymentMethod,
+                paymentStatus: incoming.paymentStatus || o.paymentStatus,
+              }
               : o,
           ),
         );
@@ -460,9 +450,9 @@ export const CustomerOrdersPage: React.FC = () => {
           prev.map((o) =>
             String(o.id || (o as any).orderId) === targetId
               ? {
-                  ...o,
-                  paymentStatus: payload?.orderPaymentStatus || 'REFUNDED',
-                }
+                ...o,
+                paymentStatus: payload?.orderPaymentStatus || 'REFUNDED',
+              }
               : o,
           ),
         );
@@ -532,39 +522,25 @@ export const CustomerOrdersPage: React.FC = () => {
         dashboardOrderStatus(o),
       ),
     );
-    if (!hasActiveOrders && !hasPendingRefund) return;
+    if (!hasActiveOrders) return;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadOrders();
       }
     }, 6000);
     return () => clearInterval(interval);
-  }, [orders, hasPendingRefund, loadOrders]);
+  }, [orders, loadOrders]);
 
   const confirmCancellation = async () => {
-    if (!orderToCancel || isCancelling) return;
+    if (!orderToCancel) return;
 
     setIsCancelling(true);
     const targetId = orderToCancel.id || (orderToCancel as any).orderId;
     const targetCode = orderToCancel.orderNumber || (orderToCancel as any).orderCode || targetId;
     try {
-      let response: any;
-      const maxAttempts = 3;
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-          response = await api.post(`/orders/${targetId}/cancel`, {
-            reason: 'Khách hàng yêu cầu hủy đơn',
-          });
-          break;
-        } catch (err: any) {
-          const status = err?.response?.status;
-          const isTransient5xx = !status || status >= 500;
-          if (!isTransient5xx || attempt === maxAttempts) {
-            throw err;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 650));
-        }
-      }
+      const response = await api.post(`/orders/${targetId}/cancel`, {
+        reason: 'Khách hàng yêu cầu hủy đơn',
+      });
       const updatedOrder = response.data?.data;
       const nextStatus = updatedOrder?.orderStatus || updatedOrder?.status || 'CANCELLED';
       const nextPaymentStatus =
@@ -731,6 +707,10 @@ export const CustomerOrdersPage: React.FC = () => {
     }
     setReorderSubmitting(true);
     try {
+      const rawAddrId = (reorderOrder as any).deliveryAddressId ?? (reorderOrder as any).addressId;
+      const rawLat = Number((reorderOrder as any).shippingLatitude ?? (reorderOrder as any).latitude);
+      const rawLng = Number((reorderOrder as any).shippingLongitude ?? (reorderOrder as any).longitude);
+      const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && (rawLat !== 0 || rawLng !== 0);
       const res = await api.post(
         '/storefront/orders',
         {
@@ -739,6 +719,8 @@ export const CustomerOrdersPage: React.FC = () => {
           customerName: reorderOrder.customerName || user?.fullName || 'Khách hàng',
           customerPhone: reorderOrder.customerPhone || user?.phone || '',
           deliveryAddress: reorderOrder.deliveryAddress || '',
+          ...(rawAddrId ? { addressId: Number(rawAddrId) || rawAddrId } : {}),
+          ...(hasCoords ? { latitude: rawLat, longitude: rawLng } : {}),
           paymentMethod: reorderPaymentMethod,
         },
         {
@@ -775,7 +757,14 @@ export const CustomerOrdersPage: React.FC = () => {
       }
       toast.success(`Đã đặt lại đơn hàng #${created.orderNumber} thành công!`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Không thể đặt lại đơn hàng lúc này.');
+      const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
+      if (errCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA') {
+        toast.error(err?.response?.data?.message || 'Địa chỉ giao hàng vượt quá bán kính phục vụ 5 km của cửa hàng.');
+      } else if (errCode === 'ADDRESS_COORDINATES_MISSING') {
+        toast.error(err?.response?.data?.message || 'Địa chỉ giao hàng chưa có tọa độ GPS (bắt buộc để kiểm tra bán kính 5 km).');
+      } else {
+        toast.error(err?.response?.data?.message || 'Không thể đặt lại đơn hàng lúc này.');
+      }
     } finally {
       setReorderSubmitting(false);
     }
@@ -874,7 +863,7 @@ export const CustomerOrdersPage: React.FC = () => {
             </div>
             <label className="relative block w-full lg:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input name="customerorderspage-tim-ma-don-hoac-san-pham-1"
+              <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm mã đơn hoặc sản phẩm"
@@ -918,21 +907,21 @@ export const CustomerOrdersPage: React.FC = () => {
                 const storedRejectionReason =
                   typeof window !== 'undefined'
                     ? (() => {
-                        try {
-                          const map = JSON.parse(localStorage.getItem('sob_order_rejection_reasons_map') || '{}');
-                          return (
-                            localStorage.getItem(`sob_order_rejection_reason_${order.id}`) ||
-                            (order.orderNumber ? localStorage.getItem(`sob_order_rejection_reason_${order.orderNumber}`) : null) ||
-                            ((order as any).orderCode ? localStorage.getItem(`sob_order_rejection_reason_${(order as any).orderCode}`) : null) ||
-                            map[order.id] ||
-                            (order.orderNumber ? map[order.orderNumber] : null) ||
-                            ((order as any).orderCode ? map[(order as any).orderCode] : null) ||
-                            null
-                          );
-                        } catch {
-                          return null;
-                        }
-                      })()
+                      try {
+                        const map = JSON.parse(localStorage.getItem('sob_order_rejection_reasons_map') || '{}');
+                        return (
+                          localStorage.getItem(`sob_order_rejection_reason_${order.id}`) ||
+                          (order.orderNumber ? localStorage.getItem(`sob_order_rejection_reason_${order.orderNumber}`) : null) ||
+                          ((order as any).orderCode ? localStorage.getItem(`sob_order_rejection_reason_${(order as any).orderCode}`) : null) ||
+                          map[order.id] ||
+                          (order.orderNumber ? map[order.orderNumber] : null) ||
+                          ((order as any).orderCode ? map[(order as any).orderCode] : null) ||
+                          null
+                        );
+                      } catch {
+                        return null;
+                      }
+                    })()
                     : null;
                 const rejectionReason =
                   order.cancellationReason ||
@@ -947,13 +936,12 @@ export const CustomerOrdersPage: React.FC = () => {
                   storedRejectionReason ||
                   (currentStatus === 'REJECTED' ? 'Cửa hàng từ chối tiếp nhận đơn' : null);
 
-                const isCustomerCancelReason = Boolean(
-                  rejectionReason &&
-                    /khách hàng.*hủy|khách.*hủy|hủy thanh toán|tự hủy|customer.*cancel|hết hạn|timeout/i.test(rejectionReason)
-                );
                 const isStoreRejected = Boolean(
                   currentStatus === 'REJECTED' ||
-                  (isCancelled && rejectionReason && !isCustomerCancelReason)
+                  (isCancelled && (
+                    currentStatus === 'REJECTED' ||
+                    (rejectionReason && !rejectionReason.toLowerCase().includes('khách hàng hủy') && !rejectionReason.toLowerCase().includes('khách hủy') && !rejectionReason.toLowerCase().includes('hủy thanh toán'))
+                  ))
                 );
 
                 const payStatusUpper = String(order.paymentStatus || '').toUpperCase();
@@ -967,7 +955,7 @@ export const CustomerOrdersPage: React.FC = () => {
                 // Khách hàng có thể tự hủy đơn khi đơn ở PENDING, CONFIRMED hoặc DELIVERY_FAILED (Hướng B)
                 const canCancel = !isCancelled && ['PENDING', 'CONFIRMED', 'DELIVERY_FAILED'].includes(currentStatus);
                 const canPayNow = canSwitchPayment && !isCod;
-                const canSwitchToPayos = false;
+                const canSwitchToPayos = canSwitchPayment && isCod;
                 const itemSummary = order.items.slice(0, 2).map((item) => `${item.quantity}× ${item.productName}`).join(', ');
                 return (
                   <motion.article key={order.id || order.orderNumber || index} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.035, 0.22) }}>
@@ -985,127 +973,136 @@ export const CustomerOrdersPage: React.FC = () => {
                             {isStoreRejected ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
                                 <CircleAlert className="w-3 h-3 text-rose-600" />
-                                Cửa hàng từ chối nhận đơn
-                              </span>
-                            ) : isCancelled ? (
-                              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>
-                                <StatusIcon className="w-3 h-3" />
-                                Khách hàng hủy
+                                Cửa hàng từ chối tiếp nhận
                               </span>
                             ) : (
                               <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}><StatusIcon className="w-3 h-3" />{meta.label}</span>
                             )}
                           </div>
                           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400 truncate">{itemSummary}{order.items.length > 2 ? ` và ${order.items.length - 2} sản phẩm khác` : ''}</p>
-                          {isCancelled && !isStoreRejected && rejectionReason && (
-                            <p className={`mt-1 whitespace-pre-wrap break-words text-xs font-medium ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-zinc-300'}`}>
-                              {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Khách hàng hủy: '}
-                              <span className={`font-normal ${isStoreRejected ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-zinc-400'}`}>{rejectionReason}</span>
+                          {isCancelled && rejectionReason && (
+                            <p className="mt-1 whitespace-pre-wrap break-words text-xs text-rose-600 dark:text-rose-400 font-medium">
+                              {isStoreRejected ? 'Lý do cửa hàng từ chối: ' : 'Lý do hủy: '}
+                              <span className="font-normal text-rose-700 dark:text-rose-300">{rejectionReason}</span>
                             </p>
                           )}
                           <p className="mt-1.5 text-[11px] text-slate-400 tabular-nums">{formatDate(order.createdAt)}</p>
                         </div>
                         <div className="order-total shrink-0 flex items-center gap-2 sm:gap-3">
                           <div className="text-right">
-                            <p className="text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap dark:text-white">{formatPrice(order.totalAmount)}</p>
+                            <p className="text-sm font-bold text-slate-900 tabular-nums dark:text-white">{formatPrice(order.totalAmount)}</p>
                             <p className={`mt-1 text-[10px] ${isRefundPending ? 'text-amber-600 font-medium' : isRefunded ? 'text-emerald-600 font-medium' : isUnpaid ? 'text-amber-600 font-medium' : 'text-slate-400'}`}>
                               {isRefundPending
-                                ? 'Đơn đã hủy · Chờ xử lý hoàn tiền'
+                                ? 'Đơn đã hủy · Chờ hoàn tiền (12–24h)'
                                 : isRefunded
-                                ? 'Đơn đã hủy · Đã hoàn tiền'
-                                : isStoreRejected
-                                ? 'Cửa hàng từ chối tiếp nhận'
-                                : isCancelled
-                                ? 'Đơn đã hủy · Không cần thanh toán'
-                                : String(order.paymentStatus || '').toUpperCase() === 'PAID'
-                                ? 'Đã thanh toán thành công'
-                                : ['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase())
-                                ? 'Chờ thanh toán (Tiền mặt khi nhận)'
-                                : 'Chờ thanh toán (PayOS)'}
+                                  ? 'Đơn đã hủy · Đã hoàn tiền'
+                                  : isStoreRejected
+                                    ? 'Cửa hàng từ chối tiếp nhận'
+                                    : isCancelled
+                                      ? 'Đơn đã hủy · Không cần thanh toán'
+                                      : String(order.paymentStatus || '').toUpperCase() === 'PAID'
+                                        ? 'Đã thanh toán thành công'
+                                        : ['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase())
+                                          ? 'Chờ thanh toán (Tiền mặt khi nhận)'
+                                          : 'Chờ thanh toán (PayOS)'}
                             </p>
                           </div>
                           <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                         </div>
                       </div>
                     </button>
-                    {isStoreRejected && !isCod && (isPaid || isRefundPending) && (
-                      <div className="mx-2 mb-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200 sm:mx-3">
-                        <p>Đơn hàng đã thanh toán chuyển khoản bị cửa hàng từ chối tiếp nhận. <strong>Cửa hàng</strong> xử lý hoàn tiền qua PayOS sau khi hệ thống đối soát giao dịch và xác định tài khoản nhận hoàn tiền.</p>
-                        <details className="mt-2">
-                          <summary className="w-fit cursor-pointer font-bold underline underline-offset-2">Thông tin cửa hàng</summary>
-                          <dl className="mt-2 space-y-1">
-                            <div><dt className="inline font-semibold">Cửa hàng: </dt><dd className="inline">{(order as any).store?.name || (order as any).storeName || 'Chưa có thông tin'}</dd></div>
-                            <div><dt className="inline font-semibold">Số điện thoại: </dt><dd className="inline">{(order as any).store?.phone ? <a className="font-semibold underline" href={`tel:${(order as any).store.phone}`}>{(order as any).store.phone}</a> : 'Chưa có thông tin'}</dd></div>
-                            <div><dt className="inline font-semibold">Địa chỉ: </dt><dd className="inline">{(order as any).store?.address || 'Chưa có thông tin'}</dd></div>
-                          </dl>
-                        </details>
-                      </div>
-                    )}
                     <AnimatePresence initial={false}>
                       {isExpanded && (
                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                          <div className="mx-2 sm:mx-3 mb-4 rounded-xl bg-slate-50/80 border border-slate-100 p-4 dark:bg-zinc-800/50 dark:border-zinc-700">
-                            <div className="grid gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-6">
-                              <div className="min-w-0">
-                                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Sản phẩm</p>
-                                <div className="mt-2.5 space-y-2">
-                                  {order.items.map((item, itemIdx) => (
-                                    <div
-                                      key={item.id || (item as any).orderItemId || `${item.productId || 'item'}-${itemIdx}`}
-                                      className="flex justify-between gap-4 text-xs"
-                                    >
-                                      <span className="min-w-0 break-words text-slate-600 dark:text-zinc-300">{item.quantity}× {item.productName}</span>
-                                    </div>
-                                  ))}
+                          <div className="mx-2 sm:mx-3 mb-4 rounded-xl bg-slate-50/90 border border-slate-200/80 p-4 sm:p-5 dark:bg-zinc-800/50 dark:border-zinc-700 space-y-4">
+                            {isCancelled && (
+                              <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${isStoreRejected
+                                ? 'border-rose-200 bg-rose-50/90 dark:border-rose-900/60 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                                : 'border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200'
+                                }`}>
+                                <div className="flex items-center gap-1.5 font-bold">
+                                  <CircleAlert className={`w-4 h-4 shrink-0 ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`} />
+                                  <span>{isStoreRejected ? 'Chủ cửa hàng từ chối tiếp nhận đơn' : 'Đơn hàng đã được hủy'}</span>
+                                </div>
+                                {rejectionReason ? (
+                                  <p className="text-[11.5px] leading-relaxed">
+                                    <strong className="text-rose-800 dark:text-rose-300">Lý do:</strong> {rejectionReason}
+                                  </p>
+                                ) : (
+                                  <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
+                                    Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                              <div className="md:col-span-7 rounded-xl border border-slate-200/80 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 flex flex-col justify-between gap-3 h-full">
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-zinc-800">
+                                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Sản phẩm đã đặt</p>
+                                    <span className="text-[11px] font-medium text-slate-400">{order.items.length} mặt hàng</span>
+                                  </div>
+                                  <div className="space-y-2.5">
+                                    {order.items.map((item, itemIdx) => (
+                                      <div
+                                        key={item.id || (item as any).orderItemId || `${item.productId || 'item'}-${itemIdx}`}
+                                        className="flex items-center justify-between gap-4 rounded-lg bg-slate-50/80 dark:bg-zinc-800/60 px-3 py-2 text-xs"
+                                      >
+                                        <div className="min-w-0">
+                                          <p className="text-slate-800 dark:text-zinc-100 font-semibold truncate">{item.quantity}× {item.productName}</p>
+                                          <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                                            Đơn giá: {formatPrice(item.unitPrice || (item.totalPrice / Math.max(1, item.quantity)))}
+                                          </p>
+                                        </div>
+                                        <span className="font-bold tabular-nums text-slate-900 dark:text-zinc-100 shrink-0">{formatPrice(item.totalPrice)}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-zinc-800 px-2.5 py-0.5 font-medium text-slate-600 dark:text-zinc-300">
+                                      <ShoppingBag className="w-3 h-3 text-[#0E6BA8]" />
+                                      {(order as any).storeName || (order as any).store?.name || 'Cửa hàng đối tác'}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950/40 px-2.5 py-0.5 font-semibold text-[#0E6BA8] dark:text-sky-300">
+                                      {['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase()) ? 'Tiền mặt (COD)' : 'PayOS QR'}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2.5">
+                                  <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-zinc-400">
+                                    <CreditCard className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
+                                    <span>
+                                      {isRefundPending
+                                        ? 'Khoản thanh toán trực tuyến sẽ được hoàn về tài khoản sau 12–24 giờ làm việc.'
+                                        : isRefunded
+                                          ? 'Hệ thống đã xác nhận hoàn tiền thành công về tài khoản.'
+                                          : isCancelled
+                                            ? 'Đơn đã hủy, không phát sinh thanh toán.'
+                                            : ['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase())
+                                              ? (String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'Đã thu tiền mặt khi nhận hàng.' : 'Tiền mặt khi nhận hàng (Chờ thanh toán).')
+                                              : String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'Đã thanh toán thành công qua PayOS.' : 'Thanh toán trực tuyến PayOS (Chờ thanh toán).'}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between pt-2 border-t border-dashed border-slate-200 dark:border-zinc-700 text-sm font-bold text-slate-900 dark:text-white">
+                                    <span>Tổng thanh toán</span>
+                                    <span className="tabular-nums text-[#0E6BA8] dark:text-sky-400">{formatPrice(order.totalAmount)}</span>
+                                  </div>
                                 </div>
                               </div>
-                              <div className="min-w-0 space-y-3 text-xs">
-                                <ShippingContact order={order} />
-                                {isCancelled && (
-                                  <div className={`p-3 rounded-xl border text-xs space-y-1 ${
-                                    isStoreRejected
-                                      ? 'border-rose-200 bg-rose-50/90 dark:border-rose-900/60 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
-                                      : 'border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200'
-                                  }`}>
-                                    <div className="flex items-center gap-1.5 font-bold">
-                                      <CircleAlert className={`w-4 h-4 shrink-0 ${isStoreRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`} />
-                                      <span>{isStoreRejected ? 'Cửa hàng từ chối nhận đơn' : 'Khách hàng hủy đơn'}</span>
-                                    </div>
-                                    {rejectionReason ? (
-                                      <p className="text-[11.5px] leading-relaxed">
-                                        <strong className={isStoreRejected ? 'text-rose-800 dark:text-rose-300' : 'text-slate-700 dark:text-zinc-200'}>Lý do:</strong> {rejectionReason}
-                                      </p>
-                                    ) : (
-                                      <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
-                                        {isStoreRejected
-                                          ? 'Cửa hàng không thể tiếp nhận đơn hàng này tại thời điểm hiện tại.'
-                                          : 'Đơn hàng đã được hủy theo yêu cầu của khách hàng.'}
-                                      </p>
-                                    )}
-                                  </div>
-                                )}
-                                <div className="flex gap-2 text-slate-500 dark:text-zinc-400">
-                                  <CreditCard className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                                  <span>
-                                    {isRefundPending
-                                      ? 'Khoản thanh toán được đối soát để hoàn tiền. Kết quả cập nhật khi hệ thống xác nhận chi trả thành công.'
-                                      : isRefunded
-                                      ? 'Hệ thống đã xác nhận hoàn tiền thành công về tài khoản.'
-                                      : isCancelled
-                                      ? 'Đơn đã hủy, không phát sinh thanh toán'
-                                      : ['COD', 'CASH_ON_DELIVERY'].includes(String(order.paymentMethod || '').toUpperCase())
-                                      ? (String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'Đã thu tiền mặt khi nhận hàng' : 'Tiền mặt khi nhận hàng (Chờ thanh toán)')
-                                      : String(order.paymentStatus || '').toUpperCase() === 'PAID' ? 'Đã thanh toán thành công qua PayOS' : 'Thanh toán trực tuyến PayOS (Chờ thanh toán)'}
-                                  </span>
+
+                              <div className="md:col-span-5 text-xs h-full">
+                                <div className="h-full rounded-xl border border-slate-200/80 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+                                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 mb-2.5">Thông tin giao nhận</p>
+                                  <ShippingContact order={order} />
                                 </div>
                               </div>
                             </div>
                             {isRefundPending && (
-                              <div className="mt-3 p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                              <div className="p-3.5 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 flex flex-col md:flex-row md:items-center justify-between gap-3">
                                 <div className="min-w-0 flex-1 text-xs text-sky-900 dark:text-sky-200">
-                                  <p className="font-semibold">Đang chờ hoàn tiền</p>
+                                  <p className="font-semibold">Tiến độ hoàn tiền (REFUND_PENDING)</p>
                                   <p className="text-[11px] text-sky-700 dark:text-sky-300 mt-0.5 leading-relaxed">
-                                    Đơn đã thanh toán trước khi hủy. Hệ thống đang xử lý hoàn tiền tự động theo giao dịch thanh toán gốc.
+                                    Đơn đã thanh toán trước khi hủy. Vui lòng cập nhật tài khoản ngân hàng chính chủ để hệ thống chi trả qua PayOS Payout.
                                   </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1115,26 +1112,31 @@ export const CustomerOrdersPage: React.FC = () => {
                                       e.stopPropagation();
                                       void loadOrders();
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-800 hover:bg-sky-50"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0E6BA8] hover:bg-sky-50"
                                   >
                                     <RefreshCw className="w-3 h-3" />
                                     Kiểm tra tiến độ
                                   </button>
+                                  <Link
+                                    to="/customer/banking"
+                                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0B5586] transition shadow-xs"
+                                  >
+                                    <span>Cập nhật tài khoản ngân hàng</span>
+                                  </Link>
                                 </div>
                               </div>
                             )}
                             {isRefunded && (
-                              <div className="mt-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex items-center gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+                              <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex items-center gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
                                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                 <div className="min-w-0 flex-1">
                                   <p className="font-semibold">Đã hoàn tiền thành công về tài khoản</p>
                                   <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
-                                    Giao dịch hoàn tiền đã được đối soát hoàn tất.
+                                    Giao dịch chi hoàn qua PayOS Payout đã được đối soát hoàn tất.
                                   </p>
                                 </div>
                               </div>
                             )}
-                            <div className="mt-4 pt-3 border-t border-slate-200/70 flex justify-between gap-3 text-sm font-bold text-slate-900 dark:border-zinc-700 dark:text-white"><span>Tổng thanh toán</span><span className="shrink-0 whitespace-nowrap tabular-nums">{formatPrice(order.totalAmount)}</span></div>
                             {(canCancel || canPayNow || canSwitchToPayos) && (
                               <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-zinc-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
@@ -1143,14 +1145,14 @@ export const CustomerOrdersPage: React.FC = () => {
                                       ? 'Giao hàng chưa thành công. Bạn có thể hủy đơn để hệ thống tự động chuyển sang quy trình hoàn tiền (REFUND_PENDING) qua PayOS Payout; nếu không giao lại, hệ thống sẽ tự động hủy & kích hoạt hoàn tiền sau 24 giờ.'
                                       : 'Giao hàng chưa thành công. Bạn có thể tự hủy đơn này nếu không muốn chờ cửa hàng giao lại.'
                                     : canPayNow
-                                    ? canCancel
-                                      ? 'Đơn hàng chưa hoàn tất thanh toán PayOS. Bạn có thể quét QR thanh toán ngay, đổi sang Tiền mặt (COD) hoặc hủy đơn hàng.'
-                                      : 'Đơn hàng chưa thanh toán PayOS. Bạn có thể thanh toán ngay qua QR hoặc đổi sang Tiền mặt (COD) khi nhận hàng.'
-                                    : canSwitchToPayos
-                                    ? 'Đơn đang chọn Tiền mặt (COD). Bạn có thể thanh toán trước qua PayOS / QR bất kỳ lúc nào trước khi nhận hàng.'
-                                    : currentStatus === 'CONFIRMED'
-                                    ? 'Đơn hàng đã được tiếp nhận. Bạn vẫn có thể hủy đơn trước khi cửa hàng bắt đầu đóng gói.'
-                                    : 'Đơn hàng đang chờ xử lý, bạn vẫn có thể hủy đơn nếu muốn thay đổi.'}
+                                      ? canCancel
+                                        ? 'Đơn hàng chưa hoàn tất thanh toán PayOS. Bạn có thể quét QR thanh toán ngay, đổi sang Tiền mặt (COD) hoặc hủy đơn hàng.'
+                                        : 'Đơn hàng chưa thanh toán PayOS. Bạn có thể thanh toán ngay qua QR hoặc đổi sang Tiền mặt (COD) khi nhận hàng.'
+                                      : canSwitchToPayos
+                                        ? 'Đơn đang chọn Tiền mặt (COD). Bạn có thể thanh toán trước qua PayOS / QR bất kỳ lúc nào trước khi nhận hàng.'
+                                        : currentStatus === 'CONFIRMED'
+                                          ? 'Đơn hàng đã được tiếp nhận. Bạn vẫn có thể hủy đơn trước khi cửa hàng bắt đầu đóng gói.'
+                                          : 'Đơn hàng đang chờ xử lý, bạn vẫn có thể hủy đơn nếu muốn thay đổi.'}
                                 </p>
                                 <div className="order-actions flex flex-wrap items-center gap-2 self-end sm:self-auto">
                                   {canSwitchToPayos && (
@@ -1288,7 +1290,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                               paymentLinkId,
                                             });
                                           } catch (err: any) {
-                                          toast.error(err.response?.data?.message || err.message || 'Không thể tạo liên kết thanh toán PayOS.');
+                                            toast.error(err.response?.data?.message || err.message || 'Không thể tạo liên kết thanh toán PayOS.');
                                           } finally {
                                             setIsCreatingPayosLink(null);
                                           }
@@ -1320,7 +1322,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                             setIsSwitchingCod(null);
                                           }
                                         }}
-                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 hover:border-emerald-400 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#0E6BA8] hover:bg-sky-50 hover:text-[#0E6BA8] disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                                       >
                                         {isSwitchingCod === (order.id || (order as any).orderId) ? (
                                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1354,8 +1356,8 @@ export const CustomerOrdersPage: React.FC = () => {
                                   {currentStatus === 'PREPARING'
                                     ? 'Đơn hàng đang được đóng gói chuẩn bị giao.'
                                     : currentStatus === 'READY_FOR_DELIVERY'
-                                    ? 'Đơn hàng đã sẵn sàng chờ tài xế nhận giao.'
-                                    : 'Đơn hàng đang trên đường giao đến bạn.'}
+                                      ? 'Đơn hàng đã sẵn sàng chờ tài xế nhận giao.'
+                                      : 'Đơn hàng đang trên đường giao đến bạn.'}
                                 </span>
                                 <span className="text-[11px] text-slate-400 dark:text-zinc-500">
                                   Để hủy hoặc đổi địa chỉ, vui lòng liên hệ trực tiếp cửa hàng.
@@ -1587,12 +1589,12 @@ export const CustomerOrdersPage: React.FC = () => {
       </AnimatePresence>
 
       {reorderOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto p-4">
           <div
             onClick={() => !reorderSubmitting && setReorderOrder(null)}
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
           />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4">
+          <div className="relative z-10 my-auto max-h-[90dvh] overflow-y-auto w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -1655,22 +1657,20 @@ export const CustomerOrdersPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setReorderPaymentMethod('CASH_ON_DELIVERY')}
-                      className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
-                        reorderPaymentMethod === 'CASH_ON_DELIVERY'
-                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/5 text-[#0E6BA8]'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${reorderPaymentMethod === 'CASH_ON_DELIVERY'
+                        ? 'border-[#0E6BA8] bg-[#0E6BA8]/5 text-[#0E6BA8]'
+                        : 'border-slate-200 text-slate-600'
+                        }`}
                     >
                       Tiền mặt (COD)
                     </button>
                     <button
                       type="button"
                       onClick={() => setReorderPaymentMethod('PAYOS')}
-                      className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
-                        reorderPaymentMethod === 'PAYOS'
-                          ? 'border-[#0E6BA8] bg-[#0E6BA8]/5 text-[#0E6BA8]'
-                          : 'border-slate-200 text-slate-600'
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${reorderPaymentMethod === 'PAYOS'
+                        ? 'border-[#0E6BA8] bg-[#0E6BA8]/5 text-[#0E6BA8]'
+                        : 'border-slate-200 text-slate-600'
+                        }`}
                     >
                       Chuyển khoản PayOS
                     </button>
@@ -1729,11 +1729,11 @@ export const CustomerOrdersPage: React.FC = () => {
                 const oId = String(ord.id || (ord as any).orderId);
                 return oId === String(paidOrderId)
                   ? {
-                      ...ord,
-                      paymentStatus: 'PAID',
-                      status: ord.status === 'PENDING' ? 'CONFIRMED' : ord.status,
-                      orderStatus: ord.orderStatus === 'PENDING' ? 'CONFIRMED' : ord.orderStatus,
-                    }
+                    ...ord,
+                    paymentStatus: 'PAID',
+                    status: ord.status === 'PENDING' ? 'CONFIRMED' : ord.status,
+                    orderStatus: ord.orderStatus === 'PENDING' ? 'CONFIRMED' : ord.orderStatus,
+                  }
                   : ord;
               })
             );

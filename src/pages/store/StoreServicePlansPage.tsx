@@ -180,7 +180,7 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
   };
   const refreshAll = () => { void loadPlans(); void loadCurrent(); void loadWallet(); };
 
-  return <main className="mx-auto w-full max-w-6xl space-y-6 py-2 text-zinc-900 dark:text-zinc-100">
+  return <div className="mx-auto w-full max-w-6xl space-y-6 py-2 text-zinc-900 dark:text-zinc-100">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold text-[#287DA8] dark:text-sky-300">Dành cho chủ cửa hàng</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Đăng ký gói dịch vụ</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500 dark:text-zinc-400">Đăng ký gói cho gian hàng của bạn. Gói cần còn hiệu lực theo số ngày sử dụng để duy trì hoạt động bán hàng.</p></div><button type="button" disabled={busy || plansLoading || currentLoading} onClick={refreshAll} className={bankButton}><RefreshCw size={16} />Tải lại</button></header>
     <div aria-live="polite">{notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</p>}</div>
     <section className={card} aria-label="Số dư thanh toán đăng ký"><Wallet className="h-5 w-5 text-[#287DA8]" /><p className="mt-3 text-xs text-zinc-500">Số dư ví cửa hàng</p><p className="mt-1 text-2xl font-semibold tabular-nums">{subscriptionMoney(balance)}</p><div className="mt-3"><BankError message={walletError} retry={() => void loadWallet()} /><BankError message={currentError} retry={() => void loadCurrent()} busy={currentLoading} /></div>{currentLoading && <p role="status" className="mt-2 text-xs text-zinc-500">Đang kiểm tra điều kiện đăng ký…</p>}<Link to="/store/analytics?tab=WALLET" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#287DA8]">Xem ví cửa hàng<ArrowRight size={16} /></Link></section>
@@ -230,5 +230,5 @@ export const StoreServicePlansWorkspace: React.FC<{ scope: string; storeId: stri
       </div>
     </div>, document.body)}
 
-  </main>;
+  </div>;
 };

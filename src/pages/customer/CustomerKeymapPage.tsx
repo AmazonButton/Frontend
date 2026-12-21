@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bluetooth, Cpu, Grid3x3, RefreshCw, Wrench } from 'lucide-react';
+import { Bluetooth, Cpu, Grid3x3, RotateCcw, Wrench } from 'lucide-react';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
 import { connectBleForKeymap, syncBleKeymap } from '../../services/device-keymap';
@@ -15,6 +15,7 @@ export const CustomerKeymapPage: React.FC = () => {
   const [selectedId, setSelectedId] = useState('');
   const [selectedDevice, setSelectedDevice] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloading, setReloading] = useState(false);
   const [bleBusy, setBleBusy] = useState(false);
 
   const loadDevices = useCallback(async () => {
@@ -81,6 +82,19 @@ export const CustomerKeymapPage: React.FC = () => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
     setSearchParams(next, { replace: true });
+  };
+
+  const handleReloadConfig = async () => {
+    setReloading(true);
+    try {
+      await loadDevices();
+      if (selectedId) {
+        await loadSelectedDetail(selectedId);
+      }
+      toast.success('Đã nạp lại cấu hình từ máy chủ!');
+    } finally {
+      setReloading(false);
+    }
   };
 
   const handleSyncBleFff6 = async () => {
@@ -151,17 +165,18 @@ export const CustomerKeymapPage: React.FC = () => {
             <>
               <button
                 type="button"
-                onClick={() => void loadDevices()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                disabled={reloading}
+                onClick={() => void handleReloadConfig()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 cursor-pointer shadow-2xs"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Tải lại</span>
+                <RotateCcw className={`w-3.5 h-3.5 ${reloading ? 'animate-spin' : ''}`} />
+                <span>{reloading ? 'Đang nạp...' : 'Nạp lại cấu hình'}</span>
               </button>
               <button
                 type="button"
                 disabled={bleBusy || !selectedDevice}
                 onClick={() => void handleSyncBleFff6()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shadow-xs shadow-[#0E6BA8]/25"
               >
                 <Bluetooth className="w-3.5 h-3.5" />
                 <span>{bleBusy ? 'Đang đồng bộ BLE...' : 'Đồng bộ BLE (FFF6)'}</span>
@@ -177,7 +192,7 @@ export const CustomerKeymapPage: React.FC = () => {
         <>
           {/* Device selector bar */}
           {devices.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3.5">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mr-1">
                 <Cpu className="w-3.5 h-3.5 text-[#0E6BA8]" />
                 Nút đang chọn:
@@ -190,13 +205,20 @@ export const CustomerKeymapPage: React.FC = () => {
                     key={did}
                     type="button"
                     onClick={() => handleSelectDevice(did)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#0E6BA8] text-white shadow-2xs'
+                        ? 'bg-[#0E6BA8] text-white shadow-xs shadow-[#0E6BA8]/25'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
                     }`}
                   >
-                    {d.customName || d.buttonName || did} ({did})
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        active ? 'bg-emerald-300' : 'bg-slate-400'
+                      }`}
+                    />
+                    <span>
+                      {d.customName || d.buttonName || did} ({did})
+                    </span>
                   </button>
                 );
               })}
@@ -224,6 +246,8 @@ export const CustomerKeymapPage: React.FC = () => {
           ) : (
             <KeymapConfiguratorPanel
               device={selectedDevice}
+              reloading={reloading}
+              onReload={handleReloadConfig}
               onSaved={async () => {
                 await loadSelectedDetail(selectedId);
               }}

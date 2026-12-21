@@ -53,6 +53,7 @@ const customerLinks: NavigationItem[] = [
   { to: '/customer/keymap', label: 'Cấu hình & Kiểm tra', icon: SlidersHorizontal },
   { to: '/customer/rentals', label: 'Thuê nút bấm', icon: Cpu },
   { to: '/customer/orders', label: 'Đơn hàng', icon: ReceiptText },
+  { to: '/customer/insights', label: 'Thống kê chi tiêu', icon: BarChart3 },
   { to: '/customer/profile', label: 'Tài khoản', icon: UserRound },
 ];
 

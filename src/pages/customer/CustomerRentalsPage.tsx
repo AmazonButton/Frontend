@@ -1011,7 +1011,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       )}
 
                       {/* Action buttons */}
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
                         <button
                           type="button"
                           onClick={() => void handleOpenRentalDetail(contract)}
@@ -1215,7 +1215,7 @@ export const CustomerRentalsPage: React.FC = () => {
 
       {returnModal && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
+          <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="my-auto max-h-[90dvh] overflow-y-auto w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Yêu cầu trả nút — Hợp đồng #{returnModal.contract.rentalCode || returnModal.contract.rentalId}
@@ -1276,8 +1276,8 @@ export const CustomerRentalsPage: React.FC = () => {
       {/* 8.4 MODAL: GIA HẠN HỢP ĐỒNG THUÊ NÚT (POST /rentals/:id/extensions)       */}
       {/* ========================================================================= */}
       {extendingContract && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
+          <div className="my-auto max-h-[90dvh] overflow-y-auto w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-[#0E6BA8]" />

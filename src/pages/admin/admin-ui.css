@@ -76,10 +76,10 @@
 .admin-modal { max-width: 100%; }
 .admin-modal :is(h2, h3) { padding-right: 4px; }
 .admin-modal form { min-width: 0; }
-.admin-ui.admin-payouts { max-width: 1280px; margin-inline: auto; padding: 0; }
+.admin-ui.admin-payouts { margin-inline: auto; }
 .admin-payouts > header h1 { font-size: 24px; }
 .admin-payouts > header > p:first-child { color: var(--admin-muted); font-size: 12px; text-transform: none; letter-spacing: normal; }
-.admin-ui.admin-profile { max-width: 1280px; padding: 0; }
+.admin-ui.admin-profile { margin-inline: auto; }
 .admin-profile .profile-layout { gap: 24px; }
 .admin-profile .profile-navigation { position: sticky; top: 88px; }
 .admin-profile .profile-heading > p { font-size: 13px; color: var(--admin-muted); }
@@ -94,13 +94,11 @@
   .admin-page-heading h1 { font-size: 22px; }
   .admin-ui .admin-section-heading { gap: 10px; }
   .admin-ui .admin-section-heading > :last-child { max-width: 100%; }
-  .admin-ui [class*="grid-cols-2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-profile .profile-navigation { position: static; }
   .admin-ui td { padding: 12px; }
   .admin-ui th { padding: 12px; }
 }
 @media (max-width: 479px) {
-  .admin-ui [class*="grid-cols-2"] { grid-template-columns: minmax(0, 1fr); }
   .admin-page-heading > div:first-child { flex-basis: 100%; }
   .admin-refresh { width: 100%; justify-content: center; }
   .admin-ui :is(form, section) { min-width: 0; }

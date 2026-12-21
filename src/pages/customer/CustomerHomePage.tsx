@@ -124,17 +124,10 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
             <p className="text-xs text-slate-500 mt-0.5 truncate">
               {productDesc || cfg?.product?.name || 'Nút bấm thông minh 1 chạm'}
             </p>
-            {dev.customerChildLock && (
-              <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-medium text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-900">
-                👶 Đang bật khóa trẻ em
-              </span>
-            )}
           </div>
           <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/70 px-2.5 py-1">
             <span
-              className={`w-2 h-2 rounded-full ${dev.customerChildLock
-                  ? 'bg-amber-400'
-                  : dev.status === 'DISABLED'
+              className={`w-2 h-2 rounded-full ${dev.status === 'DISABLED'
                     ? 'bg-rose-400'
                     : runtime.running
                       ? 'bg-emerald-500'

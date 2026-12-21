@@ -51,9 +51,9 @@ const AdminRentalActivationPage = React.lazy(() => import('./pages/admin/AdminRe
 const SystemStaffWorkspace = React.lazy(() => import('./pages/system-staff/SystemStaffWorkspace').then(module => ({ default: module.SystemStaffWorkspace })));
 const DriverDeliveryPage = React.lazy(() => import('./pages/operations/DriverDeliveryPage').then(module => ({ default: module.DriverDeliveryPage })));
 const DriverShiftManagement = React.lazy(() => import('./pages/operations/DriverShiftManagement').then(module => ({ default: module.DriverShiftPage })));
-const PhoneAuthPage = React.lazy(() => import('./pages/auth/PhoneAuthPage').then(module => ({ default: module.PhoneAuthPage })));
 const DevicePairingPage = React.lazy(() => import('./pages/customer/DevicePairingPage').then(module => ({ default: module.DevicePairingPage })));
 const CustomerKeymapPage = React.lazy(() => import('./pages/customer/CustomerKeymapPage').then(module => ({ default: module.CustomerKeymapPage })));
+const CustomerInsightsPage = React.lazy(() => import('./pages/customer/CustomerInsightsPage').then(module => ({ default: module.CustomerInsightsPage })));
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-[12rem] w-full flex items-center justify-center" role="status" aria-label="Đang tải nội dung">
@@ -174,7 +174,6 @@ export const App: React.FC = () => {
           <Route path="/quick-setup" element={<QuickSetupPage />} />
           <Route path="/login" element={<LoginPage initialMode="login" />} />
           <Route path="/register" element={<RegisterPage initialMode="register" />} />
-          <Route path="/phone-auth" element={<PhoneAuthPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -253,6 +252,7 @@ export const App: React.FC = () => {
             <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
             <Route path="/customer/devices/:id" element={<CustomerDeviceDetailPage />} />
             <Route path="/customer/orders" element={<CustomerOrdersPage />} />
+            <Route path="/customer/insights" element={<CustomerInsightsPage />} />
             <Route path="/customer/profile" element={<ProfilePage />} />
             <Route path="/customer/become-store-owner" element={<BecomeStoreOwnerPage />} />
           </Route>

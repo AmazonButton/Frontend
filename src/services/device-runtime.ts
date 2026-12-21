@@ -44,7 +44,6 @@ export function evaluateDeviceInactivity(device: any, now = Date.now()): DeviceI
     device.customerId !== 'null' &&
     device?.storeId &&
     hasMappedProduct &&
-    device?.customerChildLock !== true &&
     device?.canOrder !== false &&
     device?.inventoryState !== 'RETURN_IN_TRANSIT' &&
     !expired &&
@@ -148,9 +147,6 @@ export function deviceRuntime(device: any, now = Date.now()) {
   }
   const expiry = device.rental?.effectiveExpiresAt;
   const expired = expiry && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) <= now;
-  if (device.customerChildLock === true) {
-    return result('Khóa trẻ em', device.canOrderReason || 'Khách hàng đang bật khóa trẻ em. Nút vật lý tạm ngừng nhận lệnh đặt hàng.', false, false);
-  }
   if (device.canOrder === false || device.inventoryState === 'RETURN_IN_TRANSIT' || expired || (device.rentalStatus && device.rentalStatus !== 'ACTIVE')) {
     return result('Chưa thể đặt hàng', device.canOrderReason || 'Quyền đặt hàng hoặc hợp đồng của nút chưa sẵn sàng.');
   }

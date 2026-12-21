@@ -212,12 +212,12 @@
   .customer-shop .shop-products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .customer-rentals .rental-packages { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
-@media (min-width: 1280px) {
-  .customer-devices .devices-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1024px) {
+  .customer-shop .shop-products { grid-template-columns: repeat(4, minmax(0,1fr)); }
   .customer-rentals .rental-packages { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
-@media (min-width: 1536px) {
-  .customer-shop .shop-products { grid-template-columns: repeat(4, minmax(0,1fr)); }
+@media (min-width: 1280px) {
+  .customer-devices .devices-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 719px) {
   .customer-shop .shop-catalog { padding: 20px 12px; }
