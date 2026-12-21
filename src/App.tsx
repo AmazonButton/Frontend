@@ -118,21 +118,6 @@ const AppShellLayout: React.FC<{ children?: React.ReactNode; showBackNavigation?
   );
 };
 
-// These profile routes sit outside AppShellLayout, so supply their back control once.
-const StandaloneProfileBackNavigation: React.FC = () => {
-  const { user } = useAuth();
-  const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '');
-  const isSystemStaff = user?.role === 'SYSTEM_STAFF';
-  const isStoreOwner = user?.role === 'STORE_OWNER';
-  if (!isAdmin && !isSystemStaff && !isStoreOwner) return null;
-
-  return (
-    <nav aria-label="Điều hướng trang" className="mx-auto flex max-w-6xl px-4 pt-4 sm:px-6 lg:px-8">
-      <PageBackButton fallbackTo={isAdmin ? '/admin/dashboard' : isSystemStaff ? '/system-staff/devices' : '/store/dashboard'} />
-    </nav>
-  );
-};
-
 export const App: React.FC = () => {
   const location = useLocation();
   const { user } = useAuth();

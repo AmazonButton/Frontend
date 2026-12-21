@@ -685,7 +685,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     <div
       className="relative w-full min-h-screen bg-white flex flex-col justify-between selection:bg-[#0284c7] selection:text-white overflow-x-hidden"
       style={{
-        backgroundImage: "url('/assets/brands/Băng rôn giao hàng xanh SmartOrder.png'), url('/assets/brands/smartorder-banner-bg.png')",
+        backgroundImage: "url('/assets/brands/smartorder-banner-bg.png')",
         backgroundSize: '100% auto',
         backgroundPosition: 'left bottom -40px',
         backgroundRepeat: 'no-repeat',
@@ -793,7 +793,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             <div
               className="w-full max-w-[450px] p-6 sm:p-7 lg:p-8 relative transition-all duration-300 drop-shadow-[0_20px_40px_rgba(15,23,42,0.14)]"
               style={{
-                backgroundImage: "url('/assets/brands/auth-card-pastel-bg.png'), url('/assets/brands/Thẻ nền pastel xanh lam lá mờ.png')",
+                backgroundImage: "url('/assets/brands/auth-card-pastel-bg.png')",
                 backgroundSize: '100% 100%',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
