@@ -580,7 +580,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/customer/home')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white transition-colors cursor-pointer shadow-sm"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Nút của tôi</span>
@@ -589,7 +589,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/store/devices')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white transition-colors cursor-pointer shadow-sm"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Kho thiết bị</span>
@@ -599,7 +599,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/admin/dashboard?section=RENTALS')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Quản lý / Thêm gói thuê</span>
@@ -615,13 +615,13 @@ export const CustomerRentalsPage: React.FC = () => {
               onClick={() => setActiveTab('PACKAGES')}
               aria-pressed={activeTab === 'PACKAGES'}
               className={`relative px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'PACKAGES'
-                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                ? 'bg-[#0E6BA8] text-white shadow-sm'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
             >
               <Layers className="w-4 h-4" />
               <span>Gói Thuê Nút Bấm</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 text-white font-mono font-bold">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 text-white font-mono font-bold">
                 {packages.length}
               </span>
             </button>
@@ -631,14 +631,14 @@ export const CustomerRentalsPage: React.FC = () => {
               onClick={() => setActiveTab('MY_RENTALS')}
               aria-pressed={activeTab === 'MY_RENTALS'}
               className={`relative px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'MY_RENTALS'
-                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                ? 'bg-[#0E6BA8] text-white shadow-sm'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
             >
               <Clock3 className="w-4 h-4" />
               <span>Hợp Đồng Của Tôi</span>
               {visibleRentals.length > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${activeTab === 'MY_RENTALS' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${activeTab === 'MY_RENTALS' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                   }`}>
                   {visibleRentals.length}
                 </span>
@@ -663,7 +663,7 @@ export const CustomerRentalsPage: React.FC = () => {
           >
             {/* Feature Perks Highlights */}
             <div className="rental-benefits grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
@@ -675,7 +675,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                   <Truck className="w-5 h-5" />
                 </div>
@@ -687,7 +687,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
@@ -749,7 +749,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     >
                       {/* Highlight Badge */}
                       {isHighlight && (
-                        <div className="rental-recommendation absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0E6BA8] to-sky-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-xs flex items-center gap-1">
+                        <div className="rental-recommendation absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0E6BA8] to-sky-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-sm flex items-center gap-1">
                           <Sparkles className="w-3 h-3" />
                           <span>Khuyên Dùng Cho Gia Đình</span>
                         </div>
@@ -863,7 +863,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('PACKAGES')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold cursor-pointer shadow-sm"
                 >
                   <Layers className="w-4 h-4" />
                   <span>Khám phá các gói nút bấm</span>
@@ -924,7 +924,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   return (
                     <div
                       key={contract.rentalId || contract.rentalCode}
-                      className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 space-y-4 shadow-2xs hover:shadow-xs transition-shadow"
+                      className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 space-y-4 shadow-sm hover:shadow-sm transition-shadow"
                     >
                       {/* Contract Header */}
                       <div className="flex items-start justify-between gap-3">
@@ -1040,7 +1040,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => navigate('/customer/home')}
-                            className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                            className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                           >
                             <Smartphone className="w-3.5 h-3.5" />
                             <span>Xem Nút Tại Trang Chủ</span>

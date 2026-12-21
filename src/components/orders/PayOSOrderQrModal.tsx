@@ -227,7 +227,7 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs overflow-y-auto"
+        className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm overflow-y-auto"
         onClick={() => {
           if (!isCancelling && !isPaid) {
             toast.info('Đơn hàng vẫn đang chờ thanh toán. Bạn có thể mở lại để thanh toán bất cứ lúc nào.');
@@ -250,7 +250,7 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
           <div className="relative border-b border-sky-100 bg-gradient-to-r from-sky-50 via-blue-50/50 to-white px-5 py-4 dark:border-sky-950/40 dark:from-sky-950/30 dark:via-zinc-900 dark:to-zinc-900">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0E6BA8] text-white shadow-xs">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0E6BA8] text-white shadow-sm">
                   <QrCode className="h-5 w-5" />
                 </div>
                 <div>
@@ -329,7 +329,7 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
                           href={checkoutUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#0B5586] transition"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#0B5586] transition"
                         >
                           <span>Mở mã QR PayOS</span>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -404,7 +404,7 @@ export const PayOSOrderQrModal: React.FC<PayOSOrderQrModalProps> = ({
                         type="button"
                         disabled={isCancelling}
                         onClick={handleCancelOrder}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition disabled:opacity-50"
                       >
                         {isCancelling ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />

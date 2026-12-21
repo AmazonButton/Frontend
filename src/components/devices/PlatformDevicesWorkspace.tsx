@@ -560,7 +560,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
     selectableIds.every((id) => selectedDeviceIds.includes(id));
 
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-4">
       {viewMode !== 'ALLOCATED' && (
         <>
           <div className="admin-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
@@ -609,7 +609,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
               setResetDeviceIdInput('');
               setShowFactoryResetModal(true);
             }}
-            className="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shadow-xs"
+            className="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shadow-sm"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Khôi phục về kho</span>
@@ -699,7 +699,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     className={`cursor-pointer transition-colors ${
                       isSelected
                         ? 'bg-zinc-100/70 dark:bg-zinc-800/60'
-                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-850/40'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
                     }`}
                   >
                     <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
@@ -892,7 +892,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       className={`transition-colors ${
                         isSelected
                           ? 'bg-sky-50/60 dark:bg-sky-950/20'
-                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-850/40'
+                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
                       }`}
                     >
                       <td className="py-2.5 px-3">

@@ -84,7 +84,7 @@ export const HardwareDiagnosticsPage: React.FC = () => {
   const testedCount = Object.values(testedKeys).filter(Boolean).length;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="w-full space-y-5">
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

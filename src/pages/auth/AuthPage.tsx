@@ -607,7 +607,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                           type="button"
                           onClick={handleGoogleClick}
                           disabled={googleLoading || loginLoading || registerLoading}
-                          className="flex items-center justify-center gap-2.5 w-full bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-medium py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all cursor-pointer shadow-2xs active:scale-[0.99] disabled:opacity-60"
+                          className="flex items-center justify-center gap-2.5 w-full bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 font-medium py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all cursor-pointer shadow-sm active:scale-[0.99] disabled:opacity-60"
                         >
                           {googleLoading ? (
                             <>
@@ -653,7 +653,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   // Common input classes styled cleanly for the card
   const cardInputClasses =
-    'auth-card-input w-full bg-[#f8fafc]/90 border border-slate-200/90 rounded-xl py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/20 outline-none transition-all shadow-2xs';
+    'auth-card-input w-full bg-[#f8fafc]/90 border border-slate-200/90 rounded-xl py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0284c7] focus:ring-2 focus:ring-[#0284c7]/20 outline-none transition-all shadow-sm';
 
   if (safeMobileRedirect) {
     return (
@@ -695,7 +695,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       <div className="absolute top-4 sm:top-5 left-4 sm:left-6 z-20 pointer-events-auto">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 hover:bg-white text-xs font-semibold text-slate-700 hover:text-[#0284c7] border border-slate-200/80 shadow-xs backdrop-blur-md transition-all active:scale-95 group"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 hover:bg-white text-xs font-semibold text-slate-700 hover:text-[#0284c7] border border-slate-200/80 shadow-sm backdrop-blur-md transition-all active:scale-95 group"
           title="Quay lại trang chủ"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-slate-500 group-hover:text-[#0284c7]" />
@@ -716,7 +716,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
               <img
                 src="/assets/logo.png"
                 alt="SmartOrderButton"
-                className="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-xs"
+                className="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-sm"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src = '/assets/logo-brand.png';
                 }}
@@ -746,7 +746,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             <div className="flex items-center justify-center gap-2 sm:gap-4 pt-1 w-full max-w-md">
               {/* Badge 1: Đặt hàng 1 chạm */}
               <div className="flex flex-col items-center group w-18 sm:w-20">
-                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#e0f2fe] border border-[#bae6fd] text-[#0284c7] flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#e0f2fe] border border-[#bae6fd] text-[#0284c7] flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
                   <MousePointerClick className="w-5 h-5 sm:w-5.5 sm:h-5.5 stroke-[2.2]" />
                 </div>
                 <span className="text-[11px] font-semibold text-slate-700 text-center mt-1.5 leading-tight">
@@ -756,7 +756,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
               {/* Badge 2: Theo dõi thông minh */}
               <div className="flex flex-col items-center group w-18 sm:w-20">
-                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ecfdf5] border border-[#a7f3d0] text-[#059669] flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ecfdf5] border border-[#a7f3d0] text-[#059669] flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
                   <BarChart3 className="w-5 h-5 sm:w-5.5 sm:h-5.5 stroke-[2.2]" />
                 </div>
                 <span className="text-[11px] font-semibold text-slate-700 text-center mt-1.5 leading-tight">
@@ -766,7 +766,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
               {/* Badge 3: Giao nhanh ổn định */}
               <div className="flex flex-col items-center group w-18 sm:w-20">
-                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#e0f2fe] border border-[#bae6fd] text-[#0284c7] flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#e0f2fe] border border-[#bae6fd] text-[#0284c7] flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
                   <Truck className="w-5 h-5 sm:w-5.5 sm:h-5.5 stroke-[2.2]" />
                 </div>
                 <span className="text-[11px] font-semibold text-slate-700 text-center mt-1.5 leading-tight">
@@ -776,7 +776,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
               {/* Badge 4: Kết nối thiết bị IoT */}
               <div className="flex flex-col items-center group w-18 sm:w-20">
-                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ecfdf5] border border-[#a7f3d0] text-[#0E6BA8] flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+                <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#ecfdf5] border border-[#a7f3d0] text-[#0E6BA8] flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
                   <Wifi className="w-5 h-5 sm:w-5.5 sm:h-5.5 stroke-[2.2]" />
                 </div>
                 <span className="text-[11px] font-semibold text-slate-700 text-center mt-1.5 leading-tight">
@@ -854,7 +854,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                               }}
                               className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
                                 selected
-                                  ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
+                                  ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-sm'
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 hover:text-[#0E6BA8]'
                               }`}
                             >
@@ -1065,7 +1065,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                         </div>
 
                         {/* Identity Card */}
-                        <div className="p-4 rounded-2xl bg-white/90 border border-slate-200 shadow-xs space-y-3">
+                        <div className="p-4 rounded-2xl bg-white/90 border border-slate-200 shadow-sm space-y-3">
                           <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
                             <div className="w-10 h-10 rounded-xl bg-[#0284c7] text-white font-bold text-sm flex items-center justify-center shrink-0">
                               {getInitials(fullName || username || 'SO')}
@@ -1179,14 +1179,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                         </div>
 
                         {/* Role Selector */}
-                        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/60 shadow-2xs">
+                        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/60 shadow-sm">
                           <button
                             type="button"
                             onClick={() => setRole('STORE_OWNER')}
                             disabled={googleLoading || registerLoading}
                             className={`py-1.5 px-2 text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 font-semibold cursor-pointer ${
                               role === 'STORE_OWNER'
-                                ? 'bg-white text-[#0284c7] shadow-xs'
+                                ? 'bg-white text-[#0284c7] shadow-sm'
                                 : 'text-slate-600 hover:text-slate-900'
                             }`}
                           >
@@ -1199,7 +1199,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             disabled={googleLoading || registerLoading}
                             className={`py-1.5 px-2 text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 font-semibold cursor-pointer ${
                               role === 'CUSTOMER'
-                                ? 'bg-white text-[#0284c7] shadow-xs'
+                                ? 'bg-white text-[#0284c7] shadow-sm'
                                 : 'text-slate-600 hover:text-slate-900'
                             }`}
                           >
@@ -1446,7 +1446,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                                 />
                               </div>
                               {(showStoreGpsMap || address.trim().length >= 3) && (
-                                <div className="rounded-xl border border-slate-200/80 bg-white/95 p-2.5 shadow-xs">
+                                <div className="rounded-xl border border-slate-200/80 bg-white/95 p-2.5 shadow-sm">
                                   <DeliveryAddressMap
                                     address={address}
                                     location={storeLocation}
@@ -1630,7 +1630,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto"
             onClick={() => setShowForgotModal(false)}
           >
             <motion.div

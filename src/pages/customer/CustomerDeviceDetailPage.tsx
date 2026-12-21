@@ -356,7 +356,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             type="button"
             disabled={checkingPing}
             onClick={() => void loadDevice(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#0E6BA8] ${checkingPing ? 'animate-spin' : ''}`} />
             <span>{checkingPing ? 'Đang kiểm tra...' : 'Kiểm tra kết nối thiết bị'}</span>
@@ -366,7 +366,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
             type="button"
             disabled={!runtime?.canOrder}
             onClick={() => setShowSimulateConfirm(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ShoppingCart className="w-3.5 h-3.5" />
             <span>Đặt đơn thử ngay</span>
@@ -389,7 +389,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       {/* Telemetry & Product Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Hardware Telemetry */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Radio className="w-4 h-4 text-[#0E6BA8]" />
@@ -444,7 +444,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         </div>
 
         {/* Assigned Product & Store */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col gap-4 shadow-xs">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col gap-4 shadow-sm">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Package className="w-4 h-4 text-[#0E6BA8]" />
             <span>Sản phẩm & Cửa hàng đang gán</span>
@@ -515,7 +515,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       </div>
 
       {/* Standalone BLE FFF2/FFF6 Sync */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
@@ -566,7 +566,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
       </div>
 
       {/* Keypad 4x4 & OLED Gesture Guide */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 shadow-xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <Hand className="w-4 h-4 text-[#0E6BA8]" />
           <span>Hướng dẫn thao tác phím cứng (ESP32-S3 + OLED + Keypad 4×4)</span>
@@ -607,7 +607,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => !simulatingOrder && setShowSimulateConfirm(false)}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
           />
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
@@ -650,7 +650,7 @@ export const CustomerDeviceDetailPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => !submittingReturn && setShowReturnConfirm(false)}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
           />
           <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">

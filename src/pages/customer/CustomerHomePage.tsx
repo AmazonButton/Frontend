@@ -67,7 +67,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
       whileHover={{ y: -1 }}
       whileTap={{ scale: 0.99 }}
       transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-      className={`device-card relative bg-white rounded-xl overflow-hidden shadow-xs border transition-all ${isPressing
+      className={`device-card relative bg-white rounded-xl overflow-hidden shadow-sm border transition-all ${isPressing
           ? 'border-amber-300 shadow-amber-100 shadow-lg ring-2 ring-amber-200'
           : 'border-slate-200/80 hover:shadow-md hover:border-slate-300'
         }`}
@@ -91,7 +91,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-amber-400/20 flex items-center justify-center backdrop-blur-xs"
+              className="absolute inset-0 bg-amber-400/20 flex items-center justify-center backdrop-blur-sm"
             >
               <Radio className="w-8 h-8 text-amber-600 animate-pulse" />
             </motion.div>
@@ -106,7 +106,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
             setExpanded((v) => !v);
           }}
           aria-expanded={expanded}
-          className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs border transition-all z-10 cursor-pointer ${expanded
+          className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-sm border transition-all z-10 cursor-pointer ${expanded
               ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
               : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
             }`}
@@ -182,7 +182,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onConfigOpen(dev)}
-                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
                   >
                     <Sliders className="w-3.5 h-3.5 shrink-0" />
                     <span>Cấu hình</span>
@@ -191,7 +191,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onWifiOpen(dev)}
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm group"
                   >
                     <Wifi className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
                     <span>Wi-Fi</span>
@@ -199,7 +199,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                   <Link
                     to={`/customer/devices/${dev.deviceId}`}
                     title="Xem chi tiết phần cứng & telemetry"
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                   >
                     <Cpu className="w-3.5 h-3.5 shrink-0" />
                     <span>Chi tiết</span>
@@ -1199,7 +1199,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowAirPodsModal(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm nút mới</span>
@@ -1407,7 +1407,7 @@ const CustomerHomeWorkspace: React.FC = () => {
             (orders.find((o) => o.id === activeCancelOrder.id || o.orderNumber === activeCancelOrder.orderNumber)?.status || activeCancelOrder.status) === 'PENDING' && (
               <motion.div
                 initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-                className="flex items-center justify-between px-4 py-2.5 bg-white border border-slate-200/90 rounded-xl shadow-xs text-xs"
+                className="flex items-center justify-between px-4 py-2.5 bg-white border border-slate-200/90 rounded-xl shadow-sm text-xs"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
@@ -1489,7 +1489,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   onClick={() => navigate('/customer/rentals')}
-                  className="px-4 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer"
                 >
                   <Cpu className="w-3.5 h-3.5" />
                   Đăng ký thuê nút mới
@@ -1497,7 +1497,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setShowAirPodsModal(true)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer"
                 >
                   <Bluetooth className="w-3.5 h-3.5 text-blue-500" />
                   Ghép nối Bluetooth
@@ -1641,7 +1641,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <p className="text-xs text-slate-400 mt-0.5">Bấm nút đặt hàng thông minh để tạo đơn đầu tiên của bạn.</p>
             </div>
           ) : (
-            <div className="bg-white border border-slate-200/80 rounded-xl divide-y divide-slate-100 overflow-hidden shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-xl divide-y divide-slate-100 overflow-hidden shadow-sm">
               {orders.slice(0, 5).map((order, idx) => {
                 const isPending = order.status === 'PENDING';
                 const statusConfig: Record<string, { label: string; dot: string; ring: string; text: string }> = {
@@ -1699,7 +1699,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                                 setShowSuccessModal(true);
                                 setSecondsRemaining(0);
                               }}
-                              className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
+                              className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all shadow-sm cursor-pointer"
                             >
                               <QrCode className="w-3 h-3" />
                               <span>Thanh toán</span>
@@ -1830,7 +1830,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                             type="button"
                             onClick={handleConnectBluetooth}
                             disabled={isBleScanning}
-                            className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-sm font-medium shadow-xs transition-colors cursor-pointer"
+                            className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer"
                           >
                             {isBleScanning ? 'Đang quét...' : 'Quét thiết bị'}
                           </button>
@@ -1921,7 +1921,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                                   type="button"
                                   onClick={() => setWifiSsidInput(ssid)}
                                   className={`w-full flex items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium text-left transition-colors cursor-pointer ${active
-                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
+                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-sm'
                                       : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
                                     }`}
                                 >
@@ -2528,7 +2528,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       type="button"
                       disabled={unclaimLoading}
                       onClick={handleUnclaimSubmit}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
                     >
                       {unclaimLoading ? (
                         <>

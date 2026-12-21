@@ -407,7 +407,7 @@ export const StoreWalletWorkspace: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-700 backdrop-blur-xs dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-700 backdrop-blur-sm dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="flex-1 font-medium">{error}</div>
@@ -426,7 +426,7 @@ export const StoreWalletWorkspace: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-800 backdrop-blur-xs dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+            className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-800 backdrop-blur-sm dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <div className="flex-1 font-medium">{notice}</div>
@@ -483,7 +483,7 @@ export const StoreWalletWorkspace: React.FC = () => {
           <form
             onSubmit={handleRequestWithdrawal}
             noValidate={!!pending}
-            className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+            className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
           >
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3.5 dark:border-zinc-800">
               <div className="flex items-center gap-2">
@@ -529,7 +529,7 @@ export const StoreWalletWorkspace: React.FC = () => {
                     value={amount}
                     onValueChange={setAmount}
                     placeholder="Nhập số tiền (tối thiểu 50.000 ₫)"
-                    className="w-full rounded-xl border border-zinc-200 bg-white pl-3.5 pr-14 py-3 text-base font-mono font-bold shadow-2xs focus:border-[#287DA8] focus:outline-hidden focus:ring-2 focus:ring-[#287DA8]/20 dark:border-zinc-700 dark:bg-zinc-800"
+                    className="w-full rounded-xl border border-zinc-200 bg-white pl-3.5 pr-14 py-3 text-base font-mono font-bold shadow-sm focus:border-[#287DA8] focus:outline-hidden focus:ring-2 focus:ring-[#287DA8]/20 dark:border-zinc-700 dark:bg-zinc-800"
                   />
                   <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-zinc-400">
                     VNĐ
@@ -618,7 +618,7 @@ export const StoreWalletWorkspace: React.FC = () => {
       )}
 
       {/* ── Bottom Section: History & Ledger Tabs ── */}
-      <div className="rounded-2xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         {historyWarning && (
           <div role="status" className="m-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -729,7 +729,7 @@ export const StoreWalletWorkspace: React.FC = () => {
                           type="button"
                           disabled={syncingId === item.id}
                           onClick={() => handleSyncWithdrawal(item.id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                         >
                           <RefreshCw
                             className={`h-3 w-3 ${

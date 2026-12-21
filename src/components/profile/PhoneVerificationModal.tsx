@@ -249,7 +249,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
 
             {/* Header Icon & Title */}
             <div className="flex items-center gap-3.5 mb-5">
-              <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center shrink-0 shadow-xs border border-sky-100 dark:border-sky-900/50">
+              <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center shrink-0 shadow-sm border border-sky-100 dark:border-sky-900/50">
                 <Phone className="w-5 h-5" />
               </div>
               <div>
@@ -321,7 +321,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   <button
                     type="submit"
                     disabled={busy || !phone.trim() || cooldown > 0}
-                    className="px-5 py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold shadow-sm flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {busy ? (
                       <>
@@ -381,7 +381,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   <button
                     type="submit"
                     disabled={busy || otp.length !== 6}
-                    className="w-full py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {busy ? (
                       <>
@@ -432,7 +432,7 @@ export const PhoneVerificationModal: React.FC<PhoneVerificationModalProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
                   >
                     Hoàn tất
                   </button>

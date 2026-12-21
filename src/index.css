@@ -252,26 +252,6 @@
   transform: scale(0.97);
 }
 
-/* Deep Dark Theme Obsidian & Cyber Red Overrides for Legacy Dark Panels */
-.dark .dark\:bg-\[\#0F172A\] {
-  background-color: #101014 !important;
-}
-.dark .dark\:border-white\/10 {
-  border-color: rgba(239, 68, 68, 0.18) !important;
-}
-.dark .dark\:border-white\/5 {
-  border-color: rgba(239, 68, 68, 0.1) !important;
-}
-.dark .dark\:bg-slate-900 {
-  background-color: #0c0c10 !important;
-}
-.dark .dark\:bg-slate-800 {
-  background-color: #16161c !important;
-}
-.dark .dark\:hover\:bg-slate-800:hover {
-  background-color: #221a20 !important;
-}
-
 /* Hardware Button Bezel Simulation */
 .hardware-bezel {
   box-shadow: 

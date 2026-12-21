@@ -182,7 +182,7 @@ export const CustomerInsightsPage: React.FC = () => {
                 }}
                 className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-semibold transition-all cursor-pointer ${
                   days === d
-                    ? 'bg-white dark:bg-zinc-900 text-[#0E6BA8] shadow-xs'
+                    ? 'bg-white dark:bg-zinc-900 text-[#0E6BA8] shadow-sm'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
                 }`}
               >
@@ -249,7 +249,7 @@ export const CustomerInsightsPage: React.FC = () => {
       )}
 
       {/* Transactions Filter & Table */}
-      <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
+      <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm">
         <div className="border-b border-slate-100 dark:border-zinc-800 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 text-[#0E6BA8]" aria-hidden="true" />
@@ -382,7 +382,7 @@ export const CustomerInsightsPage: React.FC = () => {
 
       {/* Nearby / Active Stores Quick Summary */}
       {stores.length > 0 && (
-        <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3 shadow-2xs">
+        <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3 shadow-sm">
           <div className="flex items-center gap-2">
             <Store className="w-4 h-4 text-[#0E6BA8]" aria-hidden="true" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">

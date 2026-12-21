@@ -60,8 +60,8 @@ const tableRowVariants: Variants = {
 };
 
 /**
- * Tự động chuẩn hóa URL hình ảnh sản phẩm để đáp ứng tiêu chuẩn @IsUrl của Backend.
- * Nếu là đường dẫn tương đối (/assets/...) hoặc localhost, tự động map sang domain chính thức để Backend không bị lỗi 400.
+ * Tá»± Ä‘á»™ng chuáº©n hÃ³a URL hÃ¬nh áº£nh sáº£n pháº©m Ä‘á»ƒ Ä‘Ã¡p á»©ng tiÃªu chuáº©n @IsUrl cá»§a Backend.
+ * Náº¿u lÃ  Ä‘Æ°á»ng dáº«n tÆ°Æ¡ng Ä‘á»‘i (/assets/...) hoáº·c localhost, tá»± Ä‘á»™ng map sang domain chÃ­nh thá»©c Ä‘á»ƒ Backend khÃ´ng bá»‹ lá»—i 400.
  */
 export const sanitizeProductImageUrl = (url?: string): string | undefined => {
   if (!url) return undefined;
@@ -76,13 +76,13 @@ export const sanitizeProductImageUrl = (url?: string): string | undefined => {
     return undefined;
   }
 
-  // Nếu là đường dẫn tương đối trong assets nội bộ
+  // Náº¿u lÃ  Ä‘Æ°á»ng dáº«n tÆ°Æ¡ng Ä‘á»‘i trong assets ná»™i bá»™
   if (trimmed.startsWith('/assets/') || trimmed.startsWith('assets/')) {
     const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
     return `https://buttontdash.vercel.app${cleanPath}`;
   }
 
-  // Nếu là URL localhost dev server
+  // Náº¿u lÃ  URL localhost dev server
   if (trimmed.includes('localhost:') || trimmed.includes('127.0.0.1:')) {
     const assetIndex = trimmed.indexOf('/assets/');
     if (assetIndex !== -1) {
@@ -92,7 +92,7 @@ export const sanitizeProductImageUrl = (url?: string): string | undefined => {
   }
 
   let candidate = trimmed;
-  // Nếu thiếu giao thức https:// (ví dụ user dán res.cloudinary.com/...)
+  // Náº¿u thiáº¿u giao thá»©c https:// (vÃ­ dá»¥ user dÃ¡n res.cloudinary.com/...)
   if (!candidate.startsWith('http://') && !candidate.startsWith('https://')) {
     if (candidate.startsWith('//')) {
       candidate = `https:${candidate}`;
@@ -176,8 +176,8 @@ export const StoreProductsPage: React.FC = () => {
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [sku, setSku] = useState('');
-  const [category, setCategory] = useState('Nước uống');
-  const [unit, setUnit] = useState('Bình 20L');
+  const [category, setCategory] = useState('NÆ°á»›c uá»‘ng');
+  const [unit, setUnit] = useState('BÃ¬nh 20L');
   const [price, setPrice] = useState('68000');
   const [stock, setStock] = useState('100');
   const [imageUrl, setImageUrl] = useState('');
@@ -194,7 +194,7 @@ export const StoreProductsPage: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editBrand, setEditBrand] = useState('');
   const [editSku, setEditSku] = useState('');
-  const [editCategory, setEditCategory] = useState('Nước uống');
+  const [editCategory, setEditCategory] = useState('NÆ°á»›c uá»‘ng');
   const [editUnit, setEditUnit] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editStock, setEditStock] = useState('');
@@ -259,11 +259,11 @@ export const StoreProductsPage: React.FC = () => {
     const storeId = user?.storeId;
     const trimmed = catNameInput.trim();
     if (!storeId) {
-      toast.error('Không xác định được cửa hàng hiện tại.');
+      toast.error('KhÃ´ng xÃ¡c Ä‘á»‹nh Ä‘Æ°á»£c cá»­a hÃ ng hiá»‡n táº¡i.');
       return;
     }
     if (!trimmed) {
-      toast.error('Vui lòng nhập tên danh mục.');
+      toast.error('Vui lÃ²ng nháº­p tÃªn danh má»¥c.');
       return;
     }
     setCatSaving(true);
@@ -279,30 +279,30 @@ export const StoreProductsPage: React.FC = () => {
       }
       if (catEditId) {
         await api.patch(`/categories/${catEditId}`, payload);
-        toast.success('Đã cập nhật danh mục.');
+        toast.success('ÄÃ£ cáº­p nháº­t danh má»¥c.');
       } else {
         await api.post(`/stores/${storeId}/categories`, payload);
-        toast.success('Đã tạo danh mục mới.');
+        toast.success('ÄÃ£ táº¡o danh má»¥c má»›i.');
       }
       resetCategoryForm();
       await fetchStoreCategories();
     } catch (err: any) {
-      toast.error(extractProductErrorMessage(err, 'Không thể lưu danh mục.'));
+      toast.error(extractProductErrorMessage(err, 'KhÃ´ng thá»ƒ lÆ°u danh má»¥c.'));
     } finally {
       setCatSaving(false);
     }
   };
 
   const handleDeleteCategory = async (cat: StoreCategoryItem) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa danh mục "${cat.categoryName}"?`)) return;
+    if (!window.confirm(`Báº¡n cÃ³ cháº¯c muá»‘n xÃ³a danh má»¥c "${cat.categoryName}"?`)) return;
     setCatSaving(true);
     try {
       await api.delete(`/categories/${cat.categoryId}`);
-      toast.success(`Đã xóa danh mục "${cat.categoryName}".`);
+      toast.success(`ÄÃ£ xÃ³a danh má»¥c "${cat.categoryName}".`);
       if (catEditId === String(cat.categoryId)) resetCategoryForm();
       await fetchStoreCategories();
     } catch (err: any) {
-      toast.error(extractProductErrorMessage(err, 'Không thể xóa danh mục này (có thể đang có sản phẩm hoặc danh mục con).'));
+      toast.error(extractProductErrorMessage(err, 'KhÃ´ng thá»ƒ xÃ³a danh má»¥c nÃ y (cÃ³ thá»ƒ Ä‘ang cÃ³ sáº£n pháº©m hoáº·c danh má»¥c con).'));
     } finally {
       setCatSaving(false);
     }
@@ -335,11 +335,11 @@ export const StoreProductsPage: React.FC = () => {
         const mappedList = res.value.data.data.map((p: any) => ({
           ...p,
           id: String(p.id || p.productId),
-          name: p.name || p.productName || 'Sản phẩm',
-          sku: p.sku || p.productCode || '—',
-          brand: p.brand || 'Khác',
-          category: p.category?.categoryName || (typeof p.category === 'string' ? p.category : 'Nhu yếu phẩm'),
-          unit: p.unit || 'Đơn vị',
+          name: p.name || p.productName || 'Sáº£n pháº©m',
+          sku: p.sku || p.productCode || 'â€”',
+          brand: p.brand || 'KhÃ¡c',
+          category: p.category?.categoryName || (typeof p.category === 'string' ? p.category : 'Nhu yáº¿u pháº©m'),
+          unit: p.unit || 'ÄÆ¡n vá»‹',
           price: Number(p.price || p.basePrice || 0),
           stock: Number(p.stock !== undefined ? p.stock : (p.inventory?.quantityOnHand ?? 0)),
           reservedStock: Number(p.reservedStock ?? p.inventory?.reservedQuantity ?? 0),
@@ -368,8 +368,8 @@ export const StoreProductsPage: React.FC = () => {
       }
     } catch (e) {
       if (request !== productRequest.current) return;
-      setProductsError('Chưa cập nhật được tồn kho. Dữ liệu đã tải được giữ lại; mục chưa tải hiển thị —.');
-      toast.error('Không tải được danh sách sản phẩm. Vui lòng thử lại.');
+      setProductsError('ChÆ°a cáº­p nháº­t Ä‘Æ°á»£c tá»“n kho. Dá»¯ liá»‡u Ä‘Ã£ táº£i Ä‘Æ°á»£c giá»¯ láº¡i; má»¥c chÆ°a táº£i hiá»ƒn thá»‹ â€”.');
+      toast.error('KhÃ´ng táº£i Ä‘Æ°á»£c danh sÃ¡ch sáº£n pháº©m. Vui lÃ²ng thá»­ láº¡i.');
 
     } finally {
       if (request === productRequest.current) setLoading(false);
@@ -407,22 +407,22 @@ export const StoreProductsPage: React.FC = () => {
     };
   }, [user?.storeId]);
 
-  // Xử lý upload ảnh sản phẩm lên Cloudinary
+  // Xá»­ lÃ½ upload áº£nh sáº£n pháº©m lÃªn Cloudinary
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/') && !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'].includes(file.type)) {
-      alert('Vui lòng chọn file hình ảnh (PNG, JPG, WebP, SVG, GIF...)');
+      alert('Vui lÃ²ng chá»n file hÃ¬nh áº£nh (PNG, JPG, WebP, SVG, GIF...)');
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert('Dung lượng ảnh tối đa là 5MB. Vui lòng chọn ảnh nhỏ hơn.');
+      alert('Dung lÆ°á»£ng áº£nh tá»‘i Ä‘a lÃ  5MB. Vui lÃ²ng chá»n áº£nh nhá» hÆ¡n.');
       return;
     }
 
-    // Tải ảnh trực tiếp lên Cloudinary qua API /media/upload của Backend
+    // Táº£i áº£nh trá»±c tiáº¿p lÃªn Cloudinary qua API /media/upload cá»§a Backend
     setImageUploading(true);
     mediaService.uploadImage(file)
       .then((res: any) => {
@@ -442,7 +442,7 @@ export const StoreProductsPage: React.FC = () => {
         }
       })
       .catch((error: any) => {
-        const message = error.response?.data?.message || 'Tải ảnh thất bại. Vui lòng thử lại.';
+        const message = error.response?.data?.message || 'Táº£i áº£nh tháº¥t báº¡i. Vui lÃ²ng thá»­ láº¡i.';
         alert(Array.isArray(message) ? message.join(', ') : message);
       })
       .finally(() => setImageUploading(false));
@@ -452,8 +452,8 @@ export const StoreProductsPage: React.FC = () => {
     setName('');
     setBrand('');
     setSku('');
-    setCategory('Nước uống');
-    setUnit('Bình 20L');
+    setCategory('NÆ°á»›c uá»‘ng');
+    setUnit('BÃ¬nh 20L');
     setPrice('68000');
     setStock('100');
     setImageUrl('');
@@ -467,10 +467,10 @@ export const StoreProductsPage: React.FC = () => {
     const currentUser = typeof user !== 'undefined' ? user : undefined;
     if (currentUser?.role === 'STORE_OWNER') {
       try { if (!await listingAccess.assertAllowed(true)) return; }
-      catch (error: any) { toast.error(error.message || 'Vui lòng kiểm tra gói dịch vụ trước khi đăng sản phẩm.'); return; }
+      catch (error: any) { toast.error(error.message || 'Vui lÃ²ng kiá»ƒm tra gÃ³i dá»‹ch vá»¥ trÆ°á»›c khi Ä‘Äƒng sáº£n pháº©m.'); return; }
     }
     if (currentUser && !currentUser.storeId && currentUser.role !== 'SUPER_ADMIN') {
-      const msg = 'Tài khoản hiện tại chưa được liên kết với cửa hàng nào để tạo sản phẩm. Vui lòng đăng nhập bằng tài khoản Chủ cửa hàng (STORE_OWNER).';
+      const msg = 'TÃ i khoáº£n hiá»‡n táº¡i chÆ°a Ä‘Æ°á»£c liÃªn káº¿t vá»›i cá»­a hÃ ng nÃ o Ä‘á»ƒ táº¡o sáº£n pháº©m. Vui lÃ²ng Ä‘Äƒng nháº­p báº±ng tÃ i khoáº£n Chá»§ cá»­a hÃ ng (STORE_OWNER).';
       if (typeof toast?.error === 'function') {
         toast.error(msg);
       } else {
@@ -481,7 +481,7 @@ export const StoreProductsPage: React.FC = () => {
 
     if (imageUploading) {
       if (typeof toast?.warning === 'function') {
-        toast.warning('Ảnh đang được tải lên. Vui lòng đợi trong giây lát trước khi lưu sản phẩm.');
+        toast.warning('áº¢nh Ä‘ang Ä‘Æ°á»£c táº£i lÃªn. Vui lÃ²ng Ä‘á»£i trong giÃ¢y lÃ¡t trÆ°á»›c khi lÆ°u sáº£n pháº©m.');
       } else {
         alert('Image is still uploading. Please wait before saving the product.');
       }
@@ -489,7 +489,7 @@ export const StoreProductsPage: React.FC = () => {
     }
     if (imageUrl.startsWith('data:')) {
       if (typeof toast?.warning === 'function') {
-        toast.warning('Ảnh chưa hoàn tất tải lên hệ thống. Vui lòng tải lại ảnh trước khi lưu.');
+        toast.warning('áº¢nh chÆ°a hoÃ n táº¥t táº£i lÃªn há»‡ thá»‘ng. Vui lÃ²ng táº£i láº¡i áº£nh trÆ°á»›c khi lÆ°u.');
       } else {
         alert('Image upload did not complete. Please upload the image again before saving.');
       }
@@ -498,24 +498,24 @@ export const StoreProductsPage: React.FC = () => {
 
     const cleanName = name.trim();
     if (!cleanName) {
-      toast.error('Vui lòng nhập tên sản phẩm.');
+      toast.error('Vui lÃ²ng nháº­p tÃªn sáº£n pháº©m.');
       return;
     }
 
     const numPrice = Number(price);
     if (!isWholeNumber(price)) {
-      toast.error('Đơn giá phải là số nguyên không âm, không được bỏ trống. Ví dụ: 2000.');
+      toast.error('ÄÆ¡n giÃ¡ pháº£i lÃ  sá»‘ nguyÃªn khÃ´ng Ã¢m, khÃ´ng Ä‘Æ°á»£c bá» trá»‘ng. VÃ­ dá»¥: 2000.');
       return;
     }
 
     const numStock = Number(stock);
     if (!isWholeNumber(stock)) {
-      toast.error('Tồn kho phải là số nguyên không âm, không được bỏ trống. Ví dụ: 10.');
+      toast.error('Tá»“n kho pháº£i lÃ  sá»‘ nguyÃªn khÃ´ng Ã¢m, khÃ´ng Ä‘Æ°á»£c bá» trá»‘ng. VÃ­ dá»¥: 10.');
       return;
     }
 
-    const cleanUnit = unit.trim() || 'Bình 20L';
-    const cleanBrand = brand.trim() || 'Khác';
+    const cleanUnit = unit.trim() || 'BÃ¬nh 20L';
+    const cleanBrand = brand.trim() || 'KhÃ¡c';
     const cleanSku = sku.trim().toUpperCase() || `SKU-${Date.now().toString(36).toUpperCase()}`;
     const sanitizeFn = typeof sanitizeProductImageUrl === 'function' ? sanitizeProductImageUrl : (u?: string) => u?.trim() || undefined;
     const validImageUrl = sanitizeFn(imageUrl);
@@ -564,26 +564,26 @@ export const StoreProductsPage: React.FC = () => {
         setShowAddModal(false);
         resetAddForm();
         notifyCatalogChanged();
-        toast.success('Thêm sản phẩm thành công.');
+        toast.success('ThÃªm sáº£n pháº©m thÃ nh cÃ´ng.');
         if (currentUser?.role === 'STORE_OWNER') void listingAccess.refresh();
         setCurrentPage(1);
         setSearchQuery('');
         setCategoryFilter('ALL');
         await fetchProducts(1, true);
       } else {
-        throw new Error(res.data?.message || 'Không thể tạo sản phẩm');
+        throw new Error(res.data?.message || 'KhÃ´ng thá»ƒ táº¡o sáº£n pháº©m');
       }
     } catch (err: any) {
       const getErrMsg = typeof extractProductErrorMessage === 'function' ? extractProductErrorMessage : (e: any, fallback: string) => e?.response?.data?.message || e?.message || fallback;
-      const errorMsg = getErrMsg(err, 'Không thể tạo sản phẩm. Vui lòng kiểm tra lại thông tin.');
+      const errorMsg = getErrMsg(err, 'KhÃ´ng thá»ƒ táº¡o sáº£n pháº©m. Vui lÃ²ng kiá»ƒm tra láº¡i thÃ´ng tin.');
       if (typeof toast?.error === 'function') {
         toast.error(errorMsg);
       } else {
         alert(errorMsg);
       }
-      console.error('Lỗi tạo sản phẩm:', err);
+      console.error('Lá»—i táº¡o sáº£n pháº©m:', err);
       if (err?.response?.data) {
-        console.error('Chi tiết lỗi từ máy chủ:', err.response.data);
+        console.error('Chi tiáº¿t lá»—i tá»« mÃ¡y chá»§:', err.response.data);
       }
     } finally {
       setSubmitLoading(false);
@@ -606,34 +606,34 @@ export const StoreProductsPage: React.FC = () => {
     e.preventDefault();
     if (!editingProduct) return;
     if (imageUploading) {
-      toast.warning('Ảnh đang được tải lên. Vui lòng đợi trong giây lát trước khi lưu sản phẩm.');
+      toast.warning('áº¢nh Ä‘ang Ä‘Æ°á»£c táº£i lÃªn. Vui lÃ²ng Ä‘á»£i trong giÃ¢y lÃ¡t trÆ°á»›c khi lÆ°u sáº£n pháº©m.');
       return;
     }
     if (editImageUrl.startsWith('data:')) {
-      toast.warning('Ảnh chưa hoàn tất tải lên hệ thống. Vui lòng tải lại ảnh trước khi lưu.');
+      toast.warning('áº¢nh chÆ°a hoÃ n táº¥t táº£i lÃªn há»‡ thá»‘ng. Vui lÃ²ng táº£i láº¡i áº£nh trÆ°á»›c khi lÆ°u.');
       return;
     }
 
     const cleanName = editName.trim();
     if (!cleanName) {
-      toast.error('Vui lòng nhập tên sản phẩm.');
+      toast.error('Vui lÃ²ng nháº­p tÃªn sáº£n pháº©m.');
       return;
     }
 
     const numPrice = parseFloat(editPrice);
     if (!isWholeNumber(editPrice)) {
-      toast.error('Đơn giá phải là số nguyên không âm, không được bỏ trống. Ví dụ: 2000.');
+      toast.error('ÄÆ¡n giÃ¡ pháº£i lÃ  sá»‘ nguyÃªn khÃ´ng Ã¢m, khÃ´ng Ä‘Æ°á»£c bá» trá»‘ng. VÃ­ dá»¥: 2000.');
       return;
     }
 
     const numStock = parseInt(editStock, 10);
     if (!isWholeNumber(editStock)) {
-      toast.error('Tồn kho phải là số nguyên không âm, không được bỏ trống. Ví dụ: 10.');
+      toast.error('Tá»“n kho pháº£i lÃ  sá»‘ nguyÃªn khÃ´ng Ã¢m, khÃ´ng Ä‘Æ°á»£c bá» trá»‘ng. VÃ­ dá»¥: 10.');
       return;
     }
 
-    const cleanUnit = editUnit.trim() || 'Cái';
-    const cleanBrand = editBrand.trim() || 'Khác';
+    const cleanUnit = editUnit.trim() || 'CÃ¡i';
+    const cleanBrand = editBrand.trim() || 'KhÃ¡c';
     const validImageUrl = sanitizeProductImageUrl(editImageUrl);
 
     setEditLoading(true);
@@ -654,18 +654,18 @@ export const StoreProductsPage: React.FC = () => {
       const res = await api.put(`/products/${editingProduct.id}`, updatePayload);
 
       if (res.data.success) {
-        toast.success('Cập nhật sản phẩm thành công!');
+        toast.success('Cáº­p nháº­t sáº£n pháº©m thÃ nh cÃ´ng!');
         setEditingProduct(null);
         fetchProducts();
       } else {
-        throw new Error(res.data?.message || 'Không thể cập nhật sản phẩm');
+        throw new Error(res.data?.message || 'KhÃ´ng thá»ƒ cáº­p nháº­t sáº£n pháº©m');
       }
     } catch (err: any) {
-      const errorMsg = extractProductErrorMessage(err, 'Không thể cập nhật sản phẩm. Vui lòng kiểm tra lại thông tin.');
+      const errorMsg = extractProductErrorMessage(err, 'KhÃ´ng thá»ƒ cáº­p nháº­t sáº£n pháº©m. Vui lÃ²ng kiá»ƒm tra láº¡i thÃ´ng tin.');
       toast.error(errorMsg);
-      console.error('Lỗi cập nhật sản phẩm:', err);
+      console.error('Lá»—i cáº­p nháº­t sáº£n pháº©m:', err);
       if (err?.response?.data) {
-        console.error('Chi tiết lỗi từ máy chủ:', err.response.data);
+        console.error('Chi tiáº¿t lá»—i tá»« mÃ¡y chá»§:', err.response.data);
       }
     } finally {
       setEditLoading(false);
@@ -682,9 +682,9 @@ export const StoreProductsPage: React.FC = () => {
     const nextStatus = isCurrentlyInactive ? 'ACTIVE' : 'INACTIVE';
     if (user?.role === 'STORE_OWNER' && nextStatus === 'ACTIVE') {
       try { if (!await listingAccess.assertAllowed(false)) return; }
-      catch (error: any) { toast.error(error.message || 'Gói dịch vụ chưa đủ điều kiện đăng bán.'); return; }
+      catch (error: any) { toast.error(error.message || 'GÃ³i dá»‹ch vá»¥ chÆ°a Ä‘á»§ Ä‘iá»u kiá»‡n Ä‘Äƒng bÃ¡n.'); return; }
     }
-    const actionLabel = isCurrentlyInactive ? 'kích hoạt lại' : 'ngừng kinh doanh (vô hiệu hóa)';
+    const actionLabel = isCurrentlyInactive ? 'kÃ­ch hoáº¡t láº¡i' : 'ngá»«ng kinh doanh (vÃ´ hiá»‡u hÃ³a)';
 
     setStatusUpdating(true);
     try {
@@ -694,7 +694,7 @@ export const StoreProductsPage: React.FC = () => {
         await fetchProducts();
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || `Không thể ${actionLabel} sản phẩm`);
+      alert(err.response?.data?.message || `KhÃ´ng thá»ƒ ${actionLabel} sáº£n pháº©m`);
     } finally {
       setStatusUpdating(false);
     }
@@ -710,7 +710,7 @@ export const StoreProductsPage: React.FC = () => {
         );
       }
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Lỗi cập nhật tồn kho');
+      alert(e.response?.data?.message || 'Lá»—i cáº­p nháº­t tá»“n kho');
     }
   };
 
@@ -722,7 +722,7 @@ export const StoreProductsPage: React.FC = () => {
   const handlePriceUpdate = async (productId: string) => {
     const nextPrice = Number(editingPrice);
     if (!isWholeNumber(editingPrice, 1)) {
-      alert('Vui lòng nhập giá là số nguyên lớn hơn 0, ví dụ: 2000.');
+      alert('Vui lÃ²ng nháº­p giÃ¡ lÃ  sá»‘ nguyÃªn lá»›n hÆ¡n 0, vÃ­ dá»¥: 2000.');
       return;
     }
 
@@ -738,7 +738,7 @@ export const StoreProductsPage: React.FC = () => {
         setEditingPriceProductId(null);
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Không thể cập nhật giá sản phẩm');
+      alert(err.response?.data?.message || 'KhÃ´ng thá»ƒ cáº­p nháº­t giÃ¡ sáº£n pháº©m');
     } finally {
       setSavingPrice(false);
     }
@@ -755,7 +755,7 @@ export const StoreProductsPage: React.FC = () => {
   const filteredProducts = useMemo(() => {
     const list = Array.isArray(products) ? products : [];
     return list.filter((prod) => {
-      const cat = prod.category || 'Nhu yếu phẩm';
+      const cat = prod.category || 'Nhu yáº¿u pháº©m';
       const matchesCategory = categoryFilter === 'ALL' || cat === categoryFilter;
       const q = searchQuery.toLowerCase().trim();
       if (!q) return matchesCategory;
@@ -774,7 +774,7 @@ export const StoreProductsPage: React.FC = () => {
 
   const flatStoreCategories = useMemo(() => flattenCategories(storeCategories), [storeCategories]);
   const selectableCategoryNames = useMemo(() => {
-    const defaults = ['Nước uống', 'Gas', 'Gạo', 'Sữa', 'Nhu yếu phẩm'];
+    const defaults = ['NÆ°á»›c uá»‘ng', 'Gas', 'Gáº¡o', 'Sá»¯a', 'Nhu yáº¿u pháº©m'];
     const dynamicNames = flatStoreCategories
       .filter((c) => (c.status || 'ACTIVE') === 'ACTIVE' && c.categoryName?.trim())
       .map((c) => c.categoryName.trim());
@@ -789,7 +789,7 @@ export const StoreProductsPage: React.FC = () => {
         <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl flex items-center gap-3 text-xs text-amber-800 dark:text-amber-200 animate-in fade-in">
           <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>
-            <strong>Lưu ý:</strong> Tài khoản của bạn hiện chưa được liên kết với cửa hàng nào. Vui lòng đăng nhập bằng tài khoản Chủ cửa hàng (ví dụ: <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 font-mono">store@smartorder.local</code>) để đăng hoặc cập nhật sản phẩm.
+            <strong>LÆ°u Ã½:</strong> TÃ i khoáº£n cá»§a báº¡n hiá»‡n chÆ°a Ä‘Æ°á»£c liÃªn káº¿t vá»›i cá»­a hÃ ng nÃ o. Vui lÃ²ng Ä‘Äƒng nháº­p báº±ng tÃ i khoáº£n Chá»§ cá»­a hÃ ng (vÃ­ dá»¥: <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 font-mono">store@smartorder.local</code>) Ä‘á»ƒ Ä‘Äƒng hoáº·c cáº­p nháº­t sáº£n pháº©m.
           </span>
         </div>
       )}
@@ -798,7 +798,7 @@ export const StoreProductsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-zinc-800">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-            Quản Lý Tồn Kho & Sản Phẩm
+            Quáº£n LÃ½ Tá»“n Kho & Sáº£n Pháº©m
           </h1>
         </div>
 
@@ -814,7 +814,7 @@ export const StoreProductsPage: React.FC = () => {
             className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-semibold transition-all cursor-pointer"
           >
             <Layers className="w-3.5 h-3.5 text-[#287DA8]" />
-            <span>Quản lý danh mục</span>
+            <span>Quáº£n lÃ½ danh má»¥c</span>
           </motion.button>
           <motion.button
             type="button"
@@ -823,11 +823,11 @@ export const StoreProductsPage: React.FC = () => {
             whileTap={{ scale: 0.96 }}
             onClick={() => {
               if (isSuspended) {
-                toast.error('Tài khoản của bạn bị ngừng hoạt động. Không thể tạo sản phẩm mới.');
+                toast.error('TÃ i khoáº£n cá»§a báº¡n bá»‹ ngá»«ng hoáº¡t Ä‘á»™ng. KhÃ´ng thá»ƒ táº¡o sáº£n pháº©m má»›i.');
                 return;
               }
               if (user?.role === 'STORE_OWNER' && !listingAccess.allowed) {
-                toast.error(listingAccess.reason || 'Cửa hàng chưa đăng ký gói dịch vụ. Vui lòng đăng ký gói dịch vụ để có thể đăng sản phẩm bán lên sàn.');
+                toast.error(listingAccess.reason || 'Cá»­a hÃ ng chÆ°a Ä‘Äƒng kÃ½ gÃ³i dá»‹ch vá»¥. Vui lÃ²ng Ä‘Äƒng kÃ½ gÃ³i dá»‹ch vá»¥ Ä‘á»ƒ cÃ³ thá»ƒ Ä‘Äƒng sáº£n pháº©m bÃ¡n lÃªn sÃ n.');
                 return;
               }
               resetAddForm();
@@ -836,54 +836,54 @@ export const StoreProductsPage: React.FC = () => {
             className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-semibold shadow-[0_2px_8px_rgba(40,125,168,0.25)] transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm Sản Phẩm Mới</span>
+            <span>ThÃªm Sáº£n Pháº©m Má»›i</span>
           </motion.button>
         </div>
       </div>
 
       {productsError && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">{productsError}</p>}
       {/* 2. Unified Inline Metrics Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-zinc-800">
-        <div className="p-3.5 flex flex-col justify-between">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-zinc-200 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+        <div className="p-3.5 bg-white dark:bg-[#09090B] flex flex-col justify-between">
           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Tổng Mặt Hàng (SKUs)
+            Tá»•ng Máº·t HÃ ng (SKUs)
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold font-mono text-zinc-900 dark:text-zinc-100">
               {formatMetric(productsReady ? totalSkus : null)}
             </span>
-            <span className="text-[11px] font-mono text-zinc-400">mã hàng</span>
+            <span className="text-[11px] font-mono text-zinc-400">mÃ£ hÃ ng</span>
           </div>
         </div>
 
-        <div className="p-3.5 flex flex-col justify-between">
+        <div className="p-3.5 bg-white dark:bg-[#09090B] flex flex-col justify-between">
           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Tổng Tồn Kho
+            Tá»•ng Tá»“n Kho
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold font-mono text-zinc-900 dark:text-zinc-100">
               {formatMetric(productsReady ? totalStockCount : null)}
             </span>
-            <span className="text-[11px] font-mono text-zinc-400">đơn vị</span>
+            <span className="text-[11px] font-mono text-zinc-400">Ä‘Æ¡n vá»‹</span>
           </div>
         </div>
 
-        <div className="p-3.5 flex flex-col justify-between">
+        <div className="p-3.5 bg-white dark:bg-[#09090B] flex flex-col justify-between">
           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Đang Giữ Cho Đơn
+            Äang Giá»¯ Cho ÄÆ¡n
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold font-mono text-zinc-900 dark:text-zinc-100">
               {formatMetric(productsReady ? totalReserved : null)}
             </span>
-            <span className="text-[11px] font-mono text-zinc-400">chờ xuất kho</span>
+            <span className="text-[11px] font-mono text-zinc-400">chá» xuáº¥t kho</span>
           </div>
         </div>
 
-        <div className="p-3.5 flex flex-col justify-between">
+        <div className="p-3.5 bg-white dark:bg-[#09090B] flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Cảnh Báo Tồn Thấp
+              Cáº£nh BÃ¡o Tá»“n Tháº¥p
             </span>
             <span
               className={`w-2 h-2 rounded-full ${
@@ -902,7 +902,7 @@ export const StoreProductsPage: React.FC = () => {
               {formatMetric(productsReady ? lowStockCount : null)}
             </span>
             <span className="text-[11px] text-zinc-400">
-              {lowStockCount > 0 ? 'cần nhập thêm' : 'ổn định'}
+              {lowStockCount > 0 ? 'cáº§n nháº­p thÃªm' : 'á»•n Ä‘á»‹nh'}
             </span>
           </div>
         </div>
@@ -932,7 +932,7 @@ export const StoreProductsPage: React.FC = () => {
                     transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                   />
                 )}
-                <span>{cat === 'ALL' ? 'Tất Cả Danh Mục' : cat}</span>
+                <span>{cat === 'ALL' ? 'Táº¥t Cáº£ Danh Má»¥c' : cat}</span>
               </button>
             );
           })}
@@ -945,7 +945,7 @@ export const StoreProductsPage: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm tên, SKU, nhãn..."
+            placeholder="TÃ¬m tÃªn, SKU, nhÃ£n..."
             className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-400 transition-colors"
           />
           {searchQuery && (
@@ -961,16 +961,16 @@ export const StoreProductsPage: React.FC = () => {
       </div>
 
       {/* 4. High-Density Operational Data Table */}
-      <div className="bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-xs">
+      <div className="bg-white dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-sm">
         {loading ? (
           <div className="py-16 text-center text-xs font-mono text-zinc-400">
-            Đang nạp danh mục sản phẩm kho...
+            Äang náº¡p danh má»¥c sáº£n pháº©m kho...
           </div>
         ) : filteredProducts.length === 0 ? (
           <div className="py-16 text-center space-y-2">
             <Package className="w-8 h-8 text-zinc-300 dark:text-zinc-700 mx-auto" />
             <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Không có sản phẩm nào khớp với bộ lọc hiện tại
+              KhÃ´ng cÃ³ sáº£n pháº©m nÃ o khá»›p vá»›i bá»™ lá»c hiá»‡n táº¡i
             </p>
           </div>
         ) : (
@@ -978,14 +978,14 @@ export const StoreProductsPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                  <th className="py-2.5 px-4 font-medium">Sản Phẩm & Quy Cách</th>
-                  <th className="py-2.5 px-4 font-medium">Mã SKU</th>
-                  <th className="py-2.5 px-4 font-medium">Danh Mục</th>
-                  <th className="py-2.5 px-4 font-medium">Đơn Giá</th>
-                  <th className="py-2.5 px-4 font-medium">Tồn Khả Dụng</th>
-                  <th className="py-2.5 px-4 font-medium">Đang Giữ</th>
-                  <th className="py-2.5 px-4 font-medium text-center">Điều Chỉnh Kho</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Thao Tác</th>
+                  <th className="py-2.5 px-4 font-medium">Sáº£n Pháº©m & Quy CÃ¡ch</th>
+                  <th className="py-2.5 px-4 font-medium">MÃ£ SKU</th>
+                  <th className="py-2.5 px-4 font-medium">Danh Má»¥c</th>
+                  <th className="py-2.5 px-4 font-medium">ÄÆ¡n GiÃ¡</th>
+                  <th className="py-2.5 px-4 font-medium">Tá»“n Kháº£ Dá»¥ng</th>
+                  <th className="py-2.5 px-4 font-medium">Äang Giá»¯</th>
+                  <th className="py-2.5 px-4 font-medium text-center">Äiá»u Chá»‰nh Kho</th>
+                  <th className="py-2.5 px-4 font-medium text-right">Thao TÃ¡c</th>
                 </tr>
               </thead>
               <motion.tbody
@@ -1010,14 +1010,14 @@ export const StoreProductsPage: React.FC = () => {
                           : 'hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40'
                       }`}
                     >
-                      {/* Sản Phẩm & Hình Ảnh Thumbnail */}
+                      {/* Sáº£n Pháº©m & HÃ¬nh áº¢nh Thumbnail */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(prod)}
                             className="w-11 h-11 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700/80 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer hover:ring-2 hover:ring-[#287DA8]/50 transition-all group/thumb relative"
-                            title="Bấm để sửa hình ảnh và thông tin"
+                            title="Báº¥m Ä‘á»ƒ sá»­a hÃ¬nh áº£nh vÃ  thÃ´ng tin"
                           >
                             {prod.imageUrl ? (
                               <img
@@ -1037,7 +1037,7 @@ export const StoreProductsPage: React.FC = () => {
                               <Package className="w-5 h-5 text-zinc-400" />
                             )}
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white text-[9px] font-semibold">
-                              Sửa
+                              Sá»­a
                             </div>
                           </button>
                           <div className="min-w-0">
@@ -1046,36 +1046,36 @@ export const StoreProductsPage: React.FC = () => {
                                 {prod.name}
                               </span>
                               {isInactive && (
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 font-mono font-medium shrink-0">
-                                  NGỪNG BÁN
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 font-mono font-medium shrink-0">
+                                  NGá»ªNG BÃN
                                 </span>
                               )}
                               {!prod.imageUrl && (
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 font-normal shrink-0">
-                                  Chưa có ảnh
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 font-normal shrink-0">
+                                  ChÆ°a cÃ³ áº£nh
                                 </span>
                               )}
                             </div>
                             <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
-                              {prod.brand} • Quy cách: {prod.unit}
+                              {prod.brand} â€¢ Quy cÃ¡ch: {prod.unit}
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Mã SKU (Monospace) */}
+                      {/* MÃ£ SKU (Monospace) */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
                           {prod.sku}
                         </span>
                       </td>
 
-                      {/* Danh Mục */}
+                      {/* Danh Má»¥c */}
                       <td className="py-3 px-4 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
                         {prod.category}
                       </td>
 
-                      {/* Đơn Giá (Monospace) */}
+                      {/* ÄÆ¡n GiÃ¡ (Monospace) */}
                       <td className="py-3 px-4 whitespace-nowrap font-mono font-bold text-zinc-900 dark:text-zinc-100">
                         {editingPriceProductId === prod.id ? (
                           <div className="inline-flex items-center gap-1.5">
@@ -1090,16 +1090,16 @@ export const StoreProductsPage: React.FC = () => {
                                 if (event.key === 'Escape') setEditingPriceProductId(null);
                               }}
                               autoFocus
-                              aria-label={`Giá mới cho ${prod.name}`}
+                              aria-label={`GiÃ¡ má»›i cho ${prod.name}`}
                               className="w-32 rounded-md border border-zinc-300 bg-white px-2 py-1 text-right text-xs dark:border-zinc-700 dark:bg-zinc-900"
                             />
-                            <span className="text-xs">₫</span>
+                            <span className="text-xs">â‚«</span>
                             <button
                               type="button"
                               disabled={savingPrice}
                               onClick={() => handlePriceUpdate(prod.id)}
-                              title="Lưu giá"
-                              aria-label="Lưu giá"
+                              title="LÆ°u giÃ¡"
+                              aria-label="LÆ°u giÃ¡"
                               className="rounded p-1 text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 dark:hover:bg-emerald-950 cursor-pointer"
                             >
                               <Save className="h-4 w-4" />
@@ -1108,8 +1108,8 @@ export const StoreProductsPage: React.FC = () => {
                               type="button"
                               disabled={savingPrice}
                               onClick={() => setEditingPriceProductId(null)}
-                              title="Hủy sửa giá"
-                              aria-label="Hủy sửa giá"
+                              title="Há»§y sá»­a giÃ¡"
+                              aria-label="Há»§y sá»­a giÃ¡"
                               className="rounded p-1 text-zinc-500 hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-zinc-800 cursor-pointer"
                             >
                               <X className="h-4 w-4" />
@@ -1121,8 +1121,8 @@ export const StoreProductsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => startEditingPrice(prod)}
-                              title="Chỉnh sửa giá nhanh"
-                              aria-label={`Chỉnh sửa giá ${prod.name}`}
+                              title="Chá»‰nh sá»­a giÃ¡ nhanh"
+                              aria-label={`Chá»‰nh sá»­a giÃ¡ ${prod.name}`}
                               className="rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-zinc-100 hover:text-zinc-800 group-hover:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -1131,7 +1131,7 @@ export const StoreProductsPage: React.FC = () => {
                         )}
                       </td>
 
-                      {/* Tồn Kho Khả Dụng (LED Status Indicator) */}
+                      {/* Tá»“n Kho Kháº£ Dá»¥ng (LED Status Indicator) */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 font-mono">
                           <span
@@ -1148,16 +1148,16 @@ export const StoreProductsPage: React.FC = () => {
                           >
                             {availableStock}
                           </span>
-                          <span className="text-[11px] text-zinc-400">/ Tổng {prod.stock}</span>
+                          <span className="text-[11px] text-zinc-400">/ Tá»•ng {prod.stock}</span>
                           {isLow && (
                             <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 ml-1">
-                              [TỒN THẤP]
+                              [Tá»’N THáº¤P]
                             </span>
                           )}
                         </div>
                       </td>
 
-                      {/* Đang Giữ */}
+                      {/* Äang Giá»¯ */}
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-zinc-500 dark:text-zinc-400">
                         {prod.reservedStock} {prod.unit.split(' ')[0]}
                       </td>
@@ -1170,7 +1170,7 @@ export const StoreProductsPage: React.FC = () => {
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleStockUpdate(prod.id, prod.stock, -5)}
                             className="px-2 py-0.5 rounded bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-900 active:text-white dark:active:bg-zinc-100 dark:active:text-zinc-900 font-mono text-[11px] font-medium transition-colors cursor-pointer"
-                            title="Trừ 5 cái"
+                            title="Trá»« 5 cÃ¡i"
                           >
                             -5
                           </motion.button>
@@ -1179,7 +1179,7 @@ export const StoreProductsPage: React.FC = () => {
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleStockUpdate(prod.id, prod.stock, -1)}
                             className="px-2 py-0.5 rounded bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-900 active:text-white dark:active:bg-zinc-100 dark:active:text-zinc-900 font-mono text-[11px] font-medium transition-colors cursor-pointer"
-                            title="Trừ 1 cái"
+                            title="Trá»« 1 cÃ¡i"
                           >
                             -1
                           </motion.button>
@@ -1188,7 +1188,7 @@ export const StoreProductsPage: React.FC = () => {
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleStockUpdate(prod.id, prod.stock, 1)}
                             className="px-2 py-0.5 rounded bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-900 active:text-white dark:active:bg-zinc-100 dark:active:text-zinc-900 font-mono text-[11px] font-medium transition-colors cursor-pointer"
-                            title="Cộng 1 cái"
+                            title="Cá»™ng 1 cÃ¡i"
                           >
                             +1
                           </motion.button>
@@ -1197,33 +1197,33 @@ export const StoreProductsPage: React.FC = () => {
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleStockUpdate(prod.id, prod.stock, 10)}
                             className="px-2 py-0.5 rounded bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-900 active:text-white dark:active:bg-zinc-100 dark:active:text-zinc-900 font-mono text-[11px] font-medium transition-colors cursor-pointer"
-                            title="Cộng 10 cái"
+                            title="Cá»™ng 10 cÃ¡i"
                           >
                             +10
                           </motion.button>
                         </div>
                       </td>
 
-                      {/* Thao Tác Chi Tiết */}
+                      {/* Thao TÃ¡c Chi Tiáº¿t */}
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             disabled={isSuspended}
                             onClick={() => setDiscountProduct(prod)}
-                            title="Quản lý giảm giá"
-                            aria-label={`Quản lý giảm giá ${prod.name}`}
+                            title="Quáº£n lÃ½ giáº£m giÃ¡"
+                            aria-label={`Quáº£n lÃ½ giáº£m giÃ¡ ${prod.name}`}
                             className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[#287DA8] hover:bg-[#287DA8]/10"
                           >
                             <Tag size={14}/>
-                            <span className="hidden sm:inline text-[11px] font-medium">Giảm giá</span>
+                            <span className="hidden sm:inline text-[11px] font-medium">Giáº£m giÃ¡</span>
                           </button>
                           <motion.button
                             type="button"
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleOpenEdit(prod)}
                             className="p-1.5 rounded-md text-zinc-500 hover:text-[#287DA8] hover:bg-[#287DA8]/10 dark:text-zinc-400 dark:hover:text-[#287DA8] dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                            title="Sửa hình ảnh & thông tin"
+                            title="Sá»­a hÃ¬nh áº£nh & thÃ´ng tin"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </motion.button>
@@ -1236,17 +1236,17 @@ export const StoreProductsPage: React.FC = () => {
                                 ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50'
                                 : 'text-zinc-500 hover:bg-amber-50 hover:text-amber-600 dark:text-zinc-400 dark:hover:bg-amber-950/50 dark:hover:text-amber-400'
                             }`}
-                            title={isInactive ? 'Kích hoạt lại sản phẩm để bán' : 'Ngừng kinh doanh (vô hiệu hóa sản phẩm)'}
+                            title={isInactive ? 'KÃ­ch hoáº¡t láº¡i sáº£n pháº©m Ä‘á»ƒ bÃ¡n' : 'Ngá»«ng kinh doanh (vÃ´ hiá»‡u hÃ³a sáº£n pháº©m)'}
                           >
                             {isInactive ? (
                               <>
                                 <Eye className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline text-[11px] font-medium">Bật lại</span>
+                                <span className="hidden sm:inline text-[11px] font-medium">Báº­t láº¡i</span>
                               </>
                             ) : (
                               <>
                                 <EyeOff className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline text-[11px] font-medium">Ngừng bán</span>
+                                <span className="hidden sm:inline text-[11px] font-medium">Ngá»«ng bÃ¡n</span>
                               </>
                             )}
                           </motion.button>
@@ -1260,7 +1260,7 @@ export const StoreProductsPage: React.FC = () => {
             {totalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
                 <div>
-                  Hiển thị {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, totalItems)} trên tổng số {totalItems} sản phẩm
+                  Hiá»ƒn thá»‹ {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, totalItems)} trÃªn tá»•ng sá»‘ {totalItems} sáº£n pháº©m
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -1272,7 +1272,7 @@ export const StoreProductsPage: React.FC = () => {
                     disabled={currentPage <= 1}
                     className="px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
                   >
-                    Trước
+                    TrÆ°á»›c
                   </button>
                   <span className="px-2 py-1 font-medium text-zinc-700 dark:text-zinc-300">
                     Trang {currentPage} / {totalPages}
@@ -1323,10 +1323,10 @@ export const StoreProductsPage: React.FC = () => {
                 <div className="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800">
                   <div>
                     <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                      <span>Thêm Sản Phẩm Nhu Yếu Phẩm Mới</span>
+                      <span>ThÃªm Sáº£n Pháº©m Nhu Yáº¿u Pháº©m Má»›i</span>
                     </h3>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      Cấu hình sản phẩm, hình ảnh hiển thị cho khách hàng & liên kết Smart Order Button
+                      Cáº¥u hÃ¬nh sáº£n pháº©m, hÃ¬nh áº£nh hiá»ƒn thá»‹ cho khÃ¡ch hÃ ng & liÃªn káº¿t Smart Order Button
                     </p>
                   </div>
                   <button
@@ -1339,31 +1339,31 @@ export const StoreProductsPage: React.FC = () => {
                 </div>
 
                 <form onSubmit={handleCreateProduct} className="space-y-4 text-xs">
-                  {/* Tên Sản Phẩm */}
+                  {/* TÃªn Sáº£n Pháº©m */}
                   <div>
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      Tên Sản Phẩm *
+                      TÃªn Sáº£n Pháº©m *
                     </label>
                     <input name="storeproductspage-vd-nuoc-khoang-lavie-20l-3"
                       type="text"
                       required
-                      placeholder="VD: Nước khoáng Lavie 20L"
+                      placeholder="VD: NÆ°á»›c khoÃ¡ng Lavie 20L"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
                     />
                   </div>
 
-                  {/* Thương Hiệu & SKU */}
+                  {/* ThÆ°Æ¡ng Hiá»‡u & SKU */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Thương Hiệu *
+                        ThÆ°Æ¡ng Hiá»‡u *
                       </label>
                       <input name="storeproductspage-vd-nestle-waters-petrolimex-4"
                         type="text"
                         required
-                        placeholder="VD: Nestlé Waters / Petrolimex"
+                        placeholder="VD: NestlÃ© Waters / Petrolimex"
                         value={brand}
                         onChange={(e) => setBrand(e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
@@ -1371,7 +1371,7 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Mã SKU (Monospace) *
+                        MÃ£ SKU (Monospace) *
                       </label>
                       <input name="storeproductspage-vd-wtr-lav-20l-5"
                         type="text"
@@ -1384,11 +1384,11 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Danh Mục & Đơn Vị */}
+                  {/* Danh Má»¥c & ÄÆ¡n Vá»‹ */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Danh Mục
+                        Danh Má»¥c
                       </label>
                       <select name="storeproductspage-select-6"
                         value={category}
@@ -1404,12 +1404,12 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Đơn Vị Quy Cách *
+                        ÄÆ¡n Vá»‹ Quy CÃ¡ch *
                       </label>
                       <input name="storeproductspage-binh-20l-binh-12kg-bao-25kg-7"
                         type="text"
                         required
-                        placeholder="Bình 20L, Bình 12kg, Bao 25kg..."
+                        placeholder="BÃ¬nh 20L, BÃ¬nh 12kg, Bao 25kg..."
                         value={unit}
                         onChange={(e) => setUnit(e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors"
@@ -1417,11 +1417,11 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Đơn Giá & Tồn Kho */}
+                  {/* ÄÆ¡n GiÃ¡ & Tá»“n Kho */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Đơn Giá Bán (VNĐ) *
+                        ÄÆ¡n GiÃ¡ BÃ¡n (VNÄ) *
                       </label>
                       <input name="storeproductspage-vd-20-000-8"
                         type="text"
@@ -1430,44 +1430,44 @@ export const StoreProductsPage: React.FC = () => {
                         value={formatVndInput(price)}
                         onChange={(e) => setPrice(parseVndInput(e.target.value))}
                         placeholder="VD: 20.000"
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" title="Nhập số nguyên không âm, ví dụ: 20.000"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" title="Nháº­p sá»‘ nguyÃªn khÃ´ng Ã¢m, vÃ­ dá»¥: 20.000"
                       />
                     </div>
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Tồn Ban Đầu *
+                        Tá»“n Ban Äáº§u *
                       </label>
                       <input name="storeproductspage-number-9"
                         type="number"
                         required
                         value={stock}
                         onChange={(e) => setStock(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nháº­p sá»‘ nguyÃªn khÃ´ng Ã¢m, vÃ­ dá»¥: 2000"
                       />
                     </div>
                   </div>
 
-                  {/* PHẦN HÌNH ẢNH SẢN PHẨM (MỚI BỔ SUNG ĐẦY ĐỦ) */}
+                  {/* PHáº¦N HÃŒNH áº¢NH Sáº¢N PHáº¨M (Má»šI Bá»” SUNG Äáº¦Y Äá»¦) */}
                   <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-3">
                     <div className="flex items-center justify-between">
                       <label className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                         <ImageIcon className="w-3.5 h-3.5 text-[#287DA8]" />
-                        <span>Hình Ảnh Sản Phẩm (Hiển thị cho khách hàng)</span>
+                        <span>HÃ¬nh áº¢nh Sáº£n Pháº©m (Hiá»ƒn thá»‹ cho khÃ¡ch hÃ ng)</span>
                       </label>
-                      <span className="text-[11px] text-zinc-400">Tùy chọn</span>
+                      <span className="text-[11px] text-zinc-400">TÃ¹y chá»n</span>
                     </div>
 
                     <div className="flex items-start gap-3">
-                      {/* Box xem trước ảnh (Preview) */}
-                      <div className="w-20 h-20 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shrink-0 overflow-hidden relative flex items-center justify-center shadow-xs">
+                      {/* Box xem trÆ°á»›c áº£nh (Preview) */}
+                      <div className="w-20 h-20 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shrink-0 overflow-hidden relative flex items-center justify-center shadow-sm">
                         {imageUrl ? (
                           <>
                             <img
                               crossOrigin={/^https:\/\/res\.cloudinary\.com\//i.test(imageUrl) ? 'anonymous' : undefined}
                               src={imageUrl}
-                              alt="Xem trước ảnh sản phẩm"
+                              alt="Xem trÆ°á»›c áº£nh sáº£n pháº©m"
                               className="w-full h-full object-contain p-1"
-                              onError={() => alert('Đường dẫn ảnh không tải được. Vui lòng kiểm tra lại URL!')}
+                              onError={() => alert('ÄÆ°á»ng dáº«n áº£nh khÃ´ng táº£i Ä‘Æ°á»£c. Vui lÃ²ng kiá»ƒm tra láº¡i URL!')}
                             />
                             <button
                               type="button"
@@ -1475,8 +1475,8 @@ export const StoreProductsPage: React.FC = () => {
                                 setImageUrl('');
                                 if (fileInputRef.current) fileInputRef.current.value = '';
                               }}
-                              className="absolute top-1 right-1 p-0.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-xs cursor-pointer"
-                              title="Xóa ảnh này"
+                              className="absolute top-1 right-1 p-0.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-sm cursor-pointer"
+                              title="XÃ³a áº£nh nÃ y"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1484,24 +1484,24 @@ export const StoreProductsPage: React.FC = () => {
                         ) : (
                           <div className="text-center p-1 text-zinc-400">
                             <ImageIcon className="w-6 h-6 mx-auto mb-0.5 opacity-40" />
-                            <span className="text-[9px] block leading-tight">Chưa có ảnh</span>
+                            <span className="text-[9px] block leading-tight">ChÆ°a cÃ³ áº£nh</span>
                           </div>
                         )}
                       </div>
 
-                      {/* Các lựa chọn: Nhập link hoặc Tải ảnh */}
+                      {/* CÃ¡c lá»±a chá»n: Nháº­p link hoáº·c Táº£i áº£nh */}
                       <div className="flex-1 space-y-2">
                         <div className="flex gap-2">
                           <input name="storeproductspage-dan-link-anh-https-hoac-tai--10"
                             type="text"
-                            placeholder="Dán link ảnh (https://...) hoặc tải ảnh từ máy"
+                            placeholder="DÃ¡n link áº£nh (https://...) hoáº·c táº£i áº£nh tá»« mÃ¡y"
                             value={imageUrl}
                             onChange={(e) => setImageUrl(e.target.value)}
                             className="flex-1 px-2.5 py-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 text-xs focus:outline-none focus:ring-1 focus:ring-[#287DA8]"
                           />
-                          <label className="px-3 py-1.5 rounded-md bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer flex items-center gap-1.5 shrink-0 border border-zinc-200 dark:border-zinc-700 transition-colors shadow-2xs">
+                          <label className="px-3 py-1.5 rounded-md bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer flex items-center gap-1.5 shrink-0 border border-zinc-200 dark:border-zinc-700 transition-colors shadow-sm">
                             <Upload className="w-3.5 h-3.5 text-[#287DA8]" />
-                            <span>Tải từ máy</span>
+                            <span>Táº£i tá»« mÃ¡y</span>
                             <input name="storeproductspage-file-11"
                               ref={fileInputRef}
                               type="file"
@@ -1512,7 +1512,7 @@ export const StoreProductsPage: React.FC = () => {
                           </label>
                         </div>
                         <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          Ảnh này sẽ hiển thị trên trang Mua hàng cho khách và đại diện nút Smart Button.
+                          áº¢nh nÃ y sáº½ hiá»ƒn thá»‹ trÃªn trang Mua hÃ ng cho khÃ¡ch vÃ  Ä‘áº¡i diá»‡n nÃºt Smart Button.
                         </p>
                       </div>
                     </div>
@@ -1525,7 +1525,7 @@ export const StoreProductsPage: React.FC = () => {
                       onClick={() => setShowAddModal(false)}
                       className="px-3.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 rounded-md transition-colors cursor-pointer"
                     >
-                      Hủy
+                      Há»§y
                     </button>
                     <motion.button
                       type="submit"
@@ -1533,7 +1533,7 @@ export const StoreProductsPage: React.FC = () => {
                       disabled={submitLoading}
                       className="px-4 py-1.5 text-xs font-semibold text-white bg-[#287DA8] hover:bg-[#206588] rounded-md shadow-[0_2px_8px_rgba(40,125,168,0.25)] disabled:opacity-50 transition-colors cursor-pointer"
                     >
-                      {submitLoading ? 'Đang lưu...' : 'Lưu Sản Phẩm'}
+                      {submitLoading ? 'Äang lÆ°u...' : 'LÆ°u Sáº£n Pháº©m'}
                     </motion.button>
                   </div>
                 </form>
@@ -1573,10 +1573,10 @@ export const StoreProductsPage: React.FC = () => {
                   <div>
                     <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                       <Pencil className="w-4 h-4 text-[#287DA8]" />
-                      <span>Chỉnh Sửa Sản Phẩm & Hình Ảnh</span>
+                      <span>Chá»‰nh Sá»­a Sáº£n Pháº©m & HÃ¬nh áº¢nh</span>
                     </h3>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      Cập nhật hình ảnh, thông số và đơn giá cho SKU: {editingProduct.sku}
+                      Cáº­p nháº­t hÃ¬nh áº£nh, thÃ´ng sá»‘ vÃ  Ä‘Æ¡n giÃ¡ cho SKU: {editingProduct.sku}
                     </p>
                   </div>
                   <button
@@ -1589,10 +1589,10 @@ export const StoreProductsPage: React.FC = () => {
                 </div>
 
                 <form onSubmit={handleUpdateProduct} className="space-y-4 text-xs">
-                  {/* Tên Sản Phẩm */}
+                  {/* TÃªn Sáº£n Pháº©m */}
                   <div>
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      Tên Sản Phẩm *
+                      TÃªn Sáº£n Pháº©m *
                     </label>
                     <input name="storeproductspage-text-12"
                       type="text"
@@ -1603,11 +1603,11 @@ export const StoreProductsPage: React.FC = () => {
                     />
                   </div>
 
-                  {/* Thương Hiệu & SKU */}
+                  {/* ThÆ°Æ¡ng Hiá»‡u & SKU */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Thương Hiệu *
+                        ThÆ°Æ¡ng Hiá»‡u *
                       </label>
                       <input name="storeproductspage-text-13"
                         type="text"
@@ -1619,7 +1619,7 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Mã SKU
+                        MÃ£ SKU
                       </label>
                       <input name="storeproductspage-text-14"
                         type="text"
@@ -1630,11 +1630,11 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Danh Mục & Đơn Vị */}
+                  {/* Danh Má»¥c & ÄÆ¡n Vá»‹ */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Danh Mục
+                        Danh Má»¥c
                       </label>
                       <select name="storeproductspage-select-15"
                         value={editCategory}
@@ -1653,7 +1653,7 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Đơn Vị Quy Cách *
+                        ÄÆ¡n Vá»‹ Quy CÃ¡ch *
                       </label>
                       <input name="storeproductspage-text-16"
                         type="text"
@@ -1665,11 +1665,11 @@ export const StoreProductsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Đơn Giá & Tồn Kho */}
+                  {/* ÄÆ¡n GiÃ¡ & Tá»“n Kho */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Đơn Giá Bán (VNĐ) *
+                        ÄÆ¡n GiÃ¡ BÃ¡n (VNÄ) *
                       </label>
                       <input name="storeproductspage-vd-20-000-17"
                         type="text"
@@ -1678,43 +1678,43 @@ export const StoreProductsPage: React.FC = () => {
                         value={formatVndInput(editPrice)}
                         onChange={(e) => setEditPrice(parseVndInput(e.target.value))}
                         placeholder="VD: 20.000"
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" title="Nhập số nguyên không âm, ví dụ: 20.000"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" title="Nháº­p sá»‘ nguyÃªn khÃ´ng Ã¢m, vÃ­ dá»¥: 20.000"
                       />
                     </div>
                     <div>
                       <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Tổng Tồn Kho *
+                        Tá»•ng Tá»“n Kho *
                       </label>
                       <input name="storeproductspage-number-18"
                         type="number"
                         required
                         value={editStock}
                         onChange={(e) => setEditStock(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nhập số nguyên không âm, ví dụ: 2000"
+                        className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#287DA8]/20 focus:border-[#287DA8] transition-colors" min="0" step="1" title="Nháº­p sá»‘ nguyÃªn khÃ´ng Ã¢m, vÃ­ dá»¥: 2000"
                       />
                     </div>
                   </div>
 
-                  {/* CHỈNH SỬA HÌNH ẢNH SẢN PHẨM */}
+                  {/* CHá»ˆNH Sá»¬A HÃŒNH áº¢NH Sáº¢N PHáº¨M */}
                   <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-3">
                     <div className="flex items-center justify-between">
                       <label className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                         <ImageIcon className="w-3.5 h-3.5 text-[#287DA8]" />
-                        <span>Hình Ảnh Sản Phẩm (Hiển thị cho khách hàng)</span>
+                        <span>HÃ¬nh áº¢nh Sáº£n Pháº©m (Hiá»ƒn thá»‹ cho khÃ¡ch hÃ ng)</span>
                       </label>
                     </div>
 
                     <div className="flex items-start gap-3">
-                      {/* Box xem trước ảnh (Preview) */}
-                      <div className="w-20 h-20 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shrink-0 overflow-hidden relative flex items-center justify-center shadow-xs">
+                      {/* Box xem trÆ°á»›c áº£nh (Preview) */}
+                      <div className="w-20 h-20 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shrink-0 overflow-hidden relative flex items-center justify-center shadow-sm">
                         {editImageUrl ? (
                           <>
                             <img
                               crossOrigin={/^https:\/\/res\.cloudinary\.com\//i.test(editImageUrl) ? 'anonymous' : undefined}
                               src={editImageUrl}
-                              alt="Xem trước ảnh"
+                              alt="Xem trÆ°á»›c áº£nh"
                               className="w-full h-full object-contain p-1"
-                              onError={() => alert('Đường dẫn ảnh không tải được!')}
+                              onError={() => alert('ÄÆ°á»ng dáº«n áº£nh khÃ´ng táº£i Ä‘Æ°á»£c!')}
                             />
                             <button
                               type="button"
@@ -1722,8 +1722,8 @@ export const StoreProductsPage: React.FC = () => {
                                 setEditImageUrl('');
                                 if (editFileInputRef.current) editFileInputRef.current.value = '';
                               }}
-                              className="absolute top-1 right-1 p-0.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-xs cursor-pointer"
-                              title="Xóa ảnh này"
+                              className="absolute top-1 right-1 p-0.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-sm cursor-pointer"
+                              title="XÃ³a áº£nh nÃ y"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1731,24 +1731,24 @@ export const StoreProductsPage: React.FC = () => {
                         ) : (
                           <div className="text-center p-1 text-zinc-400">
                             <ImageIcon className="w-6 h-6 mx-auto mb-0.5 opacity-40" />
-                            <span className="text-[9px] block leading-tight">Chưa có ảnh</span>
+                            <span className="text-[9px] block leading-tight">ChÆ°a cÃ³ áº£nh</span>
                           </div>
                         )}
                       </div>
 
-                      {/* Các lựa chọn: Nhập link hoặc Tải ảnh */}
+                      {/* CÃ¡c lá»±a chá»n: Nháº­p link hoáº·c Táº£i áº£nh */}
                       <div className="flex-1 space-y-2">
                         <div className="flex gap-2">
                           <input name="storeproductspage-dan-link-anh-https-hoac-tai--19"
                             type="text"
-                            placeholder="Dán link ảnh (https://...) hoặc tải ảnh từ máy"
+                            placeholder="DÃ¡n link áº£nh (https://...) hoáº·c táº£i áº£nh tá»« mÃ¡y"
                             value={editImageUrl}
                             onChange={(e) => setEditImageUrl(e.target.value)}
                             className="flex-1 px-2.5 py-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 text-xs focus:outline-none focus:ring-1 focus:ring-[#287DA8]"
                           />
-                          <label className="px-3 py-1.5 rounded-md bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer flex items-center gap-1.5 shrink-0 border border-zinc-200 dark:border-zinc-700 transition-colors shadow-2xs">
+                          <label className="px-3 py-1.5 rounded-md bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer flex items-center gap-1.5 shrink-0 border border-zinc-200 dark:border-zinc-700 transition-colors shadow-sm">
                             <Upload className="w-3.5 h-3.5 text-[#287DA8]" />
-                            <span>Tải từ máy</span>
+                            <span>Táº£i tá»« mÃ¡y</span>
                             <input name="storeproductspage-file-20"
                               ref={editFileInputRef}
                               type="file"
@@ -1759,7 +1759,7 @@ export const StoreProductsPage: React.FC = () => {
                           </label>
                         </div>
                         <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          Khách hàng xem trên Storefront sẽ nhìn thấy ảnh này ngay sau khi lưu.
+                          KhÃ¡ch hÃ ng xem trÃªn Storefront sáº½ nhÃ¬n tháº¥y áº£nh nÃ y ngay sau khi lÆ°u.
                         </p>
                       </div>
                     </div>
@@ -1772,7 +1772,7 @@ export const StoreProductsPage: React.FC = () => {
                       onClick={() => setEditingProduct(null)}
                       className="px-3.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 rounded-md transition-colors cursor-pointer"
                     >
-                      Hủy
+                      Há»§y
                     </button>
                     <motion.button
                       type="submit"
@@ -1780,7 +1780,7 @@ export const StoreProductsPage: React.FC = () => {
                       disabled={editLoading}
                       className="px-4 py-1.5 text-xs font-semibold text-white bg-[#287DA8] hover:bg-[#206588] rounded-md shadow-[0_2px_8px_rgba(40,125,168,0.25)] disabled:opacity-50 transition-colors cursor-pointer"
                     >
-                      {editLoading ? 'Đang lưu...' : 'Cập Nhật Sản Phẩm'}
+                      {editLoading ? 'Äang lÆ°u...' : 'Cáº­p Nháº­t Sáº£n Pháº©m'}
                     </motion.button>
                   </div>
                 </form>
@@ -1814,8 +1814,8 @@ export const StoreProductsPage: React.FC = () => {
                       <Layers className="h-4 w-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Quản lý danh mục sản phẩm</h3>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">Cây danh mục cửa hàng dùng để phân loại và lọc sản phẩm.</p>
+                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Quáº£n lÃ½ danh má»¥c sáº£n pháº©m</h3>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">CÃ¢y danh má»¥c cá»­a hÃ ng dÃ¹ng Ä‘á»ƒ phÃ¢n loáº¡i vÃ  lá»c sáº£n pháº©m.</p>
                     </div>
                   </div>
                   <button
@@ -1831,7 +1831,7 @@ export const StoreProductsPage: React.FC = () => {
                   <form onSubmit={handleSaveCategory} className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
-                        {catEditId ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}
+                        {catEditId ? 'Chá»‰nh sá»­a danh má»¥c' : 'ThÃªm danh má»¥c má»›i'}
                       </span>
                       {catEditId && (
                         <button
@@ -1839,30 +1839,30 @@ export const StoreProductsPage: React.FC = () => {
                           onClick={resetCategoryForm}
                           className="text-xs font-medium text-[#287DA8] hover:underline"
                         >
-                          Hủy sửa
+                          Há»§y sá»­a
                         </button>
                       )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Tên danh mục *</label>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">TÃªn danh má»¥c *</label>
                         <input name="storeproductspage-vi-du-do-uong-dong-chai-21"
                           type="text"
                           value={catNameInput}
                           onChange={(e) => setCatNameInput(e.target.value)}
-                          placeholder="Ví dụ: Đồ uống đóng chai"
+                          placeholder="VÃ­ dá»¥: Äá»“ uá»‘ng Ä‘Ã³ng chai"
                           className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-[#287DA8] focus:outline-none"
                           required
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Danh mục cha (tùy chọn)</label>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Danh má»¥c cha (tÃ¹y chá»n)</label>
                         <select name="storeproductspage-select-22"
                           value={catParentInput}
                           onChange={(e) => setCatParentInput(e.target.value)}
                           className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-[#287DA8] focus:outline-none"
                         >
-                          <option value="">— Danh mục gốc —</option>
+                          <option value="">â€” Danh má»¥c gá»‘c â€”</option>
                           {flatStoreCategories
                             .filter((c) => String(c.categoryId) !== catEditId)
                             .map((c) => (
@@ -1873,14 +1873,14 @@ export const StoreProductsPage: React.FC = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Trạng thái</label>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Tráº¡ng thÃ¡i</label>
                         <select name="storeproductspage-select-23"
                           value={catStatusInput}
                           onChange={(e) => setCatStatusInput(e.target.value as 'ACTIVE' | 'INACTIVE')}
                           className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-[#287DA8] focus:outline-none"
                         >
-                          <option value="ACTIVE">Đang dùng (ACTIVE)</option>
-                          <option value="INACTIVE">Tạm ẩn (INACTIVE)</option>
+                          <option value="ACTIVE">Äang dÃ¹ng (ACTIVE)</option>
+                          <option value="INACTIVE">Táº¡m áº©n (INACTIVE)</option>
                         </select>
                       </div>
                     </div>
@@ -1891,7 +1891,7 @@ export const StoreProductsPage: React.FC = () => {
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[#287DA8] hover:bg-[#206588] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         <Save className="h-3.5 w-3.5" />
-                        <span>{catSaving ? 'Đang lưu...' : catEditId ? 'Cập nhật danh mục' : 'Tạo danh mục'}</span>
+                        <span>{catSaving ? 'Äang lÆ°u...' : catEditId ? 'Cáº­p nháº­t danh má»¥c' : 'Táº¡o danh má»¥c'}</span>
                       </button>
                     </div>
                   </form>
@@ -1899,7 +1899,7 @@ export const StoreProductsPage: React.FC = () => {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                        Danh mục hiện tại ({flatStoreCategories.length})
+                        Danh má»¥c hiá»‡n táº¡i ({flatStoreCategories.length})
                       </h4>
                       <button
                         type="button"
@@ -1907,15 +1907,15 @@ export const StoreProductsPage: React.FC = () => {
                         disabled={catLoading}
                         className="text-[11px] font-medium text-[#287DA8] hover:underline disabled:opacity-50"
                       >
-                        {catLoading ? 'Đang tải...' : 'Làm mới'}
+                        {catLoading ? 'Äang táº£i...' : 'LÃ m má»›i'}
                       </button>
                     </div>
 
                     {catLoading && flatStoreCategories.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-zinc-500">Đang tải danh mục cửa hàng...</p>
+                      <p className="py-6 text-center text-xs text-zinc-500">Äang táº£i danh má»¥c cá»­a hÃ ng...</p>
                     ) : flatStoreCategories.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center text-xs text-zinc-500">
-                        Cửa hàng chưa tạo danh mục riêng. Hệ thống đang hiển thị các danh mục mặc định (Nước uống, Gas, Gạo, Sữa, Nhu yếu phẩm).
+                        Cá»­a hÃ ng chÆ°a táº¡o danh má»¥c riÃªng. Há»‡ thá»‘ng Ä‘ang hiá»ƒn thá»‹ cÃ¡c danh má»¥c máº·c Ä‘á»‹nh (NÆ°á»›c uá»‘ng, Gas, Gáº¡o, Sá»¯a, Nhu yáº¿u pháº©m).
                       </div>
                     ) : (
                       <div className="divide-y divide-zinc-100 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/40">
@@ -1927,13 +1927,13 @@ export const StoreProductsPage: React.FC = () => {
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                                    {parent ? `${parent.categoryName} › ` : ''}{cat.categoryName}
+                                    {parent ? `${parent.categoryName} â€º ` : ''}{cat.categoryName}
                                   </span>
                                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${isInactive ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>
-                                    {isInactive ? 'Tạm ẩn' : 'Hoạt động'}
+                                    {isInactive ? 'Táº¡m áº©n' : 'Hoáº¡t Ä‘á»™ng'}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-zinc-400 mt-0.5">Mã #{cat.categoryId}</p>
+                                <p className="text-[11px] text-zinc-400 mt-0.5">MÃ£ #{cat.categoryId}</p>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button
@@ -1946,7 +1946,7 @@ export const StoreProductsPage: React.FC = () => {
                                   }}
                                   className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1"
                                 >
-                                  <Pencil className="h-3 w-3" /> Sửa
+                                  <Pencil className="h-3 w-3" /> Sá»­a
                                 </button>
                                 <button
                                   type="button"
@@ -1954,7 +1954,7 @@ export const StoreProductsPage: React.FC = () => {
                                   onClick={() => void handleDeleteCategory(cat)}
                                   className="rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/30 px-2.5 py-1 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-100/70 inline-flex items-center gap-1 disabled:opacity-50"
                                 >
-                                  <Trash2 className="h-3 w-3" /> Xóa
+                                  <Trash2 className="h-3 w-3" /> XÃ³a
                                 </button>
                               </div>
                             </div>
@@ -1998,12 +1998,12 @@ export const StoreProductsPage: React.FC = () => {
                   </div>
                   <div className="min-w-0">
                     <h3 id="product-status-confirmation-title" className="text-sm font-bold text-slate-900 dark:text-white">
-                      {statusConfirmation.currentStatus === 'INACTIVE' ? 'Kích hoạt lại sản phẩm?' : 'Ngừng kinh doanh sản phẩm?'}
+                      {statusConfirmation.currentStatus === 'INACTIVE' ? 'KÃ­ch hoáº¡t láº¡i sáº£n pháº©m?' : 'Ngá»«ng kinh doanh sáº£n pháº©m?'}
                     </h3>
                     <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-300">
                       {statusConfirmation.currentStatus === 'INACTIVE'
-                        ? <>Sản phẩm <strong>“{statusConfirmation.productName}”</strong> sẽ được hiển thị lại trên Storefront và có thể gán cho nút bấm.</>
-                        : <>Sản phẩm <strong>“{statusConfirmation.productName}”</strong> sẽ bị ẩn khỏi Storefront và nút bấm IoT. Lịch sử đơn hàng vẫn được bảo lưu.</>}
+                        ? <>Sáº£n pháº©m <strong>â€œ{statusConfirmation.productName}â€</strong> sáº½ Ä‘Æ°á»£c hiá»ƒn thá»‹ láº¡i trÃªn Storefront vÃ  cÃ³ thá»ƒ gÃ¡n cho nÃºt báº¥m.</>
+                        : <>Sáº£n pháº©m <strong>â€œ{statusConfirmation.productName}â€</strong> sáº½ bá»‹ áº©n khá»i Storefront vÃ  nÃºt báº¥m IoT. Lá»‹ch sá»­ Ä‘Æ¡n hÃ ng váº«n Ä‘Æ°á»£c báº£o lÆ°u.</>}
                     </p>
                   </div>
                 </div>
@@ -2014,7 +2014,7 @@ export const StoreProductsPage: React.FC = () => {
                     onClick={() => setStatusConfirmation(null)}
                     className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                   >
-                    Hủy bỏ
+                    Há»§y bá»
                   </button>
                   <button
                     type="button"
@@ -2022,7 +2022,7 @@ export const StoreProductsPage: React.FC = () => {
                     onClick={handleConfirmProductStatus}
                     className={`rounded-lg px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50 ${statusConfirmation.currentStatus === 'INACTIVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-600 hover:bg-amber-700'}`}
                   >
-                    {statusUpdating ? 'Đang cập nhật...' : statusConfirmation.currentStatus === 'INACTIVE' ? 'Kích hoạt lại' : 'Xác nhận ngừng bán'}
+                    {statusUpdating ? 'Äang cáº­p nháº­t...' : statusConfirmation.currentStatus === 'INACTIVE' ? 'KÃ­ch hoáº¡t láº¡i' : 'XÃ¡c nháº­n ngá»«ng bÃ¡n'}
                   </button>
                 </div>
               </motion.div>

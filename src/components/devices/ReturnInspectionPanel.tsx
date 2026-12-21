@@ -217,7 +217,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     typeof document !== 'undefined' ? document.getElementById('modal-root') || document.body : null;
 
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
         <div className="flex items-start gap-3">
           <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center shrink-0">

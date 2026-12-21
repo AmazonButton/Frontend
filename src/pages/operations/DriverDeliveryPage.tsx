@@ -197,7 +197,7 @@ export const DeliveryResultDialog: React.FC<{ order: any; mode: 'delivered' | 'f
                 setCollectCashFallback(false);
                 setConfirmed(false);
               }}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${!collectCashFallback ? 'bg-[#287DA8] text-white shadow-xs' : 'bg-white text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'}`}
+              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${!collectCashFallback ? 'bg-[#287DA8] text-white shadow-sm' : 'bg-white text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'}`}
             >
               Chờ thanh toán PayOS
             </button>
@@ -208,7 +208,7 @@ export const DeliveryResultDialog: React.FC<{ order: any; mode: 'delivered' | 'f
                 setCollectCashFallback(true);
                 setAmount(String(liveOrder.totalAmount || 0));
               }}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${collectCashFallback ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'}`}
+              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${collectCashFallback ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'}`}
             >
               Khách đổi trả Tiền mặt (COD) khi nhận hàng
             </button>

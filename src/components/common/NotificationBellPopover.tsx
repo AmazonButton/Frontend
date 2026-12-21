@@ -1616,7 +1616,7 @@ export const NotificationBellPopover: React.FC = () => {
 
         {/* Unread Counter Badge */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-xs tabular-nums ring-2 ring-white dark:ring-[#0B0F17]">
+          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-sm tabular-nums ring-2 ring-white dark:ring-[#0B0F17]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -1855,7 +1855,7 @@ export const NotificationBellPopover: React.FC = () => {
       </AnimatePresence>
 
       {urgentPopup && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-800/70 shadow-2xl overflow-hidden">
             <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3.5 text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -1890,7 +1890,7 @@ export const NotificationBellPopover: React.FC = () => {
                     setUrgentPopup(null);
                     navigate(isAdmin ? '/admin/dashboard' : isStore ? '/store/devices' : '/customer');
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0E6BA8] text-white hover:bg-[#0B5585] shadow-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0E6BA8] text-white hover:bg-[#0B5585] shadow-sm cursor-pointer"
                 >
                   Kiểm tra thiết bị
                 </button>

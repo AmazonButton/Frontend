@@ -191,7 +191,7 @@ export const HeroBackground: React.FC<HeroBackgroundProps> = ({
             {node.type === 'dot' && (
               <div
                 style={{ width: `${node.size}px`, height: `${node.size}px` }}
-                className={`rounded-full ${node.colorClass} shadow-xs`}
+                className={`rounded-full ${node.colorClass} shadow-sm`}
               />
             )}
 

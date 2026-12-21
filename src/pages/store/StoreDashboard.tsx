@@ -1222,7 +1222,7 @@ export const StoreDashboard: React.FC = () => {
 
       {/* Modal popup cảnh báo tài khoản bị ngừng hoạt động */}
       {showSuspendedModal && isSuspended && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-2xl dark:border-rose-900 dark:bg-zinc-900">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-950/60">
@@ -1248,14 +1248,14 @@ export const StoreDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowSuspendedModal(false)}
-                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
+                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 shadow-sm hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
               >
                 Đã hiểu
               </button>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 cursor-pointer"
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 cursor-pointer"
               >
                 Đăng xuất
               </button>
@@ -1825,7 +1825,7 @@ export const StoreDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddProductForm(!showAddProductForm)}
-                  className="px-3 py-1.5 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-medium shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-medium shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{showAddProductForm ? 'Ẩn Form' : 'Thêm Món'}</span>
@@ -1867,7 +1867,7 @@ export const StoreDashboard: React.FC = () => {
                       onClick={() => setInventoryCategory(cat)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
                         isCatActive
-                          ? 'bg-[#287DA8] text-white shadow-xs font-medium'
+                          ? 'bg-[#287DA8] text-white shadow-sm font-medium'
                           : 'text-[#64748B] dark:text-zinc-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                       }`}
                     >
@@ -2012,7 +2012,7 @@ export const StoreDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddNewProduct}
-                      className="px-4 py-1.5 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-medium shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-1.5 rounded-lg bg-[#287DA8] hover:bg-[#206588] text-white text-xs font-medium shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>Lưu Sản Phẩm</span>
@@ -2112,7 +2112,7 @@ export const StoreDashboard: React.FC = () => {
                       </div>
 
                       {/* Quantity Stepper [- 120 +] (Fixed width number for alignment) */}
-                      <div className="inline-flex items-center rounded-[6px] border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
+                      <div className="inline-flex items-center rounded-[6px] border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm">
                         <button
                           type="button"
                           onClick={() => handleStockChange(item.id, Math.max(0, item.stock - 1))}
@@ -2186,7 +2186,7 @@ export const StoreDashboard: React.FC = () => {
 
       {/* ── POD View Modal (Proof of Delivery Photo Viewer) ── */}
       {showPodModal && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/70 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/70 backdrop-blur-sm p-4">
           <div className="my-auto max-h-[90dvh] overflow-y-auto w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
               <div className="flex items-center gap-2">
@@ -2314,7 +2314,7 @@ export const StoreDashboard: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
             <div
               onClick={handleCloseDetail}
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
             />
             <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
@@ -2432,7 +2432,7 @@ export const StoreDashboard: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
           <div
             onClick={handleCloseRejectModal}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
           />
           <div className="relative z-10 flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-zinc-900 p-3 sm:max-h-[calc(100dvh-2rem)] sm:p-5 shadow-2xl">
             {/* Header */}
@@ -2542,7 +2542,7 @@ export const StoreDashboard: React.FC = () => {
                         }}
                         className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
                           isSelected
-                            ? 'bg-rose-600 text-white shadow-xs'
+                            ? 'bg-rose-600 text-white shadow-sm'
                             : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 hover:bg-rose-50 dark:hover:bg-zinc-700'
                         }`}
                       >
@@ -2597,7 +2597,7 @@ export const StoreDashboard: React.FC = () => {
                 type="button"
                 disabled={isSubmittingReject || (!customRejectReason.trim() && (!rejectReason || rejectReason === 'Lý do khác'))}
                 onClick={handleConfirmReject}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
               >
                 {isSubmittingReject ? (
                   <>

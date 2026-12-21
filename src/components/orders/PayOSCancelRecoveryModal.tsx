@@ -205,7 +205,7 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs responsive-modal overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm responsive-modal overflow-y-auto"
           onClick={() => {
             if (!busyAction) {
               toast.info('Đơn hàng vẫn đang ở trạng thái Chờ thanh toán. Bạn có thể mở lại trong mục Đơn hàng.');
@@ -229,7 +229,7 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
             <div className="relative border-b border-amber-100/90 bg-gradient-to-r from-amber-50 via-orange-50/40 to-white px-5 py-5 sm:px-6 dark:border-amber-950/40 dark:from-amber-950/30 dark:via-zinc-900 dark:to-zinc-900">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 border border-amber-200/80 shadow-xs dark:bg-amber-400/10 dark:text-amber-400 dark:border-amber-800/40">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 border border-amber-200/80 shadow-sm dark:bg-amber-400/10 dark:text-amber-400 dark:border-amber-800/40">
                     <AlertTriangle className="h-6 w-6" />
                   </div>
                   <div>
@@ -344,7 +344,7 @@ export const PayOSCancelRecoveryModal: React.FC<PayOSCancelRecoveryModalProps> =
                   className="group relative flex w-full items-center justify-between rounded-xl border-2 border-emerald-500 bg-emerald-50/80 p-3.5 text-left transition hover:bg-emerald-100/90 hover:border-emerald-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-950/30 dark:border-emerald-700/60 dark:hover:bg-emerald-950/50"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-white shadow-xs">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-white shadow-sm">
                       {busyAction === 'cod' ? (
                         <RefreshCw className="h-4 w-4 animate-spin text-white" />
                       ) : (

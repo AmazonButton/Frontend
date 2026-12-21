@@ -260,7 +260,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-900/40 backdrop-blur-xs overscroll-contain overflow-y-auto responsive-modal overflow-y-auto"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-900/40 backdrop-blur-sm overscroll-contain overflow-y-auto responsive-modal overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) handleCloseClick();
           }}
@@ -350,7 +350,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                     {activeTab === 'PAYOS' && (
                       <motion.div
                         layoutId="activePaymentTabIndicator"
-                        className="absolute inset-0 bg-white rounded-lg shadow-xs"
+                        className="absolute inset-0 bg-white rounded-lg shadow-sm"
                         transition={{ type: 'spring', stiffness: 500, damping: 38 }}
                       />
                     )}
@@ -374,7 +374,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                     {activeTab === 'COD' && (
                       <motion.div
                         layoutId="activePaymentTabIndicator"
-                        className="absolute inset-0 bg-white rounded-lg shadow-xs"
+                        className="absolute inset-0 bg-white rounded-lg shadow-sm"
                         transition={{ type: 'spring', stiffness: 500, damping: 38 }}
                       />
                     )}
@@ -467,7 +467,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                           ) : paymentData?.checkoutUrl ? (
                             <a
                               href={paymentData.checkoutUrl}
-                              className="w-full h-11 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-xl text-xs font-semibold shadow-xs transition-all duration-150 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2"
+                              className="w-full h-11 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-xl text-xs font-semibold shadow-sm transition-all duration-150 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2"
                             >
                               <span>Chuyển tới cổng thanh toán PayOS</span>
                               <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -485,7 +485,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                             className={`w-full h-10 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer flex items-center justify-center gap-2 ${
                               paymentData?.checkoutUrl
                                 ? 'border border-slate-200 text-[#0F172A] hover:bg-slate-50'
-                                : 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white shadow-xs'
+                                : 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white shadow-sm'
                             }`}
                           >
                             {isPaying ? (
@@ -545,7 +545,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                           whileTap={{ scale: 0.98 }}
                           disabled={isPaying}
                           onClick={handleSelectCashOnDelivery}
-                          className="w-full h-11 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-xl text-xs font-semibold shadow-xs transition-all duration-150 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2"
+                          className="w-full h-11 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-xl text-xs font-semibold shadow-sm transition-all duration-150 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2"
                         >
                           {isPaying ? (
                             <>
@@ -691,7 +691,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                   <button
                     type="button"
                     onClick={handleReorderClick}
-                    className="h-10 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                    className="h-10 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
                     <span>Đặt lại đơn</span>
@@ -701,7 +701,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCloseClick}
-                  className="w-full h-10 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  className="w-full h-10 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                 >
                   Hoàn tất & Về trang chủ
                 </button>

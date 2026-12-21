@@ -141,7 +141,7 @@ export const CustomerKeymapPage: React.FC = () => {
               onClick={() => handleSwitchTab('keymap')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
                 activeTab === 'keymap'
-                  ? 'bg-white text-[#0E6BA8] shadow-xs'
+                  ? 'bg-white text-[#0E6BA8] shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -153,7 +153,7 @@ export const CustomerKeymapPage: React.FC = () => {
               onClick={() => handleSwitchTab('diagnostics')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
                 activeTab === 'diagnostics'
-                  ? 'bg-white text-[#0E6BA8] shadow-xs'
+                  ? 'bg-white text-[#0E6BA8] shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -167,7 +167,7 @@ export const CustomerKeymapPage: React.FC = () => {
                 type="button"
                 disabled={reloading}
                 onClick={() => void handleReloadConfig()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 cursor-pointer shadow-sm"
               >
                 <RotateCcw className={`w-3.5 h-3.5 ${reloading ? 'animate-spin' : ''}`} />
                 <span>{reloading ? 'Đang nạp...' : 'Nạp lại cấu hình'}</span>
@@ -176,7 +176,7 @@ export const CustomerKeymapPage: React.FC = () => {
                 type="button"
                 disabled={bleBusy || !selectedDevice}
                 onClick={() => void handleSyncBleFff6()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shadow-xs shadow-[#0E6BA8]/25"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shadow-sm shadow-[#0E6BA8]/25"
               >
                 <Bluetooth className="w-3.5 h-3.5" />
                 <span>{bleBusy ? 'Đang đồng bộ BLE...' : 'Đồng bộ BLE (FFF6)'}</span>
@@ -192,7 +192,7 @@ export const CustomerKeymapPage: React.FC = () => {
         <>
           {/* Device selector bar */}
           {devices.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mr-1">
                 <Cpu className="w-3.5 h-3.5 text-[#0E6BA8]" />
                 Nút đang chọn:
@@ -207,7 +207,7 @@ export const CustomerKeymapPage: React.FC = () => {
                     onClick={() => handleSelectDevice(did)}
                     className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#0E6BA8] text-white shadow-xs shadow-[#0E6BA8]/25'
+                        ? 'bg-[#0E6BA8] text-white shadow-sm shadow-[#0E6BA8]/25'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
                     }`}
                   >

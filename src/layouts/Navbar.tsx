@@ -131,8 +131,8 @@ export const Navbar: React.FC = () => {
     <header
       data-navbar="true"
       className={`fixed top-0 left-0 w-full z-50 transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-        isCustomer || isStoreUser || isScrolled
-          ? 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md border-b border-slate-200/80 dark:border-zinc-800'
+        location.pathname !== '/' || user || isScrolled
+          ? 'bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm border-b border-slate-200/80 dark:border-zinc-800'
           : 'bg-transparent border-b border-transparent backdrop-blur-sm'
       }`}
     >
@@ -167,16 +167,16 @@ export const Navbar: React.FC = () => {
         
 
         {user && isAdminRole(user.role) && (
-          <nav aria-label="Điều hướng admin" className="hidden lg:flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50/70 p-1 dark:border-zinc-800 dark:bg-zinc-900/70">
+          <nav aria-label="Äiá»u hÆ°á»›ng admin" className="hidden lg:flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50/70 p-1 dark:border-zinc-800 dark:bg-zinc-900/70">
             {[
-              { to: '/admin/dashboard', label: 'Quản trị', icon: Shield },
+              { to: '/admin/dashboard', label: 'Quáº£n trá»‹', icon: Shield },
             ].map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                   isActive(to)
-                    ? 'bg-white text-[#0E6BA8] shadow-xs dark:bg-zinc-800 dark:text-sky-400'
+                    ? 'bg-white text-[#0E6BA8] shadow-sm dark:bg-zinc-800 dark:text-sky-400'
                     : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                 }`}
               >
@@ -202,57 +202,57 @@ export const Navbar: React.FC = () => {
               {isCustomer && location.pathname !== '/shop' && (
                 <Link
                   to="/shop"
-                  aria-label="Không gian mua sắm"
+                  aria-label="KhÃ´ng gian mua sáº¯m"
                   className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#287DA8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
                 >
                   <ShoppingCart aria-hidden="true" className="h-4 w-4" />
-                  <span className="sm:hidden">Mua sắm</span>
-                  <span className="hidden sm:inline">Không gian mua sắm</span>
+                  <span className="sm:hidden">Mua sáº¯m</span>
+                  <span className="hidden sm:inline">KhÃ´ng gian mua sáº¯m</span>
                 </Link>
               )}
               {user.role === 'STORE_OWNER' && !['/store/dashboard', '/store/finance', '/store/service-plans'].includes(location.pathname) && (
                 <Link
                   to="/store/dashboard"
-                  aria-label="Quản lý cửa hàng"
+                  aria-label="Quáº£n lÃ½ cá»­a hÃ ng"
                   className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#287DA8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
                 >
                   <Store aria-hidden="true" className="h-4 w-4" />
-                  <span className="sm:hidden">Quản lý</span>
-                  <span className="hidden sm:inline">Quản lý cửa hàng</span>
+                  <span className="sm:hidden">Quáº£n lÃ½</span>
+                  <span className="hidden sm:inline">Quáº£n lÃ½ cá»­a hÃ ng</span>
                 </Link>
               )}
               {isSystemStaffRole(user.role) && location.pathname !== '/system-staff/devices' && (
                 <Link
                   to="/system-staff/devices"
-                  aria-label="Kỹ thuật hệ thống"
+                  aria-label="Ká»¹ thuáº­t há»‡ thá»‘ng"
                   className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#287DA8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
                 >
                   <Wrench aria-hidden="true" className="h-4 w-4" />
-                  <span className="sm:hidden">Kỹ thuật</span>
-                  <span className="hidden sm:inline">Kỹ thuật hệ thống</span>
+                  <span className="sm:hidden">Ká»¹ thuáº­t</span>
+                  <span className="hidden sm:inline">Ká»¹ thuáº­t há»‡ thá»‘ng</span>
                 </Link>
               )}
               {isAdminRole(user.role) && location.pathname !== '/admin/dashboard' && (
                 <Link
                   to="/admin/dashboard"
-                  aria-label="Quản trị hệ thống"
+                  aria-label="Quáº£n trá»‹ há»‡ thá»‘ng"
                   className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#287DA8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#206588] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
                 >
                   <Shield aria-hidden="true" className="h-4 w-4" />
-                  <span className="sm:hidden">Quản trị</span>
-                  <span className="hidden sm:inline">Quản trị hệ thống</span>
+                  <span className="sm:hidden">Quáº£n trá»‹</span>
+                  <span className="hidden sm:inline">Quáº£n trá»‹ há»‡ thá»‘ng</span>
                 </Link>
               )}
-              <div role="group" aria-label="Thông báo và giao diện" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-                {isCustomer && location.pathname === '/shop' && <motion.button type="button" onClick={() => window.dispatchEvent(new Event('sob_open_cart'))} aria-label={`M? gi? h?ng, ${cartCount} s?n ph?m`} title="Gi? h?ng" animate={cartBump ? { scale: [1, 1.2, 0.94, 1.05, 1] } : {}} transition={{ duration: 0.4 }} data-cart-target="true" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white"><ShoppingCart aria-hidden="true" className="h-5 w-5" />{cartCount > 0 && <motion.span key={cartCount} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{cartCount}</motion.span>}</motion.button>}
+              <div role="group" aria-label="ThÃ´ng bÃ¡o vÃ  giao diá»‡n" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                {isCustomer && location.pathname === '/shop' && <motion.button type="button" onClick={() => window.dispatchEvent(new Event('sob_open_cart'))} aria-label={`Má»Ÿ giá» hÃ ng, ${cartCount} sáº£n pháº©m`} title="Giá» hÃ ng" animate={cartBump ? { scale: [1, 1.2, 0.94, 1.05, 1] } : {}} transition={{ duration: 0.4 }} data-cart-target="true" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white"><ShoppingCart aria-hidden="true" className="h-5 w-5" />{cartCount > 0 && <motion.span key={cartCount} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{cartCount}</motion.span>}</motion.button>}
                 <NotificationBellPopover />
                 {isStoreUser && (
                   <button
                     type="button"
                     onClick={toggleSound}
                     aria-pressed={isSoundEnabled}
-                    aria-label="Chuông đơn hàng"
-                    title={isSoundEnabled ? 'Chuông đơn hàng đang bật — bấm để tắt' : 'Chuông đơn hàng đang tắt — bấm để bật'}
+                    aria-label="ChuÃ´ng Ä‘Æ¡n hÃ ng"
+                    title={isSoundEnabled ? 'ChuÃ´ng Ä‘Æ¡n hÃ ng Ä‘ang báº­t â€” báº¥m Ä‘á»ƒ táº¯t' : 'ChuÃ´ng Ä‘Æ¡n hÃ ng Ä‘ang táº¯t â€” báº¥m Ä‘á»ƒ báº­t'}
                     className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] cursor-pointer ${isSoundEnabled ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-500 dark:hover:bg-zinc-800'}`}
                   >
                     {isSoundEnabled ? <Volume2 aria-hidden="true" className="h-4 w-4" /> : <VolumeX aria-hidden="true" className="h-4 w-4" />}
@@ -261,21 +261,21 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-                  title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+                  aria-label={theme === 'dark' ? 'Chuyá»ƒn sang giao diá»‡n sÃ¡ng' : 'Chuyá»ƒn sang giao diá»‡n tá»‘i'}
+                  title={theme === 'dark' ? 'Chuyá»ƒn sang giao diá»‡n sÃ¡ng' : 'Chuyá»ƒn sang giao diá»‡n tá»‘i'}
                   className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
                 >
                   {theme === 'dark' ? <Sun aria-hidden="true" className="h-4 w-4 text-amber-400" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
                 </button>
-                {isCustomer && <button type="button" onClick={openDeliveryPolicyNotice} aria-label="Thông tin giao hàng và hoàn tiền" aria-haspopup="dialog" title="Thông tin giao hàng & hoàn tiền" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-offset-zinc-900"><Info aria-hidden="true" className="h-5 w-5" /></button>}
+                {isCustomer && <button type="button" onClick={openDeliveryPolicyNotice} aria-label="ThÃ´ng tin giao hÃ ng vÃ  hoÃ n tiá»n" aria-haspopup="dialog" title="ThÃ´ng tin giao hÃ ng & hoÃ n tiá»n" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-offset-zinc-900"><Info aria-hidden="true" className="h-5 w-5" /></button>}
                 {isStoreUser && <StoreSubscriptionNotice key={user.id} />}
               </div>
 
               <div className="flex items-center gap-1.5">
                 <Link
                   to={getProfileRoute(user.role)}
-                  aria-label="Mở trang tài khoản"
-                  title="Tài khoản của tôi"
+                  aria-label="Má»Ÿ trang tÃ i khoáº£n"
+                  title="TÃ i khoáº£n cá»§a tÃ´i"
                   className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 sm:px-2.5 text-left transition hover:border-[#287DA8]/40 hover:bg-sky-50/50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
                 >
                   <span className="w-7 h-7 rounded-lg bg-[#0E6BA8] text-white flex items-center justify-center overflow-hidden text-[11px] font-bold shrink-0">
@@ -297,8 +297,8 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowLogoutModal(true)}
-                  aria-label="Đăng xuất"
-                  title="Đăng xuất"
+                  aria-label="ÄÄƒng xuáº¥t"
+                  title="ÄÄƒng xuáº¥t"
                   className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-rose-950/30 dark:hover:text-rose-400 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
@@ -311,14 +311,14 @@ export const Navbar: React.FC = () => {
                 to="/login"
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#cce3ef] bg-[#eaf4f9] px-4 py-1.5 text-xs font-semibold text-[#216d92] transition-colors hover:border-[#afd2e4] hover:bg-[#dceef7] active:bg-[#cfe5f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287DA8] dark:border-[#2a5267] dark:bg-[#183649] dark:text-[#a7deee] dark:hover:bg-[#21485e] dark:active:bg-[#2a5267]"
               >
-                Đăng nhập
+                ÄÄƒng nháº­p
               </Link>
               {/* Mobile menu toggle (Guest only) */}
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-colors"
-                aria-label="Mở menu điều hướng"
+                aria-label="Má»Ÿ menu Ä‘iá»u hÆ°á»›ng"
                 aria-expanded={mobileMenuOpen}
                 aria-controls="guest-navigation"
               >
@@ -349,7 +349,7 @@ export const Navbar: React.FC = () => {
                   onClick={() => setMobileMenuOpen(false)}
                   className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[#cce3ef] bg-[#eaf4f9] px-4 py-2 text-xs font-semibold text-[#216d92] transition-colors hover:border-[#afd2e4] hover:bg-[#dceef7] active:bg-[#cfe5f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287DA8] dark:border-[#2a5267] dark:bg-[#183649] dark:text-[#a7deee] dark:hover:bg-[#21485e] dark:active:bg-[#2a5267]"
                 >
-                  Đăng nhập
+                  ÄÄƒng nháº­p
                 </Link>
               </div>
             </div>

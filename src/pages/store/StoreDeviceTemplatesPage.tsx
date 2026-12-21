@@ -49,7 +49,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
   const [templateForm, setTemplateForm] = useState({
     name: '',
     description: '',
-    category: 'Nước uống',
+    category: 'NÆ°á»›c uá»‘ng',
     defaultProductId: '',
     singlePressAction: 'CREATE_ORDER',
     doublePressAction: 'CANCEL_ORDER',
@@ -93,7 +93,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
     }
 
     if (failedRequests.length > 0) {
-      setLoadError('Một phần dữ liệu chưa tải được. Hệ thống sẽ tự thử lại.');
+      setLoadError('Má»™t pháº§n dá»¯ liá»‡u chÆ°a táº£i Ä‘Æ°á»£c. Há»‡ thá»‘ng sáº½ tá»± thá»­ láº¡i.');
       if (attempt < 2) {
         window.setTimeout(() => void fetchData(attempt + 1), 1000 * (attempt + 1));
       }
@@ -112,7 +112,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
     setTemplateForm({
       name: '',
       description: '',
-      category: 'Nước uống',
+      category: 'NÆ°á»›c uá»‘ng',
       defaultProductId: isPlatformOps ? '' : (products[0]?.id || ''),
       singlePressAction: 'CREATE_ORDER',
       doublePressAction: 'CANCEL_ORDER',
@@ -129,7 +129,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
     setTemplateForm({
       name: t.name,
       description: t.description || '',
-      category: t.category || 'Nước uống',
+      category: t.category || 'NÆ°á»›c uá»‘ng',
       defaultProductId: t.defaultProductId || '',
       singlePressAction: t.singlePressAction || 'CREATE_ORDER',
       doublePressAction: t.doublePressAction || 'CANCEL_ORDER',
@@ -144,7 +144,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
   const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!templateForm.name.trim()) {
-      setModalError('Vui lòng nhập tên mẫu cấu hình, không chỉ nhập khoảng trắng.');
+      setModalError('Vui lÃ²ng nháº­p tÃªn máº«u cáº¥u hÃ¬nh, khÃ´ng chá»‰ nháº­p khoáº£ng tráº¯ng.');
       return;
     }
     setModalLoading(true);
@@ -175,7 +175,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
       setModalError(
         Array.isArray(apiMsg)
           ? apiMsg.join(', ')
-          : (typeof apiMsg === 'string' ? apiMsg : 'Không thể lưu template cấu hình thiết bị')
+          : (typeof apiMsg === 'string' ? apiMsg : 'KhÃ´ng thá»ƒ lÆ°u template cáº¥u hÃ¬nh thiáº¿t bá»‹')
       );
     } finally {
       setModalLoading(false);
@@ -183,23 +183,23 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
   };
 
   const handleDeleteTemplate = async (id: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa template này?')) return;
+    if (!confirm('Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a template nÃ y?')) return;
     try {
       await api.delete(`/device-templates/${id}`);
       fetchData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Không thể xóa template');
+      alert(err.response?.data?.message || 'KhÃ´ng thá»ƒ xÃ³a template');
     }
   };
 
   const handleExecuteDeploy = async () => {
     if (!deployingTemplate) return;
     if (deployMode === 'range' && (!rangePrefix.trim() || !isWholeNumber(rangeStart, 1) || !isWholeNumber(rangeEnd, 1) || Number(rangeEnd) < Number(rangeStart))) {
-      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng nhập tiền tố mã nút và dải số nguyên từ 1; số kết thúc phải lớn hơn hoặc bằng số bắt đầu.' });
+      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lÃ²ng nháº­p tiá»n tá»‘ mÃ£ nÃºt vÃ  dáº£i sá»‘ nguyÃªn tá»« 1; sá»‘ káº¿t thÃºc pháº£i lá»›n hÆ¡n hoáº·c báº±ng sá»‘ báº¯t Ä‘áº§u.' });
       return;
     }
     if (deployMode !== 'range' && !selectedDeviceIds.length) {
-      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng chọn ít nhất một thiết bị để triển khai.' });
+      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lÃ²ng chá»n Ã­t nháº¥t má»™t thiáº¿t bá»‹ Ä‘á»ƒ triá»ƒn khai.' });
       return;
     }
     setDeployLoading(true);
@@ -232,7 +232,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
         total: Number(errData?.total ?? (errResults.length || 1)),
         succeeded: 0,
         failed: Number(errData?.failed ?? (errResults.length || 1)),
-        message: errData?.message || 'Triển khai thất bại',
+        message: errData?.message || 'Triá»ƒn khai tháº¥t báº¡i',
         results: errResults,
       });
     } finally {
@@ -242,10 +242,10 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
 
   const getCategoryBadgeStyle = (cat?: string | null) => {
     const lower = (cat || '').toLowerCase();
-    if (lower.includes('lương thực') || lower.includes('gạo')) {
+    if (lower.includes('lÆ°Æ¡ng thá»±c') || lower.includes('gáº¡o')) {
       return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/40';
     }
-    if (lower.includes('nước') || lower.includes('uống')) {
+    if (lower.includes('nÆ°á»›c') || lower.includes('uá»‘ng')) {
       return 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200/60 dark:border-sky-800/40';
     }
     if (lower.includes('gas')) {
@@ -256,20 +256,20 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto w-full space-y-5 text-slate-900 dark:text-slate-100">
-      {/* ── Page Header (Consistent Executive Card) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xs">
+      {/* â”€â”€ Page Header (Consistent Executive Card) â”€â”€ */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 dark:bg-sky-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0E6BA8] dark:text-sky-300 border border-sky-200/80 dark:border-sky-800">
               <Layers className="w-3 h-3" />
-              Cấu hình chuẩn hóa
+              Cáº¥u hÃ¬nh chuáº©n hÃ³a
             </span>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Mẫu Cấu Hình Thiết Bị
+            Máº«u Cáº¥u HÃ¬nh Thiáº¿t Bá»‹
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Chuẩn hóa kịch bản nút bấm, sản phẩm mặc định và triển khai hàng loạt cho tối đa 100 thiết bị mỗi đợt
+            Chuáº©n hÃ³a ká»‹ch báº£n nÃºt báº¥m, sáº£n pháº©m máº·c Ä‘á»‹nh vÃ  triá»ƒn khai hÃ ng loáº¡t cho tá»‘i Ä‘a 100 thiáº¿t bá»‹ má»—i Ä‘á»£t
           </p>
         </div>
 
@@ -277,26 +277,26 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="px-3.5 py-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-4 h-4" strokeWidth={2} />
-            <span>Tạo Mẫu Thiết Bị Mới</span>
+            <span>Táº¡o Máº«u Thiáº¿t Bá»‹ Má»›i</span>
           </button>
           <Link
             to={backToDevicesPath}
             className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
           >
-            Quay lại Danh Sách Nút
+            Quay láº¡i Danh SÃ¡ch NÃºt
           </Link>
         </div>
       </div>
 
-      {/* ── Templates Content ── */}
+      {/* â”€â”€ Templates Content â”€â”€ */}
       {loadError && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <span>{loadError}</span>
           <button type="button" onClick={() => void fetchData()} className="font-semibold underline underline-offset-2">
-            Thử lại ngay
+            Thá»­ láº¡i ngay
           </button>
         </div>
       )}
@@ -304,32 +304,32 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
         <div className="py-20 text-center">
           <div className="inline-flex items-center gap-2 text-xs text-slate-400 tabular-nums">
             <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 animate-pulse inline-block"></span>
-            Đang tải dữ liệu mẫu cấu hình...
+            Äang táº£i dá»¯ liá»‡u máº«u cáº¥u hÃ¬nh...
           </div>
         </div>
       ) : templates.length === 0 ? (
-        /* ── Empty State ── */
+        /* â”€â”€ Empty State â”€â”€ */
         <div className="py-20 text-center space-y-3">
           <Layers className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" strokeWidth={1.25} />
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Chưa có mẫu cấu hình nào</h3>
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">ChÆ°a cÃ³ máº«u cáº¥u hÃ¬nh nÃ o</h3>
             <p className="text-xs text-slate-400 dark:text-slate-500 max-w-sm mx-auto">
-              Tạo template mẫu như Nút Nước La Vie hoặc Nút Gạo ST25 để áp dụng hàng loạt.
+              Táº¡o template máº«u nhÆ° NÃºt NÆ°á»›c La Vie hoáº·c NÃºt Gáº¡o ST25 Ä‘á»ƒ Ã¡p dá»¥ng hÃ ng loáº¡t.
             </p>
           </div>
           <div>
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="mt-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              className="mt-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={2} />
-              <span>Tạo Mẫu Thiết Bị Mới</span>
+              <span>Táº¡o Máº«u Thiáº¿t Bá»‹ Má»›i</span>
             </button>
           </div>
         </div>
       ) : (
-        /* ── Templates Grid (Flat Linear / Stripe 3-column Layout) ── */
+        /* â”€â”€ Templates Grid (Flat Linear / Stripe 3-column Layout) â”€â”€ */
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {templates.map((t) => {
             const product =
@@ -339,16 +339,16 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
             return (
               <div
                 key={t.id}
-                className="flex flex-col justify-between p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all"
+                className="flex flex-col justify-between p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all"
               >
                 <div>
                   {/* Card Header: Category Badge & Device Count */}
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <span className={`text-[11px] font-semibold px-2 py-0.5 rounded uppercase tracking-wider ${getCategoryBadgeStyle(t.category)}`}>
-                      {t.category || 'Lương thực'}
+                      {t.category || 'LÆ°Æ¡ng thá»±c'}
                     </span>
                     <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
-                      {t._count?.devices || 0} nút đang dùng
+                      {t._count?.devices || 0} nÃºt Ä‘ang dÃ¹ng
                     </span>
                   </div>
 
@@ -358,14 +358,14 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       {t.name}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                      {t.description || 'Cấu hình chuẩn cho hộ gia đình'}
+                      {t.description || 'Cáº¥u hÃ¬nh chuáº©n cho há»™ gia Ä‘Ã¬nh'}
                     </p>
                   </div>
 
                   {/* Flat Product Mapping Section (No nested box border) */}
                   <div className="bg-slate-50/80 dark:bg-slate-800/40 rounded-lg p-3 my-3">
                     <div className="text-xs text-slate-400 dark:text-slate-500 mb-1">
-                      Sản phẩm gắn mặc định
+                      Sáº£n pháº©m gáº¯n máº·c Ä‘á»‹nh
                     </div>
                     {product ? (
                       <div>
@@ -373,12 +373,12 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                           {product.name}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
-                          {product.price?.toLocaleString()} đ{product.unit ? ` (${product.unit})` : ''}
+                          {product.price?.toLocaleString()} Ä‘{product.unit ? ` (${product.unit})` : ''}
                         </div>
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400 dark:text-slate-500 italic">
-                        Chưa gắn sản phẩm mặc định
+                        ChÆ°a gáº¯n sáº£n pháº©m máº·c Ä‘á»‹nh
                       </div>
                     )}
                   </div>
@@ -386,21 +386,21 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   {/* Flat Action Mapping (Vietnamese localized, no nested borders) */}
                   <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400 dark:text-slate-500">Nhấn 1 lần (Single Click)</span>
+                      <span className="text-slate-400 dark:text-slate-500">Nháº¥n 1 láº§n (Single Click)</span>
                       <span className="text-slate-700 dark:text-slate-300 font-medium">
-                        {t.singlePressAction === 'CREATE_ORDER' ? 'Tạo đơn tự động' : (t.singlePressAction || 'Tạo đơn tự động')}
+                        {t.singlePressAction === 'CREATE_ORDER' ? 'Táº¡o Ä‘Æ¡n tá»± Ä‘á»™ng' : (t.singlePressAction || 'Táº¡o Ä‘Æ¡n tá»± Ä‘á»™ng')}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400 dark:text-slate-500">Nhấn 2 lần (Double Click)</span>
+                      <span className="text-slate-400 dark:text-slate-500">Nháº¥n 2 láº§n (Double Click)</span>
                       <span className="text-slate-700 dark:text-slate-300 font-medium">
-                        {t.doublePressAction === 'CANCEL_ORDER' ? 'Hủy đơn vừa đặt' : (t.doublePressAction || 'Hủy đơn vừa đặt')}
+                        {t.doublePressAction === 'CANCEL_ORDER' ? 'Há»§y Ä‘Æ¡n vá»«a Ä‘áº·t' : (t.doublePressAction || 'Há»§y Ä‘Æ¡n vá»«a Ä‘áº·t')}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400 dark:text-slate-500">Thời gian cho phép hủy</span>
+                      <span className="text-slate-400 dark:text-slate-500">Thá»i gian cho phÃ©p há»§y</span>
                       <span className="text-slate-700 dark:text-slate-300 font-medium tabular-nums">
-                        {t.cancelWindowSeconds || 60} giây đầu
+                        {t.cancelWindowSeconds || 60} giÃ¢y Ä‘áº§u
                       </span>
                     </div>
                   </div>
@@ -413,7 +413,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       type="button"
                       onClick={() => handleOpenEdit(t)}
                       className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                      title="Chỉnh sửa template"
+                      title="Chá»‰nh sá»­a template"
                     >
                       <Edit2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </button>
@@ -421,7 +421,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       type="button"
                       onClick={() => handleDeleteTemplate(t.id)}
                       className="p-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                      title="Xóa template"
+                      title="XÃ³a template"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </button>
@@ -433,31 +433,14 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       setDeployingTemplate(t);
                       setDeployResult(null);
                     }}
-                    className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-medium text-xs px-3.5 py-2 rounded-lg transition-all active:scale-[0.98] cursor-pointer shadow-xs"
+                    className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-medium text-xs px-3.5 py-2 rounded-lg transition-all active:scale-[0.98] cursor-pointer shadow-sm"
                   >
-                    Triển khai hàng loạt
+                    Triá»ƒn khai hÃ ng loáº¡t
                   </button>
                 </div>
               </div>
             );
           })}
-
-          {/* ── Placeholder Card to complete 3-column grid professionally ── */}
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-[#0E6BA8]/50 dark:hover:border-[#0E6BA8]/50 rounded-xl p-6 flex flex-col items-center justify-center text-slate-400 hover:text-[#0E6BA8] dark:hover:text-[#0E6BA8] cursor-pointer transition-all min-h-[300px] group bg-white/40 dark:bg-slate-900/40 hover:bg-slate-50/50 dark:hover:bg-slate-900/80"
-          >
-            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3 group-hover:scale-105 group-hover:bg-[#0E6BA8]/10 transition-all">
-              <Plus className="w-5 h-5 text-slate-500 group-hover:text-[#0E6BA8] transition-colors" strokeWidth={2} />
-            </div>
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 group-hover:text-[#0E6BA8] transition-colors">
-              Tạo mẫu thiết bị mới
-            </span>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 text-center">
-              Thêm mẫu cấu hình nhanh cho thiết bị
-            </p>
-          </button>
         </div>
       )}
 
@@ -493,7 +476,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
             >
               <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  {editingTemplate ? 'Chỉnh Sửa Mẫu Cấu Hình' : 'Tạo Mẫu Cấu Hình Thiết Bị Mới'}
+                  {editingTemplate ? 'Chá»‰nh Sá»­a Máº«u Cáº¥u HÃ¬nh' : 'Táº¡o Máº«u Cáº¥u HÃ¬nh Thiáº¿t Bá»‹ Má»›i'}
                 </h3>
                 <button
                   type="button"
@@ -513,7 +496,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
               <form onSubmit={handleSaveTemplate} className="space-y-3 text-xs">
                 <div>
                   <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                    Tên Mẫu Cấu Hình *
+                    TÃªn Máº«u Cáº¥u HÃ¬nh *
                   </label>
                   <input name="storedevicetemplatespage-vd-water-button-lavie-20l-1"
                     type="text"
@@ -528,24 +511,24 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      Ngành Hàng / Danh Mục
+                      NgÃ nh HÃ ng / Danh Má»¥c
                     </label>
                     <select name="storedevicetemplatespage-select-2"
                       value={templateForm.category}
                       onChange={(e) => setTemplateForm({ ...templateForm, category: e.target.value })}
                       className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-900 dark:focus:ring-zinc-100/20 dark:focus:border-zinc-100 transition-colors cursor-pointer"
                     >
-                      <option value="Nước uống">Nước uống</option>
+                      <option value="NÆ°á»›c uá»‘ng">NÆ°á»›c uá»‘ng</option>
                       <option value="Gas">Gas</option>
-                      <option value="Gạo">Gạo</option>
-                      <option value="Sữa">Sữa</option>
-                      <option value="Nhu yếu phẩm">Nhu yếu phẩm</option>
+                      <option value="Gáº¡o">Gáº¡o</option>
+                      <option value="Sá»¯a">Sá»¯a</option>
+                      <option value="Nhu yáº¿u pháº©m">Nhu yáº¿u pháº©m</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      Sản Phẩm SKU Mặc Định {isPlatformOps ? '(Không bắt buộc)' : '*'}
+                      Sáº£n Pháº©m SKU Máº·c Äá»‹nh {isPlatformOps ? '(KhÃ´ng báº¯t buá»™c)' : '*'}
                     </label>
                     <select name="storedevicetemplatespage-select-3"
                       required={!isPlatformOps}
@@ -558,8 +541,8 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     >
                       <option value="">
                         {isPlatformOps && !editingTemplate?.storeId
-                          ? '-- Template toàn cục (không gắn SKU cửa hàng) --'
-                          : '-- Chọn sản phẩm --'}
+                          ? '-- Template toÃ n cá»¥c (khÃ´ng gáº¯n SKU cá»­a hÃ ng) --'
+                          : '-- Chá»n sáº£n pháº©m --'}
                       </option>
                       {products
                         .filter((p) => !editingTemplate?.storeId || String(p.storeId) === String(editingTemplate.storeId))
@@ -574,11 +557,11 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
 
                 <div>
                   <label className="block font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                    Mô Tả Kỹ Thuật
+                    MÃ´ Táº£ Ká»¹ Thuáº­t
                   </label>
                   <textarea name="storedevicetemplatespage-mo-ta-truong-hop-su-dung-cua-4"
                     rows={2}
-                    placeholder="Mô tả trường hợp sử dụng của profile nút này..."
+                    placeholder="MÃ´ táº£ trÆ°á»ng há»£p sá»­ dá»¥ng cá»§a profile nÃºt nÃ y..."
                     value={templateForm.description}
                     onChange={(e) => setTemplateForm({ ...templateForm, description: e.target.value })}
                     className="w-full px-3 py-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 text-xs placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-900 dark:focus:ring-zinc-100/20 dark:focus:border-zinc-100 transition-colors"
@@ -589,24 +572,24 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Nhấn 1 lần (Single Click)
+                      Nháº¥n 1 láº§n (Single Click)
                     </label>
                     <input name="storedevicetemplatespage-text-5"
                       type="text"
                       disabled
-                      value="Tạo đơn tự động"
+                      value="Táº¡o Ä‘Æ¡n tá»± Ä‘á»™ng"
                       className="w-full px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg cursor-not-allowed select-none"
                     />
                   </div>
 
                   <div>
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Nhấn 2 lần (Double Click)
+                      Nháº¥n 2 láº§n (Double Click)
                     </label>
                     <input name="storedevicetemplatespage-text-6"
                       type="text"
                       disabled
-                      value="Hủy đơn vừa đặt"
+                      value="Há»§y Ä‘Æ¡n vá»«a Ä‘áº·t"
                       className="w-full px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg cursor-not-allowed select-none"
                     />
                   </div>
@@ -618,14 +601,14 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     onClick={() => setShowModal(false)}
                     className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition-colors cursor-pointer"
                   >
-                    Hủy
+                    Há»§y
                   </button>
                   <button
                     type="submit"
                     disabled={modalLoading}
-                    className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                   >
-                    {modalLoading ? 'Đang lưu...' : 'Lưu Template'}
+                    {modalLoading ? 'Äang lÆ°u...' : 'LÆ°u Template'}
                   </button>
                 </div>
               </form>
@@ -670,7 +653,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                 <div className="flex items-center space-x-2">
                   <Rocket className="w-4 h-4 text-[#0E6BA8]" strokeWidth={2} />
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Triển Khai Mẫu: {deployingTemplate.name}
+                    Triá»ƒn Khai Máº«u: {deployingTemplate.name}
                   </h3>
                 </div>
                 <button
@@ -683,7 +666,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
               </div>
 
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Áp dụng cài đặt sản phẩm và hành vi của template này tới hàng loạt thiết bị mà không cần nạp lại firmware vi xử lý.
+                Ãp dá»¥ng cÃ i Ä‘áº·t sáº£n pháº©m vÃ  hÃ nh vi cá»§a template nÃ y tá»›i hÃ ng loáº¡t thiáº¿t bá»‹ mÃ  khÃ´ng cáº§n náº¡p láº¡i firmware vi xá»­ lÃ½.
               </p>
 
               {/* Mode selection tabs */}
@@ -697,7 +680,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  Theo Dải Mã (VD: WATER-001 → 100)
+                  Theo Dáº£i MÃ£ (VD: WATER-001 â†’ 100)
                 </button>
                 <button
                   type="button"
@@ -708,7 +691,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  Chọn Từng Nút ({selectedDeviceIds.length})
+                  Chá»n Tá»«ng NÃºt ({selectedDeviceIds.length})
                 </button>
               </div>
 
@@ -716,7 +699,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                 <div className="space-y-3 text-xs">
                   <div>
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Tiền tố mã thiết bị (Prefix)
+                      Tiá»n tá»‘ mÃ£ thiáº¿t bá»‹ (Prefix)
                     </label>
                     <input name="storedevicetemplatespage-vd-water-7"
                       type="text"
@@ -730,7 +713,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        Từ số
+                        Tá»« sá»‘
                       </label>
                       <input name="storedevicetemplatespage-number-8"
                         type="number"
@@ -742,7 +725,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        Đến số
+                        Äáº¿n sá»‘
                       </label>
                       <input name="storedevicetemplatespage-number-9"
                         type="number"
@@ -755,7 +738,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   </div>
 
                   <div className="p-2.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 rounded-lg text-xs tabular-nums">
-                    Dải sẽ triển khai: {rangePrefix}{rangeStart.padStart(3, '0')} ➔ {rangePrefix}{rangeEnd.padStart(3, '0')}
+                    Dáº£i sáº½ triá»ƒn khai: {rangePrefix}{rangeStart.padStart(3, '0')} âž” {rangePrefix}{rangeEnd.padStart(3, '0')}
                   </div>
                 </div>
               ) : (
@@ -778,7 +761,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                         className="rounded text-[#0E6BA8] focus:ring-[#0E6BA8]/20 border-slate-300 cursor-pointer"
                       />
                       <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{d.deviceId}</span>
-                      <span className="text-slate-400 truncate">({d.customName || 'Không tên'})</span>
+                      <span className="text-slate-400 truncate">({d.customName || 'KhÃ´ng tÃªn'})</span>
                     </label>
                   ))}
                 </div>
@@ -807,9 +790,9 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       )}
                       <span>
                         {deployResult.message ||
-                          (isTotalFailure ? 'Triển khai template thất bại' : 'Đã hoàn tất triển khai template')}
+                          (isTotalFailure ? 'Triá»ƒn khai template tháº¥t báº¡i' : 'ÄÃ£ hoÃ n táº¥t triá»ƒn khai template')}
                         {totalFailed > 0 && Number(deployResult.total || 0) > 0
-                          ? ` (${totalFailed}/${deployResult.total} thất bại)`
+                          ? ` (${totalFailed}/${deployResult.total} tháº¥t báº¡i)`
                           : ''}
                       </span>
                     </div>
@@ -817,8 +800,8 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                       <ul className="max-h-32 overflow-y-auto space-y-1 pl-5 list-disc text-[11px] font-normal">
                         {failedItems.map((item, idx) => (
                           <li key={`${item.deviceId || idx}`}>
-                            <span className="font-semibold tabular-nums">{item.deviceId || 'Thiết bị'}:</span>{' '}
-                            <span>{item.reason || item.message || 'Không rõ lý do'}</span>
+                            <span className="font-semibold tabular-nums">{item.deviceId || 'Thiáº¿t bá»‹'}:</span>{' '}
+                            <span>{item.reason || item.message || 'KhÃ´ng rÃµ lÃ½ do'}</span>
                           </li>
                         ))}
                       </ul>
@@ -833,15 +816,15 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                   onClick={() => setDeployingTemplate(null)}
                   className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                 >
-                  Đóng
+                  ÄÃ³ng
                 </button>
                 <button
                   type="button"
                   disabled={deployLoading}
                   onClick={handleExecuteDeploy}
-                  className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {deployLoading ? 'Đang triển khai...' : 'Bắt Đầu Triển Khai'}
+                  {deployLoading ? 'Äang triá»ƒn khai...' : 'Báº¯t Äáº§u Triá»ƒn Khai'}
                 </button>
               </div>
             </motion.div>

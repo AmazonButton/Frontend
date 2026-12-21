@@ -10,10 +10,10 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'features', label: 'Tính năng', sectionId: 'features', href: '/#features' },
-  { id: 'partners', label: 'Đối tác', sectionId: 'partners', href: '/#partners' },
-  { id: 'categories', label: 'Nhu cầu nhóm', sectionId: 'categories', href: '/#categories' },
-  { id: 'enterprise', label: 'Doanh nghiệp', sectionId: 'enterprise', href: '/#enterprise' }
+  { id: 'features', label: 'TÃ­nh nÄƒng', sectionId: 'features', href: '/#features' },
+  { id: 'partners', label: 'Äá»‘i tÃ¡c', sectionId: 'partners', href: '/#partners' },
+  { id: 'categories', label: 'Sáº£n pháº©m', sectionId: 'categories', href: '/#categories' },
+  { id: 'enterprise', label: 'Doanh nghiá»‡p', sectionId: 'enterprise', href: '/#enterprise' }
 ];
 
 interface HeaderNavigationProps {
@@ -172,7 +172,7 @@ export const HeaderNavigation: React.FC<HeaderNavigationProps> = ({
             {isHighlighted && (
               <motion.div
                 layoutId="header-active-pill"
-                className="absolute inset-0 rounded-xl bg-slate-100/90 dark:bg-zinc-800/80 border border-slate-200/70 dark:border-zinc-700/60 shadow-xs pointer-events-none"
+                className="absolute inset-0 rounded-xl bg-slate-100/90 dark:bg-zinc-800/80 border border-slate-200/70 dark:border-zinc-700/60 shadow-sm pointer-events-none"
                 transition={{
                   type: prefersReducedMotion ? 'tween' : 'spring',
                   ...(prefersReducedMotion ? { duration: 0 } : {}),

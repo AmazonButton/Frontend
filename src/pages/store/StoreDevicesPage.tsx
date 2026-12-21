@@ -1672,7 +1672,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleSimulatePress(device.deviceId)}
                             disabled={simulatingDeviceId === device.deviceId || !runtime.canOrder}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium flex items-center gap-1 shadow-2xs"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium flex items-center gap-1 shadow-sm"
                             title={runtime.canOrder ? "Mô phỏng đặt hàng trên web; không kiểm tra kết nối phần cứng" : runtime.hint}
                           >
                             {simulatingDeviceId === device.deviceId ? (
@@ -3550,7 +3550,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <div
                         key={g.key}
                         className={`p-3.5 rounded-xl border transition-all ${isMenuOpen
-                          ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-xs'
+                          ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-sm'
                           : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/30'
                           }`}
                       >
@@ -3627,7 +3627,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                         setOpenGestureMenu(null);
                                       }}
                                       className={`w-full flex items-center justify-between gap-2.5 p-2 rounded-lg text-left transition-all cursor-pointer ${isSelected
-                                        ? 'bg-white dark:bg-zinc-900 shadow-xs border border-slate-200/80 dark:border-zinc-700'
+                                        ? 'bg-white dark:bg-zinc-900 shadow-sm border border-slate-200/80 dark:border-zinc-700'
                                         : 'hover:bg-white/60 dark:hover:bg-zinc-800/60'
                                         }`}
                                     >
@@ -3646,7 +3646,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                               {opt.label}
                                             </span>
                                             {optKey === g.defaultOption && (
-                                              <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-slate-200/60 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 shrink-0">
+                                              <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-200/60 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 shrink-0">
                                                 Mặc định
                                               </span>
                                             )}
@@ -3687,7 +3687,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                     type="button"
                     disabled={behaviorSaving}
                     onClick={handleSaveBehavior}
-                    className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                    className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
                   >
                     {behaviorSaving ? (
                       <>

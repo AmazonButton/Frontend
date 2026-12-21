@@ -250,7 +250,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
       )}
 
       {/* Header Icon */}
-      <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4 shadow-xs">
+      <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/25 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4 shadow-sm">
         {step === 'SUCCESS' ? (
           <ShieldCheck className="w-7 h-7 text-emerald-500" />
         ) : step === 'NEW_PASSWORD' ? (
@@ -363,7 +363,7 @@ export const ForgotPasswordCard: React.FC<{ onClose?: () => void; initialEmail?:
                   return (
                     <div
                       key={index}
-                      className={`w-11 h-13 sm:w-12 sm:h-14 flex items-center justify-center text-xl sm:text-2xl font-black font-mono rounded-xl sm:rounded-2xl border transition-all shadow-xs relative ${
+                      className={`w-11 h-13 sm:w-12 sm:h-14 flex items-center justify-center text-xl sm:text-2xl font-black font-mono rounded-xl sm:rounded-2xl border transition-all shadow-sm relative ${
                         error
                           ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400'
                           : char

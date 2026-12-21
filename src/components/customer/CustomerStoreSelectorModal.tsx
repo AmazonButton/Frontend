@@ -208,7 +208,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
         type="button"
         aria-label="Đóng"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity"
       />
 
       <section className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl flex flex-col max-h-[85vh]">
@@ -299,7 +299,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                 onClick={() => setOnlyNearbyFilter(!onlyNearbyFilter)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
                   onlyNearbyFilter
-                    ? 'bg-[#0E6BA8] text-white shadow-xs'
+                    ? 'bg-[#0E6BA8] text-white shadow-sm'
                     : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200/80'
                 }`}
               >
@@ -339,7 +339,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                   }}
                   className={`flex w-full items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-[#0E6BA8] bg-sky-50/70 dark:bg-sky-950/20 ring-1 ring-[#0E6BA8]/30 shadow-xs'
+                      ? 'border-[#0E6BA8] bg-sky-50/70 dark:bg-sky-950/20 ring-1 ring-[#0E6BA8]/30 shadow-sm'
                       : 'border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50/60 dark:hover:bg-zinc-900/50'
                   }`}
                 >
@@ -353,7 +353,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                         <p className="truncate text-xs font-bold text-slate-900 dark:text-zinc-100">
                           {store.name}
                         </p>
-                        <span className="text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 px-1.5 py-0.2 rounded font-medium tabular-nums">
+                        <span className="text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 px-1.5 py-0.5 rounded font-medium tabular-nums">
                           {store.code}
                         </span>
                       </div>
@@ -383,7 +383,7 @@ export const CustomerStoreSelectorModal: React.FC<Props> = ({
                   </div>
 
                   {isSelected && (
-                    <div className="h-5 w-5 rounded-full bg-[#0E6BA8] text-white flex items-center justify-center shrink-0 mt-1 shadow-xs">
+                    <div className="h-5 w-5 rounded-full bg-[#0E6BA8] text-white flex items-center justify-center shrink-0 mt-1 shadow-sm">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                     </div>
                   )}

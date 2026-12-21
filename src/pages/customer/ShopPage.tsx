@@ -971,7 +971,7 @@ export const ShopPage: React.FC = () => {
 
       {/* Delivery Destination Status Bar */}
       {isCustomerLoggedIn && (
-        <div className="shop-destination mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white p-3.5 sm:px-4 sm:py-3 shadow-2xs backdrop-blur-xs text-xs text-slate-600">
+        <div className="shop-destination mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white p-3.5 sm:px-4 sm:py-3 shadow-sm backdrop-blur-sm text-xs text-slate-600">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#287DA8]/10 text-[#287DA8]">
               <MapPin size={15} />
@@ -980,12 +980,12 @@ export const ShopPage: React.FC = () => {
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Giao đến</span>
                 {deliveryLocation ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.2 text-[10.5px] font-semibold text-emerald-700 border border-emerald-200/60">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 border border-emerald-200/60">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     Đã định vị GPS
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.2 text-[10.5px] font-medium text-amber-700 border border-amber-200/60">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-medium text-amber-700 border border-amber-200/60">
                     Chưa có GPS
                   </span>
                 )}
@@ -1000,7 +1000,7 @@ export const ShopPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAddressModal(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-slate-50 transition cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-slate-50 transition cursor-pointer shadow-sm"
               >
                 Đổi địa chỉ ({savedAddresses.length})
               </button>
@@ -1053,7 +1053,7 @@ export const ShopPage: React.FC = () => {
             aria-pressed={onlyNearby}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
               onlyNearby
-                ? 'bg-[#287DA8] text-white shadow-xs'
+                ? 'bg-[#287DA8] text-white shadow-sm'
                 : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-[#287DA8] hover:ring-sky-300'
             }`}
           >
@@ -1072,7 +1072,7 @@ export const ShopPage: React.FC = () => {
             aria-pressed={category === item}
             className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
               category === item
-                ? 'bg-[#287DA8] text-white shadow-xs'
+                ? 'bg-[#287DA8] text-white shadow-sm'
                 : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-[#287DA8] hover:ring-sky-300'
             }`}
           >
@@ -1100,7 +1100,7 @@ export const ShopPage: React.FC = () => {
       {loading && (
         <div className="shop-products grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }, (_, i) => (
-            <div key={`shop-skeleton-${i}`} className="h-72 animate-pulse rounded-2xl bg-white/80 border border-slate-100 shadow-xs" />
+            <div key={`shop-skeleton-${i}`} className="h-72 animate-pulse rounded-2xl bg-white/80 border border-slate-100 shadow-sm" />
           ))}
         </div>
       )}
@@ -1108,7 +1108,7 @@ export const ShopPage: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="rounded-2xl bg-white p-12 text-center text-slate-500 shadow-xs border border-slate-100"
+          className="rounded-2xl bg-white p-12 text-center text-slate-500 shadow-sm border border-slate-100"
         >
           <span className="text-4xl block mb-2">🔍</span>
           Chưa có sản phẩm phù hợp.
@@ -1196,7 +1196,7 @@ export const ShopPage: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
             onClick={() => setCartOpen(false)}
           />
 
@@ -1260,7 +1260,7 @@ export const ShopPage: React.FC = () => {
                     const groupTotal = group.lines.reduce((sum, line) => sum + salePrice(line.product) * line.quantity, 0);
 
                     return (
-                    <motion.section layout key={group.storeId} className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+                    <motion.section layout key={group.storeId} className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                       <div className="flex items-center justify-between border-b pb-2.5">
                         <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-800">
                           <input name="shoppage-checkbox-3"
@@ -1387,7 +1387,7 @@ export const ShopPage: React.FC = () => {
                             setCartOpen(false);
                             setCheckoutOpen(true);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#287DA8] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#206588] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#287DA8] px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#206588] cursor-pointer"
                         >
                           Mua riêng quán này <ArrowRight size={13} />
                         </button>
@@ -1449,7 +1449,7 @@ export const ShopPage: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
             onClick={() => !busy && setCheckoutOpen(false)}
           />
 
@@ -1486,7 +1486,7 @@ export const ShopPage: React.FC = () => {
               {currentSelectedAddress && !isManualAddress ? (
                 /* =================== SHOPEE STYLE: SAVED / DEFAULT ADDRESS CARD =================== */
                 <div className="min-w-0 sm:col-span-2 space-y-3">
-                  <div className="rounded-2xl border border-sky-200 bg-gradient-to-b from-sky-50/70 via-sky-50/30 to-white p-4 sm:p-5 shadow-xs">
+                  <div className="rounded-2xl border border-sky-200 bg-gradient-to-b from-sky-50/70 via-sky-50/30 to-white p-4 sm:p-5 shadow-sm">
                     <div className="flex items-center justify-between pb-3 border-b border-sky-100">
                       <div className="flex items-center gap-2">
                         <MapPin className="h-4 w-4 text-rose-500" />
@@ -1529,7 +1529,7 @@ export const ShopPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowAddressModal(true)}
-                        className="self-start sm:self-center shrink-0 rounded-lg border border-[#0E6BA8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-50 hover:border-[#084b75] transition-colors cursor-pointer shadow-2xs"
+                        className="self-start sm:self-center shrink-0 rounded-lg border border-[#0E6BA8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-50 hover:border-[#084b75] transition-colors cursor-pointer shadow-sm"
                       >
                         Đổi địa chỉ
                       </button>
@@ -1707,7 +1707,7 @@ export const ShopPage: React.FC = () => {
               </motion.label>
               <div
                 className={`checkout-payment-option rounded-xl border transition-colors ${
-                  form.paymentMethod === 'CASH_ON_DELIVERY' ? 'border-[#287DA8] bg-[#EAF4F9]/60 shadow-xs' : 'border-slate-200 hover:bg-slate-50'
+                  form.paymentMethod === 'CASH_ON_DELIVERY' ? 'border-[#287DA8] bg-[#EAF4F9]/60 shadow-sm' : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >
                 <motion.label
@@ -1794,7 +1794,7 @@ export const ShopPage: React.FC = () => {
 
           {/* Modal Xác nhận địa chỉ giao hàng hiện tại trước khi thanh toán */}
           {confirmAddressOpen && currentSelectedAddress && !isManualAddress && (
-            <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+            <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
               <div
                 onClick={(e) => e.stopPropagation()}
                 className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 motion-view-enter"
@@ -1877,7 +1877,7 @@ export const ShopPage: React.FC = () => {
 
     {/* Modal Shopee Style: Danh sách địa chỉ của tôi */}
     {showAddressModal && (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
         <div
           onClick={(e) => e.stopPropagation()}
           className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col motion-view-enter"
@@ -1914,7 +1914,7 @@ export const ShopPage: React.FC = () => {
                   onClick={() => handleSelectSavedAddress(addr)}
                   className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
                     isSelected
-                      ? 'border-[#0E6BA8] bg-sky-50/70 ring-1 ring-[#0E6BA8]/30 shadow-xs'
+                      ? 'border-[#0E6BA8] bg-sky-50/70 ring-1 ring-[#0E6BA8]/30 shadow-sm'
                       : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                   }`}
                 >

@@ -195,7 +195,7 @@ export const QuickSetupPage: React.FC = () => {
               type="button"
               disabled={isScanning}
               onClick={handleBluetoothScan}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all disabled:opacity-60 shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
+              className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all disabled:opacity-60 shadow-sm flex items-center justify-center gap-2 active:scale-[0.99]"
             >
               {isScanning ? (
                 <>
@@ -276,7 +276,7 @@ export const QuickSetupPage: React.FC = () => {
         {step === 2 && (
           <div className="w-full space-y-6 animate-in fade-in duration-200">
             {/* Detected Device Card */}
-            <div className="p-3.5 rounded-xl bg-white dark:bg-[#0B0F17] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between shadow-xs">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-[#0B0F17] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-[10px] font-mono font-bold tracking-tight">
                   IoT
@@ -358,7 +358,7 @@ export const QuickSetupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDeployWifi}
-                className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
+                className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all shadow-sm flex items-center justify-center gap-2 active:scale-[0.99]"
               >
                 <span>Gửi cấu hình vào thiết bị</span>
                 <ArrowRight className="w-4 h-4" />
@@ -441,7 +441,7 @@ export const QuickSetupPage: React.FC = () => {
             <div className="pt-4 space-y-3">
               <Link
                 to="/"
-                className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all shadow-xs flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-6 rounded-xl bg-[#287DA8] hover:bg-[#1f6487] text-white font-semibold text-sm transition-all shadow-sm flex items-center justify-center gap-2"
               >
                 <span>Bắt đầu sử dụng</span>
                 <ArrowRight className="w-4 h-4" />

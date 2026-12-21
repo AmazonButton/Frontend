@@ -117,7 +117,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
   return (
     <div className="max-w-7xl mx-auto space-y-5">
       {/* Executive Header Card */}
-      <header className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xs space-y-4">
+      <header className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -139,7 +139,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
               type="button"
               onClick={() => void fetchHardwareData(true)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Tải lại dữ liệu</span>
@@ -174,7 +174,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                     <motion.span
                       layoutId="staff-module-pill"
                       transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-                      className="absolute inset-0 rounded-lg bg-white dark:bg-zinc-900 shadow-xs pointer-events-none"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-zinc-900 shadow-sm pointer-events-none"
                     />
                   )}
                   <Icon className="w-3.5 h-3.5 relative z-10" />

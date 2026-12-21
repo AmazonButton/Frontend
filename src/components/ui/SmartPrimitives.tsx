@@ -84,7 +84,7 @@ export const SmartKpiCard: React.FC<SmartKpiCardProps> = ({
   className = '',
 }) => (
   <div
-    className={`rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 flex flex-col gap-2 shadow-2xs ${className}`}
+    className={`rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 flex flex-col gap-2 shadow-sm ${className}`}
   >
     <div className="flex items-center justify-between gap-2">
       <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">

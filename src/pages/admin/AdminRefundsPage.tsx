@@ -17,10 +17,10 @@ export const AdminRefundsPage: React.FC = () => {
     >
       <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="mb-1 text-xs font-semibold text-[#287DA8]">Quản trị hệ thống</p>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">Hoàn tiền nền tảng</h1>
+          <p className="mb-1 text-xs font-semibold text-[#287DA8]">Quáº£n trá»‹ há»‡ thá»‘ng</p>
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">HoÃ n tiá»n ná»n táº£ng</h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-500">
-            Xử lý tiền thừa, đơn khách vãng lai, tiền xác minh và hoàn cọc. Đơn hủy thông thường do chủ cửa hàng hoàn tiền.
+            Xá»­ lÃ½ tiá»n thá»«a, Ä‘Æ¡n khÃ¡ch vÃ£ng lai, tiá»n xÃ¡c minh vÃ  hoÃ n cá»c. ÄÆ¡n há»§y thÃ´ng thÆ°á»ng do chá»§ cá»­a hÃ ng hoÃ n tiá»n.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 w-fit max-w-full border border-zinc-200/80 dark:border-zinc-700/80">
@@ -29,11 +29,11 @@ export const AdminRefundsPage: React.FC = () => {
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
           >
             <Wallet className="w-3.5 h-3.5" />
-            <span>Chi trả ví cửa hàng</span>
+            <span>Chi tráº£ vÃ­ cá»­a hÃ ng</span>
           </Link>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-900 text-[#287DA8] dark:text-[#38a5da] shadow-xs">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-900 text-[#287DA8] dark:text-[#38a5da] shadow-sm">
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Hoàn tiền nền tảng</span>
+            <span>HoÃ n tiá»n ná»n táº£ng</span>
           </div>
         </div>
       </header>

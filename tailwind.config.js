@@ -28,8 +28,8 @@ export default {
           950: '#450A0A',
         },
         brand: {
-          blue: '#2563EB',
-          'blue-hover': '#1D4ED8',
+          blue: '#0E6BA8',
+          'blue-hover': '#0B5586',
           'blue-light': '#EFF6FF',
           cyan: '#06B6D4',
           'cyan-glow': '#22D3EE',
@@ -63,7 +63,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', '"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       boxShadow: {

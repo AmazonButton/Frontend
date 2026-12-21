@@ -1037,7 +1037,7 @@ export const ProfilePage: React.FC = () => {
         {/* ================================================================= */}
         {/* LEFT ACCOUNT MENU LIST (Unified Clean Style for ALL Roles)        */}
         {/* ================================================================= */}
-        <aside className="profile-navigation lg:col-span-3 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
+        <aside className="profile-navigation lg:col-span-3 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
           {/* Compact Identity Header */}
           <div className="flex items-center gap-3 px-3.5 py-3 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/60">
             <div className="w-11 h-11 rounded-full bg-[#0E6BA8] text-white flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
@@ -1138,7 +1138,7 @@ export const ProfilePage: React.FC = () => {
                 {activeTab === 'SECURITY' && 'Bảo mật & Đổi mật khẩu'}
               </h1>
               {activeTab === 'INFO' && isStoreOwner && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shadow-sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span>Đang hoạt động</span>
                 </span>
@@ -1178,7 +1178,7 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className={isCustomer ? 'profile-info account-personal-card space-y-6' : 'profile-info bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 sm:p-7 shadow-xs space-y-6'}
+              className={isCustomer ? 'profile-info account-personal-card space-y-6' : 'profile-info bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 sm:p-7 shadow-sm space-y-6'}
             >
               {/* Avatar / Store Logo Section */}
               <div className={isCustomer ? 'profile-avatar account-profile-card' : 'profile-avatar flex flex-col sm:flex-row sm:items-center gap-5'}>
@@ -1206,7 +1206,7 @@ export const ProfilePage: React.FC = () => {
 
                 <div className={isCustomer ? 'account-avatar-actions space-y-1.5' : 'space-y-1.5'}>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <label className={`px-3.5 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all flex items-center gap-1.5 ${isUploadingAvatar ? 'opacity-60 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}`}>
+                    <label className={`px-3.5 py-2 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition-all flex items-center gap-1.5 ${isUploadingAvatar ? 'opacity-60 cursor-not-allowed pointer-events-none' : 'cursor-pointer'}`}>
                       {isUploadingAvatar ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
@@ -1495,7 +1495,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-medium px-5 py-2 rounded-lg text-sm transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-xs"
+                    className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-medium px-5 py-2 rounded-lg text-sm transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer shadow-sm"
                   >
                     {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
@@ -1536,7 +1536,7 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4"
+              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
@@ -1588,7 +1588,7 @@ export const ProfilePage: React.FC = () => {
                     return (
                       <div
                         key={dev.id}
-                        className="h-full flex flex-col justify-between p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-850/40 hover:border-slate-300 transition-colors space-y-2.5"
+                        className="h-full flex flex-col justify-between p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-800/60/40 hover:border-slate-300 transition-colors space-y-2.5"
                       >
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center justify-between gap-2">
@@ -1647,7 +1647,7 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4"
+              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
@@ -1726,7 +1726,7 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4"
+              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -1736,7 +1736,7 @@ export const ProfilePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openAddAddressModal}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Thêm địa chỉ mới</span>
@@ -1827,7 +1827,7 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4"
+              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4"
             >
               <div className="p-4 rounded-xl border border-[#0E6BA8]/30 bg-[#0E6BA8]/5 space-y-2">
                 <div className="flex items-center justify-between">
@@ -1859,10 +1859,10 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-6"
+              className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-6"
             >
               {/* Feature 1: Chuông báo ngân đơn hàng */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-850/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/60/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Volume2 className="w-4 h-4 text-slate-600 dark:text-zinc-400" />
@@ -1879,7 +1879,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={testSound}
-                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shadow-2xs"
+                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer shadow-sm"
                   >
                     Nghe thử
                   </button>
@@ -1904,7 +1904,7 @@ export const ProfilePage: React.FC = () => {
 
               <PushNotificationSettings />
               {/* Feature 3: Thông báo đẩy màn hình */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-850/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/60/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-slate-600 dark:text-zinc-400" />
@@ -1920,7 +1920,7 @@ export const ProfilePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleRequestNotif}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shrink-0 shadow-2xs ${notifPermission === 'granted'
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shrink-0 shadow-sm ${notifPermission === 'granted'
                       ? 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700'
                       : 'bg-[#0E6BA8] hover:bg-[#0B5586] text-white active:scale-[0.98]'
                     }`}
@@ -1941,7 +1941,7 @@ export const ProfilePage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="profile-security bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-6"
+              className="profile-security bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-6"
             >
               {/* Password Change Form */}
               <form onSubmit={handleChangePassword} className="security-password-form space-y-4 max-w-lg">
@@ -2085,7 +2085,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isChangingPass || !isPasswordValid || !isMatching}
-                    className="px-6 py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:bg-slate-300 dark:disabled:bg-zinc-800 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] disabled:bg-slate-300 dark:disabled:bg-zinc-800 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition-all cursor-pointer flex items-center gap-2"
                   >
                     {isChangingPass ? (
                       <>
@@ -2134,7 +2134,7 @@ export const ProfilePage: React.FC = () => {
 
       {/* Item 1.3: Unsaved Changes Confirm Modal */}
       {pendingNav && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 space-y-4">
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
@@ -2180,7 +2180,7 @@ export const ProfilePage: React.FC = () => {
 
       {/* Item 4.2: Mandatory New Default Address Modal before deleting Default Address */}
       {deletingDefaultAddr && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -2255,7 +2255,7 @@ export const ProfilePage: React.FC = () => {
 
       {/* Add / Edit Customer Address + Goong GPS Map Modal */}
       {addrModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
           <form
             onSubmit={handleSaveAddressModal}
             className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 space-y-4"

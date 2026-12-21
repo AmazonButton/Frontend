@@ -186,7 +186,7 @@ export const AdminRentalActivationPanel: React.FC = () => {
           <div className="overflow-x-auto -mx-4 sm:mx-0">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 font-semibold bg-zinc-50/50 dark:bg-zinc-850/50">
+                <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 font-semibold bg-zinc-50/50 dark:bg-zinc-800/60/50">
                   <th className="py-2.5 px-3">Mã HĐ & Ngày tạo</th>
                   <th className="py-2.5 px-3">Khách hàng</th>
                   <th className="py-2.5 px-3">Gói & Số nút</th>
@@ -198,7 +198,7 @@ export const AdminRentalActivationPanel: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {rentals.map((r) => (
-                  <tr key={r.rentalId} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-850/40">
+                  <tr key={r.rentalId} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
                     <td className="py-2.5 px-3 font-mono font-semibold text-zinc-900 dark:text-white">
                       <div>{r.rentalCode || `#${r.rentalId}`}</div>
                       <div className="text-[10px] font-normal text-zinc-400">ID: {r.rentalId} · {adminDate(r.createdAt)}</div>

@@ -408,7 +408,7 @@ export const LandingPage: React.FC = () => {
 
                   {/* Dark Glass Center Play Button when Paused */}
                   {!isPlaying && (
-                    <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center transition-all duration-300">
+                    <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center transition-all duration-300">
                       <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[#0F172A]/80 hover:bg-[#0F172A] border border-white/20 text-white flex items-center justify-center shadow-2xl transform transition-transform duration-200 group-hover:scale-110">
                         <Play className="w-7 h-7 fill-white translate-x-0.5" />
                       </div>
@@ -704,7 +704,7 @@ export const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAllProducts((prev) => !prev)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-6 py-2.5 text-sm font-semibold text-[#287DA8] shadow-xs transition hover:border-[#287DA8]/40 hover:bg-[#EAF4F9]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-6 py-2.5 text-sm font-semibold text-[#287DA8] shadow-sm transition hover:border-[#287DA8]/40 hover:bg-[#EAF4F9]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 {showAllProducts ? (
                   <>
@@ -802,7 +802,7 @@ export const LandingPage: React.FC = () => {
 
                 {/* Subtle Clean Product Tag */}
                 <div className="absolute top-3.5 right-3.5 z-10 pointer-events-none">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/90 dark:bg-zinc-900/90 text-[#172234] dark:text-white border border-[#E5EAF0] dark:border-zinc-800 backdrop-blur-md shadow-2xs">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/90 dark:bg-zinc-900/90 text-[#172234] dark:text-white border border-[#E5EAF0] dark:border-zinc-800 backdrop-blur-md shadow-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#4AA785]" />
                     <span>Hệ thống IoT thực tế</span>
                   </span>
