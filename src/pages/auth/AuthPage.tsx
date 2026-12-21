@@ -1010,6 +1010,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                         )}
                       </button>
 
+                      {/* Divider: hoặc */}
+                      <div className="relative flex items-center justify-center py-1">
+                        <div className="w-full border-t border-slate-200" />
+                        <span className="absolute bg-[#fbfdfc] px-3 text-[11px] text-slate-400 font-medium">
+                          hoặc
+                        </span>
+                      </div>
+
+                      {googleAuthAction}
                     </form>
 
                     {/* Switch to Register */}
@@ -1571,6 +1580,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                             )}
                           </button>
                         </form>
+
+                        <div className="flex items-center gap-3 py-1 text-xs text-slate-400"><span className="flex-1 border-t border-slate-200" /><span>hoặc</span><span className="flex-1 border-t border-slate-200" /></div>
+                        {googleAuthAction}
+                        <p className="text-center text-xs font-medium leading-5 text-slate-800 dark:text-slate-200">Vai trò đã chọn được dùng khi tạo tài khoản Google mới. Đăng ký bằng Google không cần nhập email và mật khẩu ở trên.</p>
 
                         {/* Switch to Login */}
                         <div className="pt-1 text-center text-xs font-medium text-slate-800 dark:text-slate-200">
