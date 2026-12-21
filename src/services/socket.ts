@@ -1,6 +1,52 @@
 import { io, Socket } from 'socket.io-client';
-import { API_URL, isTokenExpired, resolveApiUrl, getOrRefreshValidToken } from './api';
+import { API_URL, isTokenExpired, resolveApiUrl, getOrRefreshValidToken, invalidateApiReadCache } from './api';
 import { API_BACKOFF_EVENT, getApiRetryUntil, recordRateLimit } from './request-backoff';
+
+const WS_CACHE_INVALIDATION_EVENTS = [
+  'CATALOG_UPDATED',
+  'STORE_UPDATED',
+  'STORE_STATUS_CHANGED',
+  'STORE_APPROVED',
+  'STORE_REJECTED',
+  'CATEGORY_CREATED',
+  'CATEGORY_UPDATED',
+  'CATEGORY_DELETED',
+  'DISCOUNT_CREATED',
+  'DISCOUNT_UPDATED',
+  'DISCOUNT_DELETED',
+  'PRODUCT_CREATED',
+  'PRODUCT_UPDATED',
+  'PRODUCT_DELETED',
+  'PRODUCT_STOCK_CHANGED',
+  'ORDER_CREATED',
+  'KEYPAD_ORDER',
+  'ORDER_STATUS_CHANGED',
+  'ORDER_CONFIRMED',
+  'ORDER_DELIVERED',
+  'ORDER_DELIVERY_FAILED',
+  'ORDER_CANCELLED',
+  'ORDER_PAYMENT_CONFIRMED',
+  'ORDER_REFUNDED',
+  'RENTAL_CREATED',
+  'RENTAL_PAID',
+  'RENTAL_ACTIVATED',
+  'RENTAL_CANCELLED',
+  'RENTAL_REFUNDED',
+  'RENTAL_RETURN_REQUESTED',
+  'RENTAL_RETURN_CONFIRMED',
+  'RENTAL_REFUND_UPDATED',
+  'RENTAL_TERMINATED',
+  'DEVICE_PROVISIONED',
+  'DEVICE_FACTORY_RESET',
+  'device:configured',
+  'device:product_changed',
+  'device:deleted',
+  'devices:allocated',
+  'WARRANTY_TICKET_CREATED',
+  'WARRANTY_TICKET_UPDATED',
+  'WALLET_UPDATED',
+  'WITHDRAWAL_UPDATED',
+];
 
 let socket: Socket | null = null;
 let subscribedStoreId: string | null = typeof window !== 'undefined' ? localStorage.getItem('smart_order_sub_store') : null;
@@ -117,6 +163,11 @@ export function getSocket(): Socket {
     });
     socket.on('error', (error: any) => {
       if (error?.code === 'UNAUTHORIZED' || /unauthorized|jwt|token expired|invalid token/i.test(error?.message || '')) void reconnectSocketWithFreshToken(true);
+    });
+    WS_CACHE_INVALIDATION_EVENTS.forEach((eventName) => {
+      socket?.on(eventName, () => {
+        invalidateApiReadCache();
+      });
     });
   }
   setSocketToken(getStoredToken()); scheduleConnection();

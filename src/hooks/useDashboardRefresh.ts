@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { getSocket } from '../services/socket';
+import { invalidateApiReadCache } from '../services/api';
 import { ORDER_EVENT } from '../services/order-events';
 import { getApiRetryUntil } from '../services/request-backoff';
 import { RENTAL_STORE_EVENTS } from '../services/rental-store-sync';
@@ -7,14 +8,17 @@ import { RENTAL_STORE_EVENTS } from '../services/rental-store-sync';
 const events = [
   ...RENTAL_STORE_EVENTS,
   'connect', 'ORDER_CREATED', 'ORDER_STATUS_CHANGED', 'ORDER_CANCELLED',
-  'ORDER_PAYMENT_CONFIRMED', 'ORDER_PAYMENT_METHOD_CHANGED', 'ORDER_REFUNDED', 'ORDER_REFUND_REQUIRED', 'ORDER_DELIVERED', 'PRODUCT_CREATED', 'PRODUCT_UPDATED',
+  'ORDER_PAYMENT_CONFIRMED', 'ORDER_PAYMENT_METHOD_CHANGED', 'ORDER_REFUNDED', 'ORDER_REFUND_REQUIRED', 'ORDER_DELIVERED', 'ORDER_DELIVERY_FAILED',
+  'CATALOG_UPDATED', 'CATEGORY_CREATED', 'CATEGORY_UPDATED', 'CATEGORY_DELETED',
+  'DISCOUNT_CREATED', 'DISCOUNT_UPDATED', 'DISCOUNT_DELETED',
+  'PRODUCT_CREATED', 'PRODUCT_UPDATED',
   'PRODUCT_DELETED', 'PRODUCT_STOCK_CHANGED', 'DEVICES_ALLOCATED_TO_STORE',
   'devices:allocated', 'device:deleted', 'device:product_changed', 'device:configured',
   'DEVICE_CREATED', 'DEVICE_UPDATED', 'DEVICE_DELETED', 'DEVICE_CLAIMED',
   'DEVICE_UNCLAIMED', 'DEVICE_PROVISIONED', 'DEVICE_FACTORY_RESET', 'DEVICE_FAULT_ALERT',
   'WARRANTY_TICKET_CREATED', 'WARRANTY_TICKET_UPDATED', 'KEYPAD_ORDER',
-  'STORE_APPROVED', 'STORE_REJECTED', 'STORE_REGISTERED',
-  'WALLET_UPDATED', 'WITHDRAWAL_REQUESTED', 'WITHDRAWAL_UPDATED', 'BANK_VERIFICATION_UPDATED', 'RENTAL_PAID', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_CREATED', 'RENTAL_ACTIVATED', 'RENTAL_EXTENDED', 'RENTAL_CANCELLED', 'RENTAL_REFUND_PENDING', 'RENTAL_REFUNDED', 'RENTAL_EXPIRING_SOON', 'RENTAL_EXPIRED', 'RENTAL_OVERDUE',
+  'STORE_APPROVED', 'STORE_REJECTED', 'STORE_REGISTERED', 'STORE_UPDATED', 'STORE_STATUS_CHANGED', 'STORE_SUBSCRIPTION_UPDATED',
+  'WALLET_UPDATED', 'WITHDRAWAL_REQUESTED', 'WITHDRAWAL_UPDATED', 'BANK_VERIFICATION_UPDATED', 'RENTAL_PAID', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_CREATED', 'RENTAL_ACTIVATED', 'RENTAL_EXTENDED', 'RENTAL_CANCELLED', 'RENTAL_REFUND_PENDING', 'RENTAL_REFUNDED', 'RENTAL_RETURN_REQUESTED', 'RENTAL_RETURN_CONFIRMED', 'RENTAL_REFUND_UPDATED', 'RENTAL_TERMINATED', 'RENTAL_EXPIRING_SOON', 'RENTAL_EXPIRED', 'RENTAL_OVERDUE',
 ];
 
 // Refresh the currently visible dashboard only. Bursts coalesce into one read;
@@ -41,6 +45,7 @@ export function useDashboardRefresh(
         if (!active || document.visibilityState === 'hidden' || getApiRetryUntil()) return;
         running = true;
         last = Date.now();
+        invalidateApiReadCache();
         try { await latest.current(); }
         catch { /* The page presents its own fetch error. */ }
         finally {

@@ -157,8 +157,9 @@ export function apiSessionMarker(): string {
 }
 
 // Short-TTL in-memory GET deduplication & response cache for heavy read endpoints.
-// Cleared immediately on any mutating request (POST/PUT/PATCH/DELETE) or session switch.
+// Cleared immediately on any mutating request (POST/PUT/PATCH/DELETE), WebSocket mutation, or session switch.
 const READ_CACHE_TTL_MS = 4000;
+const CATALOG_READ_CACHE_TTL_MS = 20000;
 const CACHEABLE_READ_PREFIXES = [
   '/devices',
   '/stores',
@@ -189,10 +190,25 @@ export function invalidateApiReadCache() {
   readCacheSession = '';
 }
 
-function isCacheableReadUrl(url: string): boolean {
+export function getReadCacheTtlMs(url: string): number {
   const path = String(url || '').split('?')[0];
-  if (!path || path.includes('/discounts')) return false;
-  return CACHEABLE_READ_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  if (!path || path.includes('/discounts')) return 0;
+  if (
+    path === '/stores' ||
+    path === '/stores/' ||
+    /^\/stores\/\d+\/(?:products|categories)(?:\/|$)/.test(path) ||
+    path === '/products/storefront' ||
+    path.startsWith('/products/storefront/')
+  ) {
+    return CATALOG_READ_CACHE_TTL_MS;
+  }
+  return CACHEABLE_READ_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+    ? READ_CACHE_TTL_MS
+    : 0;
+}
+
+function isCacheableReadUrl(url: string): boolean {
+  return getReadCacheTtlMs(url) > 0;
 }
 
 function buildReadCacheKey(url: string, params?: Record<string, any>): string {
@@ -215,7 +231,8 @@ function buildReadCacheKey(url: string, params?: Record<string, any>): string {
 const rawApiGet = api.get.bind(api);
 api.get = ((url: string, config?: any) => {
   const noCache = Boolean(config?.headers?.['x-no-cache'] || config?.headers?.['X-No-Cache']);
-  if (!noCache && isCacheableReadUrl(url)) {
+  const ttlMs = noCache ? 0 : getReadCacheTtlMs(url);
+  if (ttlMs > 0 && isCacheableReadUrl(url)) {
     const key = buildReadCacheKey(url, config?.params);
     const cached = readResponseCache.get(key);
     if (cached && cached.expiresAt > Date.now() && !config?.signal?.aborted) {
@@ -226,7 +243,7 @@ api.get = ((url: string, config?: any) => {
       if (existing) return existing;
       const promise = rawApiGet(url, config)
         .then((res: any) => {
-          readResponseCache.set(key, { expiresAt: Date.now() + READ_CACHE_TTL_MS, response: res });
+          readResponseCache.set(key, { expiresAt: Date.now() + ttlMs, response: res });
           if (readResponseCache.size > 80) {
             const oldestKey = readResponseCache.keys().next().value;
             if (oldestKey) readResponseCache.delete(oldestKey);
@@ -240,7 +257,7 @@ api.get = ((url: string, config?: any) => {
       return promise;
     }
     return rawApiGet(url, config).then((res: any) => {
-      readResponseCache.set(key, { expiresAt: Date.now() + READ_CACHE_TTL_MS, response: res });
+      readResponseCache.set(key, { expiresAt: Date.now() + ttlMs, response: res });
       return res;
     });
   }
