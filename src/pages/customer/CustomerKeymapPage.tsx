@@ -104,9 +104,9 @@ export const CustomerKeymapPage: React.FC = () => {
       const conn = await connectBleForKeymap(navigator);
       server = conn.server;
       await syncBleKeymap(server, 'SYNC');
-      toast.success('Đã gửi lệnh đồng bộ Keymap (FFF6) xuống nút qua Bluetooth!');
+      toast.success('Đã gửi lệnh đồng bộ cấu hình xuống nút qua Bluetooth!');
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể đồng bộ BLE. Hãy giữ phím A 5 giây trên nút trước.');
+      toast.error(err?.message || 'Không thể đồng bộ qua Bluetooth. Hãy giữ phím A 5 giây trên nút trước.');
     } finally {
       try {
         server?.disconnect?.();
@@ -176,10 +176,11 @@ export const CustomerKeymapPage: React.FC = () => {
                 type="button"
                 disabled={bleBusy || !selectedDevice}
                 onClick={() => void handleSyncBleFff6()}
+                title="Giữ phím A 5 giây trên nút rồi bấm để đồng bộ ngay qua Bluetooth"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shadow-sm shadow-[#0E6BA8]/25"
               >
                 <Bluetooth className="w-3.5 h-3.5" />
-                <span>{bleBusy ? 'Đang đồng bộ BLE...' : 'Đồng bộ BLE (FFF6)'}</span>
+                <span>{bleBusy ? 'Đang đồng bộ...' : 'Đồng bộ xuống nút'}</span>
               </button>
             </>
           )}

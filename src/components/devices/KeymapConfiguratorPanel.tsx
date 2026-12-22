@@ -463,7 +463,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
         keymap,
       });
       toast.success(
-        `Đã áp dụng ${currentStoreName} (phím 1–${count} mặc định)! Bấm Đồng bộ Keymap (FFF6) hoặc đợi nút tự đồng bộ.`,
+        `Đã áp dụng ${currentStoreName} (phím 1–${count} mặc định)! Bấm Đồng bộ xuống nút hoặc đợi nút tự đồng bộ.`,
       );
       await onSaved();
     } catch (err: any) {
@@ -498,7 +498,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
         })),
       });
       toast.success(
-        `Đã lưu cấu hình cá nhân hóa (${assigned.length}/9 phím)! Bấm Đồng bộ Keymap (FFF6) hoặc đợi nút tự đồng bộ.`,
+        `Đã lưu cấu hình cá nhân hóa (${assigned.length}/9 phím)! Bấm Đồng bộ xuống nút hoặc đợi nút tự đồng bộ.`,
       );
       await onSaved();
     } catch (err: any) {
