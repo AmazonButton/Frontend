@@ -19,16 +19,26 @@ import {
   SmartStatusBadge,
 } from '../../components/ui/SmartPrimitives';
 
-const formatVnd = (amount: number) =>
-  new Intl.NumberFormat('vi-VN', {
+const formatVnd = (amount: number) => {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
     maximumFractionDigits: 0,
-  }).format(Number(amount) || 0);
+  }).format(safe);
+};
 
 const getAt = (obj: any, path: string): number => {
+  if (!obj || typeof obj !== 'object') return 0;
   const val = path.split('.').reduce((acc: any, k) => (acc == null ? undefined : acc[k]), obj);
-  return Number(val) || 0;
+  const num = Number(val);
+  return Number.isFinite(num) ? Math.max(0, num) : 0;
+};
+
+const parseValidTimestamp = (raw: unknown): number => {
+  if (!raw || typeof raw !== 'string') return 0;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
 };
 
 const toIsoDate = (d: Date) => d.toISOString().slice(0, 10);
@@ -65,6 +75,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
 
 export const CustomerInsightsPage: React.FC = () => {
   const [days, setDays] = useState<7 | 30 | 90>(30);
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [typeFilter, setTypeFilter] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
   const [page, setPage] = useState(1);
@@ -109,35 +120,50 @@ export const CustomerInsightsPage: React.FC = () => {
   }, [rangeParams]);
 
   const loadTransactions = useCallback(async () => {
+    const safeDays = ([7, 30, 90] as const).includes(days) ? days : 30;
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const validType = typeFilter && Object.prototype.hasOwnProperty.call(TYPE_LABELS, typeFilter) ? typeFilter : '';
+    const validMethod = paymentMethod && Object.prototype.hasOwnProperty.call(PAYMENT_METHOD_LABELS, paymentMethod) ? paymentMethod : '';
     setTxLoading(true);
     setTxError(null);
     try {
       const res = await api.get('/customers/me/analytics/cashflow/transactions', {
         params: {
           ...rangeParams(),
-          page,
+          page: safePage,
           pageSize: 15,
-          ...(typeFilter ? { type: typeFilter } : {}),
-          ...(paymentMethod ? { paymentMethod } : {}),
+          ...(validType ? { type: validType } : {}),
+          ...(validMethod ? { paymentMethod: validMethod } : {}),
         },
       });
       const payload = res.data?.data ?? res.data;
-      const items = Array.isArray(payload?.items)
+      const rawItems = Array.isArray(payload?.items)
         ? payload.items
         : Array.isArray(payload)
           ? payload
           : [];
-      setTransactions(items);
-      setTxTotalPages(
-        Math.max(
-          1,
+      const validatedItems = rawItems
+        .filter((item: any) => item && typeof item === 'object')
+        .map((item: any) => ({
+          ...item,
+          amount: Number.isFinite(Number(item.amount)) ? Number(item.amount) : 0,
+          _ts: parseValidTimestamp(item.date || item.createdAt),
+        }))
+        .sort((a: any, b: any) => (sortOrder === 'desc' ? b._ts - a._ts : a._ts - b._ts));
+      const totalPages = Math.max(
+        1,
+        Math.floor(
           Number(
             res.data?.pagination?.totalPages ??
               payload?.pagination?.totalPages ??
               1,
-          ),
+          ) || 1,
         ),
       );
+      setTransactions(validatedItems);
+      setTxTotalPages(totalPages);
+      if (safePage > totalPages) setPage(totalPages);
+      if (safeDays !== days) setDays(safeDays);
     } catch (err: any) {
       setTxError(
         err?.response?.data?.message || err?.message || 'Không thể tải lịch sử giao dịch.',
@@ -145,7 +171,7 @@ export const CustomerInsightsPage: React.FC = () => {
     } finally {
       setTxLoading(false);
     }
-  }, [rangeParams, page, typeFilter, paymentMethod]);
+  }, [rangeParams, page, days, sortOrder, typeFilter, paymentMethod]);
 
   useEffect(() => {
     void loadSummary();
@@ -299,6 +325,18 @@ export const CustomerInsightsPage: React.FC = () => {
               ))}
             </select>
             <select
+              aria-label="Thứ tự thời gian"
+              value={sortOrder}
+              onChange={(e) => {
+                const next = e.target.value === 'asc' ? 'asc' : 'desc';
+                setSortOrder(next);
+              }}
+              className="rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-200"
+            >
+              <option value="desc">Mới nhất trước</option>
+              <option value="asc">Cũ nhất trước</option>
+            </select>
+            <select
               aria-label="Phương thức thanh toán"
               value={paymentMethod}
               onChange={(e) => {
@@ -349,10 +387,11 @@ export const CustomerInsightsPage: React.FC = () => {
                     const rawType = String(tx.type || tx.transactionType || '');
                     const rawMethod = String(tx.paymentMethod || '').toUpperCase();
                     const txTime = tx.date || tx.createdAt;
+                    const parsedTime = parseValidTimestamp(txTime);
                     return (
                       <tr key={tx.referenceCode || tx.id || tx.transactionId || idx} className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40">
                         <td className="py-3 px-3 whitespace-nowrap text-slate-600 dark:text-zinc-300">
-                          {txTime ? new Date(txTime).toLocaleString('vi-VN') : '—'}
+                          {parsedTime > 0 ? new Date(parsedTime).toLocaleString('vi-VN') : '—'}
                         </td>
                         <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white">
                           <span>{TYPE_LABELS[rawType] || rawType || 'Giao dịch'}</span>
