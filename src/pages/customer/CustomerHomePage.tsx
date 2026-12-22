@@ -67,14 +67,14 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
       whileHover={{ y: -1 }}
       whileTap={{ scale: 0.99 }}
       transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-      className={`device-card relative bg-white rounded-xl overflow-hidden shadow-sm border transition-all ${isPressing
+      className={`device-card relative bg-white rounded-2xl overflow-hidden shadow-sm border transition-all ${isPressing
           ? 'border-amber-300 shadow-amber-100 shadow-lg ring-2 ring-amber-200'
-          : 'border-slate-200/80 hover:shadow-md hover:border-slate-300'
+          : 'border-slate-200/90 hover:shadow-md hover:border-[#0E6BA8]/40'
         }`}
       style={{ willChange: 'transform' }}
     >
       {/* Product Image on soft bg-slate-50 */}
-      <div className="device-card-media relative h-36 bg-slate-50/70 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+      <div className="device-card-media relative h-36 bg-gradient-to-b from-slate-50 to-slate-100/60 border-b border-slate-100 flex items-center justify-center overflow-hidden">
 
         <img
           src={productImg}
@@ -85,6 +85,11 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
           className="h-full w-full object-contain p-4 mix-blend-multiply transition-transform duration-300 hover:scale-105"
           onError={(e) => { (e.target as HTMLImageElement).src = '/assets/products/vinhhao.png'; }}
         />
+        {dev?.deviceId && (
+          <span className="absolute bottom-2 left-2 rounded-md bg-white/90 border border-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 shadow-sm">
+            {dev.deviceId}
+          </span>
+        )}
         <AnimatePresence>
           {isPressing && (
             <motion.div
@@ -117,15 +122,15 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
       </div>
 
       {/* Info & Primary Action */}
-      <div className="device-card-info p-4 space-y-3">
+      <div className="device-card-info p-4 sm:p-5 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-slate-900 tracking-tight">{name}</h3>
-            <p className="text-xs text-slate-500 mt-0.5 truncate">
+            <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight truncate">{name}</h3>
+            <p className="text-xs font-medium text-slate-500 mt-0.5 truncate">
               {productDesc || cfg?.product?.name || 'Nút bấm thông minh 1 chạm'}
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/70 px-2.5 py-1">
+          <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/80 px-2.5 py-1">
             <span
               className={`w-2 h-2 rounded-full ${dev.status === 'DISABLED'
                     ? 'bg-rose-400'
@@ -135,20 +140,46 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                 }`}
               title={runtime.hint || runtime.label}
             />
-            <span className="device-state text-[11px] font-semibold text-slate-600">{runtime.label}</span>
-            <span className="text-[11px] font-semibold text-slate-600 tabular-nums border-l border-slate-200 pl-2"><Battery className="inline h-3.5 w-3.5 mr-0.5 text-emerald-600" />{battery == null ? '—' : `${battery}%`}</span>
+            <span className="device-state text-[11px] font-semibold text-slate-700">{runtime.label}</span>
+            <span className="text-[11px] font-semibold text-slate-700 tabular-nums border-l border-slate-200 pl-2">
+              <Battery className="inline h-3.5 w-3.5 mr-0.5 text-emerald-600" />
+              {battery == null ? '—' : `${battery}%`}
+            </span>
           </div>
         </div>
 
-        {runtime.hint && <p className="text-[11px] leading-4 text-slate-500">{runtime.hint}</p>}
+        {runtime.hint && (
+          <p className="rounded-lg bg-slate-50/90 border border-slate-200/70 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+            {runtime.hint}
+          </p>
+        )}
         {error && <p role="alert" className="text-xs leading-5 text-amber-700">{error}</p>}
 
-        {/* Price summary display (web orders are placed on /shop; button triggers physical orders) */}
-        <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/75 to-slate-50 border border-sky-200/60 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
-          <span className="text-slate-500">Ước tính mỗi lần bấm</span>
-          <span className="font-bold text-[#0E6BA8] tabular-nums">
-            {priceStr || 'Chưa gán sản phẩm'}
-          </span>
+        {/* Price summary + Quick Actions */}
+        <div className="mt-auto space-y-2.5">
+          <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/80 to-slate-50 border border-sky-200/70 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
+            <span className="text-slate-500">Ước tính mỗi lần bấm</span>
+            <span className="font-bold text-[#0E6BA8] tabular-nums">
+              {priceStr || 'Chưa gán sản phẩm'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/customer/keymap?deviceId=${encodeURIComponent(String(dev.deviceId || dev.id))}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] transition-colors shadow-sm"
+            >
+              <span>Cấu hình 9 phím</span>
+            </Link>
+            <Link
+              to={`/customer/devices/${encodeURIComponent(String(dev.deviceId || dev.id))}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+            >
+              Chi tiết
+            </Link>
+          </div>
         </div>
 
         {/* Expandable Settings Drawer */}

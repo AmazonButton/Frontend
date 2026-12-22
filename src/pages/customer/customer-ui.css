@@ -69,7 +69,7 @@
 .customer-devices .devices-greeting { margin-top: 8px; color: #64748b; font-size: 14px; }
 .customer-devices .devices-status { padding: 12px 0; border: 0; border-top: 1px solid var(--customer-line); border-bottom: 1px solid var(--customer-line); border-radius: 0; background: transparent; }
 .customer-devices .devices-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.customer-devices .device-card { display: grid; grid-template-columns: 132px minmax(0, 1fr); border-radius: 10px; box-shadow: none; }
+.customer-devices .device-card { display: grid; grid-template-columns: 140px minmax(0, 1fr); border-radius: 16px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05); }
 .customer-devices .device-card-media { height: auto; min-height: 180px; border-bottom: 0; border-right: 1px solid #f1f5f9; }
 .customer-devices .device-card-media > img { position: absolute; inset: 0; max-height: 190px; padding: 20px; }
 .customer-devices .device-settings { top: 8px; right: 8px; width: 36px; height: 36px; box-shadow: none; }
