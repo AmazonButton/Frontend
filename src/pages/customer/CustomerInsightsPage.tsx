@@ -39,6 +39,30 @@ const TYPE_LABELS: Record<string, string> = {
   ORDER_REFUND: 'Hoàn tiền đơn hàng',
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  UNPAID: 'Chưa thanh toán',
+  PAID: 'Đã thanh toán',
+  COMPLETED: 'Hoàn tất',
+  SUCCESS: 'Thành công',
+  SUCCEEDED: 'Thành công',
+  REFUNDED: 'Đã hoàn tiền',
+  PENDING: 'Đang chờ',
+  PENDING_APPROVAL: 'Chờ duyệt',
+  PENDING_PAYOUT: 'Chờ chi trả',
+  PENDING_RECONCILIATION: 'Chờ đối soát',
+  PROCESSING: 'Đang xử lý',
+  FAILED: 'Thất bại',
+  CANCELLED: 'Đã hủy',
+  REJECTED: 'Từ chối',
+};
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  PAYOS: 'Chuyển khoản PayOS',
+  PAYOS_PAYOUT: 'Chi hoàn PayOS',
+  COD: 'Tiền mặt (COD)',
+  CASH_STORE: 'Tiền mặt tại quầy',
+};
+
 export const CustomerInsightsPage: React.FC = () => {
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [typeFilter, setTypeFilter] = useState('');
@@ -317,12 +341,13 @@ export const CustomerInsightsPage: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {transactions.map((tx, idx) => {
                     const st = String(tx.status || '').toUpperCase();
-                    const tone = ['PAID', 'COMPLETED', 'SUCCESS', 'REFUNDED'].includes(st)
+                    const tone = ['PAID', 'COMPLETED', 'SUCCESS', 'SUCCEEDED', 'REFUNDED'].includes(st)
                       ? 'success'
-                      : ['FAILED', 'CANCELLED'].includes(st)
+                      : ['FAILED', 'CANCELLED', 'REJECTED'].includes(st)
                         ? 'danger'
                         : 'warning';
                     const rawType = String(tx.type || tx.transactionType || '');
+                    const rawMethod = String(tx.paymentMethod || '').toUpperCase();
                     const txTime = tx.date || tx.createdAt;
                     return (
                       <tr key={tx.referenceCode || tx.id || tx.transactionId || idx} className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40">
@@ -338,10 +363,10 @@ export const CustomerInsightsPage: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3 px-3 text-slate-600 dark:text-zinc-300">
-                          {tx.paymentMethod || '—'}
+                          {PAYMENT_METHOD_LABELS[rawMethod] || tx.paymentMethod || '—'}
                         </td>
                         <td className="py-3 px-3">
-                          <SmartStatusBadge tone={tone} label={st || 'ĐANG CẬP NHẬT'} />
+                          <SmartStatusBadge tone={tone} label={STATUS_LABELS[st] || 'Đang cập nhật'} />
                         </td>
                         <td className="py-3 px-3 text-right font-bold tabular-nums text-slate-900 dark:text-white">
                           {formatVnd(Number(tx.amount || 0))}
