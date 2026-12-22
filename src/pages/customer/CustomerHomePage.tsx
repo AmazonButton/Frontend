@@ -1208,28 +1208,6 @@ const CustomerHomeWorkspace: React.FC = () => {
           </div>
 
           {homeDataError && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{homeDataError}</p>}
-          {/* Minimalist Linear/Stripe Status Bar */}
-          <div className="devices-status flex flex-wrap items-center gap-4 py-2.5 px-4 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-600">
-            <span className="inline-flex items-center gap-2 font-medium">
-              <span className={`w-2 h-2 rounded-full inline-block shrink-0 ${homeDevicesReady && customerDeviceMetrics.active > 0 ? "bg-emerald-500 motion-safe:animate-pulse" : "bg-slate-300"}`} />
-              <span className="tabular-nums font-semibold text-slate-800">
-                {!homeDevicesReady ? '—' : customerDeviceMetrics.active}/{!homeDevicesReady ? '—' : customerDeviceMetrics.total}
-              </span>{' '}
-              thiết bị đang hoạt động
-            </span>
-            <span className="text-slate-300">·</span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Battery className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>Pin trung bình</span>
-              <span className="tabular-nums font-semibold text-slate-800">
-                {!homeDevicesReady || customerDeviceMetrics.averageBattery === null ? '—' : customerDeviceMetrics.averageBattery + '%'}
-              </span>
-            </span>
-            <span className="text-slate-300 hidden sm:inline">·</span>
-            <span className="text-slate-400 hidden sm:inline">
-              Tự động đồng bộ qua Wi-Fi 2.4GHz & Bluetooth
-            </span>
-          </div>
 
           {/* Customer Personal KPI Strip & Detailed Analytics (Item 12.1) */}
           {customerDashboard && (
