@@ -509,11 +509,11 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
+    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
       {/* Header gọn với gradient nhẹ đồng bộ màu thương hiệu */}
       <div className="border-b border-slate-200/80 bg-gradient-to-r from-[#0E6BA8]/[0.07] via-sky-50/60 to-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#0E6BA8] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#0E6BA8]/25">
+          <div className="w-9 h-9 rounded-xl bg-[#0E6BA8] text-white flex items-center justify-center shrink-0 shadow-xs shadow-[#0E6BA8]/25">
             <Grid3x3 className="w-4 h-4" />
           </div>
           <div>
@@ -539,7 +539,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
               type="button"
               onClick={() => setIsCustomMode(false)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap cursor-pointer ${!isCustomMode
-                ? 'bg-white text-[#0E6BA8] shadow-sm ring-1 ring-slate-200/60'
+                ? 'bg-white text-[#0E6BA8] shadow-xs ring-1 ring-slate-200/60'
                 : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
@@ -550,7 +550,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
               type="button"
               onClick={() => setIsCustomMode(true)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap cursor-pointer ${isCustomMode
-                ? 'bg-white text-[#0E6BA8] shadow-sm ring-1 ring-slate-200/60'
+                ? 'bg-white text-[#0E6BA8] shadow-xs ring-1 ring-slate-200/60'
                 : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
@@ -591,7 +591,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                       type="button"
                       onClick={() => setSelectedStoreId(st.id)}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${active
-                        ? 'bg-[#0E6BA8] text-white shadow-sm shadow-[#0E6BA8]/25'
+                        ? 'bg-[#0E6BA8] text-white shadow-xs shadow-[#0E6BA8]/25'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
                         }`}
                     >
@@ -701,35 +701,23 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {/* Cột trái (5/12): Bàn phím 3x3 */}
             <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-slate-100/75 p-4 flex flex-col gap-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-slate-900 block">
+              <div className="space-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900">
                     Bàn phím nút ({assignedCount}/9 đã gán)
                   </span>
-                  <span className="text-[10.5px] text-slate-500">
-                    Kéo món thả vào phím hoặc kéo giữa các phím để đổi chỗ
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={isReloadBusy}
-                    onClick={() => void handleReloadConfig()}
-                    title="Nạp lại cấu hình đã lưu từ máy chủ"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 cursor-pointer"
-                  >
-                    <RotateCcw className={`w-3 h-3 ${isReloadBusy ? 'animate-spin' : ''}`} />
-                    <span>Nạp lại</span>
-                  </button>
                   <button
                     type="button"
                     onClick={() => fillFromStore(false)}
                     disabled={products.length === 0}
-                    className="text-[11px] font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer"
+                    className="text-[11px] font-semibold text-[#0E6BA8] hover:underline disabled:opacity-40 cursor-pointer shrink-0"
                   >
-                    Điền nhanh
+                    Điền nhanh từ shop
                   </button>
                 </div>
+                <p className="text-[10.5px] text-slate-500">
+                  Kéo món thả vào phím hoặc kéo giữa các phím để đổi chỗ
+                </p>
               </div>
 
               {/* Chú thích màu cửa hàng khi gán từ 2 cửa hàng trở lên */}
@@ -789,19 +777,18 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                         }
                       }}
                       onClick={() => setSelectedKey(slot.keyNum)}
-                      className={`relative overflow-hidden text-left rounded-xl border p-2.5 h-[104px] flex flex-col justify-between transition-all cursor-pointer select-none ${
-                        isDropTarget
-                          ? 'border-[#0E6BA8] bg-sky-50 ring-2 ring-[#0E6BA8]/40 scale-[1.02]'
-                          : isSel
-                            ? has
-                              ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/25 bg-sky-50/75 shadow-sm'
-                              : 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/25 bg-white shadow-sm'
-                            : has
-                              ? !slot.enabled
-                                ? 'border-amber-200 bg-amber-50/50 hover:border-amber-400 shadow-sm cursor-grab active:cursor-grabbing'
-                                : `${accent.cardBorder} bg-white ${accent.cardHover} shadow-sm cursor-grab active:cursor-grabbing`
-                              : 'border-dashed border-slate-300 bg-white/65 hover:border-[#0E6BA8]/40 hover:bg-sky-50/30'
-                      }`}
+                      className={`relative overflow-hidden text-left rounded-xl border p-2.5 h-[104px] flex flex-col justify-between transition-all cursor-pointer select-none ${isDropTarget
+                        ? 'border-[#0E6BA8] bg-sky-50 ring-2 ring-[#0E6BA8]/40 scale-[1.02]'
+                        : isSel
+                          ? has
+                            ? 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/25 bg-sky-50/75 shadow-sm'
+                            : 'border-[#0E6BA8] ring-2 ring-[#0E6BA8]/25 bg-white shadow-sm'
+                          : has
+                            ? !slot.enabled
+                              ? 'border-amber-200 bg-amber-50/50 hover:border-amber-400 shadow-2xs cursor-grab active:cursor-grabbing'
+                              : `${accent.cardBorder} bg-white ${accent.cardHover} shadow-2xs cursor-grab active:cursor-grabbing`
+                            : 'border-dashed border-slate-300 bg-white/65 hover:border-[#0E6BA8]/40 hover:bg-sky-50/30'
+                        }`}
                     >
                       {has && (
                         <span
@@ -811,7 +798,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                       )}
                       <div className="flex items-center justify-between gap-1 pt-0.5">
                         <span
-                          className={`w-5 h-5 rounded-md inline-flex items-center justify-center text-[11px] font-extrabold shadow-sm ${has
+                          className={`w-5 h-5 rounded-md inline-flex items-center justify-center text-[11px] font-extrabold shadow-2xs ${has
                             ? !slot.enabled
                               ? 'bg-amber-500 text-white'
                               : accent.badgeBg
@@ -859,7 +846,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold shrink-0 shadow-sm ${currentSlot.productId
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold shrink-0 shadow-2xs ${currentSlot.productId
                         ? getStoreAccent(currentSlot.storeId).badgeBg
                         : 'bg-[#0E6BA8] text-white'
                         }`}
@@ -996,7 +983,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
               </div>
 
               {/* Danh sách món 1 cột rộng rãi, chiều cao ổn định khi đổi cửa hàng */}
-              <div className="flex-1 min-h-[210px] max-h-[270px] overflow-y-auto rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white shadow-sm">
+              <div className="flex-1 min-h-[210px] max-h-[270px] overflow-y-auto rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white shadow-2xs">
                 {loadingProducts ? (
                   <p className="text-xs text-slate-500 text-center py-6">
                     Đang tải sản phẩm...

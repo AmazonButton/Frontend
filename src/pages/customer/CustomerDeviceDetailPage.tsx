@@ -13,21 +13,14 @@ import {
   Store,
   Wifi,
   AlertTriangle,
-  Bluetooth,
   Info,
   Hand,
-  Grid3x3,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
 import {
   KEYPAD_GUIDE_ITEMS,
-  connectBleForKeymap,
   isProductOutOfStock,
-  normalizeKeymapProduct,
-  normalizeStoreLink,
-  sendBleCloudUrl,
-  syncBleKeymap,
 } from '../../services/device-keymap';
 import { createDeviceTelemetry, deviceRuntime, LIVE_HARDWARE_SIGNAL_EVENTS, normalizeHardwareSignalPayload } from '../../services/device-runtime';
 import { getApiRetryUntil } from '../../services/request-backoff';
@@ -68,49 +61,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
   const [simulatingOrder, setSimulatingOrder] = useState(false);
   const [showReturnConfirm, setShowReturnConfirm] = useState(false);
   const [submittingReturn, setSubmittingReturn] = useState(false);
-  const [bleCloudUrl, setBleCloudUrl] = useState('http://10.1.151.23:3000');
-  const [bleBusy, setBleBusy] = useState(false);
-  const [bleStatusMsg, setBleStatusMsg] = useState<string | null>(null);
-
-  const handleSendBleCloudUrl = async () => {
-    setBleBusy(true);
-    setBleStatusMsg(null);
-    let server: any = null;
-    try {
-      const conn = await connectBleForKeymap(navigator);
-      server = conn.server;
-      const sentUrl = await sendBleCloudUrl(server, bleCloudUrl);
-      setBleStatusMsg(`Đã gửi URL:${sentUrl} qua BLE FFF2 thành công.`);
-      toast.success(`Đã đẩy Cloud URL (${sentUrl}) xuống nút qua BLE FFF2`);
-    } catch (err: any) {
-      const msg = err?.message || 'Không thể gửi Cloud URL qua BLE FFF2.';
-      setBleStatusMsg(msg);
-      toast.error(msg);
-    } finally {
-      try { server?.disconnect?.(); } catch {}
-      setBleBusy(false);
-    }
-  };
-
-  const handleSyncBleFff6 = async () => {
-    setBleBusy(true);
-    setBleStatusMsg(null);
-    let server: any = null;
-    try {
-      const conn = await connectBleForKeymap(navigator);
-      server = conn.server;
-      await syncBleKeymap(server, 'SYNC');
-      setBleStatusMsg('Đã gửi lệnh đồng bộ keymap FFF6. OLED sẽ cập nhật theo cấu hình mới.');
-      toast.success('Đã đồng bộ cấu hình phím 1..9 qua BLE FFF6');
-    } catch (err: any) {
-      const msg = err?.message || 'Không thể đồng bộ BLE FFF6. Vui lòng dùng Chrome/Edge có bật Bluetooth.';
-      setBleStatusMsg(msg);
-      toast.error(msg);
-    } finally {
-      try { server?.disconnect?.(); } catch {}
-      setBleBusy(false);
-    }
-  };
 
   const loadDevice = useCallback(async (isPing = false) => {
     if (!id) return;
@@ -511,57 +461,6 @@ export const CustomerDeviceDetailPage: React.FC = () => {
               </button>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Standalone BLE FFF2/FFF6 Sync */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
-            <span>Đồng bộ BLE (FFF2 / FFF6)</span>
-          </h2>
-          <Link
-            to={`/customer/keymap?deviceId=${encodeURIComponent(String(device?.deviceId || id || ''))}`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5586]"
-          >
-            <Grid3x3 className="w-3.5 h-3.5" />
-            <span>Mở trang Cấu hình 9 phím →</span>
-          </Link>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              value={bleCloudUrl}
-              onChange={(e) => setBleCloudUrl(e.target.value)}
-              placeholder="http://10.1.151.23:3000"
-              className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0E6BA8]/30"
-            />
-            <button
-              type="button"
-              disabled={bleBusy}
-              onClick={() => void handleSendBleCloudUrl()}
-              className="rounded-lg border border-[#0E6BA8] bg-white px-3.5 py-2 text-xs font-semibold text-[#0E6BA8] hover:bg-sky-50 disabled:opacity-50 cursor-pointer"
-            >
-              Đẩy Cloud URL (FFF2)
-            </button>
-            <button
-              type="button"
-              disabled={bleBusy}
-              onClick={() => void handleSyncBleFff6()}
-              className="rounded-lg bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"
-            >
-              Đồng bộ Keymap (FFF6)
-            </button>
-          </div>
-          {bleStatusMsg && (
-            <p className="text-[11px] font-medium text-slate-700">{bleStatusMsg}</p>
-          )}
-          <p className="text-[11px] text-slate-500">
-            Sau khi đổi cửa hàng liên kết hoặc phím 1..9 trên Web, bấm <strong>Đồng bộ Keymap (FFF6)</strong> qua Bluetooth hoặc đợi nút tự đồng bộ <code>GET /api/v1/iot/config</code> để màn hình OLED cập nhật ngay.
-          </p>
         </div>
       </div>
 
