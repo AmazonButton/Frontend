@@ -1118,7 +1118,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                     Kiá»ƒm tra tiáº¿n Ä‘á»™
                                   </button>
                                   <Link
-                                    to="/customer/profile"
+                                    to="/customer/profile?tab=BANK"
                                     className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0B5586] transition shadow-sm"
                                   >
                                     <span>Cáº­p nháº­t tÃ i khoáº£n ngÃ¢n hÃ ng</span>

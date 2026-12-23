@@ -34,6 +34,12 @@ interface KeymapConfiguratorPanelProps {
   device: any;
   onSaved: () => Promise<void> | void;
   onReload?: () => Promise<void> | void;
+  onDraftChange?: (draft: {
+    slots: KeySlotDraft[];
+    stores: Array<{ id: string; name: string }>;
+    selectedStoreId: string;
+    isDirty: boolean;
+  }) => void;
   reloading?: boolean;
   onClose?: () => void;
 }
@@ -200,6 +206,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   device,
   onSaved,
   onReload,
+  onDraftChange,
   reloading = false,
   onClose,
 }) => {
@@ -322,6 +329,10 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
     () => serializeSlots(slots) !== savedSnapshotRef.current,
     [slots],
   );
+
+  useEffect(() => {
+    onDraftChange?.({ slots, stores, selectedStoreId, isDirty });
+  }, [slots, stores, selectedStoreId, isDirty, onDraftChange]);
 
   const isReloadBusy = reloading || localReloading;
 

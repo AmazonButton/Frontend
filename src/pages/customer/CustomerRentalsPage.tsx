@@ -1022,7 +1022,7 @@ export const CustomerRentalsPage: React.FC = () => {
                         </button>
                         {statusUpper === 'CANCELLED' && <button type="button" onClick={() => hideCancelledRental(contract)} title="Ẩn hợp đồng đã hủy" aria-label={`Ẩn hợp đồng đã hủy ${contract.rentalCode || contract.rentalId || contract.id}`} className="ml-auto flex items-center justify-center rounded-xl border border-rose-200 px-3 py-2 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"><Trash2 className="h-4 w-4" /></button>}
 
-                        {canCancelBeforeHandover && isPending && (
+                        {canCancelBeforeHandover && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1037,14 +1037,28 @@ export const CustomerRentalsPage: React.FC = () => {
                         )}
 
                         {isActive && (
-                          <button
-                            type="button"
-                            onClick={() => navigate('/customer/home')}
-                            className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
-                          >
-                            <Smartphone className="w-3.5 h-3.5" />
-                            <span>Xem Nút Tại Trang Chủ</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const firstBtn = contract.buttons?.[0];
+                                const did = firstBtn?.deviceId || firstBtn?.code;
+                                navigate(did ? `/customer/keymap?deviceId=${encodeURIComponent(String(did))}` : '/customer/keymap');
+                              }}
+                              className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                            >
+                              <Cpu className="w-3.5 h-3.5" />
+                              <span>Cấu hình 9 phím</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate('/customer/home')}
+                              className="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Smartphone className="w-3.5 h-3.5" />
+                              <span>Trang chủ nút</span>
+                            </button>
+                          </>
                         )}
 
                         {hasCustodyButtons && (

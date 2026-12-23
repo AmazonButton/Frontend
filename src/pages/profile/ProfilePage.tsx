@@ -56,12 +56,13 @@ import {
 } from 'lucide-react';
 
 import { LogoutConfirmModal } from '../../components/common/LogoutConfirmModal';
+import { BankAccountManager } from '../../components/common/BankAccountManager';
 import { PushNotificationSettings } from '../../components/operations/PushNotificationSettings';
 import { DeliveryAddressMap } from '../../components/orders/DeliveryAddressMap';
 import type { DeliveryLocation } from '../../services/delivery-location';
 import { Edit3, Plus } from 'lucide-react';
 
-type ProfileTab = 'INFO' | 'DEVICES' | 'ORDERS' | 'ADDRESSES' | 'NOTIFICATIONS' | 'SECURITY';
+type ProfileTab = 'INFO' | 'DEVICES' | 'ORDERS' | 'ADDRESSES' | 'BANK' | 'NOTIFICATIONS' | 'SECURITY';
 
 export const ProfilePage: React.FC = () => {
   const { user, refreshUser, logout } = useAuth();
@@ -86,7 +87,7 @@ export const ProfilePage: React.FC = () => {
   const allowedTabs: ProfileTab[] = isStoreOwner
     ? ['INFO', 'NOTIFICATIONS', 'SECURITY']
     : isAdmin || isSystemStaff ? ['INFO', 'SECURITY']
-      : isCustomer ? ['INFO', 'ADDRESSES', 'DEVICES', 'ORDERS', 'SECURITY']
+      : isCustomer ? ['INFO', 'ADDRESSES', 'BANK', 'DEVICES', 'ORDERS', 'SECURITY']
         : ['INFO', 'DEVICES', 'ORDERS', 'ADDRESSES', 'SECURITY'];
   const activeTab: ProfileTab = allowedTabs.includes(requestedTab as ProfileTab)
     ? requestedTab as ProfileTab
@@ -954,6 +955,7 @@ export const ProfilePage: React.FC = () => {
     ...(isCustomer
       ? [
         { kind: 'tab' as const, id: 'ADDRESSES' as ProfileTab, label: 'Địa chỉ giao hàng', icon: MapPin },
+        { kind: 'tab' as const, id: 'BANK' as ProfileTab, label: 'Tài khoản ngân hàng', icon: Landmark },
       ]
       : []),
     {
@@ -1846,6 +1848,21 @@ export const ProfilePage: React.FC = () => {
                   Ghi chú cho Shipper: Giao tận cửa căn hộ, bấm chuông 1 lần.
                 </p>
               </div>
+            </motion.div>
+          )}
+
+          {/* =============================================================== */}
+          {/* TAB: TÀI KHOẢN NGÂN HÀNG HOÀN TIỀN (Customer)                   */}
+          {/* =============================================================== */}
+          {activeTab === 'BANK' && isCustomer && (
+            <motion.div
+              key="tab-bank"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <BankAccountManager mode="customer" />
             </motion.div>
           )}
 

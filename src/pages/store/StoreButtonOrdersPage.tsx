@@ -462,8 +462,20 @@ export const StoreButtonOrdersPage: React.FC = () => {
                     Đã tạo hợp đồng #{createdSession.rentalCode || createdSession.rentalId} thành công!
                   </p>
                   <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                    Đã ghi nhận thu tiền cọc tại cửa hàng &amp; cấn trừ ví. Đóng cửa sổ này và bấm <strong>Gắn nút &amp; Kích hoạt</strong> ở danh sách hợp đồng.
+                    Đã ghi nhận thu tiền cọc tại cửa hàng &amp; cấn trừ ví. Bấm nút bên dưới để gắn mã nút vật lý và kích hoạt ngay cho khách.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const created = createdSession;
+                      setCreateOpen(false);
+                      void openHandoverModal(created);
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5586] cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Gắn nút &amp; Kích hoạt ngay</span>
+                  </button>
                 </div>
               )}
             </form>

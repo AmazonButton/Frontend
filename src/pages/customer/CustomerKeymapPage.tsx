@@ -1,22 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bluetooth, Cpu, Grid3x3, RotateCcw, Wrench } from 'lucide-react';
+import { Bluetooth, CheckCircle2, Cpu, Eye, Grid3x3, RotateCcw, Wrench } from 'lucide-react';
 import { api } from '../../services/api';
 import { normalizeDevice } from '../../services/device-connection';
 import { connectBleForKeymap, syncBleKeymap } from '../../services/device-keymap';
 import { KeymapConfiguratorPanel } from '../../components/devices/KeymapConfiguratorPanel';
+import { OledHardwarePreview, type PreviewKeySlot } from '../../components/devices/OledHardwarePreview';
 import { HardwareDiagnosticsPage } from './HardwareDiagnosticsPage';
 import { toast } from '../../context/ToastContext';
 
 export const CustomerKeymapPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'diagnostics' ? 'diagnostics' : 'keymap';
+  const rawTab = searchParams.get('tab');
+  const activeTab: 'keymap' | 'preview' | 'diagnostics' =
+    rawTab === 'diagnostics' ? 'diagnostics' : rawTab === 'preview' ? 'preview' : 'keymap';
   const [devices, setDevices] = useState<any[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [selectedDevice, setSelectedDevice] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloading, setReloading] = useState(false);
   const [bleBusy, setBleBusy] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [lastBleSyncedAt, setLastBleSyncedAt] = useState<Date | null>(null);
+  const [draftState, setDraftState] = useState<{
+    slots: PreviewKeySlot[];
+    stores: Array<{ id: string; name: string }>;
+    selectedStoreId: string;
+    isDirty: boolean;
+  }>({ slots: [], stores: [], selectedStoreId: '', isDirty: false });
 
   const loadDevices = useCallback(async () => {
     setLoading(true);
@@ -78,7 +89,7 @@ export const CustomerKeymapPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const handleSwitchTab = (tab: 'keymap' | 'diagnostics') => {
+  const handleSwitchTab = (tab: 'keymap' | 'preview' | 'diagnostics') => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
     setSearchParams(next, { replace: true });
@@ -104,6 +115,7 @@ export const CustomerKeymapPage: React.FC = () => {
       const conn = await connectBleForKeymap(navigator);
       server = conn.server;
       await syncBleKeymap(server, 'SYNC');
+      setLastBleSyncedAt(new Date());
       toast.success('Đã gửi lệnh đồng bộ cấu hình xuống nút qua Bluetooth!');
     } catch (err: any) {
       toast.error(err?.message || 'Không thể đồng bộ qua Bluetooth. Hãy giữ phím A 5 giây trên nút trước.');
@@ -150,6 +162,18 @@ export const CustomerKeymapPage: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => handleSwitchTab('preview')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+                activeTab === 'preview'
+                  ? 'bg-white text-[#0E6BA8] shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Xem trước OLED &amp; Đồng bộ</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleSwitchTab('diagnostics')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
                 activeTab === 'diagnostics'
@@ -189,8 +213,54 @@ export const CustomerKeymapPage: React.FC = () => {
 
       {activeTab === 'diagnostics' ? (
         <HardwareDiagnosticsPage />
+      ) : activeTab === 'preview' ? (
+        <OledHardwarePreview
+          device={selectedDevice}
+          slots={
+            draftState.slots.length > 0
+              ? draftState.slots
+              : Array.isArray(selectedDevice?.keymaps)
+                ? selectedDevice.keymaps.map((km: any) => ({
+                    keyNum: Number(km?.keyCode ?? km?.key ?? 1),
+                    storeId: String(km?.storeId ?? ''),
+                    storeName: String(km?.storeName ?? km?.store?.name ?? ''),
+                    productId: String(km?.productId ?? ''),
+                    productName: String(km?.label ?? km?.product?.name ?? ''),
+                    price: Number(km?.product?.price ?? 0),
+                    qty: Number(km?.quantity ?? km?.qty ?? 1),
+                    enabled: km?.enabled !== false,
+                  }))
+                : []
+          }
+          stores={draftState.stores}
+          activeStoreId={draftState.selectedStoreId || String(selectedDevice?.activeStoreId || '')}
+          isDirty={draftState.isDirty}
+          lastSavedAt={lastSavedAt}
+          lastBleSyncedAt={lastBleSyncedAt}
+          bleBusy={bleBusy}
+          onSyncBle={handleSyncBleFff6}
+          onBackToEditor={() => handleSwitchTab('keymap')}
+        />
       ) : (
         <>
+          {lastSavedAt && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-emerald-900">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  <strong>Đã lưu lên Cloud lúc {lastSavedAt.toLocaleTimeString('vi-VN')}</strong> — nút có Wi-Fi sẽ tự cập nhật sau ~60 giây, hoặc sang trang xem trước để kiểm tra màn hình OLED &amp; đồng bộ ngay.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSwitchTab('preview')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 cursor-pointer shrink-0"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Xem trước OLED &amp; Đồng bộ →</span>
+              </button>
+            </div>
+          )}
           {/* Device selector bar */}
           {devices.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
@@ -249,7 +319,9 @@ export const CustomerKeymapPage: React.FC = () => {
               device={selectedDevice}
               reloading={reloading}
               onReload={handleReloadConfig}
+              onDraftChange={setDraftState}
               onSaved={async () => {
+                setLastSavedAt(new Date());
                 await loadSelectedDetail(selectedId);
               }}
             />
