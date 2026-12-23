@@ -68,8 +68,8 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
       whileTap={{ scale: 0.99 }}
       transition={{ type: 'spring', stiffness: 300, damping: 25 }}
       className={`device-card relative bg-white rounded-2xl overflow-hidden shadow-sm border transition-all ${isPressing
-          ? 'border-amber-300 shadow-amber-100 shadow-lg ring-2 ring-amber-200'
-          : 'border-slate-200/90 hover:shadow-md hover:border-[#0E6BA8]/40'
+        ? 'border-amber-300 shadow-amber-100 shadow-lg ring-2 ring-amber-200'
+        : 'border-slate-200/90 hover:shadow-md hover:border-[#0E6BA8]/40'
         }`}
       style={{ willChange: 'transform' }}
     >
@@ -112,8 +112,8 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
           }}
           aria-expanded={expanded}
           className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-sm border transition-all z-10 cursor-pointer ${expanded
-              ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
-              : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
+            ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
+            : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
             }`}
           title={expanded ? 'Đóng cài đặt' : 'Cài đặt thiết bị'}
         >
@@ -133,10 +133,10 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
           <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/80 px-2.5 py-1">
             <span
               className={`w-2 h-2 rounded-full ${dev.status === 'DISABLED'
-                    ? 'bg-rose-400'
-                    : runtime.running
-                      ? 'bg-emerald-500'
-                      : 'bg-slate-400'
+                ? 'bg-rose-400'
+                : runtime.running
+                  ? 'bg-emerald-500'
+                  : 'bg-slate-400'
                 }`}
               title={runtime.hint || runtime.label}
             />
@@ -566,7 +566,8 @@ const CustomerHomeWorkspace: React.FC = () => {
       fetchData();
 
       const updatedOrder = data?.order || data;
-      if (updatedOrder && updatedOrder.status && updatedOrder.status !== 'PENDING') {
+      const nextStatus = String(updatedOrder?.orderStatus || updatedOrder?.status || '').toUpperCase();
+      if (updatedOrder && nextStatus && nextStatus !== 'PENDING') {
         setActiveCancelOrder((current) => {
           if (!current) return null;
           if (current.id === updatedOrder.id || current.orderNumber === updatedOrder.orderNumber) {
@@ -1529,8 +1530,8 @@ const CustomerHomeWorkspace: React.FC = () => {
                   <div
                     role="status"
                     className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${hasOffline
-                        ? 'border-rose-200 bg-rose-50 text-rose-800'
-                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
                       }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -1930,8 +1931,8 @@ const CustomerHomeWorkspace: React.FC = () => {
                                   type="button"
                                   onClick={() => setWifiSsidInput(ssid)}
                                   className={`w-full flex items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium text-left transition-colors cursor-pointer ${active
-                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-sm'
-                                      : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
+                                    ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-sm'
+                                    : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
                                     }`}
                                 >
                                   <span className="inline-flex items-center gap-2.5 min-w-0">

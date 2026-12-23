@@ -783,7 +783,7 @@ export const StoreDashboard: React.FC = () => {
           await api.patch(`/orders/${orderId}/status`, { status: 'PREPARING' });
           cur = 'PREPARING';
         }
-        if (cur === 'PREPARING') {
+        if (cur === 'PREPARING' || cur === 'PROCESSING') {
           await api.patch(`/orders/${orderId}/status`, { status: 'READY_FOR_DELIVERY' });
           cur = 'READY_FOR_DELIVERY';
         }
@@ -1621,7 +1621,7 @@ export const StoreDashboard: React.FC = () => {
                               </motion.button>
                             </div>
                           )}
-                          {(orderStatus === 'CONFIRMED' || orderStatus === 'PREPARING' || orderStatus === 'READY_FOR_DELIVERY') && (
+                          {(orderStatus === 'CONFIRMED' || orderStatus === 'PREPARING' || orderStatus === 'PROCESSING' || orderStatus === 'READY_FOR_DELIVERY') && (
                             <div className="flex flex-wrap items-center gap-1.5 justify-end">
                             <motion.button
                               type="button"
@@ -2304,10 +2304,11 @@ export const StoreDashboard: React.FC = () => {
         const isStaleStatus = Boolean(openedStatusSnapshot && liveStatus && liveStatus !== openedStatusSnapshot);
         const modalTransitions: Record<string, { next: string; label: string } | undefined> = {
           PENDING: { next: 'CONFIRMED', label: 'Tiếp nhận đơn' },
-          CONFIRMED: { next: 'PREPARING', label: 'Bắt đầu chuẩn bị' },
-          PREPARING: { next: 'READY_FOR_DELIVERY', label: 'Sẵn sàng giao' },
-          READY_FOR_DELIVERY: { next: 'SHIPPING', label: 'Bắt đầu giao hàng' },
-          DELIVERED: { next: 'COMPLETED', label: 'Hoàn tất đơn hàng' },
+          CONFIRMED: { next: 'SHIPPING', label: 'Bắt đầu giao' },
+          PREPARING: { next: 'SHIPPING', label: 'Bắt đầu giao' },
+          PROCESSING: { next: 'SHIPPING', label: 'Bắt đầu giao' },
+          READY_FOR_DELIVERY: { next: 'SHIPPING', label: 'Bắt đầu giao' },
+          DELIVERED: { next: 'COMPLETED', label: 'Hoàn tất đơn' },
         };
         const nextAction = modalTransitions[liveStatus];
         return (

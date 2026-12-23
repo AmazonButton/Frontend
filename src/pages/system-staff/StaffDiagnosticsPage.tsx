@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, BatteryWarning, Bluetooth, RefreshCw, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from '../../services/api';
-import { connectBleForKeymap, sendBleCloudUrl, syncBleKeymap } from '../../services/device-keymap';
+import { connectBleForKeymap, pingBleHealth, sendBleCloudUrl, syncBleKeymap } from '../../services/device-keymap';
 import { toast } from '../../context/ToastContext';
 
 export const StaffDiagnosticsPage: React.FC = () => {
@@ -10,6 +10,8 @@ export const StaffDiagnosticsPage: React.FC = () => {
   const [bleUrl, setBleUrl] = useState('http://10.1.151.23:3000');
   const [bleBusy, setBleBusy] = useState(false);
   const [bleInfo, setBleInfo] = useState<string | null>(null);
+  const [healthResult, setHealthResult] = useState<Record<string, string> | null>(null);
+  const [checkingCloudId, setCheckingCloudId] = useState<string | null>(null);
 
   const loadDiagnostics = useCallback(async () => {
     setLoading(true);
@@ -57,6 +59,64 @@ export const StaffDiagnosticsPage: React.FC = () => {
     }
   };
 
+  const handlePingBleHealth = async () => {
+    setBleBusy(true);
+    setBleInfo(null);
+    setHealthResult(null);
+    let server: any = null;
+    try {
+      const conn = await connectBleForKeymap(navigator);
+      server = conn.server;
+      const raw = await pingBleHealth(server, 5500);
+      if (raw.startsWith('HEALTH:')) {
+        const parsed: Record<string, string> = {};
+        raw.split('|').forEach((part) => {
+          if (part.startsWith('HEALTH:')) parsed.STATUS = part.replace('HEALTH:', '');
+          else {
+            const [k, v] = part.split('=');
+            if (k && v !== undefined) parsed[k] = v;
+          }
+        });
+        setHealthResult(parsed);
+        const ok = parsed.STATUS === 'OK';
+        setBleInfo(
+          `Mạch ${conn.info?.deviceId || 'N/A'}: ${ok ? 'Đang hoạt động tốt' : 'Phát hiện lỗi phần cứng'} · Pin ${parsed.BAT || '—'} · Wi-Fi ${parsed.WIFI === '1' ? 'OK' : 'Chưa kết nối'} · Phím kẹt: ${parsed.STUCK || 'NONE'}.`
+        );
+        if (ok) toast.success('Mạch phản hồi tốt (PING_HEALTH OK)!');
+        else toast.error('Mạch báo có lỗi phần cứng! Kiểm tra chi tiết bên dưới.');
+      } else {
+        setBleInfo(`Phản hồi từ mạch: ${raw}`);
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể kết nối BLE để kiểm tra mạch.';
+      setBleInfo(msg);
+      toast.error(msg);
+    } finally {
+      try { server?.disconnect?.(); } catch {}
+      setBleBusy(false);
+    }
+  };
+
+  const handleCheckCloudSignal = async (device: any) => {
+    const targetId = String(device.id || device.deviceId || '');
+    if (!targetId) return;
+    setCheckingCloudId(targetId);
+    try {
+      const res = await api.get(`/devices/${targetId}`);
+      const updated = res.data?.data || res.data;
+      if (updated) {
+        setDevices((prev) => prev.map((d) => (String(d.id || d.deviceId) === targetId ? { ...d, ...updated } : d)));
+        const online = updated.isOnline !== false && String(updated.connectionStatus || '').toUpperCase() !== 'OFFLINE';
+        const bat = updated.batteryLevel ?? updated.telemetry?.batteryLevel ?? '—';
+        toast.success(`${updated.deviceId || updated.buttonCode}: ${online ? 'Đang hoạt động (Online)' : 'Mất kết nối (Offline)'} · Pin ${bat}%`);
+      }
+    } catch {
+      toast.error('Không kiểm tra được tín hiệu Cloud của thiết bị này.');
+    } finally {
+      setCheckingCloudId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
@@ -97,8 +157,24 @@ export const StaffDiagnosticsPage: React.FC = () => {
           >
             {bleBusy ? 'Đang kết nối BLE...' : 'Kết nối BLE · Test FFF2 & FFF6'}
           </button>
+          <button
+            type="button"
+            disabled={bleBusy}
+            onClick={() => void handlePingBleHealth()}
+            className="rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+          >
+            Kiểm tra sống/lỗi mạch (PING_HEALTH)
+          </button>
         </div>
         {bleInfo && <p className="text-xs font-medium text-slate-700 dark:text-zinc-300">{bleInfo}</p>}
+        {healthResult && (
+          <div className={`rounded-xl border p-3 text-xs grid grid-cols-2 sm:grid-cols-4 gap-2 ${healthResult.STATUS === 'OK' ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200'}`}>
+            <div><span className="opacity-75">Trạng thái:</span> <strong>{healthResult.STATUS === 'OK' ? 'Hoạt động tốt' : 'Có lỗi'}</strong></div>
+            <div><span className="opacity-75">Pin:</span> <strong>{healthResult.BAT || '—'} ({healthResult.VOLT || '—'})</strong></div>
+            <div><span className="opacity-75">Wi-Fi:</span> <strong>{healthResult.WIFI === '1' ? `Online (${healthResult.RSSI || ''} dBm)` : 'Chưa kết nối'}</strong></div>
+            <div><span className="opacity-75">Phím / OLED:</span> <strong>{healthResult.STUCK === 'NONE' ? 'Phím OK' : `Kẹt ${healthResult.STUCK}`} · {healthResult.OLED === '1' ? 'OLED OK' : 'OLED Lỗi'}</strong></div>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
@@ -116,10 +192,20 @@ export const StaffDiagnosticsPage: React.FC = () => {
                 <div key={d.deviceId || d.id} className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/30 p-3.5 text-xs space-y-1">
                   <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
                     <span>{d.deviceId || d.buttonCode}</span>
-                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
-                      <ShieldAlert className="w-3.5 h-3.5" />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={checkingCloudId === String(d.id || d.deviceId)}
+                        onClick={() => void handleCheckCloudSignal(d)}
+                        className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-[#0E6BA8] hover:bg-slate-50 cursor-pointer"
+                      >
+                        {checkingCloudId === String(d.id || d.deviceId) ? 'Đang check...' : 'Check tín hiệu'}
+                      </button>
+                      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                        <ShieldAlert className="w-3.5 h-3.5" />
                       {d.status}
                     </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-3 text-slate-600 dark:text-zinc-400">
                     {bat !== undefined && bat !== null && (

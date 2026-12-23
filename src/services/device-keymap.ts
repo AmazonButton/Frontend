@@ -218,6 +218,51 @@ export async function sendBleDiagnosticsCmd(server: any, command: string): Promi
   }
 }
 
+export async function pingBleHealth(server: any, timeoutMs = 5000): Promise<string> {
+  const service = await bleService(server);
+  const characteristic = await service.getCharacteristic(BLE_CHAR_DIAGNOSTICS_UUID);
+
+  return new Promise<string>(async (resolve) => {
+    let settled = false;
+    let timer: any = null;
+    const finish = (val: string) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      try {
+        characteristic.removeEventListener?.('characteristicvaluechanged', onNotify);
+      } catch {}
+      resolve(val);
+    };
+    const onNotify = (event: any) => {
+      const text = new TextDecoder().decode(event?.target?.value || new Uint8Array()).trim();
+      if (text.startsWith('HEALTH:')) {
+        finish(text);
+      }
+    };
+
+    try {
+      await characteristic.startNotifications?.();
+      characteristic.addEventListener?.('characteristicvaluechanged', onNotify);
+    } catch {}
+
+    timer = setTimeout(async () => {
+      try {
+        const val = await characteristic.readValue();
+        finish(new TextDecoder().decode(val).trim());
+      } catch {
+        finish('TIMEOUT');
+      }
+    }, timeoutMs);
+
+    try {
+      await writeCharacteristicText(characteristic, 'PING_HEALTH');
+    } catch {
+      finish('ERROR');
+    }
+  });
+}
+
 export async function connectBleForKeymap(navigatorValue: any) {
   return connectBle(navigatorValue);
 }
