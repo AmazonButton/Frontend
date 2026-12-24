@@ -108,10 +108,10 @@ export const StaffDiagnosticsPage: React.FC = () => {
         setDevices((prev) => prev.map((d) => (String(d.id || d.deviceId) === targetId ? { ...d, ...updated } : d)));
         const online = updated.isOnline !== false && String(updated.connectionStatus || '').toUpperCase() !== 'OFFLINE';
         const bat = updated.batteryLevel ?? updated.telemetry?.batteryLevel ?? '—';
-        toast.success(`${updated.deviceId || updated.buttonCode}: ${online ? 'Đang hoạt động (Online)' : 'Mất kết nối (Offline)'} · Pin ${bat}%`);
+        toast.success(`${updated.deviceId || updated.buttonCode}: ${online ? 'Đang hoạt động' : 'Mất kết nối'} · Pin ${bat}%`);
       }
     } catch {
-      toast.error('Không kiểm tra được tín hiệu Cloud của thiết bị này.');
+      toast.error('Không kiểm tra được tín hiệu máy chủ của thiết bị này.');
     } finally {
       setCheckingCloudId(null);
     }
@@ -124,10 +124,10 @@ export const StaffDiagnosticsPage: React.FC = () => {
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
-              <span>Kiểm tra nhanh mạch ESP32-S3 &amp; BLE (FFF0–FFF6)</span>
+              <span>Kiểm tra nhanh mạch &amp; kết nối không dây</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Giữ nút A 5 giây trên bàn phím cứng để bật BLE, sau đó kết nối bằng Chrome/Edge để đọc FFF1, đẩy Cloud URL (FFF2) và đồng bộ FFF6.
+              Giữ phím A 5 giây trên thiết bị để bật Bluetooth, sau đó kết nối bằng Chrome/Edge để đọc thông tin mạch, cập nhật địa chỉ máy chủ và đồng bộ cấu hình.
             </p>
           </div>
           <button
@@ -155,7 +155,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
             onClick={() => void handleTestBleAndUrl()}
             className="rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
           >
-            {bleBusy ? 'Đang kết nối BLE...' : 'Kết nối BLE · Test FFF2 & FFF6'}
+            {bleBusy ? 'Đang kết nối Bluetooth...' : 'Kết nối Bluetooth · Cập nhật & Đồng bộ'}
           </button>
           <button
             type="button"
