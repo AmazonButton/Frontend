@@ -4,6 +4,41 @@ import { api } from '../../services/api';
 import { connectBleForKeymap, pingBleHealth, sendBleCloudUrl, syncBleKeymap } from '../../services/device-keymap';
 import { toast } from '../../context/ToastContext';
 
+const DEVICE_STATUS_VI: Record<string, string> = {
+  ACTIVE: 'Đang hoạt động',
+  INACTIVE: 'Ngưng hoạt động',
+  PENDING: 'Chờ xử lý',
+  PENDING_PAIRING: 'Chờ ghép nối',
+  PAIRED: 'Đã ghép nối',
+  ONLINE: 'Đang kết nối',
+  OFFLINE: 'Mất kết nối',
+  FAULT: 'Lỗi mạch',
+  FAULTY: 'Lỗi phần cứng',
+  ERROR: 'Có sự cố',
+  MAINTENANCE: 'Đang bảo trì',
+  DISABLED: 'Tạm khóa',
+  IN_WAREHOUSE: 'Trong kho trống',
+  ALLOCATED_TO_STORE: 'Đã cấp cửa hàng',
+  ASSIGNED_TO_CUSTOMER: 'Đang gắn khách hàng',
+  RETURNED: 'Đã thu hồi',
+};
+
+const getHealthBadge = (d: any) => {
+  const health = String(d.healthStatus || '').toUpperCase();
+  const st = String(d.status || '').toUpperCase();
+  const bat = Number(d.batteryLevel ?? d.telemetry?.batteryLevel ?? 100);
+  if (health === 'FAULT' || st === 'FAULT' || st === 'FAULTY' || st === 'ERROR') {
+    return { label: 'Lỗi mạch', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300' };
+  }
+  if (st === 'MAINTENANCE' || st === 'DISABLED') {
+    return { label: DEVICE_STATUS_VI[st], cls: 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300' };
+  }
+  if (Number.isFinite(bat) && bat <= 20) {
+    return { label: 'Pin yếu', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' };
+  }
+  return { label: 'Mạch tốt', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' };
+};
+
 export const StaffDiagnosticsPage: React.FC = () => {
   const [devices, setDevices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,9 +73,27 @@ export const StaffDiagnosticsPage: React.FC = () => {
   const issueDevices = devices.filter((d) => {
     const bat = Number(d.batteryLevel ?? d.telemetry?.batteryLevel ?? 100);
     const offline = d.isOnline === false || String(d.connectionStatus || '').toUpperCase() === 'OFFLINE';
-    const fault = String(d.healthStatus || '').toUpperCase() === 'FAULT' || String(d.status || '').toUpperCase() === 'ERROR';
+    const fault = String(d.healthStatus || '').toUpperCase() === 'FAULT' || ['FAULT', 'FAULTY', 'ERROR', 'MAINTENANCE', 'DISABLED'].includes(String(d.status || '').toUpperCase());
     return (Number.isFinite(bat) && bat <= 20) || offline || fault;
   });
+
+  const statusCounts = {
+    total: devices.length,
+    active: activeDevices.length,
+    online: devices.filter((d) => d.isOnline === true || String(d.connectionStatus || '').toUpperCase() === 'ONLINE').length,
+    offline: devices.filter((d) => d.isOnline === false || String(d.connectionStatus || '').toUpperCase() === 'OFFLINE').length,
+    lowBattery: devices.filter((d) => {
+      const bat = Number(d.batteryLevel ?? d.telemetry?.batteryLevel ?? 100);
+      return Number.isFinite(bat) && bat <= 20;
+    }).length,
+    faultOrMaintenance: devices.filter((d) =>
+      String(d.healthStatus || '').toUpperCase() === 'FAULT' ||
+      ['FAULT', 'FAULTY', 'ERROR', 'MAINTENANCE', 'DISABLED'].includes(String(d.status || '').toUpperCase())
+    ).length,
+    warehouseOrAllocated: devices.filter((d) =>
+      ['IN_WAREHOUSE', 'ALLOCATED_TO_STORE'].includes(String(d.status || d.inventoryState || '').toUpperCase())
+    ).length,
+  };
 
   const handleTestBleAndUrl = async () => {
     setBleBusy(true);
@@ -182,6 +235,22 @@ export const StaffDiagnosticsPage: React.FC = () => {
         )}
       </div>
 
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {[
+          { label: 'Đang hoạt động', val: statusCounts.active, cls: 'text-emerald-700 bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800/70 dark:text-emerald-300' },
+          { label: 'Đang kết nối', val: statusCounts.online, cls: 'text-sky-700 bg-sky-50/70 border-sky-200 dark:bg-sky-950/30 dark:border-sky-800/70 dark:text-sky-300' },
+          { label: 'Mất kết nối', val: statusCounts.offline, cls: 'text-amber-700 bg-amber-50/70 border-amber-200 dark:bg-amber-950/30 dark:border-amber-800/70 dark:text-amber-300' },
+          { label: 'Pin yếu (≤ 20%)', val: statusCounts.lowBattery, cls: 'text-orange-700 bg-orange-50/70 border-orange-200 dark:bg-orange-950/30 dark:border-orange-800/70 dark:text-orange-300' },
+          { label: 'Lỗi / Bảo trì', val: statusCounts.faultOrMaintenance, cls: 'text-rose-700 bg-rose-50/70 border-rose-200 dark:bg-rose-950/30 dark:border-rose-800/70 dark:text-rose-300' },
+          { label: 'Trong kho / Đã cấp', val: statusCounts.warehouseOrAllocated, cls: 'text-slate-700 bg-slate-50/80 border-slate-200 dark:bg-zinc-800/60 dark:border-zinc-700 dark:text-zinc-200' },
+        ].map((item) => (
+          <div key={item.label} className={`rounded-xl border px-3 py-2.5 text-xs ${item.cls}`}>
+            <div className="opacity-80 text-[11px]">{item.label}</div>
+            <div className="text-base font-bold tabular-nums mt-0.5">{item.val}</div>
+          </div>
+        ))}
+      </div>
+
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Activity className="w-4 h-4 text-emerald-600" />
@@ -194,24 +263,32 @@ export const StaffDiagnosticsPage: React.FC = () => {
             {activeDevices.map((d) => {
               const bat = d.batteryLevel ?? d.telemetry?.batteryLevel;
               const rssi = d.wifiRSSI ?? d.telemetry?.wifiRSSI;
+              const rawSt = String(d.status || '').toUpperCase();
               const isOff = d.isOnline === false || String(d.connectionStatus || '').toUpperCase() === 'OFFLINE';
+              const healthBadge = getHealthBadge(d);
               return (
-                <div key={`active-${d.deviceId || d.id}`} className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                <div key={`active-${d.deviceId || d.id}`} className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
                     <span>{d.deviceId || d.buttonCode}</span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={checkingCloudId === String(d.id || d.deviceId)}
-                        onClick={() => void handleCheckCloudSignal(d)}
-                        className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-[#0E6BA8] hover:bg-slate-50 cursor-pointer"
-                      >
-                        {checkingCloudId === String(d.id || d.deviceId) ? 'Đang kiểm tra...' : 'Kiểm tra tín hiệu'}
-                      </button>
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${isOff ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
-                        {isOff ? 'Chờ kết nối' : 'Đang hoạt động'}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={checkingCloudId === String(d.id || d.deviceId)}
+                      onClick={() => void handleCheckCloudSignal(d)}
+                      className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-[#0E6BA8] hover:bg-slate-50 cursor-pointer"
+                    >
+                      {checkingCloudId === String(d.id || d.deviceId) ? 'Đang kiểm tra...' : 'Kiểm tra tín hiệu'}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      {DEVICE_STATUS_VI[rawSt] || 'Đang hoạt động'}
+                    </span>
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${isOff ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'}`}>
+                      {isOff ? 'Mất kết nối' : 'Đang kết nối'}
+                    </span>
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${healthBadge.cls}`}>
+                      {healthBadge.label}
+                    </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-zinc-400">
                     {d.customer?.fullName && <span>Khách: <strong>{d.customer.fullName}</strong></span>}
@@ -237,19 +314,9 @@ export const StaffDiagnosticsPage: React.FC = () => {
             {issueDevices.map((d) => {
               const bat = d.batteryLevel ?? d.telemetry?.batteryLevel;
               const rawSt = String(d.status || '').toUpperCase();
-              const statusVi: Record<string, string> = {
-                ACTIVE: 'Đang hoạt động',
-                ONLINE: 'Đang kết nối',
-                OFFLINE: 'Mất kết nối',
-                FAULT: 'Lỗi mạch',
-                ERROR: 'Có sự cố',
-                MAINTENANCE: 'Đang bảo trì',
-                DISABLED: 'Tạm khóa',
-                IN_WAREHOUSE: 'Trong kho trống',
-                ALLOCATED_TO_STORE: 'Đã cấp cửa hàng',
-              };
+              const healthBadge = getHealthBadge(d);
               return (
-                <div key={d.deviceId || d.id} className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/30 p-3.5 text-xs space-y-1">
+                <div key={d.deviceId || d.id} className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/30 p-3.5 text-xs space-y-1.5">
                   <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
                     <span>{d.deviceId || d.buttonCode}</span>
                     <div className="flex items-center gap-2">
@@ -263,11 +330,14 @@ export const StaffDiagnosticsPage: React.FC = () => {
                       </button>
                       <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
                         <ShieldAlert className="w-3.5 h-3.5" />
-                      {statusVi[rawSt] || 'Cần kiểm tra'}
-                    </span>
+                        {DEVICE_STATUS_VI[rawSt] || 'Cần kiểm tra'}
+                      </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 text-slate-600 dark:text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-zinc-400">
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${healthBadge.cls}`}>
+                      {healthBadge.label}
+                    </span>
                     {bat !== undefined && bat !== null && (
                       <span className="inline-flex items-center gap-1">
                         <BatteryWarning className="w-3.5 h-3.5 text-amber-600" />
