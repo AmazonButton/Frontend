@@ -1,18 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-  Activity,
-  BatteryWarning,
-  Boxes,
-  Cpu,
-  FileText,
-  RefreshCw,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  Wifi,
-} from 'lucide-react';
+import { RefreshCw, ShieldAlert } from 'lucide-react';
 import { api } from '../../services/api';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
 import { ReturnInspectionPanel } from '../../components/devices/ReturnInspectionPanel';
@@ -66,9 +53,67 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
       }
       setUnassignedDevices([]);
       if (section === 'CONTRACTS') {
-        const rentRes = await api.get('/rentals', { ...reqConfig, params: { limit: 100 } }).catch(() => ({ data: { data: [] } }));
-        const rows = Array.isArray(rentRes.data?.data) ? rentRes.data.data : [];
-        setContracts(rows);
+        const adminRentRes = await api
+          .get('/admin/rentals', { ...reqConfig, params: { page: 1, pageSize: 100 } })
+          .catch(() => null);
+        const adminRows = Array.isArray(adminRentRes?.data?.data)
+          ? adminRentRes.data.data
+          : Array.isArray(adminRentRes?.data?.data?.items)
+            ? adminRentRes.data.data.items
+            : null;
+        if (adminRows) {
+          setContracts(adminRows);
+        } else {
+          // Fallback cho SYSTEM_STAFF (khi /admin/rentals chỉ mở cho ADMIN):
+          // tổng hợp hợp đồng từ /rentals/returns và các thiết bị đang gắn rental
+          const [returnsRes, devicesRes] = await Promise.all([
+            api.get('/rentals/returns', { ...reqConfig, params: { limit: 100 } }).catch(() => ({ data: { data: [] } })),
+            api.get('/devices', { ...reqConfig, params: { limit: 100 } }).catch(() => ({ data: { data: [] } })),
+          ]);
+          const returnRows = Array.isArray(returnsRes.data?.data) ? returnsRes.data.data : [];
+          const deviceRows = Array.isArray(devicesRes.data?.data) ? devicesRes.data.data : [];
+          const byRentalId = new Map<string, any>();
+          const seenDeviceIds = new Set<string>();
+          for (const r of returnRows) {
+            const rentalObj = r.rental || r;
+            const rid = String(r.rentalId || rentalObj.rentalId || rentalObj.id || '');
+            const bObj = rentalObj.button || r.button;
+            const devKey = String(bObj?.deviceId || bObj?.buttonId || r.deviceId || r.buttonId || '');
+            if (devKey) seenDeviceIds.add(devKey);
+            if (!rid) continue;
+            byRentalId.set(rid, {
+              ...rentalObj,
+              id: rid,
+              rentalId: rid,
+              rentalCode: rentalObj.rentalCode || r.rentalCode || `RNT-${rid}`,
+              status: rentalObj.status || r.status || 'RETURN_REQUESTED',
+              customer: rentalObj.customer || r.customer,
+              store: rentalObj.store || r.store,
+              button: bObj,
+            });
+          }
+          for (const d of deviceRows) {
+            const rentalObj = d.currentRental || d.rental || d.activeRental;
+            const hasCustomer = Boolean(d.customerId || d.customer?.customerId || d.customer?.fullName);
+            const rid = String(d.rentalId || rentalObj?.rentalId || rentalObj?.id || '');
+            const devKey = String(d.deviceId || d.buttonId || d.id || '');
+            if ((!rid && !hasCustomer) || (devKey && seenDeviceIds.has(devKey))) continue;
+            const mapKey = rid || `dev:${devKey}`;
+            if (byRentalId.has(mapKey)) continue;
+            if (devKey) seenDeviceIds.add(devKey);
+            byRentalId.set(mapKey, {
+              ...(rentalObj || {}),
+              id: mapKey,
+              rentalId: rid || devKey,
+              rentalCode: rentalObj?.rentalCode || (rid ? `RNT-${rid}` : `HD-${d.deviceId || d.buttonCode}`),
+              status: rentalObj?.status || (d.status === 'ACTIVE' ? 'ACTIVE' : d.status || 'ACTIVE'),
+              customer: rentalObj?.customer || d.customer,
+              store: rentalObj?.store || d.store || d.custodyStore,
+              button: d,
+            });
+          }
+          setContracts(Array.from(byRentalId.values()));
+        }
       }
     } catch (err: any) {
       setLoadError(
@@ -123,7 +168,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 dark:bg-sky-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0E6BA8] dark:text-sky-300 border border-sky-200/80 dark:border-sky-800">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Kỹ thuật hệ thống · SYSTEM_STAFF
+                Kỹ thuật hệ thống · Nhân viên kỹ thuật
               </span>
             </div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -145,77 +190,6 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
               <span>Tải lại dữ liệu</span>
             </button>
           </div>
-        </div>
-
-        {/* Clean Segmented Module Switcher + Live Fleet KPIs */}
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800">
-          <nav aria-label="Phân hệ kỹ thuật" className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100/80 dark:bg-zinc-800/70 p-1">
-            {[
-              { to: '/system-staff/devices', key: 'DEVICES', label: 'Kho nút bấm trống', icon: Cpu },
-              { to: '/system-staff/allocated', key: 'ALLOCATED', label: 'Nút đã cấp & Khôi phục', icon: Boxes },
-              { to: '/system-staff/contracts', key: 'CONTRACTS', label: 'Hợp đồng nút bấm', icon: FileText },
-              { to: '/system-staff/diagnostics', key: 'DIAGNOSTICS', label: 'Báo lỗi mạch & BLE', icon: Activity },
-              { to: '/system-staff/inspection-warranty', key: 'INSPECTION_WARRANTY', label: 'Kiểm tra & Bảo hành trả', icon: ShieldCheck },
-              { to: '/system-staff/returns', key: 'RETURNS', label: 'Nhận nút trả', icon: RotateCcw },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = section === item.key;
-              return (
-                <Link
-                  key={item.key}
-                  to={item.to}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-[color,transform] duration-150 active:scale-[0.97] ${
-                    active
-                      ? 'text-[#0E6BA8] dark:text-sky-400'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="staff-module-pill"
-                      transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-                      className="absolute inset-0 rounded-lg bg-white dark:bg-zinc-900 shadow-sm pointer-events-none"
-                    />
-                  )}
-                  <Icon className="w-3.5 h-3.5 relative z-10" />
-                  <span className="relative z-10">{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {fleetStats && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/40 px-3 py-1.5">
-                <Cpu className="w-3.5 h-3.5 text-[#0E6BA8] shrink-0" />
-                <div>
-                  <p className="text-[10px] text-slate-500 leading-none">Tổng kho</p>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{fleetStats.total}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/40 px-3 py-1.5">
-                <Boxes className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                <div>
-                  <p className="text-[10px] text-slate-500 leading-none">Chưa cấp phát</p>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{fleetStats.unassigned}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/40 px-3 py-1.5">
-                <Wifi className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <div>
-                  <p className="text-[10px] text-slate-500 leading-none">Đang online</p>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{fleetStats.online}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/40 px-3 py-1.5">
-                <BatteryWarning className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <div>
-                  <p className="text-[10px] text-slate-500 leading-none">Pin yếu</p>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{fleetStats.lowBattery}</p>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </header>
 
@@ -267,16 +241,22 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                   <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                     {contracts.map((c: any) => {
                       const st = String(c.status || '').toUpperCase();
-                      const label =
-                        st === 'ACTIVE'
-                          ? 'Đang kích hoạt'
-                          : st === 'PENDING_HANDOVER'
-                            ? 'Chờ bàn giao'
-                            : st === 'PENDING_PAYMENT'
-                              ? 'Chờ thanh toán'
-                              : st === 'RETURN_REQUESTED'
-                                ? 'Chờ trả nút'
-                                : st || '—';
+                      const statusMap: Record<string, string> = {
+                        ACTIVE: 'Đang kích hoạt',
+                        PENDING_HANDOVER: 'Chờ bàn giao',
+                        PENDING_PAYMENT: 'Chờ thanh toán',
+                        PAID: 'Đã thanh toán cọc',
+                        RETURN_REQUESTED: 'Chờ trả nút',
+                        RETURNED: 'Đã trả nút',
+                        EXPIRED: 'Hết hạn',
+                        CANCELLED: 'Đã hủy',
+                        TERMINATED: 'Đã kết thúc',
+                        ALLOCATED_TO_STORE: 'Đã cấp cho cửa hàng',
+                        IN_WAREHOUSE: 'Trong kho trống',
+                        MAINTENANCE: 'Đang bảo trì',
+                        DISABLED: 'Tạm khóa',
+                      };
+                      const label = statusMap[st] || 'Đang xử lý';
                       return (
                         <tr key={c.rentalId || c.id}>
                           <td className="py-2.5 px-3 font-mono font-semibold text-slate-900 dark:text-white">

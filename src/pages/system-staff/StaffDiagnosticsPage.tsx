@@ -82,7 +82,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
         setBleInfo(
           `Mạch ${conn.info?.deviceId || 'N/A'}: ${ok ? 'Đang hoạt động tốt' : 'Phát hiện lỗi phần cứng'} · Pin ${parsed.BAT || '—'} · Wi-Fi ${parsed.WIFI === '1' ? 'OK' : 'Chưa kết nối'} · Phím kẹt: ${parsed.STUCK || 'NONE'}.`
         );
-        if (ok) toast.success('Mạch phản hồi tốt (PING_HEALTH OK)!');
+        if (ok) toast.success('Mạch phản hồi hoạt động tốt!');
         else toast.error('Mạch báo có lỗi phần cứng! Kiểm tra chi tiết bên dưới.');
       } else {
         setBleInfo(`Phản hồi từ mạch: ${raw}`);
@@ -163,7 +163,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
             onClick={() => void handlePingBleHealth()}
             className="rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
-            Kiểm tra sống/lỗi mạch (PING_HEALTH)
+            Kiểm tra tình trạng mạch (Gửi tín hiệu)
           </button>
         </div>
         {bleInfo && <p className="text-xs font-medium text-slate-700 dark:text-zinc-300">{bleInfo}</p>}
@@ -171,8 +171,8 @@ export const StaffDiagnosticsPage: React.FC = () => {
           <div className={`rounded-xl border p-3 text-xs grid grid-cols-2 sm:grid-cols-4 gap-2 ${healthResult.STATUS === 'OK' ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200'}`}>
             <div><span className="opacity-75">Trạng thái:</span> <strong>{healthResult.STATUS === 'OK' ? 'Hoạt động tốt' : 'Có lỗi'}</strong></div>
             <div><span className="opacity-75">Pin:</span> <strong>{healthResult.BAT || '—'} ({healthResult.VOLT || '—'})</strong></div>
-            <div><span className="opacity-75">Wi-Fi:</span> <strong>{healthResult.WIFI === '1' ? `Online (${healthResult.RSSI || ''} dBm)` : 'Chưa kết nối'}</strong></div>
-            <div><span className="opacity-75">Phím / OLED:</span> <strong>{healthResult.STUCK === 'NONE' ? 'Phím OK' : `Kẹt ${healthResult.STUCK}`} · {healthResult.OLED === '1' ? 'OLED OK' : 'OLED Lỗi'}</strong></div>
+            <div><span className="opacity-75">Wi-Fi:</span> <strong>{healthResult.WIFI === '1' ? `Đang kết nối (${healthResult.RSSI || ''} dBm)` : 'Chưa kết nối'}</strong></div>
+            <div><span className="opacity-75">Phím / OLED:</span> <strong>{healthResult.STUCK === 'NONE' ? 'Phím tốt' : `Kẹt ${healthResult.STUCK}`} · {healthResult.OLED === '1' ? 'Màn hình tốt' : 'Lỗi màn hình'}</strong></div>
           </div>
         )}
       </div>
@@ -188,6 +188,18 @@ export const StaffDiagnosticsPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {issueDevices.map((d) => {
               const bat = d.batteryLevel ?? d.telemetry?.batteryLevel;
+              const rawSt = String(d.status || '').toUpperCase();
+              const statusVi: Record<string, string> = {
+                ACTIVE: 'Đang hoạt động',
+                ONLINE: 'Đang kết nối',
+                OFFLINE: 'Mất kết nối',
+                FAULT: 'Lỗi mạch',
+                ERROR: 'Có sự cố',
+                MAINTENANCE: 'Đang bảo trì',
+                DISABLED: 'Tạm khóa',
+                IN_WAREHOUSE: 'Trong kho trống',
+                ALLOCATED_TO_STORE: 'Đã cấp cửa hàng',
+              };
               return (
                 <div key={d.deviceId || d.id} className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/30 p-3.5 text-xs space-y-1">
                   <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
@@ -199,11 +211,11 @@ export const StaffDiagnosticsPage: React.FC = () => {
                         onClick={() => void handleCheckCloudSignal(d)}
                         className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-[#0E6BA8] hover:bg-slate-50 cursor-pointer"
                       >
-                        {checkingCloudId === String(d.id || d.deviceId) ? 'Đang check...' : 'Check tín hiệu'}
+                        {checkingCloudId === String(d.id || d.deviceId) ? 'Đang kiểm tra...' : 'Kiểm tra tín hiệu'}
                       </button>
                       <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
                         <ShieldAlert className="w-3.5 h-3.5" />
-                      {d.status}
+                      {statusVi[rawSt] || 'Cần kiểm tra'}
                     </span>
                     </div>
                   </div>
@@ -217,7 +229,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
                     {d.isOnline === false && (
                       <span className="inline-flex items-center gap-1 text-rose-600">
                         <WifiOff className="w-3.5 h-3.5" />
-                        Offline
+                        Mất kết nối
                       </span>
                     )}
                   </div>

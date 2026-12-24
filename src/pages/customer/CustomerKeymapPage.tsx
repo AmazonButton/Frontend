@@ -7,6 +7,7 @@ import { connectBleForKeymap, syncBleKeymap } from '../../services/device-keymap
 import { KeymapConfiguratorPanel } from '../../components/devices/KeymapConfiguratorPanel';
 import { OledHardwarePreview, type PreviewKeySlot } from '../../components/devices/OledHardwarePreview';
 import { HardwareDiagnosticsPage } from './HardwareDiagnosticsPage';
+import { getSocket } from '../../services/socket';
 import { toast } from '../../context/ToastContext';
 
 export const CustomerKeymapPage: React.FC = () => {
@@ -81,6 +82,23 @@ export const CustomerKeymapPage: React.FC = () => {
       void loadSelectedDetail(selectedId);
     }
   }, [selectedId, loadSelectedDetail]);
+
+  // Tự động đồng bộ khi Mobile hoặc mạch (phím B/C) vừa cập nhật cấu hình
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !selectedId) return;
+    const onConfigured = (payload: any) => {
+      const target = String(payload?.deviceId || payload?.id || '');
+      if (target && target !== selectedId) return;
+      if (!draftState.isDirty) {
+        void loadSelectedDetail(selectedId);
+      }
+    };
+    socket.on('device:configured', onConfigured);
+    return () => {
+      socket.off('device:configured', onConfigured);
+    };
+  }, [selectedId, draftState.isDirty, loadSelectedDetail]);
 
   const handleSelectDevice = (id: string) => {
     setSelectedId(id);
