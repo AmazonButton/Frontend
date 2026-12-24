@@ -1363,7 +1363,7 @@ export const StoreDashboard: React.FC = () => {
         {/* Filter Bar */}
         <div className="store-orders-toolbar">
           {/* Status Tabs with Framer Motion layoutId gliding pill */}
-          <div className="store-orders-tabs">
+          <div className="store-orders-tabs inline-flex flex-wrap items-center gap-1 rounded-2xl bg-slate-100/85 dark:bg-zinc-800/75 p-1 border border-slate-200/70 dark:border-zinc-700/60">
             {[
               { key: 'ALL', label: 'Tất cả', count: orders.length },
               { key: 'PENDING', label: 'Chờ xử lý', count: pendingCount, urgent: pendingCount > 0 },
@@ -1374,38 +1374,39 @@ export const StoreDashboard: React.FC = () => {
             ].map((tab) => {
               const isActive = statusFilter === tab.key;
               return (
-                <button
+                <motion.button
                   key={tab.key}
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => setStatusFilter(tab.key)}
-                  className={`store-orders-tab relative rounded-md font-medium whitespace-nowrap transition-colors flex items-center gap-2 z-10 cursor-pointer ${
+                  className={`store-orders-tab relative rounded-xl font-medium whitespace-nowrap transition-[color,transform] duration-150 flex items-center gap-2 z-10 cursor-pointer px-3.5 py-2 ${
                     isActive
                       ? 'text-white font-semibold'
-                      : 'text-zinc-600 dark:text-zinc-300 hover:text-[#206588] dark:hover:text-white hover:bg-[#287DA8]/5 dark:hover:bg-zinc-800/60'
+                      : 'text-slate-600 dark:text-zinc-300 hover:text-sky-600 dark:hover:text-white'
                   }`}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="activeStoreDashboardTab"
-                      className="absolute inset-0 bg-[#206588] rounded-md -z-10 shadow-sm pointer-events-none"
-                      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                      className="absolute inset-0 bg-sky-500 rounded-xl -z-10 shadow-sm shadow-sky-500/25 pointer-events-none"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
                     />
                   )}
                   <span>{tab.label}</span>
                   {tab.count !== undefined && (
                     <span
-                      className={`store-orders-tab-count px-1.5 py-0.5 rounded leading-none transition-colors ${
+                      className={`store-orders-tab-count px-2 py-0.5 rounded-full text-[11px] leading-none transition-colors ${
                         isActive
                           ? 'bg-white/25 text-white font-bold'
                           : (tab as any).urgent
                           ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-bold'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                          : 'bg-white/90 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700'
                       }`}
                     >
                       {tab.count}
                     </span>
                   )}
-                </button>
+                </motion.button>
               );
             })}
           </div>
