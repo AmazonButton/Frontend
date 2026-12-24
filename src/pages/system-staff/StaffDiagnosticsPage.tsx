@@ -30,6 +30,11 @@ export const StaffDiagnosticsPage: React.FC = () => {
     void loadDiagnostics();
   }, [loadDiagnostics]);
 
+  const activeDevices = devices.filter((d) => {
+    const st = String(d.status || '').toUpperCase();
+    return st === 'ACTIVE' || Boolean(d.customerId || d.customer?.customerId);
+  });
+
   const issueDevices = devices.filter((d) => {
     const bat = Number(d.batteryLevel ?? d.telemetry?.batteryLevel ?? 100);
     const offline = d.isOnline === false || String(d.connectionStatus || '').toUpperCase() === 'OFFLINE';
@@ -173,6 +178,49 @@ export const StaffDiagnosticsPage: React.FC = () => {
             <div><span className="opacity-75">Pin:</span> <strong>{healthResult.BAT || '—'} ({healthResult.VOLT || '—'})</strong></div>
             <div><span className="opacity-75">Wi-Fi:</span> <strong>{healthResult.WIFI === '1' ? `Đang kết nối (${healthResult.RSSI || ''} dBm)` : 'Chưa kết nối'}</strong></div>
             <div><span className="opacity-75">Phím / OLED:</span> <strong>{healthResult.STUCK === 'NONE' ? 'Phím tốt' : `Kẹt ${healthResult.STUCK}`} · {healthResult.OLED === '1' ? 'Màn hình tốt' : 'Lỗi màn hình'}</strong></div>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <Activity className="w-4 h-4 text-emerald-600" />
+          <span>Thiết bị đang hoạt động ({activeDevices.length})</span>
+        </h3>
+        {activeDevices.length === 0 ? (
+          <p className="text-xs text-slate-500">Chưa có thiết bị nào đang hoạt động hoặc gắn khách hàng.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {activeDevices.map((d) => {
+              const bat = d.batteryLevel ?? d.telemetry?.batteryLevel;
+              const rssi = d.wifiRSSI ?? d.telemetry?.wifiRSSI;
+              const isOff = d.isOnline === false || String(d.connectionStatus || '').toUpperCase() === 'OFFLINE';
+              return (
+                <div key={`active-${d.deviceId || d.id}`} className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                    <span>{d.deviceId || d.buttonCode}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={checkingCloudId === String(d.id || d.deviceId)}
+                        onClick={() => void handleCheckCloudSignal(d)}
+                        className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-[#0E6BA8] hover:bg-slate-50 cursor-pointer"
+                      >
+                        {checkingCloudId === String(d.id || d.deviceId) ? 'Đang kiểm tra...' : 'Kiểm tra tín hiệu'}
+                      </button>
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${isOff ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                        {isOff ? 'Chờ kết nối' : 'Đang hoạt động'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-zinc-400">
+                    {d.customer?.fullName && <span>Khách: <strong>{d.customer.fullName}</strong></span>}
+                    {bat !== undefined && bat !== null && <span>Pin: <strong>{bat}%</strong></span>}
+                    {rssi !== undefined && rssi !== null && <span>Wi-Fi: <strong>{rssi} dBm</strong></span>}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
