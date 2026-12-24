@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, BatteryWarning, Bluetooth, RefreshCw, ShieldAlert, WifiOff } from 'lucide-react';
 import { api } from '../../services/api';
+import { getSocket } from '../../services/socket';
 import { connectBleForKeymap, pingBleHealth, sendBleCloudUrl, syncBleKeymap } from '../../services/device-keymap';
 import { toast } from '../../context/ToastContext';
 
@@ -48,21 +49,85 @@ export const StaffDiagnosticsPage: React.FC = () => {
   const [healthResult, setHealthResult] = useState<Record<string, string> | null>(null);
   const [checkingCloudId, setCheckingCloudId] = useState<string | null>(null);
 
-  const loadDiagnostics = useCallback(async () => {
-    setLoading(true);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadDiagnostics = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/devices', { params: { limit: 100 } });
       const rows = Array.isArray(res.data?.data) ? res.data.data : [];
       setDevices(rows);
     } catch {
-      setDevices([]);
+      if (!silent) setDevices([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadDiagnostics();
+  }, [loadDiagnostics]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const scheduleSilentRefresh = () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(() => {
+        void loadDiagnostics(true);
+      }, 450);
+    };
+
+    const applyRealtimePatch = (payload: any, forcedOnline?: boolean) => {
+      const targetId = String(payload?.deviceId || payload?.buttonId || payload?.id || '').trim();
+      if (targetId) {
+        setDevices((prev) =>
+          prev.map((d) => {
+            const did = String(d.deviceId || d.buttonId || d.id || '').trim();
+            if (did !== targetId) return d;
+            const nextOnline =
+              forcedOnline !== undefined
+                ? forcedOnline
+                : payload?.isOnline !== undefined
+                  ? Boolean(payload.isOnline)
+                  : true;
+            return {
+              ...d,
+              isOnline: nextOnline,
+              connectionStatus: nextOnline ? 'ONLINE' : 'OFFLINE',
+              batteryLevel: payload?.batteryLevel ?? payload?.battery ?? d.batteryLevel,
+              wifiRSSI: payload?.wifiRSSI ?? payload?.wifiRssi ?? payload?.rssi ?? d.wifiRSSI,
+              healthStatus: payload?.faultType || payload?.faultCode ? 'FAULT' : d.healthStatus,
+              lastSeenAt: payload?.lastSeenAt || payload?.timestamp || new Date().toISOString(),
+            };
+          }),
+        );
+      }
+      scheduleSilentRefresh();
+    };
+
+    const onOnlineEvt = (p: any) => applyRealtimePatch(p, true);
+    const onOfflineEvt = (p: any) => applyRealtimePatch(p, false);
+    const onTelemetryEvt = (p: any) => applyRealtimePatch(p);
+    const onFaultEvt = (p: any) => applyRealtimePatch({ ...(p || {}), faultType: p?.faultType || 'FAULT' });
+
+    socket.on('DEVICE_HEARTBEAT', onOnlineEvt);
+    socket.on('DEVICE_PROVISIONED', onOnlineEvt);
+    socket.on('device:online', onOnlineEvt);
+    socket.on('device:offline', onOfflineEvt);
+    socket.on('device:configured', onTelemetryEvt);
+    socket.on('DEVICE_FAULT_ALERT', onFaultEvt);
+
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      socket.off('DEVICE_HEARTBEAT', onOnlineEvt);
+      socket.off('DEVICE_PROVISIONED', onOnlineEvt);
+      socket.off('device:online', onOnlineEvt);
+      socket.off('device:offline', onOfflineEvt);
+      socket.off('device:configured', onTelemetryEvt);
+      socket.off('DEVICE_FAULT_ALERT', onFaultEvt);
+    };
   }, [loadDiagnostics]);
 
   const activeDevices = devices.filter((d) => {

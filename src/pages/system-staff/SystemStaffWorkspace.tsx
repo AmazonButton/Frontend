@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, ShieldAlert } from 'lucide-react';
 import { api } from '../../services/api';
+import { getSocket } from '../../services/socket';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
 import { ReturnInspectionPanel } from '../../components/devices/ReturnInspectionPanel';
 import { StaffDiagnosticsPage } from './StaffDiagnosticsPage';
@@ -124,8 +125,34 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
     }
   }, [section]);
 
+  const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     void fetchHardwareData();
+  }, [fetchHardwareData]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+    const onRealtimeUpdate = () => {
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+      realtimeTimerRef.current = setTimeout(() => {
+        void fetchHardwareData(true);
+      }, 450);
+    };
+    const events = [
+      'DEVICE_HEARTBEAT',
+      'DEVICE_PROVISIONED',
+      'device:online',
+      'device:offline',
+      'device:configured',
+      'DEVICE_FAULT_ALERT',
+    ];
+    events.forEach((ev) => socket.on(ev, onRealtimeUpdate));
+    return () => {
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+      events.forEach((ev) => socket.off(ev, onRealtimeUpdate));
+    };
   }, [fetchHardwareData]);
 
   const sectionMeta =
