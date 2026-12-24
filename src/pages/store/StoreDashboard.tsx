@@ -1607,7 +1607,7 @@ export const StoreDashboard: React.FC = () => {
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
                                 onClick={() => handleUpdateStatus(order.id, 'CONFIRMED')}
-                                className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                                className="store-orders-action px-4 bg-sky-500 hover:bg-sky-600 text-white font-semibold rounded-full shadow-sm shadow-sky-500/25 transition-all cursor-pointer"
                               >
                                 Tiếp nhận
                               </motion.button>
@@ -1615,7 +1615,7 @@ export const StoreDashboard: React.FC = () => {
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
                                 onClick={() => handleOpenRejectModal(order)}
-                                className="store-orders-action border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60 font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                                className="store-orders-action px-4 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60 font-semibold rounded-full shadow-sm transition-all cursor-pointer"
                               >
                                 Từ chối
                               </motion.button>
@@ -1627,7 +1627,7 @@ export const StoreDashboard: React.FC = () => {
                               type="button"
                               whileTap={{ scale: 0.96 }}
                               onClick={() => handleUpdateStatus(order.id, 'SHIPPING')}
-                              className="store-orders-action bg-[#206588] hover:bg-[#194f6b] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                              className="store-orders-action px-4 bg-cyan-500 hover:bg-cyan-600 text-white font-semibold rounded-full shadow-sm shadow-cyan-500/25 transition-all cursor-pointer"
                             >
                               Bắt đầu giao
                             </motion.button>
@@ -1636,7 +1636,7 @@ export const StoreDashboard: React.FC = () => {
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
                                 onClick={() => handleOpenRejectModal(order)}
-                                className="store-orders-action border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 font-semibold rounded-md transition-colors cursor-pointer"
+                                className="store-orders-action px-4 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 font-semibold rounded-full transition-colors cursor-pointer"
                               >
                                 Không tiếp nhận
                               </motion.button>
@@ -1644,7 +1644,7 @@ export const StoreDashboard: React.FC = () => {
                             </div>
                           )}
                           {(orderStatus === 'OUT_FOR_DELIVERY' || orderStatus === 'SHIPPING') && (
-                            <span className="text-xs font-medium text-sky-700 dark:text-sky-300">
+                            <span className="text-xs font-medium text-sky-600 dark:text-sky-300">
                               Chờ tài xế giao hàng
                             </span>
                           )}
@@ -1653,7 +1653,7 @@ export const StoreDashboard: React.FC = () => {
                               type="button"
                               whileTap={{ scale: 0.96 }}
                               onClick={() => handleUpdateStatus(order.id, 'COMPLETED')}
-                              className="store-orders-action bg-[#237455] hover:bg-[#195a40] text-white font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                              className="store-orders-action px-4 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-full shadow-sm shadow-emerald-500/25 transition-all cursor-pointer"
                             >
                               Hoàn tất đơn hàng
                             </motion.button>
@@ -2399,7 +2399,7 @@ export const StoreDashboard: React.FC = () => {
                       handleCloseDetail();
                       handleOpenRejectModal(target);
                     }}
-                    className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                    className="rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 px-4 py-2 text-xs font-semibold transition cursor-pointer"
                   >
                     Không tiếp nhận
                   </button>
@@ -2417,7 +2417,7 @@ export const StoreDashboard: React.FC = () => {
                         setOpenedStatusSnapshot(targetNext);
                       }
                     }}
-                    className="rounded-lg bg-[#206588] hover:bg-[#194f6b] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="rounded-full bg-sky-500 hover:bg-sky-600 px-5 py-2 text-xs font-semibold text-white shadow-sm shadow-sky-500/25 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
                   >
                     {nextAction.label}
                   </button>
