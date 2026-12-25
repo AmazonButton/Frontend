@@ -138,7 +138,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
       if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
       realtimeTimerRef.current = setTimeout(() => {
         void fetchHardwareData(true);
-      }, 450);
+      }, 150);
     };
     const events = [
       'DEVICE_HEARTBEAT',

@@ -76,7 +76,7 @@ export const StaffDiagnosticsPage: React.FC = () => {
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
       refreshTimerRef.current = setTimeout(() => {
         void loadDiagnostics(true);
-      }, 450);
+      }, 150);
     };
 
     const applyRealtimePatch = (payload: any, forcedOnline?: boolean) => {
