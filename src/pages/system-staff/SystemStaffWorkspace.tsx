@@ -29,6 +29,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
   const [allDevices, setAllDevices] = useState<any[]>([]);
   const [stores, setStores] = useState<any[]>([]);
   const [contracts, setContracts] = useState<any[]>([]);
+  const [historySearch, setHistorySearch] = useState('');
   const [fleetStats, setFleetStats] = useState<FleetStatsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -248,6 +249,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
             viewMode="ALLOCATED"
           />
         ) : section === 'CONTRACTS' ? (
+          <div className="space-y-5">
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Danh sách hợp đồng nút bấm ({contracts.length})
@@ -322,6 +324,139 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                 </table>
               </div>
             )}
+          </div>
+
+          {(() => {
+            const q = historySearch.trim().toLowerCase();
+            const fmtTime = (val?: string | null) =>
+              val && Number.isFinite(Date.parse(val))
+                ? new Date(val).toLocaleString('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                  })
+                : '—';
+            const handoverRows = contracts
+              .flatMap((c: any) => {
+                const btns = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
+                return btns.map((b: any, idx: number) => {
+                  const code = String(b?.deviceId || b?.buttonCode || b?.code || '');
+                  if (!code) return null;
+                  const customerName = String(c.customer?.fullName || c.customerName || c.recipientName || '—');
+                  const customerPhone = String(c.customer?.phoneNumber || c.customer?.phone || c.recipientPhone || '—');
+                  const storeName = String(c.store?.storeName || c.store?.name || b?.store?.storeName || b?.store?.name || b?.custodyStore?.storeName || b?.custodyStore?.name || '—');
+                  const rentalCode = String(c.rentalCode || `#${c.rentalId || c.id}`);
+                  const handedAt = b?.handedOverAt || b?.assignedAt || c.startDate || c.createdAt;
+                  const returnedAt = c.receivedAt || c.inspectedAt || b?.returnedAt;
+                  const st = String(c.status || '').toUpperCase();
+                  return {
+                    key: `${c.rentalId || c.id}-${code}-${idx}`,
+                    code,
+                    customerName,
+                    customerPhone,
+                    storeName,
+                    rentalCode,
+                    handedAt,
+                    returnedAt,
+                    status: st,
+                  };
+                });
+              })
+              .filter((r: any): r is NonNullable<typeof r> => Boolean(r))
+              .filter((r) => {
+                if (!q) return true;
+                return (
+                  r.code.toLowerCase().includes(q) ||
+                  r.customerName.toLowerCase().includes(q) ||
+                  r.customerPhone.toLowerCase().includes(q) ||
+                  r.storeName.toLowerCase().includes(q) ||
+                  r.rentalCode.toLowerCase().includes(q)
+                );
+              });
+            const statusLabels: Record<string, string> = {
+              ACTIVE: 'Đang sử dụng',
+              RETURN_REQUESTED: 'Chờ thu hồi',
+              PENDING_RECEIPT: 'Chờ thu hồi',
+              RECEIVED: 'Đã thu hồi nút',
+              RETURNED: 'Đã trả nút',
+              REFUNDED: 'Đã hoàn cọc',
+              TERMINATED: 'Đã kết thúc',
+              EXPIRED: 'Hết hạn',
+              CANCELLED: 'Đã hủy',
+            };
+            return (
+              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Lịch sử từng giao nút cho khách hàng ({handoverRows.length})
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                      Tra cứu từng mã nút đã bàn giao cho khách hàng, cửa hàng phụ trách và trạng thái thu hồi.
+                    </p>
+                  </div>
+                  <input
+                    type="text"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    placeholder="Tìm mã nút, khách, SĐT, cửa hàng..."
+                    className="min-h-9 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs text-slate-800 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-[#0E6BA8]"
+                  />
+                </div>
+                {handoverRows.length === 0 ? (
+                  <p className="text-xs text-slate-500">Chưa có lịch sử bàn giao nút cho khách hàng.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 uppercase text-[10px]">
+                        <tr>
+                          <th className="py-2.5 px-3">Mã nút</th>
+                          <th className="py-2.5 px-3">Khách hàng</th>
+                          <th className="py-2.5 px-3">Cửa hàng</th>
+                          <th className="py-2.5 px-3">Hợp đồng</th>
+                          <th className="py-2.5 px-3">Thời gian giao / trả</th>
+                          <th className="py-2.5 px-3">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                        {handoverRows.map((r) => (
+                          <tr key={r.key}>
+                            <td className="py-2.5 px-3 font-mono font-bold text-sky-700 dark:text-sky-300">{r.code}</td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-semibold text-slate-900 dark:text-white">{r.customerName}</div>
+                              <div className="text-[11px] text-slate-500">{r.customerPhone}</div>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700 dark:text-zinc-300">{r.storeName}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-zinc-400">{r.rentalCode}</td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
+                              <div>Giao: {fmtTime(r.handedAt)}</div>
+                              {r.returnedAt && <div>Trả: {fmtTime(r.returnedAt)}</div>}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                                  r.status === 'ACTIVE'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : ['RECEIVED', 'RETURNED', 'REFUNDED'].includes(r.status)
+                                      ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                }`}
+                              >
+                                {statusLabels[r.status] || 'Đang sử dụng'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           </div>
         ) : section === 'DIAGNOSTICS' ? (
           <StaffDiagnosticsPage />
