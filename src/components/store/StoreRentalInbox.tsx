@@ -9,6 +9,8 @@ import { cancelledRentalRefundState } from '../../services/store-rental-refund-d
 const money = (value: unknown) => value != null && Number.isFinite(Number(value)) ? Number(value).toLocaleString('vi-VN') + ' ₫' : '—';
 export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; initialSelectedId?: string; onActivateContract?: (contract: CustomerRentalContract) => void; onRefundDeposit?: (contract: CustomerRentalContract) => void }> = ({ storeId, refreshKey = 0, initialSelectedId = '', onActivateContract, onRefundDeposit }) => {
   const [rows, setRows] = useState<CustomerRentalContract[]>([]);
+  const [viewTab, setViewTab] = useState<'CONTRACTS' | 'BUTTON_HISTORY'>('CONTRACTS');
+  const [historySearch, setHistorySearch] = useState('');
   const [page, setPage] = useState(1);
   const [method, setMethod] = useState('');
   const [total, setTotal] = useState(0);
@@ -43,10 +45,67 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
   useEffect(() => { void load(); return () => { sequence.current++; }; }, [load, refreshKey]);
   useDashboardRefresh(() => load(true), `store-rental-inbox:${storeId}:${page}:${method}`);
   const paidPendingPickupCount = rows.filter(r => r.paymentStatus === 'PAID' && r.status === 'PENDING_HANDOVER').length;
+
+  const buttonHistoryRows = rows.flatMap((row) => {
+    const btns = Array.isArray(row.buttons) ? row.buttons : [];
+    const returnsList = Array.isArray(row.returns) ? row.returns : [];
+    return btns.map((b: any, idx: number) => {
+      const btnId = String(b.buttonId || b.id || '');
+      const matchedReturn = returnsList.find((rt) => String(rt.buttonId) === btnId);
+      const code = String(b.deviceId || b.buttonCode || b.code || `#${btnId || idx + 1}`);
+      const name = String(b.buttonName || b.name || 'Nút bấm IoT');
+      const handedAt = b.handedOverAt || b.assignedAt || row.startDate || row.createdAt;
+      const returnedAt = matchedReturn?.receivedAt || matchedReturn?.inspectedAt || matchedReturn?.requestedAt || b.returnedAt;
+      const stRaw = String(matchedReturn?.status || b.status || row.status || '').toUpperCase();
+      return {
+        key: `${row.rentalId}-${btnId || code}-${idx}`,
+        buttonCode: code,
+        buttonName: name,
+        customerName: row.recipientName || (row as any).customer?.fullName || 'Khách hàng',
+        customerPhone: row.recipientPhone || (row as any).customer?.phoneNumber || '—',
+        rentalCode: row.rentalCode || `#${row.rentalId}`,
+        rentalId: String(row.rentalId),
+        handedAt,
+        returnedAt,
+        status: stRaw,
+        contract: row,
+      };
+    });
+  }).filter((item) => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.buttonCode.toLowerCase().includes(q) ||
+      item.customerName.toLowerCase().includes(q) ||
+      item.customerPhone.toLowerCase().includes(q) ||
+      item.rentalCode.toLowerCase().includes(q)
+    );
+  });
+
+  const formatDateTime = (val?: string | null) =>
+    val && Number.isFinite(Date.parse(val))
+      ? new Date(val).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+      : '—';
+
   return <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-4 dark:border-zinc-800">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Hợp đồng thuê nút <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">{total}</span></h2>
+        <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-zinc-800">
+          <button
+            type="button"
+            onClick={() => setViewTab('CONTRACTS')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewTab === 'CONTRACTS' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 dark:text-zinc-300'}`}
+          >
+            Hợp đồng thuê nút ({total})
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab('BUTTON_HISTORY')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewTab === 'BUTTON_HISTORY' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 dark:text-zinc-300'}`}
+          >
+            Lịch sử nút đã giao ({buttonHistoryRows.length})
+          </button>
+        </div>
         {paidPendingPickupCount > 0 && (
           <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
             {paidPendingPickupCount} chờ nhận nút trên trang này
@@ -54,12 +113,101 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <label htmlFor="store-rental-payment-method-filter" className="sr-only">Lọc hình thức thanh toán thuê nút</label>
-        <select id="store-rental-payment-method-filter" name="paymentMethodFilter" aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"><option value="" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Tất cả hình thức</option><option value="CASH_STORE" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Tiền mặt tại quầy</option><option value="PAYOS" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Chuyển khoản</option></select>
+        {viewTab === 'BUTTON_HISTORY' ? (
+          <input
+            type="text"
+            value={historySearch}
+            onChange={(e) => setHistorySearch(e.target.value)}
+            placeholder="Tìm mã nút, tên, SĐT khách..."
+            className="min-h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          />
+        ) : (
+          <>
+            <label htmlFor="store-rental-payment-method-filter" className="sr-only">Lọc hình thức thanh toán thuê nút</label>
+            <select id="store-rental-payment-method-filter" name="paymentMethodFilter" aria-label="Lọc hình thức thanh toán thuê nút" value={method} onChange={e => { setMethod(e.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#287DA8] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"><option value="" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Tất cả hình thức</option><option value="CASH_STORE" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Tiền mặt tại quầy</option><option value="PAYOS" className="bg-white text-slate-900 dark:bg-zinc-900 dark:text-zinc-100">Chuyển khoản</option></select>
+          </>
+        )}
         <button type="button" disabled={loading} onClick={() => void load()} className="min-h-10 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{loading ? 'Đang tải…' : 'Tải lại'}</button>
       </div>
     </div>
     {error && <p role="alert" className="m-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
+    {viewTab === 'BUTTON_HISTORY' ? (
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-zinc-800/60 dark:text-zinc-400">
+            <tr>
+              <th className="px-5 py-3 font-medium">Mã nút đã giao</th>
+              <th className="px-5 py-3 font-medium">Khách hàng</th>
+              <th className="px-5 py-3 font-medium">Hợp đồng</th>
+              <th className="px-5 py-3 font-medium">Thời gian giao / trả</th>
+              <th className="px-5 py-3 font-medium">Tình trạng</th>
+              <th className="px-5 py-3 font-medium text-right">Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {buttonHistoryRows.map((item) => {
+              const statusLabel = ({
+                ACTIVE: 'Đang sử dụng',
+                PENDING_RECEIPT: 'Chờ thu hồi',
+                RETURN_REQUESTED: 'Khách yêu cầu trả',
+                RECEIVED: 'Đã thu hồi nút',
+                RETURNED: 'Đã trả nút',
+                REFUNDED: 'Đã hoàn cọc',
+                TERMINATED: 'Đã kết thúc',
+                EXPIRED: 'Hết hạn',
+                CANCELLED: 'Đã hủy',
+              } as Record<string, string>)[item.status] || 'Đang sử dụng';
+              return (
+                <tr key={item.key} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/30">
+                  <td className="px-5 py-3.5">
+                    <p className="font-mono font-bold text-slate-900 dark:text-white">{item.buttonCode}</p>
+                    <p className="text-xs text-zinc-500">{item.buttonName}</p>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <p className="font-medium text-slate-900 dark:text-white">{item.customerName}</p>
+                    <p className="text-xs text-zinc-500">{item.customerPhone}</p>
+                  </td>
+                  <td className="px-5 py-3.5 font-mono text-xs text-slate-700 dark:text-zinc-300">
+                    #{item.rentalCode}
+                  </td>
+                  <td className="px-5 py-3.5 text-xs text-zinc-600 dark:text-zinc-400">
+                    <div>Giao: {formatDateTime(item.handedAt)}</div>
+                    {item.returnedAt && <div>Trả: {formatDateTime(item.returnedAt)}</div>}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      item.status === 'ACTIVE'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : ['RECEIVED', 'RETURNED', 'REFUNDED'].includes(item.status)
+                          ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300'
+                          : 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300'
+                    }`}>
+                      {statusLabel}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(item.rentalId)}
+                      className="rounded-full border border-[#287DA8]/20 bg-[#287DA8]/5 px-3.5 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-[#287DA8] hover:text-white transition cursor-pointer"
+                    >
+                      Xem hợp đồng
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            {buttonHistoryRows.length === 0 && (
+              <tr>
+                <td colSpan={6} className="p-6 text-center text-zinc-500">
+                  {loading ? 'Đang tải lịch sử nút đã giao…' : 'Chưa ghi nhận nút nào đã giao cho khách hàng trên trang này.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    ) : (
     <div className="overflow-x-auto"><table className="store-rental-inbox-table block w-full text-left text-sm lg:table">
       <caption className="sr-only">Danh sách hợp đồng thuê nút tại cửa hàng. Chọn Xem hợp đồng để mở chi tiết.</caption>
       <thead className="hidden bg-slate-50 text-xs text-slate-500 dark:bg-zinc-800/60 dark:text-zinc-400 lg:table-header-group"><tr>{['Hợp đồng / Gói thuê', 'Khách hàng', 'Thanh toán', 'Trạng thái', ''].map((label, index) => <th scope="col" key={index} className="px-5 py-3 font-medium">{label || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
@@ -92,6 +240,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
         </td>
       </tr>)}{!rows.length && <tr><td colSpan={5} className="p-6 text-center text-zinc-500">{loading ? 'Đang tải hợp đồng…' : error ? 'Chưa xác nhận được danh sách.' : 'Chưa có hợp đồng phù hợp.'}</td></tr>}</tbody>
     </table></div>
+    )}
     <div className="flex items-center justify-between gap-3 border-t border-zinc-100 p-4 text-xs dark:border-zinc-800"><span>{total} hợp đồng · Trang {page}/{pages}</span><div className="flex gap-2"><button type="button" disabled={loading || page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg border p-2 disabled:opacity-40">Trước</button><button type="button" disabled={loading || page >= pages} onClick={() => setPage(page + 1)} className="rounded-lg border p-2 disabled:opacity-40">Sau</button></div></div>
     {selectedContract && <StoreRentalContractDialog key={selectedId} contract={selectedContract} onRefundDeposit={onRefundDeposit} onClose={() => setSelectedId('')} />}
   </section>;

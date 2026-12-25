@@ -260,6 +260,7 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                   <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 uppercase text-[10px]">
                     <tr>
                       <th className="py-2.5 px-3">Mã hợp đồng</th>
+                      <th className="py-2.5 px-3">Nút đã giao</th>
                       <th className="py-2.5 px-3">Khách hàng</th>
                       <th className="py-2.5 px-3">Gói thuê</th>
                       <th className="py-2.5 px-3">Trạng thái</th>
@@ -284,13 +285,21 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                         DISABLED: 'Tạm khóa',
                       };
                       const label = statusMap[st] || 'Đang xử lý';
+                      const btnList = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
+                      const btnLabel = btnList
+                        .map((b: any) => b?.deviceId || b?.buttonCode || b?.code)
+                        .filter(Boolean)
+                        .join(', ') || 'Chưa gắn nút';
                       return (
                         <tr key={c.rentalId || c.id}>
                           <td className="py-2.5 px-3 font-mono font-semibold text-slate-900 dark:text-white">
                             {c.rentalCode || `#${c.rentalId || c.id}`}
                           </td>
+                          <td className="py-2.5 px-3 font-mono text-sky-700 dark:text-sky-300 font-semibold">
+                            {btnLabel}
+                          </td>
                           <td className="py-2.5 px-3 text-slate-700 dark:text-zinc-300">
-                            {c.customer?.fullName || c.customerName || '—'}
+                            {c.customer?.fullName || c.customerName || c.recipientName || '—'}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
                             {c.package?.name || c.packageName || `${c.buttonQuantity || 1} nút`}
