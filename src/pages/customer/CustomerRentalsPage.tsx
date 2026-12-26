@@ -441,7 +441,49 @@ export const CustomerRentalsPage: React.FC = () => {
       : [];
   };
 
+  const MIN_USAGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+  const getMinReturnLockInfo = (contract: CustomerRentalContract) => {
+    const rawStart =
+      contract.startDate ||
+      (contract as any).activatedAt ||
+      (contract as any).handedOverAt ||
+      contract.createdAt;
+    if (!rawStart || !Number.isFinite(Date.parse(rawStart))) {
+      return { locked: false, remainingText: '', unlockDateText: '' };
+    }
+    const startMs = Date.parse(rawStart);
+    const unlockMs = startMs + MIN_USAGE_MS;
+    const diffMs = unlockMs - Date.now();
+    if (diffMs <= 0) {
+      return { locked: false, remainingText: '', unlockDateText: '' };
+    }
+    const totalHours = Math.ceil(diffMs / (60 * 60 * 1000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    const remainingText =
+      days > 0
+        ? `${days} ngày${hours > 0 ? ` ${hours} giờ` : ''}`
+        : `${Math.max(1, hours)} giờ`;
+    const unlockDateText = new Date(unlockMs).toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return { locked: true, remainingText, unlockDateText };
+  };
+
   const openReturnModal = (contract: CustomerRentalContract, preferredButtonId?: string) => {
+    const lockInfo = getMinReturnLockInfo(contract);
+    if (lockInfo.locked) {
+      toast.warning(
+        `Chính sách yêu cầu sử dụng tối thiểu 3 ngày kể từ khi bàn giao kích hoạt (mở trả nút sau ${lockInfo.remainingText} nữa, từ ${lockInfo.unlockDateText}).`
+      );
+      return;
+    }
     const custodyButtons = getReturnableButtons(contract);
     if (!custodyButtons.length) {
       toast.error('Thiết bị chưa được bàn giao cho bạn hoặc đang chờ thu hồi nên chưa thể gửi yêu cầu trả nút.');
@@ -694,7 +736,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc 100%</h4>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Khi không còn nhu cầu sử dụng, bạn chỉ cần gửi trả nút để nhận lại 100% tiền cọc ban đầu (chuyển hoàn trong 12–24h làm việc sau khi kiểm tra thiết bị).
+                    Dùng tối thiểu <strong>3 ngày</strong> kể từ khi kích hoạt mới được gửi yêu cầu trả nút. Thiết bị được <strong>bảo hành 1 năm (12 tháng)</strong> và hoàn cọc tới 100% khi trả nút nguyên vẹn.
                   </p>
                 </div>
               </div>
@@ -1061,17 +1103,24 @@ export const CustomerRentalsPage: React.FC = () => {
                           </>
                         )}
 
-                        {hasCustodyButtons && (
-                          <button
-                            type="button"
-                            disabled={returningId === String(contract.rentalId || contract.id)}
-                            onClick={() => openReturnModal(contract)}
-                            className="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${returningId === String(contract.rentalId || contract.id) ? 'animate-spin' : ''}`} />
-                            <span>Yêu cầu trả nút</span>
-                          </button>
-                        )}
+                        {hasCustodyButtons && (() => {
+                          const lockInfo = getMinReturnLockInfo(contract);
+                          return (
+                            <button
+                              type="button"
+                              disabled={returningId === String(contract.rentalId || contract.id) || lockInfo.locked}
+                              title={lockInfo.locked ? `Cần dùng đủ 3 ngày (mở khóa từ ${lockInfo.unlockDateText})` : 'Gửi yêu cầu trả nút'}
+                              onClick={() => openReturnModal(contract)}
+                              className="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${returningId === String(contract.rentalId || contract.id) ? 'animate-spin' : ''}`} />
+                              <span>{lockInfo.locked ? `Trả nút sau ${lockInfo.remainingText}` : 'Yêu cầu trả nút'}</span>
+                            </button>
+                          );
+                        })()}
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-[11px] font-medium text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/50">
+                          Dùng tối thiểu 3 ngày · Bảo hành 1 năm
+                        </span>
                       </div>
                     </div>
                   );

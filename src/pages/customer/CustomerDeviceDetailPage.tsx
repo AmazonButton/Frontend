@@ -147,7 +147,32 @@ export const CustomerDeviceDetailPage: React.FC = () => {
     };
   }, [user?.customerProfileId, id, loadDevice]);
 
+  const getDeviceReturnLockInfo = () => {
+    const rawStart =
+      device?.rental?.startDate ||
+      device?.handedOverAt ||
+      device?.activatedAt ||
+      device?.installedAt ||
+      device?.createdAt;
+    if (!rawStart || !Number.isFinite(Date.parse(rawStart))) {
+      return { locked: false, remainingText: '' };
+    }
+    const diffMs = Date.parse(rawStart) + 3 * 24 * 60 * 60 * 1000 - Date.now();
+    if (diffMs <= 0) return { locked: false, remainingText: '' };
+    const totalHours = Math.ceil(diffMs / (60 * 60 * 1000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    const remainingText = days > 0 ? `${days} ngày${hours > 0 ? ` ${hours} giờ` : ''}` : `${Math.max(1, hours)} giờ`;
+    return { locked: true, remainingText };
+  };
+
   const handleRequestButtonReturn = async () => {
+    const lock = getDeviceReturnLockInfo();
+    if (lock.locked) {
+      toast.warning(`Chính sách yêu cầu sử dụng tối thiểu 3 ngày kể từ khi kích hoạt (còn ${lock.remainingText} nữa mới được trả nút).`);
+      setShowReturnConfirm(false);
+      return;
+    }
     if (!device || submittingReturn) return;
     setSubmittingReturn(true);
     try {
@@ -451,15 +476,25 @@ export const CustomerDeviceDetailPage: React.FC = () => {
               >
                 Đã gửi yêu cầu trả nút · Chờ nhân viên thu hồi
               </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowReturnConfirm(true)}
-                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
-              >
-                Gửi yêu cầu trả nút
-              </button>
-            )}
+            ) : (() => {
+              const lock = getDeviceReturnLockInfo();
+              return (
+                <button
+                  type="button"
+                  disabled={lock.locked}
+                  onClick={() => {
+                    if (lock.locked) {
+                      toast.warning(`Chính sách yêu cầu sử dụng tối thiểu 3 ngày kể từ khi kích hoạt (còn ${lock.remainingText} nữa mới được trả nút).`);
+                      return;
+                    }
+                    setShowReturnConfirm(true);
+                  }}
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {lock.locked ? `Trả nút sau ${lock.remainingText}` : 'Gửi yêu cầu trả nút'}
+                </button>
+              );
+            })()}
           </div>
         </div>
       </div>
