@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, ShieldAlert } from 'lucide-react';
+import { Plus, RefreshCw, ShieldAlert } from 'lucide-react';
 import { api } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
 import { ReturnInspectionPanel } from '../../components/devices/ReturnInspectionPanel';
+import { StaffRentalCreateModal } from '../../components/devices/StaffRentalCreateModal';
 import { StaffDiagnosticsPage } from './StaffDiagnosticsPage';
 import { StaffButtonInspectionPage } from './StaffButtonInspectionPage';
 
@@ -30,6 +31,8 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
   const [stores, setStores] = useState<any[]>([]);
   const [contracts, setContracts] = useState<any[]>([]);
   const [historySearch, setHistorySearch] = useState('');
+  const [createRentalOpen, setCreateRentalOpen] = useState(false);
+  const [activatingContract, setActivatingContract] = useState<any | null>(null);
   const [fleetStats, setFleetStats] = useState<FleetStatsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -251,9 +254,19 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
         ) : section === 'CONTRACTS' ? (
           <div className="space-y-5">
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Danh sách hợp đồng nút bấm ({contracts.length})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Danh sách hợp đồng nút bấm ({contracts.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCreateRentalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-sky-500 hover:bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-sky-500/25 transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tạo hồ sơ thuê nút</span>
+              </button>
+            </div>
             {contracts.length === 0 ? (
               <p className="text-xs text-slate-500">Chưa có hợp đồng thuê nút nào.</p>
             ) : (
@@ -316,6 +329,15 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                             >
                               {label}
                             </span>
+                            {['PAID', 'PENDING_HANDOVER', 'PAID_PENDING_HANDOVER'].includes(st) && (
+                              <button
+                                type="button"
+                                onClick={() => setActivatingContract(c)}
+                                className="ml-2 rounded-full bg-emerald-500 hover:bg-emerald-600 px-2.5 py-0.5 text-[10px] font-semibold text-white transition cursor-pointer"
+                              >
+                                Gắn nút &amp; Kích hoạt
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -457,6 +479,16 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
               </div>
             );
           })()}
+          <StaffRentalCreateModal
+            open={createRentalOpen}
+            stores={stores}
+            initialContractToActivate={activatingContract}
+            onClose={() => {
+              setCreateRentalOpen(false);
+              setActivatingContract(null);
+            }}
+            onSuccess={() => fetchHardwareData(true)}
+          />
           </div>
         ) : section === 'DIAGNOSTICS' ? (
           <StaffDiagnosticsPage />
