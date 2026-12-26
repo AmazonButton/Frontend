@@ -892,10 +892,13 @@ export const NotificationBellPopover: React.FC = () => {
       const handleStoreRefundRequired = (payload: any) => {
         const data = payload?.data || payload;
         if (!storeId || String(data?.storeId || data?.order?.storeId || '') !== storeId || !data?.orderId) return;
+        const isRejectedOrder = String(data?.orderStatus || '').toUpperCase() === 'REJECTED';
         const required: AppNotification = {
           id: `ORDER_REFUND_REQUIRED:${data.orderId}:${data.obligationId || ''}`, type: 'ORDER_REFUND_REQUIRED', roleScope: 'STORE',
           title: `Cần hoàn tiền đơn #${data.orderCode || data.orderId}`,
-          itemsSummary: 'Đơn hàng đã thanh toán bị hủy. Vào Hoàn tiền đơn hủy để chi PayOS hoàn tiền cho khách.',
+          itemsSummary: isRejectedOrder
+            ? 'Đơn hàng đã thanh toán bị từ chối. Vào Hoàn tiền đơn hủy để chi PayOS hoàn tiền cho khách.'
+            : 'Đơn hàng đã thanh toán bị hủy. Vào Hoàn tiền đơn hủy để chi PayOS hoàn tiền cho khách.',
           storeId, orderId: String(data.orderId), totalAmount: data.refundAmount,
           isRead: false, timestamp: new Date().toISOString(),
         };

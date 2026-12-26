@@ -130,8 +130,12 @@ export const StoreRentalContractDialog: React.FC<{
                 </div>
               ) : refund === 'paid' ? (
                 <>
-                  <p>{contract.paymentMethod === 'CASH_STORE' ? 'Khách đã thanh toán tiền cọc tại cửa hàng' : 'Khách đã thanh toán chuyển khoản'} và hợp đồng đã hủy. Chủ cửa hàng thực hiện hoàn tiền cho khách.</p>
-                  {onRefundDeposit ? (
+                  <p>
+                    {contract.paymentMethod === 'CASH_STORE'
+                      ? 'Khách đã thanh toán tiền cọc tại cửa hàng và hợp đồng đã hủy. Chủ cửa hàng thực hiện hoàn tiền mặt cho khách.'
+                      : 'Khách đã thanh toán chuyển khoản PayOS trực tiếp với Hệ thống và hợp đồng đã hủy trước khi nhận nút. Hệ thống / Admin sẽ đối soát chi hoàn cọc qua PayOS Payout; cửa hàng không hoàn tiền mặt tại quầy.'}
+                  </p>
+                  {contract.paymentMethod === 'CASH_STORE' && onRefundDeposit ? (
                     <div className="pt-1">
                       <button
                         type="button"
@@ -141,9 +145,9 @@ export const StoreRentalContractDialog: React.FC<{
                         Hoàn tiền cọc cho khách
                       </button>
                     </div>
-                  ) : (
+                  ) : contract.paymentMethod === 'CASH_STORE' ? (
                     <p>Chưa có dữ liệu khoản hoàn và điều kiện chi trả cho hợp đồng này. Chưa thể chi trả hoàn tiền tại đây.</p>
-                  )}
+                  ) : null}
                 </>
               ) : <p>Chưa có xác nhận khách đã thanh toán tiền cọc thành công. Chủ cửa hàng cần đối soát giao dịch trước khi xử lý hoàn tiền.</p>}
             </section>

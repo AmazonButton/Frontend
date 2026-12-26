@@ -190,6 +190,26 @@ export const rentalsService = {
   },
 
   /**
+   * Khởi tạo hoặc lấy lại mã QR / link PayOS cho hợp đồng thuê đang PENDING_PAYMENT
+   */
+  async requestRentalPayosLink(id: string | number): Promise<{
+    paymentTransactionId?: string;
+    chargeCode?: string;
+    orderCode?: number;
+    amount?: number;
+    checkoutUrl?: string;
+    qrCode?: string;
+    paymentLinkId?: string;
+    status?: string;
+  }> {
+    const res = await api.post(`/rentals/${encodeURIComponent(String(id))}/payment-requests`, {});
+    if (res.data?.success === false) {
+      throw new Error(res.data?.message || 'Không thể khởi tạo thanh toán PayOS cho hợp đồng thuê.');
+    }
+    return res.data?.data ?? res.data ?? {};
+  },
+
+  /**
    * Kích hoạt hợp đồng thuê (ADMIN)
    */
   async activateRental(id: string | number): Promise<any> {

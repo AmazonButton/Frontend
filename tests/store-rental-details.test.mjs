@@ -29,11 +29,11 @@ for (const root of ['src', 'frontend/src']) {
     }, { document: { body: {} } });
     return StoreRentalContractDialog({ contract, onClose() {} });
   }
-  test(`${root}: cancelled bank payment displays refund review only with server payment evidence`, () => {
+  test(`${root}: cancelled bank payment displays platform PayOS refund note without store cash button`, () => {
     assert.equal(helper.cancelledTransferState(paid), 'paid');
-    assert.match(text(dialog(paid)), /Khách đã thanh toán chuyển khoản/);
-    assert.match(text(dialog(paid)), /Chưa thể chi trả hoàn tiền tại đây/);
-    assert.match(text(dialog(paid)), /Chủ cửa hàng thực hiện hoàn tiền cho khách/);
+    assert.match(text(dialog(paid)), /Khách đã thanh toán chuyển khoản PayOS/);
+    assert.match(text(dialog(paid)), /Hệ thống \/ Admin sẽ đối soát chi hoàn cọc qua PayOS Payout/);
+    assert.match(text(dialog(paid)), /cửa hàng không hoàn tiền mặt tại quầy/);
     assert.doesNotMatch(text(dialog(paid)), /liên hệ quản trị viên/);
     assert.equal(nodes(dialog(paid)).filter(node => node.type === 'button' && /bàn giao|hoàn tiền/i.test(text(node))).length, 0);
     const pending = { ...paid, paymentStatus: 'PENDING' };

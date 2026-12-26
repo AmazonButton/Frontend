@@ -535,7 +535,7 @@ const CustomerHomeWorkspace: React.FC = () => {
         setActiveSuccessOrder(normalizeOrder(data.order));
         setActiveCancelOrder(normalizeOrder(data.order));
         setShowSuccessModal(true);
-        setSecondsRemaining(data.cancelWindowSeconds || 60);
+        setSecondsRemaining(data.cancelWindowSeconds || 120);
       }
     };
 
@@ -737,7 +737,7 @@ const CustomerHomeWorkspace: React.FC = () => {
         setActiveSuccessOrder(normalizeOrder(order));
         setActiveCancelOrder(normalizeOrder(order));
         setShowSuccessModal(true);
-        setSecondsRemaining(cancelWindowSeconds || 60);
+        setSecondsRemaining(cancelWindowSeconds || 120);
         fetchData();
       }
     } catch (err: any) {

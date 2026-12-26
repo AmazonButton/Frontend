@@ -135,7 +135,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
       doublePressAction: t.doublePressAction || 'CANCEL_ORDER',
       longPressAction: t.longPressAction || 'WIFI_CONFIGURATION',
       defaultQuantity: t.defaultQuantity || 1,
-      cancelWindowSeconds: t.cancelWindowSeconds || 60,
+      cancelWindowSeconds: t.cancelWindowSeconds || 120,
     });
     setModalError(null);
     setShowModal(true);
@@ -160,7 +160,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
         doublePressAction: templateForm.doublePressAction || 'CANCEL_ORDER',
         longPressAction: templateForm.longPressAction || 'WIFI_CONFIGURATION',
         defaultQuantity: Number(templateForm.defaultQuantity) || 1,
-        cancelWindowSeconds: Number(templateForm.cancelWindowSeconds) || 60,
+        cancelWindowSeconds: Number(templateForm.cancelWindowSeconds) || 120,
       };
 
       if (editingTemplate) {
@@ -400,7 +400,7 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400 dark:text-slate-500">Thời gian cho phép hủy</span>
                       <span className="text-slate-700 dark:text-slate-300 font-medium tabular-nums">
-                        {t.cancelWindowSeconds || 60} giây đầu
+                        {t.cancelWindowSeconds || 120} giây đầu
                       </span>
                     </div>
                   </div>

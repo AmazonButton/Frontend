@@ -54,15 +54,15 @@ function screen(prefix, packages, rentals) {
 }
 
 for (const prefix of ['../src/', '../frontend/src/']) {
-  test(`${prefix}package catalog guides customers to store counter with no remote PayOS checkout`, async () => {
+  test(`${prefix}package catalog offers Click & Collect PayOS rental checkout`, async () => {
     const packages = deferred(), rentals = deferred(), app = screen(prefix, packages, rentals);
     app.render(); app.start();
-    packages.resolve([{ packageId: '1', packageName: 'Gói 1 nút', monthlyPrice: 0, depositFee: 200000, buttonQuantity: 1, features: [] }]);
+    packages.resolve([{ packageId: '1', packageName: 'Gói 1 nút', monthlyPrice: 0, depositFee: 250000, buttonQuantity: 1, features: [] }]);
     rentals.resolve([]);
     const result = await app.settle();
-    assert.match(result, /Đến trực tiếp cửa hàng gần bạn/);
-    assert.doesNotMatch(result, /Đăng Ký Thuê Gói Này|Quét mã PayOS|Thanh toán lại \(PayOS \/ QR\)/);
-    assert.equal(app.nodes.some(n => n.type === 'button' && text(n).includes('Đăng Ký Thuê Gói Này')), false);
+    assert.match(result, /Đăng Ký Thuê & Thanh Toán PayOS/);
+    assert.doesNotMatch(result, /Đến trực tiếp cửa hàng gần bạn/);
+    assert.equal(app.nodes.some(n => n.type === 'button' && text(n).includes('Đăng Ký Thuê & Thanh Toán PayOS')), true);
   });
   test(`${prefix}loading never flashes empty state and packages do not wait for contracts`, async () => {
     const packages = deferred(), rentals = deferred(), app = screen(prefix, packages, rentals);

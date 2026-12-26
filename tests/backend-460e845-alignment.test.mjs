@@ -62,13 +62,15 @@ for (const root of ['src', 'frontend/src']) {
     data = { ...data, rentalId: '19' };
     await assert.rejects(preview('12', '18'), /Chưa nhận được/);
   });
-  test(`${root}: store rental creation enforces CASH_STORE and customer catalog guides to store counter`, () => {
+  test(`${root}: store rental creation enforces CASH_STORE while customer rental uses Click & Collect PayOS`, () => {
     const storeOrdersSrc = readFileSync(`${root}/pages/store/StoreButtonOrdersPage.tsx`, 'utf8');
     assert.match(storeOrdersSrc, /paymentMethod:\s*'CASH_STORE'/);
     assert.doesNotMatch(storeOrdersSrc, /paymentMethod:\s*payAtStore/);
     const custRentalsSrc = readFileSync(`${root}/pages/customer/CustomerRentalsPage.tsx`, 'utf8');
-    assert.match(custRentalsSrc, /Đến trực tiếp cửa hàng gần bạn/);
-    assert.doesNotMatch(custRentalsSrc, /createRentalOrder/);
+    assert.match(custRentalsSrc, /createRentalOrder/);
+    assert.match(custRentalsSrc, /requestRentalPayosLink/);
+    assert.match(custRentalsSrc, /paymentMethod:\s*'PAYOS'/);
+    assert.match(custRentalsSrc, /availableRentalButtonsCount/);
   });
   test(`${root}: customer banking page and routes are removed`, () => {
     const appSrc = readFileSync(`${root}/App.tsx`, 'utf8');
