@@ -736,7 +736,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc 100%</h4>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Dùng tối thiểu <strong>3 ngày</strong> kể từ khi kích hoạt mới được gửi yêu cầu trả nút. Thiết bị được <strong>bảo hành 1 năm (12 tháng)</strong> và hoàn cọc tới 100% khi trả nút nguyên vẹn.
+                    Dùng tối thiểu <strong>3 ngày</strong> kể từ khi kích hoạt mới được gửi yêu cầu trả nút và hoàn cọc tới 100% khi thiết bị nguyên vẹn.
                   </p>
                 </div>
               </div>
@@ -1119,7 +1119,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           );
                         })()}
                         <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-[11px] font-medium text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/50">
-                          Dùng tối thiểu 3 ngày · Bảo hành 1 năm
+                          Dùng tối thiểu 3 ngày
                         </span>
                       </div>
                     </div>
