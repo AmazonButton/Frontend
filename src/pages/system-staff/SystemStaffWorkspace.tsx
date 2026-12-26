@@ -58,6 +58,15 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
       }
       setUnassignedDevices([]);
       if (section === 'CONTRACTS') {
+        const storesRes = await api
+          .get('/stores', { ...reqConfig, params: { limit: 100 } })
+          .catch(() => ({ data: { data: [] } }));
+        const rawStores = Array.isArray(storesRes.data?.data)
+          ? storesRes.data.data
+          : Array.isArray(storesRes.data?.data?.items)
+            ? storesRes.data.data.items
+            : [];
+        setStores(rawStores);
         const adminRentRes = await api
           .get('/admin/rentals', { ...reqConfig, params: { page: 1, pageSize: 100 } })
           .catch(() => null);

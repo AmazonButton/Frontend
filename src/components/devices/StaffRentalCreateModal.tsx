@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, X } from 'lucide-react';
+import { api } from '../../services/api';
 import { rentalsService, type CustomerRentalContract, type RentalPackageItem } from '../../services/rentals.service';
 import { RentalCustomerPicker } from '../store/RentalCustomerPicker';
 import { toast } from '../../context/ToastContext';
@@ -20,6 +21,8 @@ export const StaffRentalCreateModal: React.FC<StaffRentalCreateModalProps> = ({
   onSuccess,
   initialContractToActivate = null,
 }) => {
+  const [localStores, setLocalStores] = useState<Array<{ storeId?: string | number; id?: string | number; storeName?: string; name?: string }>>([]);
+  const effectiveStores = stores.length > 0 ? stores : localStores;
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [packages, setPackages] = useState<RentalPackageItem[]>([]);
   const [packagesLoading, setPackagesLoading] = useState(false);
@@ -43,11 +46,27 @@ export const StaffRentalCreateModal: React.FC<StaffRentalCreateModalProps> = ({
 
   useEffect(() => {
     if (!open && !initialContractToActivate) return;
-    if (!selectedStoreId && stores.length > 0) {
-      const firstId = String(stores[0].storeId ?? stores[0].id ?? '');
+    if (stores.length === 0 && localStores.length === 0) {
+      api
+        .get('/stores', { params: { limit: 100 } })
+        .then((res) => {
+          const list = Array.isArray(res.data?.data)
+            ? res.data.data
+            : Array.isArray(res.data?.data?.items)
+              ? res.data.data.items
+              : [];
+          setLocalStores(list);
+          if (!selectedStoreId && list.length > 0) {
+            const firstId = String(list[0].storeId ?? list[0].id ?? '');
+            if (firstId) setSelectedStoreId(firstId);
+          }
+        })
+        .catch(() => {});
+    } else if (!selectedStoreId && effectiveStores.length > 0) {
+      const firstId = String(effectiveStores[0].storeId ?? effectiveStores[0].id ?? '');
       if (firstId) setSelectedStoreId(firstId);
     }
-  }, [open, initialContractToActivate, stores, selectedStoreId]);
+  }, [open, initialContractToActivate, stores, localStores.length, selectedStoreId, effectiveStores]);
 
   useEffect(() => {
     if (!open || packages.length > 0) return;
@@ -236,7 +255,7 @@ export const StaffRentalCreateModal: React.FC<StaffRentalCreateModalProps> = ({
                       className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-900"
                     >
                       <option value="">-- Chọn cửa hàng --</option>
-                      {stores.map((s) => {
+                      {effectiveStores.map((s) => {
                         const sid = String(s.storeId ?? s.id ?? '');
                         return (
                           <option key={sid} value={sid}>
