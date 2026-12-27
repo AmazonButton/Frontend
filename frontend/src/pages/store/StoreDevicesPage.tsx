@@ -583,7 +583,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         description: createForm.description.trim() || undefined,
         productId: createForm.productId || undefined,
         defaultQuantity: Number(createForm.defaultQuantity) || 1,
-        batteryLevel: Number(createForm.batteryLevel) || 100,
+        batteryLevel: isWholeNumber(createForm.batteryLevel) ? Number(createForm.batteryLevel) : 100,
         expiresAt: createForm.expiresAt ? new Date(createForm.expiresAt).toISOString() : undefined,
         status: createForm.status || 'ACTIVE',
       };
@@ -650,7 +650,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         location: editForm.location?.trim() || undefined,
         description: editForm.description?.trim() || undefined,
         status: editForm.status,
-        batteryLevel: Number(editForm.batteryLevel) || 100,
+        batteryLevel: isWholeNumber(editForm.batteryLevel) ? Number(editForm.batteryLevel) : 100,
         expiresAt: editForm.expiresAt ? new Date(editForm.expiresAt).toISOString() : null,
       };
       const res = await api.patch(`/devices/${editingDevice.deviceId}`, payload);
@@ -682,7 +682,7 @@ const StoreDevicesWorkspace: React.FC = () => {
       }
     } catch (err: any) {
       if (err.response?.status === 409 || err.response?.data?.error === 'DEVICE_ACTIVE_CONTRACT_CONFLICT' || err.response?.data?.code === 'CONFLICT') {
-        alert(err.response?.data?.message || 'Không thể xóa thiết bị: Thiết bị đang gắn hợp đồng thuê còn hiệu lực hoặc đang được khách hàng sử dụng (HTTP 409 Conflict).');
+        alert(err.response?.data?.message || 'Không thể xóa thiết bị: Thiết bị đang gắn hợp đồng thuê còn hiệu lực hoặc đang được khách hàng sử dụng.');
       } else {
         alert(err.response?.data?.message || 'Không thể xóa thiết bị');
       }

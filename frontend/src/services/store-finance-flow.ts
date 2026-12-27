@@ -49,7 +49,7 @@ interface FinanceTransport {
 
 export function financeError(error: any, fallback = 'Chưa thể hoàn tất thao tác. Vui lòng thử lại.') {
   if (error?.response?.status === 409 || error?.response?.data?.errorCode === 'CONFLICT' || error?.response?.data?.code === 'CONFLICT') {
-    return error?.response?.data?.message || 'Không thể xóa tài khoản ngân hàng đang vướng yêu cầu rút tiền, hoàn cọc hoặc nghĩa vụ hoàn tiền chưa tất toán (HTTP 409 Conflict).';
+    return error?.response?.data?.message || 'Không thể xóa tài khoản ngân hàng đang vướng yêu cầu rút tiền, hoàn cọc hoặc nghĩa vụ hoàn tiền chưa tất toán.';
   }
   const message = error?.response?.data?.message || error?.message;
   if (Array.isArray(message)) return message.filter(item => typeof item === 'string').join('. ') || fallback;
@@ -62,13 +62,13 @@ export function financeLookupError(error: any) {
   // Older backend versions can return the provider's quota message without a dedicated code.
   if (code !== 'ACCOUNT_NAME_UNRESOLVED' && (code === 'BANK_LOOKUP_QUOTA_EXCEEDED'
     || /free\s+api\s*key[\s\S]*limit\s+exceed/i.test(message))) {
-    return 'Dịch vụ tra cứu ngân hàng đang báo vượt hạn mức. Bạn có thể bấm “Tra cứu lại” để kiểm tra lại sau khi hệ thống cập nhật. Nếu lỗi vẫn tiếp diễn, vui lòng liên hệ hỗ trợ. Tài khoản chưa được thêm.';
+    return 'Dịch vụ tra cứu ngân hàng đang tạm vượt hạn mức. Bạn có thể bấm “Tra cứu lại” sau ít phút hoặc liên hệ bộ phận hỗ trợ. Tài khoản chưa được thêm.';
   }
   if (code === 'BANK_LOOKUP_SERVICE_UNAVAILABLE') {
-    return `${financeError(error, 'Dịch vụ tra cứu ngân hàng chưa sẵn sàng.')} Chưa thể xác minh tên chủ tài khoản. Vui lòng thử lại sau hoặc gửi mã BANK_LOOKUP_SERVICE_UNAVAILABLE cho bộ phận hỗ trợ.`;
+    return `${financeError(error, 'Dịch vụ tra cứu ngân hàng chưa sẵn sàng.')} Chưa thể xác minh tên chủ tài khoản. Vui lòng thử lại sau hoặc liên hệ bộ phận hỗ trợ nếu lỗi vẫn tiếp diễn.`;
   }
   if (code === 'BANK_LOOKUP_UNAVAILABLE') {
-    return 'Hệ thống chưa tra cứu được tên chủ tài khoản từ dịch vụ ngân hàng. Hãy kiểm tra lại ngân hàng và số tài khoản. Nếu thông tin đã đúng, vui lòng thử lại sau hoặc gửi mã BANK_LOOKUP_UNAVAILABLE cho bộ phận hỗ trợ. Chưa thể tạo yêu cầu xác minh.';
+    return 'Hệ thống chưa tra cứu được tên chủ tài khoản từ dịch vụ ngân hàng. Hãy kiểm tra lại ngân hàng và số tài khoản. Nếu thông tin đã đúng, vui lòng thử lại sau hoặc liên hệ bộ phận hỗ trợ.';
   }
   if (code === 'ACCOUNT_NAME_UNRESOLVED') {
     return 'Dịch vụ tra cứu tên chủ tài khoản tự động hiện không khả dụng ở gói ngân hàng hiện tại. Hãy nhập đúng tên chủ tài khoản để tiếp tục xác minh qua chuyển khoản 2.000 ₫.';

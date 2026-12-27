@@ -45,8 +45,9 @@ export const ResetPasswordPage: React.FC = () => {
     }
 
     const criteria = checkPasswordCriteria(newPassword);
-    if (!criteria.minLength || !criteria.hasLower || !criteria.hasUpper || !criteria.hasNumber) {
-      setError('Mật khẩu mới chưa đáp ứng đủ tiêu chuẩn an toàn.');
+    const hasBackendSpecial = /[@$!%*?&#^()_+\-=\[\]{}|;:,.<>~`]/.test(newPassword);
+    if (!criteria.minLength || !criteria.hasLower || !criteria.hasUpper || !criteria.hasNumber || !hasBackendSpecial) {
+      setError('Mật khẩu mới phải từ 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt (@$!%*?&#...).');
       return;
     }
 

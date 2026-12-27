@@ -582,9 +582,13 @@ export const ShopPage: React.FC = () => {
   const changeQuantity = (product: Product, delta: number) => setCart((old) => {
     const line = old.find((item) => item.product.id === product.id);
     if (!line && delta > 0) {
+      if (old.length >= 50) {
+        setNotice('Giỏ hàng chỉ hỗ trợ tối đa 50 mặt hàng khác nhau trong một lần đặt.');
+        return old;
+      }
       return [...old, { product, quantity: 1, selected: true }];
     }
-    return old.map((item) => item.product.id === product.id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item).filter((item) => item.quantity > 0);
+    return old.map((item) => item.product.id === product.id ? { ...item, quantity: Math.max(0, Math.min(1000, item.quantity + delta)) } : item).filter((item) => item.quantity > 0);
   });
   const removeCartItem = (productId: string) => setCart((old) => old.filter((item) => item.product.id !== productId));
   const decreaseQuantityWithAnimation = (product: Product, event: React.MouseEvent<HTMLButtonElement>) => {
@@ -644,6 +648,10 @@ export const ShopPage: React.FC = () => {
     const cart = selectedCart;
     const checkoutGroups = groupCartByStore(selectedCart);
     if (!selectedCart.length) { setNotice('Hãy chọn ít nhất một sản phẩm để thanh toán.'); return; }
+    if (selectedCart.length > 50 || selectedCart.some((line) => line.quantity < 1 || line.quantity > 1000)) {
+      setNotice('Mỗi sản phẩm trong đơn chỉ đặt từ 1 đến 1.000 và tối đa 50 mặt hàng mỗi lần thanh toán.');
+      return;
+    }
     if (selectedCart.some((line) => !/^\d+$/.test(String(line.product.id)) || !/^\d+$/.test(String(line.product.storeId)))) {
       setCart((old) => old.filter((line) => !line.selected));
       setCheckoutOpen(false);

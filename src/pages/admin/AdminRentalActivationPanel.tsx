@@ -165,11 +165,11 @@ export const AdminRentalActivationPanel: React.FC = () => {
               className={`${adminField} !py-1.5 !text-xs cursor-pointer`}
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING_PAYMENT">Chờ thanh toán (PENDING_PAYMENT)</option>
-              <option value="PENDING_HANDOVER">Chờ phân công / bàn giao (PENDING_HANDOVER)</option>
-              <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-              <option value="EXPIRED">Hết hạn (EXPIRED)</option>
-              <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+              <option value="PENDING_PAYMENT">Chờ thanh toán</option>
+              <option value="PENDING_HANDOVER">Chờ phân công / bàn giao</option>
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="EXPIRED">Hết hạn</option>
+              <option value="CANCELLED">Đã hủy</option>
             </select>
             <button type="button" onClick={() => void loadQueue()} disabled={queueLoading} className={`${adminSecondary} !py-1.5 !text-xs`}>
               <RefreshCw className={`h-3.5 w-3.5 ${queueLoading ? 'animate-spin' : ''}`} />

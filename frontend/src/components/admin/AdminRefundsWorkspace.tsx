@@ -912,12 +912,12 @@ export const AdminRefundsWorkspace: React.FC = () => {
               className={`${adminField} !text-xs !py-2 cursor-pointer`}
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ chi trả (Pending)</option>
+              <option value="PENDING">Chờ chi trả</option>
               <option value="PENDING_RECIPIENT_VERIFICATION">Chờ xác minh tài khoản</option>
-              <option value="DISPATCHING">Đang gửi lệnh (Dispatching)</option>
+              <option value="DISPATCHING">Đang gửi lệnh chi trả</option>
               <option value="REFUNDED">Đã hoàn tất (Đã hoàn tiền)</option>
-              <option value="PENDING_RECONCILIATION">Chờ đối soát (Reconciliation)</option>
-              <option value="FAILED">Thất bại (Failed)</option>
+              <option value="PENDING_RECONCILIATION">Chờ đối soát</option>
+              <option value="FAILED">Chưa thành công</option>
             </select>
           </div>
 
@@ -1407,9 +1407,9 @@ export const AdminRefundsWorkspace: React.FC = () => {
                 className={`${adminField} !text-xs !py-2 cursor-pointer`}
               >
                 <option value="ALL">Tất cả trạng thái hoàn cọc</option>
-                <option value="PENDING_APPROVAL">Chờ phê duyệt (PENDING_APPROVAL)</option>
-                <option value="PENDING_PAYOUT">Chờ chi trả Payout (PENDING_PAYOUT)</option>
-                <option value="REFUNDED">Đã hoàn cọc (REFUNDED)</option>
+                <option value="PENDING_APPROVAL">Chờ phê duyệt</option>
+                <option value="PENDING_PAYOUT">Chờ chi trả</option>
+                <option value="REFUNDED">Đã hoàn cọc</option>
               </select>
               <button
                 type="button"
@@ -1486,7 +1486,7 @@ export const AdminRefundsWorkspace: React.FC = () => {
                                 ? 'bg-sky-50 text-[#0E6BA8] border border-sky-200'
                                 : 'bg-amber-50 text-amber-700 border border-amber-200'
                           }`}>
-                            {item.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' : item.status === 'PENDING_PAYOUT' ? 'Chờ chi trả' : item.status === 'REFUNDED' ? 'Đã hoàn cọc' : item.status}
+                            {item.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' : item.status === 'PENDING_PAYOUT' ? 'Chờ chi trả' : item.status === 'REFUNDED' ? 'Đã hoàn cọc' : 'Đang xử lý'}
                           </span>
                           {item.failureReason && <p className="mt-1 text-[10px] text-rose-500 max-w-[160px] truncate">{item.failureReason}</p>}
                         </td>

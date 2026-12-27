@@ -87,7 +87,7 @@ export function storeFailureMessage(reason?: string | null) {
     DESTINATION_BANK_MISMATCH: 'Ngân hàng nhận tiền giao dịch không khớp kênh nhận xác minh của hệ thống.',
     DESTINATION_ACCOUNT_MISMATCH: 'Tài khoản nhận tiền giao dịch không khớp kênh nhận xác minh của hệ thống.',
     DUPLICATE_PROVIDER_TRANSACTION: 'Mã giao dịch ngân hàng này đã được ghi nhận cho một phiên xác minh khác.',
-  } as Record<string, string>)[reason || ''] || (reason ? `Lý do: ${reason}` : 'Yêu cầu xác minh chưa thành công.');
+  } as Record<string, string>)[reason || ''] || 'Yêu cầu xác minh chưa thành công. Vui lòng kiểm tra lại thông tin tài khoản.';
 }
 export function bankingId(value: unknown) {
   const id = String(value ?? '');
@@ -189,7 +189,11 @@ export function bankStatusLabel(value?: string | null) {
     PENDING_MANUAL_REFUND: 'Chờ hỗ trợ hoàn tiền', REFUND_FAILED: 'Hoàn tiền chưa thành công',
     REFUND_PENDING: 'Chờ hoàn tiền (12–24h)', REFUNDED: 'Đã hoàn tiền', SUCCESS: 'Thành công', SUSPENDED: 'Tạm khóa', REVOKED: 'Đã thu hồi',
     FAILED_RETRY: 'Đang chờ thử lại',
-  } as Record<string, string>)[value || ''] || (value ? `Trạng thái: ${value}` : 'Chưa có dữ liệu');
+    PENDING_APPROVAL: 'Chờ phê duyệt',
+    PENDING_PAYOUT: 'Chờ chi trả',
+    PENDING_RECIPIENT_VERIFICATION: 'Chờ xác minh tài khoản nhận',
+    PAYOS: 'Chuyển khoản PayOS',
+  } as Record<string, string>)[value || ''] || 'Đang cập nhật';
 }
 export function createBankingFlow(transport: BankingTransport) {
   return {
@@ -222,7 +226,7 @@ export function createBankingFlow(transport: BankingTransport) {
         if (result?.success !== true) throw new Error('Chưa xác nhận được kết quả xóa. Hãy tải lại danh sách để kiểm tra.');
       } catch (err: any) {
         if (err?.response?.status === 409 || err?.response?.data?.errorCode === 'CONFLICT' || err?.response?.data?.code === 'CONFLICT') {
-          throw new Error(err?.response?.data?.message || 'Không thể xóa tài khoản ngân hàng đang vướng yêu cầu rút tiền, hoàn cọc hoặc nghĩa vụ hoàn tiền chưa tất toán (HTTP 409 Conflict).');
+          throw new Error(err?.response?.data?.message || 'Không thể xóa tài khoản ngân hàng đang vướng yêu cầu rút tiền, hoàn cọc hoặc nghĩa vụ hoàn tiền chưa tất toán.');
         }
         throw err;
       }

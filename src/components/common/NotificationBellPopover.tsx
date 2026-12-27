@@ -34,42 +34,42 @@ export interface AppNotification {
   id: string;
   dbNotificationId?: string;
   type:
-    | 'ORDER_CREATED'
-    | 'ORDER_CANCELLED'
-    | 'ORDER_STATUS_CHANGED'
-    | 'ORDER_DELIVERED'
-    | 'ORDER_PAYMENT_CONFIRMED'
-    | 'ORDER_REFUNDED'
-    | 'ORDER_REFUND_REQUIRED'
-    | 'RENTAL_BUTTON_ORDER'
-    | 'RENTAL_PAYMENT_CONFIRMED'
-    | 'RENTAL_CASH_COLLECTED'
-    | 'RENTAL_HANDOVER_COMPLETED'
-    | 'RENTAL_ACTIVATED'
-    | 'RENTAL_EXTENDED'
-    | 'RENTAL_CANCELLED'
-    | 'RENTAL_REFUND_PENDING'
-    | 'RENTAL_REFUNDED'
-    | 'RENTAL_EXPIRING_SOON'
-    | 'RENTAL_OVERDUE'
-    | 'SYSTEM'
-    | 'DEVICES_ALLOCATED'
-    | 'DEVICE_ASSIGNED'
-    | 'STORE_PENDING'
-    | 'WITHDRAWAL_PENDING'
-    | 'ORDER_REJECTED_STORE_INACTIVE'
-    | 'DEPOSIT_REFUND_COMPLETED'
-    | 'STORE_MISSED_IOT_ORDER'
-    | 'STORE_SUBSCRIPTION_EXPIRED'
-    | 'DELIVERY_INELIGIBLE'
-    | 'RENTAL_EXPIRED'
-    | 'RENTAL_RETURN_REQUESTED'
-    | 'DEPOSIT_REFUND_APPROVED'
-    | 'DEVICE_OFFLINE'
-    | 'DEVICE_INACTIVE'
-    | 'LOW_BATTERY'
-    | 'DEVICE_FAULT_ALERT'
-    | 'ORDER_CREATION_FAILED';
+  | 'ORDER_CREATED'
+  | 'ORDER_CANCELLED'
+  | 'ORDER_STATUS_CHANGED'
+  | 'ORDER_DELIVERED'
+  | 'ORDER_PAYMENT_CONFIRMED'
+  | 'ORDER_REFUNDED'
+  | 'ORDER_REFUND_REQUIRED'
+  | 'RENTAL_BUTTON_ORDER'
+  | 'RENTAL_PAYMENT_CONFIRMED'
+  | 'RENTAL_CASH_COLLECTED'
+  | 'RENTAL_HANDOVER_COMPLETED'
+  | 'RENTAL_ACTIVATED'
+  | 'RENTAL_EXTENDED'
+  | 'RENTAL_CANCELLED'
+  | 'RENTAL_REFUND_PENDING'
+  | 'RENTAL_REFUNDED'
+  | 'RENTAL_EXPIRING_SOON'
+  | 'RENTAL_OVERDUE'
+  | 'SYSTEM'
+  | 'DEVICES_ALLOCATED'
+  | 'DEVICE_ASSIGNED'
+  | 'STORE_PENDING'
+  | 'WITHDRAWAL_PENDING'
+  | 'ORDER_REJECTED_STORE_INACTIVE'
+  | 'DEPOSIT_REFUND_COMPLETED'
+  | 'STORE_MISSED_IOT_ORDER'
+  | 'STORE_SUBSCRIPTION_EXPIRED'
+  | 'DELIVERY_INELIGIBLE'
+  | 'RENTAL_EXPIRED'
+  | 'RENTAL_RETURN_REQUESTED'
+  | 'DEPOSIT_REFUND_APPROVED'
+  | 'DEVICE_OFFLINE'
+  | 'DEVICE_INACTIVE'
+  | 'LOW_BATTERY'
+  | 'DEVICE_FAULT_ALERT'
+  | 'ORDER_CREATION_FAILED';
   roleScope: 'CUSTOMER' | 'STORE' | 'ADMIN';
   title: string;
   deviceId?: string;
@@ -139,7 +139,7 @@ export const NotificationBellPopover: React.FC = () => {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch { }
     return [];
   });
   const [notificationOwner, setNotificationOwner] = useState(storageKey);
@@ -181,7 +181,7 @@ export const NotificationBellPopover: React.FC = () => {
     try {
       if (notificationOwner !== storageKey) return;
       localStorage.setItem(storageKey, JSON.stringify(notifications.slice(0, 50)));
-    } catch {}
+    } catch { }
   }, [notifications, storageKey, notificationOwner]);
 
   // Click outside to close
@@ -568,13 +568,13 @@ export const NotificationBellPopover: React.FC = () => {
           setNotifications((prev) => {
             const prunedPrev = inspectedDevices
               ? prev.filter(
-                  (existing) =>
-                    !(
-                      ['DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY'].includes(existing.type) &&
-                      existing.id.startsWith('notif_dev_') &&
-                      !activeDeviceAlertIds.has(existing.id)
-                    ),
-                )
+                (existing) =>
+                  !(
+                    ['DEVICE_OFFLINE', 'DEVICE_INACTIVE', 'LOW_BATTERY'].includes(existing.type) &&
+                    existing.id.startsWith('notif_dev_') &&
+                    !activeDeviceAlertIds.has(existing.id)
+                  ),
+              )
               : prev;
             const dbStateById = new Map(
               realNotifs
@@ -625,46 +625,46 @@ export const NotificationBellPopover: React.FC = () => {
     if (!user) return;
     const socket = getSocket();
 
-    let unsubRentals = () => {};
+    let unsubRentals = () => { };
     try {
       if (typeof subscribeRentalChannelEvents === 'function') {
         unsubRentals = subscribeRentalChannelEvents({
-      onRentalPackageCreated: (data) => {
-        if (isCustomer) {
-          const newNotif: AppNotification = {
-            id: `notif_pkg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-            type: 'SYSTEM',
-            roleScope: 'CUSTOMER',
-            title: `Gói thuê nút bấm mới: ${data.packageName}`,
-            productName: `${data.buttonQuantity || 1} nút bấm thông minh · Chỉ ${Number(data.monthlyPrice || 0).toLocaleString('vi-VN')} ₫/tháng`,
-            status: 'ACTIVE',
-            isRead: false,
-            timestamp: data.timestamp || new Date().toISOString(),
-          };
-          setNotifications((prev) => [newNotif, ...prev]);
-          try {
-            playOrderChime(true);
-          } catch (_) {}
-          toast.success(
-            `Hệ thống vừa có gói thuê nút mới: ${data.packageName} - Chỉ ${Number(data.monthlyPrice || 0).toLocaleString('vi-VN')} ₫/tháng!`,
-            { title: '🎉 Gói thuê nút mới!', duration: 7000 }
-          );
-        }
-      },
-    });
+          onRentalPackageCreated: (data) => {
+            if (isCustomer) {
+              const newNotif: AppNotification = {
+                id: `notif_pkg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                type: 'SYSTEM',
+                roleScope: 'CUSTOMER',
+                title: `Gói thuê nút bấm mới: ${data.packageName}`,
+                productName: `${data.buttonQuantity || 1} nút bấm thông minh · Chỉ ${Number(data.monthlyPrice || 0).toLocaleString('vi-VN')} ₫/tháng`,
+                status: 'ACTIVE',
+                isRead: false,
+                timestamp: data.timestamp || new Date().toISOString(),
+              };
+              setNotifications((prev) => [newNotif, ...prev]);
+              try {
+                playOrderChime(true);
+              } catch (_) { }
+              toast.success(
+                `Hệ thống vừa có gói thuê nút mới: ${data.packageName} - Chỉ ${Number(data.monthlyPrice || 0).toLocaleString('vi-VN')} ₫/tháng!`,
+                { title: '🎉 Gói thuê nút mới!', duration: 7000 }
+              );
+            }
+          },
+        });
       }
-    } catch (_) {}
+    } catch (_) { }
 
     const resolveItemsSummary = (ord: any) => {
       try {
         if (typeof getOrderItemsSummary === 'function') return getOrderItemsSummary(ord);
-      } catch {}
+      } catch { }
       return (ord?.items || []).map((item: any) => ((item.quantity || 1) + '× ' + (item.productName || item.product?.name || 'Sản phẩm'))).join(', ');
     };
     const resolveNotificationMessage = (p: any, fallback: string) => {
       try {
         if (typeof getOrderNotificationMessage === 'function') return getOrderNotificationMessage(p);
-      } catch {}
+      } catch { }
       return fallback;
     };
     const notifDuration = typeof ORDER_NOTIFICATION_DURATION !== 'undefined' ? ORDER_NOTIFICATION_DURATION : 5000;
@@ -681,23 +681,23 @@ export const NotificationBellPopover: React.FC = () => {
         alertType === 'BUTTON_STUCK'
           ? `Cảnh báo kẹt nút bấm: ${labelName}`
           : alertType === 'CHILD_SPAM_DETECTED'
-          ? `Phát hiện bấm liên tục: ${labelName}`
-          : alertType === 'LOW_BATTERY'
-          ? `Cảnh báo pin yếu: ${labelName}`
-          : `Sự cố phần cứng nút: ${labelName}`;
+            ? `Phát hiện bấm liên tục: ${labelName}`
+            : alertType === 'LOW_BATTERY'
+              ? `Cảnh báo pin yếu: ${labelName}`
+              : `Sự cố phần cứng nút: ${labelName}`;
       const summary =
         payload?.message ||
         (alertType === 'BUTTON_STUCK'
           ? `Nút ${deviceId} bị kẹt cơ học quá lâu. Vui lòng kiểm tra mặt nút bấm.`
           : alertType === 'CHILD_SPAM_DETECTED'
-          ? `Nút ${deviceId} vừa bị bấm liên tiếp bất thường và đã kích hoạt khóa chống bấm nhầm.`
-          : alertType === 'BLE_HARDWARE_FAULT'
-          ? `Nút ${deviceId} phát hiện lỗi chip/stack Bluetooth (BLE) khi tự kiểm tra phần cứng.`
-          : alertType.startsWith('KEY_STUCK_')
-          ? `Nút ${deviceId} phát hiện kẹt/chập phím ${alertType.replace('KEY_STUCK_', '')} trên bàn phím 4×4.`
-          : alertType === 'KEYPAD_FAULT'
-          ? `Nút ${deviceId} phát hiện có phím bấm hỏng/không phản hồi khi kiểm tra bàn phím 4×4.`
-          : `Nút ${deviceId} gặp sự cố kết nối hoặc phần cứng. Vui lòng kiểm tra nguồn pin và Wi-Fi của nút.`);
+            ? `Nút ${deviceId} vừa bị bấm liên tiếp bất thường và đã kích hoạt khóa chống bấm nhầm.`
+            : alertType === 'BLE_HARDWARE_FAULT'
+              ? `Nút ${deviceId} phát hiện lỗi chip/stack Bluetooth (BLE) khi tự kiểm tra phần cứng.`
+              : alertType.startsWith('KEY_STUCK_')
+                ? `Nút ${deviceId} phát hiện kẹt/chập phím ${alertType.replace('KEY_STUCK_', '')} trên bàn phím 4×4.`
+                : alertType === 'KEYPAD_FAULT'
+                  ? `Nút ${deviceId} phát hiện có phím bấm hỏng/không phản hồi khi kiểm tra bàn phím 4×4.`
+                  : `Nút ${deviceId} gặp sự cố kết nối hoặc phần cứng. Vui lòng kiểm tra nguồn pin và Wi-Fi của nút.`);
 
       const newNotif: AppNotification = {
         id: dedupeId,
@@ -726,8 +726,8 @@ export const NotificationBellPopover: React.FC = () => {
         errorCode === 'DELIVERY_ADDRESS_REQUIRED'
           ? `Thiếu địa chỉ giao hàng: ${labelName}`
           : errorCode === 'ADDRESS_OUTSIDE_DELIVERY_AREA'
-          ? `Ngoài phạm vi giao hàng 5 km: ${labelName}`
-          : `Đặt hàng qua nút thất bại: ${labelName}`;
+            ? `Ngoài phạm vi giao hàng 5 km: ${labelName}`
+            : `Đặt hàng qua nút thất bại: ${labelName}`;
       const summary =
         payload?.message ||
         (errorCode === 'DELIVERY_ADDRESS_REQUIRED'
@@ -818,7 +818,7 @@ export const NotificationBellPopover: React.FC = () => {
 
         try {
           announceStoreOrder({ customerName, productName, quantity: qty });
-        } catch {}
+        } catch { }
 
         toast.success(resolveNotificationMessage(payload, `Đơn hàng mới #${orderNum}`), {
           title: '🔔 Đơn hàng mới!',
@@ -860,7 +860,7 @@ export const NotificationBellPopover: React.FC = () => {
 
         try {
           playCancelChime();
-        } catch {}
+        } catch { }
 
         toast.info(resolveNotificationMessage({ ...payload, reason }, reason ? ('Đơn hàng #' + orderNum + ' đã bị hủy. Lý do: ' + reason) : ('Đơn hàng #' + orderNum + ' đã bị hủy')), {
           title: paidOnline ? 'Đơn đã thanh toán bị hủy · cần đối soát hoàn tiền' : 'Đơn hàng đã hủy',
@@ -923,7 +923,7 @@ export const NotificationBellPopover: React.FC = () => {
         };
         setNotifications(prev => prev.some(n => n.id === rentalNotif.id) ? prev : [rentalNotif, ...prev]);
         if (['RENTAL_CREATED', 'RENTAL_CASH_VISIT_CREATED', 'RENTAL_PAYMENT_CONFIRMED', 'RENTAL_CANCELLED'].includes(eventType)) {
-          try { playOrderChime(); } catch {}
+          try { playOrderChime(); } catch { }
           toast.info(rentalNotif.itemsSummary || rentalNotif.title, { title: rentalNotif.title, duration: 6000 });
         }
       }]));
@@ -947,7 +947,7 @@ export const NotificationBellPopover: React.FC = () => {
         setNotifications((prev) => [newNotif, ...prev]);
         try {
           playOrderChime();
-        } catch {}
+        } catch { }
 
         toast.success(payload.message || `Quản trị viên vừa cấp phát ${count} nút bấm mới vào kho!`, {
           title: '📦 Nút bấm mới về kho!',
@@ -1001,7 +1001,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('device:offline', handleDeviceOffline);
 
       return () => {
-        try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
+        try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) { }
         window.removeEventListener(ORDER_EVENT, handleLocalEvent);
         socket.off('ORDER_STATUS_CHANGED', handleStoreStatus);
         socket.off('ORDER_DELIVERED', handleStoreDelivered);
@@ -1323,7 +1323,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('device:offline', handleDeviceOffline);
 
       return () => {
-        try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
+        try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) { }
         window.removeEventListener(ORDER_EVENT, handleLocalEvent);
         window.removeEventListener('smart-order:device-fault-popup', handleLocalPopupEvent);
         socket.off('ORDER_CREATED', handleCustomerOrderCreated);
@@ -1432,7 +1432,7 @@ export const NotificationBellPopover: React.FC = () => {
       socket.on('DEVICE_FAULT_ALERT', handleDeviceFaultAlert);
 
       return () => {
-        try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) {}
+        try { if (typeof unsubRentals === "function") unsubRentals(); } catch (_) { }
         socket.off('STORE_REGISTERED', handleStoreRegistered);
         socket.off('store:registered', handleStoreRegistered);
         socket.off('WITHDRAWAL_REQUESTED', handleWithdrawalRequested);
@@ -1501,7 +1501,7 @@ export const NotificationBellPopover: React.FC = () => {
   const markAllAsRead = (e: React.MouseEvent) => {
     e.stopPropagation();
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    void notificationsService.markAllAsRead().catch(() => {});
+    void notificationsService.markAllAsRead().catch(() => { });
   };
 
   const handleNotificationClick = (notif: AppNotification) => {
@@ -1509,7 +1509,7 @@ export const NotificationBellPopover: React.FC = () => {
       prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
     );
     if (notif.dbNotificationId && !notif.isRead) {
-      void notificationsService.markAsRead(notif.dbNotificationId).catch(() => {});
+      void notificationsService.markAsRead(notif.dbNotificationId).catch(() => { });
     }
     setIsOpen(false);
 
@@ -1603,23 +1603,21 @@ export const NotificationBellPopover: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`p-2 rounded-lg transition-[background-color,color,transform] duration-150 active:scale-95 relative group cursor-pointer ${
-          isOpen
+        className={`p-2 rounded-lg transition-[background-color,color,transform] duration-150 active:scale-95 relative group cursor-pointer ${isOpen
             ? 'bg-slate-100 text-slate-900 dark:bg-zinc-800 dark:text-white'
             : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
-        }`}
+          }`}
         title="Thông báo hệ thống theo vai trò"
         aria-label="Thông báo"
       >
         <Bell
-          className={`w-4 h-4 transition-transform duration-150 ${
-            unreadCount > 0 ? 'text-slate-700 dark:text-zinc-200' : ''
-          } group-hover:scale-105`}
+          className={`w-4 h-4 transition-transform duration-150 ${unreadCount > 0 ? 'text-slate-700 dark:text-zinc-200' : ''
+            } group-hover:scale-105`}
         />
 
         {/* Unread Counter Badge */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-sm tabular-nums ring-2 ring-white dark:ring-[#0B0F17]">
+          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-xs tabular-nums ring-2 ring-white dark:ring-[#0B0F17]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -1659,11 +1657,10 @@ export const NotificationBellPopover: React.FC = () => {
                   type="button"
                   onClick={markAllAsRead}
                   disabled={unreadCount === 0}
-                  className={`text-xs font-medium transition-colors ${
-                    unreadCount > 0
+                  className={`text-xs font-medium transition-colors ${unreadCount > 0
                       ? 'text-[#0E6BA8] dark:text-sky-400 hover:underline cursor-pointer'
                       : 'text-slate-400 dark:text-zinc-600 cursor-default'
-                  }`}
+                    }`}
                 >
                   Đánh dấu đã đọc
                 </button>
@@ -1677,11 +1674,10 @@ export const NotificationBellPopover: React.FC = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`pb-2.5 transition-colors cursor-pointer whitespace-nowrap ${
-                    activeTab === tab.key
+                  className={`pb-2.5 transition-colors cursor-pointer whitespace-nowrap ${activeTab === tab.key
                       ? 'text-[#0F172A] dark:text-white border-b-2 border-[#0F172A] dark:border-white font-semibold'
                       : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-                  }`}
+                    }`}
                 >
                   {tab.label}
                   {tab.key === 'ALL' && ` (${notifications.length})`}
@@ -1703,8 +1699,8 @@ export const NotificationBellPopover: React.FC = () => {
                     {isAdmin
                       ? 'Các yêu cầu duyệt đại lý và lệnh rút tiền sẽ hiển thị tại đây.'
                       : isStore
-                      ? 'Các đơn hàng mới và thông báo kho nút bấm sẽ hiển thị tại đây.'
-                      : 'Cập nhật trạng thái các đơn hàng của bạn sẽ hiển thị tại đây.'}
+                        ? 'Các đơn hàng mới và thông báo kho nút bấm sẽ hiển thị tại đây.'
+                        : 'Cập nhật trạng thái các đơn hàng của bạn sẽ hiển thị tại đây.'}
                   </p>
                 </div>
               ) : (
@@ -1724,29 +1720,27 @@ export const NotificationBellPopover: React.FC = () => {
                     <div
                       key={notif.id}
                       onClick={() => handleNotificationClick(notif)}
-                      className={`px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors flex gap-3 items-start cursor-pointer relative ${
-                        !notif.isRead ? 'bg-slate-50/40 dark:bg-zinc-900/30' : ''
-                      }`}
+                      className={`px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors flex gap-3 items-start cursor-pointer relative ${!notif.isRead ? 'bg-slate-50/40 dark:bg-zinc-900/30' : ''
+                        }`}
                     >
                       {/* Left Icon */}
                       <div
-                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                          isDeviceOffline
+                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${isDeviceOffline
                             ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
                             : isDeviceHealthAlert || isStorePending || isStoreAlert
-                            ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
-                            : isWithdPending
-                            ? 'bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400'
-                            : isDevice
-                            ? 'bg-blue-50 text-[#0E6BA8] dark:bg-blue-950/40 dark:text-sky-400'
-                            : isDelivered || isRefundSuccess
-                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                            : isNewOrder
-                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                            : isCancel
-                            ? 'bg-rose-50 text-rose-500 dark:bg-rose-950/40 dark:text-rose-400'
-                            : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300'
-                        }`}
+                              ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+                              : isWithdPending
+                                ? 'bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400'
+                                : isDevice
+                                  ? 'bg-blue-50 text-[#0E6BA8] dark:bg-blue-950/40 dark:text-sky-400'
+                                  : isDelivered || isRefundSuccess
+                                    ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                    : isNewOrder
+                                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                      : isCancel
+                                        ? 'bg-rose-50 text-rose-500 dark:bg-rose-950/40 dark:text-rose-400'
+                                        : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300'
+                          }`}
                       >
                         {notif.type === 'DEVICE_OFFLINE' ? (
                           <WifiOff className="w-3.5 h-3.5" />
@@ -1850,15 +1844,15 @@ export const NotificationBellPopover: React.FC = () => {
               {isAdmin
                 ? 'Vào Bảng điều khiển Quản trị Admin →'
                 : isStore
-                ? 'Xem tất cả đơn hàng cửa hàng →'
-                : 'Xem lịch sử đơn hàng của tôi →'}
+                  ? 'Xem tất cả đơn hàng cửa hàng →'
+                  : 'Xem lịch sử đơn hàng của tôi →'}
             </button>
           </motion.div>
         )}
       </AnimatePresence>
 
       {urgentPopup && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-800/70 shadow-2xl overflow-hidden">
             <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3.5 text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -1893,7 +1887,7 @@ export const NotificationBellPopover: React.FC = () => {
                     setUrgentPopup(null);
                     navigate(isAdmin ? '/admin/dashboard' : isStore ? '/store/devices' : '/customer');
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0E6BA8] text-white hover:bg-[#0B5585] shadow-sm cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0E6BA8] text-white hover:bg-[#0B5585] shadow-xs cursor-pointer"
                 >
                   Kiểm tra thiết bị
                 </button>

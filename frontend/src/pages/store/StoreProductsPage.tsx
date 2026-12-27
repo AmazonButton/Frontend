@@ -119,15 +119,15 @@ export const extractProductErrorMessage = (err: any, defaultMsg: string): string
   const data = err?.response?.data;
   if (!data) return err?.message || defaultMsg;
   if (Array.isArray(data.errors) && data.errors.length > 0) {
-    return data.errors.map((e: any) => (typeof e === 'string' ? e : e.message || JSON.stringify(e))).join('; ');
+    return data.errors.map((e: any) => (typeof e === 'string' ? e : e.message || 'Dữ liệu chưa hợp lệ')).join('; ');
   }
   if (Array.isArray(data.message) && data.message.length > 0) {
-    return data.message.map((m: any) => (typeof m === 'string' ? m : m.message || JSON.stringify(m))).join('; ');
+    return data.message.map((m: any) => (typeof m === 'string' ? m : m.message || 'Dữ liệu chưa hợp lệ')).join('; ');
   }
   if (typeof data.message === 'string' && data.message.trim()) {
     return data.message.trim();
   }
-  if (typeof data.error === 'string' && data.error.trim()) {
+  if (typeof data.error === 'string' && data.error.trim() && !/^(bad request|internal server error|conflict|not found)$/i.test(data.error.trim())) {
     return data.error.trim();
   }
   return err.message || defaultMsg;
@@ -483,7 +483,7 @@ export const StoreProductsPage: React.FC = () => {
       if (typeof toast?.warning === 'function') {
         toast.warning('Ảnh đang được tải lên. Vui lòng đợi trong giây lát trước khi lưu sản phẩm.');
       } else {
-        alert('Image is still uploading. Please wait before saving the product.');
+        alert('Ảnh đang được tải lên. Vui lòng đợi trong giây lát trước khi lưu sản phẩm.');
       }
       return;
     }
@@ -491,7 +491,7 @@ export const StoreProductsPage: React.FC = () => {
       if (typeof toast?.warning === 'function') {
         toast.warning('Ảnh chưa hoàn tất tải lên hệ thống. Vui lòng tải lại ảnh trước khi lưu.');
       } else {
-        alert('Image upload did not complete. Please upload the image again before saving.');
+        alert('Ảnh chưa hoàn tất tải lên hệ thống. Vui lòng tải lại ảnh trước khi lưu.');
       }
       return;
     }
@@ -503,14 +503,14 @@ export const StoreProductsPage: React.FC = () => {
     }
 
     const numPrice = Number(price);
-    if (!isWholeNumber(price)) {
-      toast.error('Đơn giá phải là số nguyên không âm, không được bỏ trống. Ví dụ: 2000.');
+    if (!isWholeNumber(price) || numPrice > 1_000_000_000) {
+      toast.error('Đơn giá phải là số nguyên từ 0 đến 1.000.000.000 ₫. Ví dụ: 2000.');
       return;
     }
 
     const numStock = Number(stock);
-    if (!isWholeNumber(stock)) {
-      toast.error('Tồn kho phải là số nguyên không âm, không được bỏ trống. Ví dụ: 10.');
+    if (!isWholeNumber(stock) || numStock > 2_147_483_647) {
+      toast.error('Tồn kho phải là số nguyên từ 0 đến 2.147.483.647. Ví dụ: 10.');
       return;
     }
 
@@ -621,14 +621,14 @@ export const StoreProductsPage: React.FC = () => {
     }
 
     const numPrice = parseFloat(editPrice);
-    if (!isWholeNumber(editPrice)) {
-      toast.error('Đơn giá phải là số nguyên không âm, không được bỏ trống. Ví dụ: 2000.');
+    if (!isWholeNumber(editPrice) || numPrice > 1_000_000_000) {
+      toast.error('Đơn giá phải là số nguyên từ 0 đến 1.000.000.000 ₫. Ví dụ: 2000.');
       return;
     }
 
     const numStock = parseInt(editStock, 10);
-    if (!isWholeNumber(editStock)) {
-      toast.error('Tồn kho phải là số nguyên không âm, không được bỏ trống. Ví dụ: 10.');
+    if (!isWholeNumber(editStock) || numStock > 2_147_483_647) {
+      toast.error('Tồn kho phải là số nguyên từ 0 đến 2.147.483.647. Ví dụ: 10.');
       return;
     }
 

@@ -147,6 +147,18 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
       setModalError('Vui lòng nhập tên mẫu cấu hình, không chỉ nhập khoảng trắng.');
       return;
     }
+    const parsedQty = Number(templateForm.defaultQuantity);
+    if (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > 100) {
+      setModalError('Số lượng mặc định phải là số nguyên từ 1 đến 100.');
+      return;
+    }
+    const rawCancelSec = templateForm.cancelWindowSeconds === undefined || templateForm.cancelWindowSeconds === null || String(templateForm.cancelWindowSeconds).trim() === ''
+      ? 120
+      : Number(templateForm.cancelWindowSeconds);
+    if (!Number.isInteger(rawCancelSec) || rawCancelSec < 0 || rawCancelSec > 3600) {
+      setModalError('Thời gian cho phép hủy phải là số nguyên từ 0 đến 3600 giây.');
+      return;
+    }
     setModalLoading(true);
     setModalError(null);
 
@@ -159,8 +171,8 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
         singlePressAction: templateForm.singlePressAction || 'CREATE_ORDER',
         doublePressAction: templateForm.doublePressAction || 'CANCEL_ORDER',
         longPressAction: templateForm.longPressAction || 'WIFI_CONFIGURATION',
-        defaultQuantity: Number(templateForm.defaultQuantity) || 1,
-        cancelWindowSeconds: Number(templateForm.cancelWindowSeconds) || 120,
+        defaultQuantity: parsedQty,
+        cancelWindowSeconds: rawCancelSec,
       };
 
       if (editingTemplate) {
@@ -194,12 +206,23 @@ export const StoreDeviceTemplatesPage: React.FC = () => {
 
   const handleExecuteDeploy = async () => {
     if (!deployingTemplate) return;
-    if (deployMode === 'range' && (!rangePrefix.trim() || !isWholeNumber(rangeStart, 1) || !isWholeNumber(rangeEnd, 1) || Number(rangeEnd) < Number(rangeStart))) {
-      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng nhập tiền tố mã nút và dải số nguyên từ 1; số kết thúc phải lớn hơn hoặc bằng số bắt đầu.' });
-      return;
+    if (deployMode === 'range') {
+      const prefix = rangePrefix.trim();
+      if (!prefix || prefix.length > 20 || !isWholeNumber(rangeStart, 1) || !isWholeNumber(rangeEnd, 1) || Number(rangeEnd) < Number(rangeStart)) {
+        setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng nhập tiền tố mã nút (1–20 ký tự) và dải số nguyên từ 1; số kết thúc phải lớn hơn hoặc bằng số bắt đầu.' });
+        return;
+      }
+      if (Number(rangeEnd) - Number(rangeStart) + 1 > 100) {
+        setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Mỗi lần chỉ triển khai tối đa 100 thiết bị theo dải.' });
+        return;
+      }
     }
     if (deployMode !== 'range' && !selectedDeviceIds.length) {
       setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Vui lòng chọn ít nhất một thiết bị để triển khai.' });
+      return;
+    }
+    if (deployMode !== 'range' && selectedDeviceIds.length > 100) {
+      setDeployResult({ success: false, total: 0, succeeded: 0, failed: 0, results: [], message: 'Mỗi lần chỉ triển khai tối đa 100 thiết bị.' });
       return;
     }
     setDeployLoading(true);

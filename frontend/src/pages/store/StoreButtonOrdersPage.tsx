@@ -52,6 +52,10 @@ export const StoreButtonOrdersPage: React.FC = () => {
 
   const handleConfirmRefundDeposit = async () => {
     if (!storeId || !refundingContract || refundLock.current) return;
+    if (refundNote.trim().length > 500) {
+      setRefundError('Ghi chú hoàn tiền không được vượt quá 500 ký tự.');
+      return;
+    }
     refundLock.current = true;
     setRefunding(true);
     setRefundError('');
@@ -112,7 +116,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
       const status = err?.response?.status;
       setHandoverError(
         status === 404 || status === 403 || status === 405
-          ? 'Backend chưa mở quyền/API gắn nút & kích hoạt cho cửa hàng (POST /stores/:storeId/rentals/:rentalId/handover-activate).'
+          ? 'Tính năng gắn nút và kích hoạt cho cửa hàng hiện chưa được kích hoạt hoặc bạn không có quyền thực hiện.'
           : err?.response?.data?.message || err?.message || 'Chưa kích hoạt được hợp đồng.',
       );
     } finally {
@@ -172,7 +176,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
         errCode === 'CUSTOMER_ACCOUNT_REQUIRED'
           ? 'Khách hàng chưa có tài khoản hoạt động trên hệ thống. Vui lòng hướng dẫn khách đăng ký tài khoản trước.'
           : errCode === 'INVALID_ID_FORMAT'
-            ? 'API tra cứu nhanh trên backend đang bị trùng route (/stores/:storeId/customers/lookup). Bạn vẫn có thể bấm "Tạo hợp đồng & Thu cọc tại cửa hàng" bên dưới — hệ thống vẫn kiểm tra tài khoản khách khi tạo.'
+            ? 'Chưa thể tra cứu nhanh lúc này. Bạn vẫn có thể bấm "Tạo hợp đồng & Thu cọc tại cửa hàng" bên dưới — hệ thống vẫn kiểm tra tài khoản khách khi tạo.'
             : err?.response?.data?.message || 'Không tìm thấy tài khoản khách hàng.',
       );
     } finally {
@@ -183,8 +187,29 @@ export const StoreButtonOrdersPage: React.FC = () => {
   const handleCreateStoreRental = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storeId || submitting) return;
-    if (!customerPhone.trim() && !customerEmail.trim()) {
+    const rawPhone = customerPhone.trim();
+    const rawEmail = customerEmail.trim();
+    if (!rawPhone && !rawEmail) {
       setFormError('Vui lòng nhập số điện thoại hoặc email tài khoản khách hàng.');
+      return;
+    }
+    if (rawPhone) {
+      const normalizedPhone = rawPhone.replace(/[\s().-]/g, '');
+      if (rawPhone.length > 30 || !/^(?:0|\+84|84)\d{9,10}$/.test(normalizedPhone)) {
+        setFormError('Số điện thoại khách hàng không hợp lệ hoặc vượt quá 30 ký tự (VD: 0912345678).');
+        return;
+      }
+    }
+    if (rawEmail && (rawEmail.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail))) {
+      setFormError('Email khách hàng không đúng định dạng hoặc vượt quá 150 ký tự.');
+      return;
+    }
+    if (recipientName.trim().length > 150) {
+      setFormError('Tên người nhận không được vượt quá 150 ký tự.');
+      return;
+    }
+    if (deliveryAddress.trim().length > 500 || note.trim().length > 500) {
+      setFormError('Địa chỉ nhận nút và ghi chú không được vượt quá 500 ký tự.');
       return;
     }
     if (!packageId) {
@@ -196,8 +221,8 @@ export const StoreButtonOrdersPage: React.FC = () => {
     try {
       const result = await rentalsService.createStoreRental(storeId, {
         ...(selectedCustomerId ? { customerId: selectedCustomerId } : {}),
-        ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
-        ...(customerEmail.trim() ? { customerEmail: customerEmail.trim() } : {}),
+        ...(rawPhone ? { customerPhone: rawPhone.replace(/[\s().-]/g, '') } : {}),
+        ...(rawEmail ? { customerEmail: rawEmail } : {}),
         ...(recipientName.trim() ? { recipientName: recipientName.trim() } : {}),
         ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
         packageId,
@@ -215,7 +240,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
         errCode === 'CUSTOMER_ACCOUNT_REQUIRED' || errCode === 'CUSTOMER_NOT_FOUND'
           ? 'Khách hàng chưa có tài khoản trên hệ thống. Vui lòng hướng dẫn khách đăng ký tài khoản trước khi tạo hợp đồng thuê nút & thu tiền cọc.'
           : status === 404 || status === 405 || status === 501
-            ? 'Backend chưa mở API tạo hợp đồng thuê nút tại cửa hàng (POST /stores/:storeId/rentals) hoặc không tìm thấy tài khoản khách hàng. Vui lòng kiểm tra file tài liệu gửi backend.'
+            ? 'Tính năng tạo hợp đồng thuê nút tại cửa hàng chưa sẵn sàng hoặc không tìm thấy tài khoản khách hàng.'
             : err?.response?.data?.message || err?.message || 'Chưa tạo được hợp đồng thuê nút tại cửa hàng.',
       );
     } finally {

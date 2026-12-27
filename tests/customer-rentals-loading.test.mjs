@@ -74,7 +74,7 @@ for (const prefix of ['../src/', '../frontend/src/']) {
     app.tab('Hợp Đồng');
     assert.match(app.render(), /Đang tải danh sách hợp đồng/);
     rentals.reject({ response: { status: 500 } });
-    assert.match(await app.settle(), /HTTP 500/);
+    assert.match(await app.settle(), /gặp sự cố khi tải danh sách hợp đồng thuê/);
     assert.doesNotMatch(app.render(), /Bạn chưa có hợp đồng/);
   });
   test(`${prefix}empty packages and failed package requests are distinct`, async () => {

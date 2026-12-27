@@ -369,16 +369,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       return;
     }
 
-    if (trimmed.length < 3) {
-      setUsernameStatus({ available: false, message: 'Tên đăng nhập phải có ít nhất 3 ký tự' });
+    if (trimmed.length < 3 || trimmed.length > 30) {
+      setUsernameStatus({ available: false, message: 'Tên đăng nhập phải từ 3 đến 30 ký tự' });
       setIsCheckingUsername(false);
       return;
     }
 
-    if (!/^[a-zA-Z0-9_]+$/.test(trimmed)) {
+    if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) {
       setUsernameStatus({
         available: false,
-        message: 'Chỉ cho phép chữ cái, chữ số và dấu gạch dưới (_)',
+        message: 'Chỉ cho phép chữ cái, chữ số, dấu gạch dưới (_) và dấu chấm (.)',
       });
       setIsCheckingUsername(false);
       return;
@@ -460,8 +460,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       setRegisterError('Vui lòng nhập đầy đủ họ và tên.');
       return;
     }
-    if (!username.trim()) {
+    const trimmedUsername = username.trim().toLowerCase();
+    if (!trimmedUsername) {
       setRegisterError('Vui lòng nhập tên đăng nhập.');
+      return;
+    }
+    if (trimmedUsername.length < 3 || trimmedUsername.length > 30 || !/^[a-zA-Z0-9_.]+$/.test(trimmedUsername)) {
+      setRegisterError('Tên đăng nhập phải từ 3 đến 30 ký tự, chỉ gồm chữ cái, chữ số, (_) hoặc (.).');
       return;
     }
     if (!registerEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerEmail.trim())) {
@@ -482,19 +487,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       return;
     }
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (!/^0\d{9,10}$/.test(cleanPhone)) {
-      setRegisterError('Số điện thoại phải bắt đầu bằng số 0 và có 10 hoặc 11 chữ số.');
+    const normalizedPhone = phone.trim().replace(/[\s().-]/g, '');
+    if (!/^(?:0|\+84|84)\d{9,10}$/.test(normalizedPhone)) {
+      setRegisterError('Số điện thoại không hợp lệ (VD: 0912345678 hoặc +84912345678).');
       return;
     }
-    if (duplicatePhones[cleanPhone]) {
+    if (duplicatePhones[normalizedPhone]) {
       setRegisterError('Số điện thoại này đã được đăng ký trong hệ thống. Vui lòng nhập số điện thoại khác.');
       return;
     }
 
     const criteria = checkPasswordCriteria(registerPassword);
-    if (!criteria.minLength || !criteria.hasLower || !criteria.hasUpper || !criteria.hasNumber) {
-      setRegisterError('Mật khẩu chưa đáp ứng đủ tiêu chuẩn an toàn tối thiểu.');
+    const hasBackendSpecial = /[@$!%*?&#^()_+\-=\[\]{}|;:,.<>~`]/.test(registerPassword);
+    if (!criteria.minLength || !criteria.hasLower || !criteria.hasUpper || !criteria.hasNumber || !hasBackendSpecial) {
+      setRegisterError('Mật khẩu phải từ 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt (@$!%*?&#...).');
       return;
     }
 
@@ -571,11 +577,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         throw new Error(res.data?.message || 'Đăng ký không thành công.');
       }
     } catch (err: any) {
+      const rawMsg = err.response?.data?.message;
       let msg =
-        err.response?.data?.message ||
+        (Array.isArray(rawMsg) ? rawMsg[0] : rawMsg) ||
         err.message ||
         'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin đã nhập.';
       if (typeof msg === 'string') {
+        const cleanPhone = phone.trim().replace(/[\s().-]/g, '');
         if (
           msg.includes('(`phone`)') ||
           msg.includes('phone') ||

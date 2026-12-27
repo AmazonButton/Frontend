@@ -25,7 +25,7 @@ export const ForbiddenPage: React.FC = () => {
         </div>
 
         <span className="inline-block px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono font-bold text-xs mb-2">
-          Lỗi Phân Quyền 403 Forbidden
+          Không Có Quyền Truy Cập
         </span>
 
         <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">

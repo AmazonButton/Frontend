@@ -329,6 +329,14 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
       toast.warning('Vui lòng nhập hoặc chọn mã nút bấm (VD: SOB-000003).');
       return;
     }
+    if (cleanId.length > 64) {
+      toast.warning('Mã nút bấm không được vượt quá 64 ký tự.');
+      return;
+    }
+    if (inspectionNote.trim().length > 1000) {
+      toast.warning('Ghi chú kiểm tra không được vượt quá 1.000 ký tự.');
+      return;
+    }
     const matchedDevice = devices.find((d) => String(d.deviceId).toUpperCase() === cleanId);
     const resolvedStoreId = selectedStoreId || currentStoreId || (matchedDevice?.storeId ? String(matchedDevice.storeId) : undefined);
     const matchedStore = stores.find((s) => String(s.id || s.storeId) === String(resolvedStoreId));
@@ -886,8 +894,8 @@ export const WarrantyPanel: React.FC<WarrantyPanelProps> = ({
                             {String((ticket as any).depositRefundStatus || '').toUpperCase() === 'REFUNDED'
                               ? 'Đã hoàn cọc'
                               : String((ticket as any).depositRefundStatus || '').toUpperCase() === 'PENDING_PAYOUT'
-                                ? 'Chờ chi trả Payout'
-                                : 'Chờ Admin duyệt (PENDING_APPROVAL)'}
+                                ? 'Chờ chi trả hoàn cọc'
+                                : 'Chờ Admin duyệt'}
                           </span>
                           {mode === 'admin' && (
                             <Link

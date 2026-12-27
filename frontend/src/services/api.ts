@@ -434,6 +434,174 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+const EXACT_BACKEND_ERROR_VI: Record<string, string> = {
+  'rental not found': 'Không tìm thấy hợp đồng thuê nút bấm.',
+  'rental contract not found': 'Không tìm thấy hợp đồng thuê nút bấm.',
+  'rental does not belong to this customer': 'Hợp đồng thuê này không thuộc tài khoản của bạn.',
+  'rental cannot be renewed in this state': 'Hợp đồng thuê hiện không ở trạng thái cho phép gia hạn.',
+  'billing charge not found': 'Không tìm thấy khoản thu của giao dịch.',
+  'charge not found': 'Không tìm thấy khoản thu.',
+  'active customer account required': 'Khách hàng cần có tài khoản đang hoạt động.',
+  'active collecting store required': 'Cần chọn cửa hàng đang hoạt động để xử lý giao dịch.',
+  'active account required': 'Tài khoản của bạn hiện chưa ở trạng thái hoạt động.',
+  'active system_staff membership required': 'Tài khoản nhân viên hệ thống chưa được kích hoạt.',
+  'active store owner authority required': 'Thao tác này yêu cầu quyền chủ cửa hàng đang hoạt động.',
+  'authenticated return receiver required': 'Vui lòng đăng nhập đúng tài khoản tiếp nhận trả nút.',
+  'rental has no authorized fulfillment store for returns': 'Hợp đồng thuê chưa gắn cửa hàng hợp lệ để tiếp nhận trả nút.',
+  'store cash collection is disabled': 'Hình thức thu tiền mặt tại cửa hàng hiện đang tạm khóa.',
+  'new cash collection is disabled': 'Hình thức tạo phiếu thu tiền mặt mới hiện đang tạm khóa.',
+  'cash collection is restricted to this store owner, manager or button staff': 'Chỉ chủ cửa hàng được chỉ định mới có quyền thu tiền mặt cho khoản này.',
+  'voucher is not authorized for this collection': 'Mã phiếu thu tiền mặt không hợp lệ hoặc không thuộc cửa hàng này.',
+  'missing provider transaction id': 'Thiếu mã giao dịch từ cổng thanh toán.',
+  'verified transaction reference and payment link binding are required': 'Cần đầy đủ mã tham chiếu giao dịch đã xác thực và liên kết thanh toán.',
+  'payos credentials missing': 'Cấu hình cổng thanh toán PayOS trên máy chủ chưa sẵn sàng.',
+  'payos_client_id or payos_api_key missing': 'Cấu hình cổng thanh toán PayOS trên máy chủ chưa sẵn sàng.',
+  'invalid pagination or offset': 'Thông số phân trang không hợp lệ.',
+  'duplicate button ids': 'Danh sách nút bấm bị trùng mã thiết bị.',
+  'storeid query parameter must be a numeric string': 'Mã cửa hàng truy vấn không hợp lệ.',
+  'pricingreviewrequired must be true or false': 'Tham số lọc rà soát giá không hợp lệ.',
+  'an authenticated platform administrator is required': 'Thao tác này yêu cầu quyền quản trị viên hệ thống.',
+  'invalid duration adjustment or reason': 'Số ngày điều chỉnh hoặc lý do điều chỉnh không hợp lệ.',
+  'only handed-over active/expired rentals may have entitlement adjusted': 'Chỉ có thể điều chỉnh thời hạn cho hợp đồng đã bàn giao nút.',
+  'san pham khong ton tai': 'Sản phẩm không tồn tại.',
+  'id san pham khong hop le': 'Mã sản phẩm không hợp lệ.',
+  'tai khoan quan ly hoac nhan vien chua duoc lien ket voi bat ky cua hang nao': 'Tài khoản của bạn chưa được liên kết với cửa hàng nào.',
+  'ban khong co quyen truy cap san pham cua cua hang khac': 'Bạn không có quyền truy cập sản phẩm của cửa hàng khác.',
+  'token fcm phai la chuoi ky tu': 'Mã thông báo thiết bị không hợp lệ.',
+  'token fcm khong duoc de trong': 'Thiếu mã thông báo thiết bị.',
+  'token fcm toi da 500 ky tu': 'Mã thông báo thiết bị vượt quá 500 ký tự.',
+  'bad request': 'Dữ liệu gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  'unauthorized': 'Phiên đăng nhập đã hết hạn hoặc chưa hợp lệ. Vui lòng đăng nhập lại.',
+  'forbidden': 'Bạn không có quyền thực hiện thao tác này.',
+  'not found': 'Không tìm thấy dữ liệu được yêu cầu.',
+  'conflict': 'Thao tác đang xung đột với trạng thái hiện tại. Vui lòng tải lại dữ liệu.',
+  'internal server error': 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.',
+};
+
+const ENUM_TOKEN_VI: Record<string, string> = {
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PENDING_HANDOVER: 'Chờ bàn giao',
+  PAID_PENDING_HANDOVER: 'Đã thanh toán, chờ bàn giao',
+  PENDING_APPROVAL: 'Chờ phê duyệt',
+  PENDING_PAYOUT: 'Chờ chi trả',
+  PENDING_RECONCILIATION: 'Chờ đối soát',
+  DELIVERY_FAILED: 'Giao thất bại',
+  READY_FOR_DELIVERY: 'Sẵn sàng giao',
+  CASH_STORE: 'Tiền mặt tại quầy',
+  RETURN_IN_TRANSIT: 'Đang trả nút',
+  DEFECTIVE_RETURN: 'Trả nút lỗi',
+};
+
+export function sanitizeUserMessage(raw: unknown, fallback = 'Đã có lỗi xảy ra. Vui lòng thử lại sau.'): string {
+  if (Array.isArray(raw)) {
+    const joined = raw.map(item => sanitizeUserMessage(item, '')).filter(Boolean);
+    return joined[0] || fallback;
+  }
+  if (typeof raw !== 'string') return fallback;
+  let text = raw.trim();
+  if (!text) return fallback;
+
+  // Fix known partial/corrupted UTF-8 mojibake before generic byte decoding
+  text = text
+    .replace(/KhÃ´ng tÃ¬m tháº¥y ngÆ°á»[\s\u0080-\u009f]?i dÃ¹ng/gi, 'Không tìm thấy người dùng')
+    .replace(/VÃ­ khÃ´ng tá»[\s\u0080-\u009f\u201c\u201d“”]?n táº¡i/gi, 'Ví không tồn tại')
+    .replace(/Sai lá»‡ch káº¿ toÃ¡n/gi, 'Sai lệch kế toán');
+
+  if (/[ÃÂÄ][^\x00-\x7F]|[ÃÂÄ][\x80-\xBF]/.test(text)) {
+    try {
+      const cp1252Rev: Record<number, number> = {
+        0x20ac: 0x80, 0x201a: 0x82, 0x0192: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86,
+        0x2021: 0x87, 0x02c6: 0x88, 0x2030: 0x89, 0x0160: 0x8a, 0x2039: 0x8b, 0x0152: 0x8c,
+        0x017d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95,
+        0x2013: 0x96, 0x2014: 0x97, 0x02dc: 0x98, 0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b,
+        0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f,
+      };
+      const bytes = Uint8Array.from(Array.from(text, ch => {
+        const code = ch.charCodeAt(0);
+        return cp1252Rev[code] ?? (code & 0xff);
+      }));
+      const decoded = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      if (decoded && !decoded.includes('\uFFFD')) text = decoded;
+    } catch { /* keep text */ }
+  }
+
+  text = text.replace(/^[A-Z][A-Z0-9_]{2,}:\s*/, '');
+
+  const lower = text.toLowerCase();
+  if (EXACT_BACKEND_ERROR_VI[lower]) return EXACT_BACKEND_ERROR_VI[lower];
+
+  if (/^network error$/i.test(text) || /ERR_NETWORK/i.test(text)) {
+    return 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.';
+  }
+  if (/timeout of \d+ms exceeded/i.test(text) || /ECONNABORTED|ETIMEDOUT/i.test(text)) {
+    return 'Kết nối tới máy chủ quá thời gian chờ. Vui lòng thử lại.';
+  }
+  const statusMatch = /^Request failed with status code (\d{3})$/i.exec(text);
+  if (statusMatch) {
+    const code = Number(statusMatch[1]);
+    if (code === 400 || code === 422) return 'Dữ liệu gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.';
+    if (code === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    if (code === 403) return 'Bạn không có quyền thực hiện thao tác này.';
+    if (code === 404) return 'Không tìm thấy dữ liệu được yêu cầu.';
+    if (code === 409) return 'Dữ liệu đã thay đổi hoặc đang xung đột trạng thái. Vui lòng tải lại trang.';
+    if (code === 429) return 'Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.';
+    return 'Máy chủ đang bận hoặc gặp sự cố. Vui lòng thử lại sau.';
+  }
+
+  const maxLenMatch = /must be shorter than or equal to (\d+) characters/i.exec(text);
+  if (maxLenMatch) return `Thông tin nhập không được vượt quá ${maxLenMatch[1]} ký tự.`;
+  const minLenMatch = /must be longer than or equal to (\d+) characters/i.exec(text);
+  if (minLenMatch) return `Thông tin nhập cần ít nhất ${minLenMatch[1]} ký tự.`;
+  if (/should not be empty/i.test(text)) return 'Vui lòng nhập đầy đủ thông tin bắt buộc.';
+  if (/must be an email/i.test(text)) return 'Địa chỉ email không đúng định dạng.';
+  if (/must be a URL address/i.test(text)) return 'Đường dẫn liên kết không đúng định dạng.';
+  if (/must be an integer number/i.test(text)) return 'Giá trị nhập phải là số nguyên hợp lệ.';
+  if (/must be a number/i.test(text)) return 'Giá trị nhập phải là chữ số hợp lệ.';
+  if (/must be a boolean value/i.test(text)) return 'Giá trị lựa chọn không hợp lệ.';
+  if (/must be a string/i.test(text)) return 'Định dạng văn bản nhập vào chưa hợp lệ.';
+  if (/must not be less than/i.test(text) || /must not be greater than/i.test(text)) {
+    return 'Giá trị số nằm ngoài phạm vi cho phép.';
+  }
+  if (/property .+ should not exist/i.test(text)) return 'Dữ liệu gửi lên có trường không được hỗ trợ.';
+
+  text = text
+    .replace(/\s*\((?:Fail-Closed|Hash Mismatch|HTTP \d{3}[^)]*)\)/gi, '')
+    .replace(/\bPostgreSQL\s+bigint\b/gi, 'giới hạn số hợp lệ')
+    .replace(/\bWorker IP tĩnh\s*\([^)]+\)/gi, 'máy chủ xử lý giao dịch')
+    .replace(/\b[A-Z][A-Z0-9_]{3,}\b/g, token => ENUM_TOKEN_VI[token] || token);
+
+  return text;
+}
+
+function normalizeRejectedApiError(error: any) {
+  if (!error || error.isLocalCooldown || error.code === 'ERR_CANCELED') return;
+  const data = error?.response?.data;
+  if (data && typeof data === 'object') {
+    if (Array.isArray(data.message)) {
+      data.message = data.message.map((m: unknown) => sanitizeUserMessage(m)).filter(Boolean);
+    } else if (typeof data.message === 'string') {
+      data.message = sanitizeUserMessage(data.message);
+    }
+    if (Array.isArray(data.errors)) {
+      data.errors = data.errors.map((item: any) =>
+        typeof item === 'string'
+          ? sanitizeUserMessage(item)
+          : item && typeof item === 'object' && typeof item.message === 'string'
+            ? { ...item, message: sanitizeUserMessage(item.message) }
+            : item
+      );
+    }
+  }
+  if (typeof error?.message === 'string') {
+    const clean = sanitizeUserMessage(error.message, error.message);
+    if (clean !== error.message) {
+      try {
+        error.message = clean;
+      } catch { /* ignore */ }
+    }
+  }
+}
+
 // A genuine API 429 pauses later requests; upstream edge/hibernate 429s fail over without locking the browser.
 api.interceptors.response.use(
   response => response,
@@ -455,16 +623,21 @@ api.interceptors.response.use(
           message: 'Một máy chủ nhánh đang khởi động lại, vui lòng bấm thử lại ngay.',
         };
       }
+      normalizeRejectedApiError(error);
       return Promise.reject(error);
     }
     if (error.response?.status === 429) {
       if (isAuthEndpoint) {
+        normalizeRejectedApiError(error);
         return Promise.reject(error);
       }
       recordRateLimit(error);
       return Promise.reject(apiCooldownError(originalRequest));
     }
-    if (!originalRequest) return Promise.reject(error);
+    if (!originalRequest) {
+      normalizeRejectedApiError(error);
+      return Promise.reject(error);
+    }
     if (isRecoverableRead(originalRequest) && isTransientConnectionError(error)
       && !originalRequest._readRetried && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       originalRequest._readRetried = true;
@@ -485,7 +658,10 @@ api.interceptors.response.use(
       if (currentBase.includes('/api/v1')) { originalRequest.baseURL = currentBase.replace('/api/v1', '/api'); return axios(originalRequest); }
       if (currentBase.endsWith('/api')) { originalRequest.baseURL = currentBase.replace(/\/api$/, '/api/v1'); return axios(originalRequest); }
     }
-    if (error.response?.status !== 401 || originalRequest._retry || isAuthEndpoint || error.response?.data?.code === 'INCORRECT_CURRENT_PASSWORD') return Promise.reject(error);
+    if (error.response?.status !== 401 || originalRequest._retry || isAuthEndpoint || error.response?.data?.code === 'INCORRECT_CURRENT_PASSWORD') {
+      normalizeRejectedApiError(error);
+      return Promise.reject(error);
+    }
     if (originalRequest._sessionMarker != null && originalRequest._sessionMarker !== apiSessionMarker()) return Promise.reject(new axios.CanceledError('Tài khoản đã thay đổi.'));
     originalRequest._retry = true;
     const sentToken = originalRequest.headers?.get?.('Authorization') || originalRequest.headers?.Authorization;
@@ -505,6 +681,7 @@ api.interceptors.response.use(
       const publicPath = ['/', '/shop', '/quick-setup', '/phone-auth', '/login', '/register'].includes(window.location.pathname);
       if (!publicPath) window.location.href = '/login';
     }
+    normalizeRejectedApiError(error);
     return Promise.reject(error);
   }
 );

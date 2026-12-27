@@ -183,7 +183,7 @@ const ReturnInspectionSummaryList: React.FC<{
               {rf.refundCode || 'Hoàn cọc'} · Khấu trừ {deductionPct}% · Hoàn <strong>{refundPct}%</strong> ({refundAmt.toLocaleString('vi-VN')} ₫)
             </span>
             <strong className="text-emerald-700 dark:text-emerald-400">
-              {rf.status === 'REFUNDED' || rf.status === 'COMPLETED' ? 'Đã hoàn cọc' : rf.status}
+              {({ REFUNDED: 'Đã hoàn cọc', COMPLETED: 'Đã hoàn cọc', PENDING_APPROVAL: 'Chờ phê duyệt', PENDING_PAYOUT: 'Chờ chi trả', CANCELLED: 'Đã hủy' } as Record<string, string>)[String(rf.status || '').toUpperCase()] || 'Đang xử lý'}
             </strong>
           </div>
         );
@@ -307,7 +307,7 @@ export const CustomerRentalsPage: React.FC = () => {
         if (isCurrent()) { setMyRentals(rentals); setRentalsError(''); }
       }).catch((error) => {
         if (isCurrent()) setRentalsError(error?.response?.status === 500
-          ? 'Máy chủ gặp lỗi khi tải hợp đồng thuê (HTTP 500). Vui lòng thử lại sau hoặc liên hệ hỗ trợ. Bạn vẫn có thể xem các gói thuê.'
+          ? 'Máy chủ đang gặp sự cố khi tải danh sách hợp đồng thuê. Vui lòng thử lại sau hoặc liên hệ hỗ trợ. Bạn vẫn có thể xem các gói thuê.'
           : 'Chưa tải được hợp đồng thuê. Vui lòng thử lại.');
       }).finally(() => { if (isCurrent()) setIsRentalsLoading(false); }),
     ]);
@@ -667,8 +667,12 @@ export const CustomerRentalsPage: React.FC = () => {
     }
     if (!selectedPackage) return;
 
-    if (!recipientName.trim()) {
-      toast.error('Vui lòng nhập họ tên người nhận, không chỉ nhập khoảng trắng.');
+    if (!recipientName.trim() || recipientName.trim().length > 150) {
+      toast.error('Họ tên người nhận không hợp lệ hoặc vượt quá 150 ký tự.');
+      return;
+    }
+    if (deliveryAddress.trim().length > 500) {
+      toast.error('Địa chỉ nhận nút không được vượt quá 500 ký tự.');
       return;
     }
     if (!isVietnamPhone(recipientPhone)) {
@@ -1784,6 +1788,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   </label>
                   <input name="customerrentalspage-vd-doi-nhu-cau-su-dung-dat-n-7"
                     type="text"
+                    maxLength={500}
                     value={cancelReason}
                     disabled={isCancellingRental}
                     onChange={(e) => setCancelReason(e.target.value)}
@@ -1835,7 +1840,7 @@ export const CustomerRentalsPage: React.FC = () => {
             ) : (
               <div className="space-y-3">
                 <div className="rounded-xl bg-slate-50 dark:bg-zinc-800/60 p-3.5 space-y-1.5">
-                  <p>Trạng thái: <strong>{detailContract.status}</strong></p>
+                  <p>Trạng thái: <strong>{({ PENDING_PAYMENT: 'Chờ thanh toán', PENDING_HANDOVER: 'Chờ bàn giao', PAID: 'Đã thanh toán', ACTIVE: 'Đang hoạt động', RETURN_REQUESTED: 'Chờ thu hồi', RETURNED: 'Đã trả nút', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn' } as Record<string, string>)[String(detailContract.status || '').toUpperCase()] || 'Đang cập nhật'}</strong></p>
                   <p>Thời hạn hiệu lực (đã cộng kỳ dùng thử nếu có): <strong>{detailContract.effectiveExpiresAt ? new Date(detailContract.effectiveExpiresAt).toLocaleString('vi-VN') : (detailContract.endDate ? new Date(detailContract.endDate).toLocaleDateString('vi-VN') : 'Chưa kích hoạt')}</strong></p>
                   <p>Tiền cọc giữ: <strong>{Number(detailContract.depositAmount || 0).toLocaleString('vi-VN')} ₫</strong></p>
                 </div>

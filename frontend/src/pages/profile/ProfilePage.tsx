@@ -475,12 +475,23 @@ export const ProfilePage: React.FC = () => {
   // Save profile changes
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || (isStoreOwner && !storeName.trim())) {
+    const rawName = fullName.trim();
+    if (!rawName || (isStoreOwner && !storeName.trim())) {
       setErrorToast('Vui lòng nhập họ tên và tên cửa hàng (nếu có), không chỉ nhập khoảng trắng.');
       return;
     }
-    if (!isVietnamPhone(isStoreOwner ? storePhone : phone)) {
-      setErrorToast('Số điện thoại không hợp lệ. Ví dụ: 0912345678 hoặc +84912345678.');
+    if (rawName.length > 100) {
+      setErrorToast('Họ và tên không được vượt quá 100 ký tự.');
+      return;
+    }
+    const rawPhoneInput = (isStoreOwner ? storePhone : phone).trim();
+    const normalizedPhone = rawPhoneInput.replace(/[\s().-]/g, '');
+    if (!isVietnamPhone(rawPhoneInput) || !/^[0-9+]{8,15}$/.test(normalizedPhone)) {
+      setErrorToast('Số điện thoại không hợp lệ (8–15 ký tự, ví dụ: 0912345678 hoặc +84912345678).');
+      return;
+    }
+    if (isStoreOwner && !deliveryAddress.trim()) {
+      setErrorToast('Vui lòng nhập địa chỉ cửa hàng trước khi lưu.');
       return;
     }
     setIsSaving(true);
@@ -493,8 +504,8 @@ export const ProfilePage: React.FC = () => {
         const storePayload: { name: string; phone?: string; address?: string; latitude?: number; longitude?: number } = {
           name: storeName.trim(),
         };
-        if (storePhone.trim()) {
-          storePayload.phone = storePhone.trim();
+        if (normalizedPhone) {
+          storePayload.phone = normalizedPhone;
         }
         if (deliveryAddress.trim()) {
           storePayload.address = deliveryAddress.trim();
@@ -552,8 +563,8 @@ export const ProfilePage: React.FC = () => {
       } else {
         // B2C Customer or Admin
         const trimmedName = fullName.trim();
-        const trimmedPhone = phone.trim();
-        const phoneChanged = trimmedPhone && trimmedPhone !== (user?.phone || '').trim();
+        const trimmedPhone = phone.trim().replace(/[\s().-]/g, '');
+        const phoneChanged = trimmedPhone && trimmedPhone !== (user?.phone || '').trim().replace(/[\s().-]/g, '');
 
         const profilePayload: any = {};
         if (trimmedName && trimmedName !== (user?.fullName || '').trim()) {
@@ -590,7 +601,7 @@ export const ProfilePage: React.FC = () => {
       const errorText = Array.isArray(message)
         ? message.join('. ')
         : (message || (err?.response?.status === 500
-          ? 'Máy chủ phản hồi lỗi (500). Vui lòng kiểm tra lại thông tin nhập hoặc thử lại sau.'
+          ? 'Máy chủ đang bận. Vui lòng kiểm tra lại thông tin nhập hoặc thử lại sau.'
           : 'Có lỗi xảy ra khi lưu thông tin.'));
       setErrorToast(errorText);
       setTimeout(() => setErrorToast(null), 5000);
