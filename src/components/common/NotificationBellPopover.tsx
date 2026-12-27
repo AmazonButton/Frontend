@@ -1516,11 +1516,11 @@ export const NotificationBellPopover: React.FC = () => {
     if (isAdmin) {
       const targetId = (notif as any).rentalId || notif.storeId || notif.orderId || '';
       if (notif.type === 'STORE_PENDING') {
-        navigate(`/admin/dashboard?tab=STORES${notif.storeId ? `&id=${encodeURIComponent(notif.storeId)}` : ''}`);
+        navigate(`/admin/dashboard?section=STORES${notif.storeId ? `&id=${encodeURIComponent(notif.storeId)}` : ''}`);
         return;
       }
       if (notif.type === 'WITHDRAWAL_PENDING') {
-        navigate(`/admin/dashboard?tab=WITHDRAWALS${targetId ? `&id=${encodeURIComponent(targetId)}` : ''}`);
+        navigate(`/admin/payouts${targetId ? `?id=${encodeURIComponent(targetId)}` : ''}`);
         return;
       }
       if (['DEPOSIT_REFUND_APPROVED', 'DEPOSIT_REFUND_COMPLETED'].includes(notif.type)) {

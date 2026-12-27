@@ -51,6 +51,7 @@ export const StoreAnalyticsPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [officialAnalytics, setOfficialAnalytics] = useState<any | null>(null);
 
   // Period filter
   const [timeRange, setTimeRange] = useState<'7D' | '30D' | 'ALL'>('7D');
@@ -78,11 +79,25 @@ export const StoreAnalyticsPage: React.FC = () => {
     try{await work;}finally{if(analyticsFlight.current===work)analyticsFlight.current=null;}
   };
 
+  const loadOfficialAnalytics = () => {
+    if (!token) return;
+    api.get('/analytics/dashboard')
+      .then((res) => {
+        if (res.data?.success && res.data?.data) setOfficialAnalytics(res.data.data);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadOfficialAnalytics();
+  }, [token, user?.id, user?.storeId]);
+
   useEffect(() => { ++analyticsGeneration.current;analyticsFlight.current=null;setOrders([]);setDevices([]);setProducts([]);setAnalyticsReady({orders:false,devices:false,products:false});if(token)void fetchData();return()=>{++analyticsGeneration.current;}; }, [token,user?.id,user?.storeId]);
-  useDashboardRefresh(fetchData,'analytics:'+user?.id+':'+user?.storeId);
+  useDashboardRefresh(() => { loadOfficialAnalytics(); return fetchData(); },'analytics:'+user?.id+':'+user?.storeId);
 
   const handleRefresh = () => {
     setRefreshing(true);
+    loadOfficialAnalytics();
     fetchData();
   };
 
@@ -208,7 +223,7 @@ export const StoreAnalyticsPage: React.FC = () => {
                 onClick={() => setTimeRange(r)}
                 className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
                   timeRange === r
-                    ? 'bg-[#287DA8] text-white shadow-xs font-semibold'
+                    ? 'bg-[#287DA8] text-white shadow-sm font-semibold'
                     : 'text-zinc-500 dark:text-zinc-400 hover:text-[#287DA8] dark:hover:text-white'
                 }`}
               >
@@ -222,7 +237,7 @@ export const StoreAnalyticsPage: React.FC = () => {
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-[#287DA8]/5 hover:text-[#287DA8] hover:border-[#287DA8]/30 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-[#287DA8]/5 hover:text-[#287DA8] hover:border-[#287DA8]/30 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition-colors shadow-sm cursor-pointer"
             title="Tải lại dữ liệu mới nhất"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -244,7 +259,7 @@ export const StoreAnalyticsPage: React.FC = () => {
       {/* ── SECTION 2: Top KPI Highlights (4 Cards) ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Card 1: Tổng Doanh Thu */}
-        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs relative overflow-hidden">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               Doanh số tạm tính
@@ -265,7 +280,7 @@ export const StoreAnalyticsPage: React.FC = () => {
         </div>
 
         {/* Card 2: Tổng Đơn Hàng */}
-        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs relative overflow-hidden">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               Đơn Hàng Ghi Nhận
@@ -289,7 +304,7 @@ export const StoreAnalyticsPage: React.FC = () => {
         </div>
 
         {/* Card 3: Giá Trị Đơn Trung Bình (AOV) */}
-        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs relative overflow-hidden">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               Giá Trị Trung Bình / Đơn
@@ -311,7 +326,7 @@ export const StoreAnalyticsPage: React.FC = () => {
         </div>
 
         {/* Card 4: Hiệu Quả Mạng Lưới Nút Bấm */}
-        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs relative overflow-hidden">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               Nút Bấm Phát Sinh Đơn
@@ -333,11 +348,49 @@ export const StoreAnalyticsPage: React.FC = () => {
         </div>
       </div>
 
+      {officialAnalytics && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20 shadow-sm">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Doanh thu thực nhận (đơn hoàn tất)
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-emerald-900 dark:text-emerald-200">
+              {formatMetric(officialAnalytics.realizedRevenue ?? officialAnalytics.revenueSummary?.realizedRevenue, true)}
+            </div>
+            <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+              Chỉ tính đơn Đã giao / Hoàn tất
+            </p>
+          </div>
+          <div className="p-4 rounded-xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 shadow-sm">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+              Doanh thu ròng cửa hàng
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-sky-900 dark:text-sky-200">
+              {formatMetric(officialAnalytics.netRevenue ?? officialAnalytics.revenueSummary?.netRevenue, true)}
+            </div>
+            <p className="text-[11px] text-sky-700/80 dark:text-sky-400/80 mt-0.5">
+              Sau trừ hoa hồng nền tảng
+            </p>
+          </div>
+          <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Phí hoa hồng nền tảng
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-zinc-900 dark:text-zinc-100">
+              {formatMetric(officialAnalytics.platformCommission ?? officialAnalytics.revenueSummary?.platformCommission, true)}
+            </div>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Số liệu chính thức từ máy chủ
+            </p>
+          </div>
+        </div>
+      )}
+
       {analyticsError && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">{analyticsError}</p>}
       {/* Revenue and order volume chart */}
       <div className="grid grid-cols-1 gap-4">
         {/* Revenue & Order Volume Curve */}
-        <div className="min-w-0 p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs flex flex-col justify-between">
+        <div className="min-w-0 p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <div>
@@ -356,7 +409,7 @@ export const StoreAnalyticsPage: React.FC = () => {
                   onClick={() => setChartMetric('REVENUE')}
                   className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
                     chartMetric === 'REVENUE'
-                      ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-sm font-semibold'
                       : 'text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
@@ -367,7 +420,7 @@ export const StoreAnalyticsPage: React.FC = () => {
                   onClick={() => setChartMetric('ORDERS')}
                   className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
                     chartMetric === 'ORDERS'
-                      ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-2xs font-semibold'
+                      ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-sm font-semibold'
                       : 'text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
@@ -466,7 +519,7 @@ export const StoreAnalyticsPage: React.FC = () => {
       {/* Top best-selling products */}
       <div className="grid grid-cols-1 gap-4">
         {/* Top Best-Selling Products */}
-        <div className="p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs">
+        <div className="p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">

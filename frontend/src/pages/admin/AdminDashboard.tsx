@@ -54,6 +54,7 @@ const formatVndInput = (val: string | number) => {
 };
 const parseVndInput = (val: string) => val.replace(/\D/g, '');
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 import { api } from '../../services/api';
 import { parseOverviewStats, parseOverviewAuditLogs } from '../../services/admin-overview';
 import { formatMetric, metricNumber } from '../../services/dashboard-metrics';
@@ -273,7 +274,6 @@ export const AdminDashboard: React.FC = () => {
       ? section as any
       : 'OVERVIEW';
   });
-  const [warrantySubTab, setWarrantySubTab] = useState<'WARRANTY' | 'OTA'>('WARRANTY');
 
   useEffect(() => {
     const section = searchParams.get('section');
@@ -497,6 +497,30 @@ export const AdminDashboard: React.FC = () => {
     if (activeTab === 'PLANS' && plansSubTab === 'STORE_SUBSCRIPTIONS') void loadStoreSubscriptions();
     return () => { storeSubsRequestVersion.current++; };
   }, [activeTab, plansSubTab, loadStoreSubscriptions]);
+
+  const [officialOverview, setOfficialOverview] = useState<any | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'OVERVIEW') return;
+    let active = true;
+    api.get('/admin/dashboard')
+      .then((res) => {
+        if (active && res.data?.success && res.data?.data) {
+          setOfficialOverview(res.data.data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [activeTab]);
+
+  useDashboardRefresh(() => void fetchAdminData(), 'admin-overview:' + apiSessionMarker());
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onAdminEvent = () => { void fetchAdminData(); };
+    const adminEvents = ['RENTAL_CREATED', 'RENTAL_RETURN_REQUESTED', 'RENTAL_RETURN_CONFIRMED', 'ORDER_REFUND_REQUIRED', 'WITHDRAWAL_REQUESTED'];
+    adminEvents.forEach((ev) => socket.on(ev, onAdminEvent));
+    return () => { adminEvents.forEach((ev) => socket.off(ev, onAdminEvent)); };
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'STORES') return;
@@ -1188,7 +1212,7 @@ export const AdminDashboard: React.FC = () => {
             <p>{ADMIN_SECTIONS[activeTab].description}</p>
           </div>
           <button onClick={() => fetchAdminData()} title="Làm mới dữ liệu hệ thống" aria-label="Làm mới dữ liệu hệ thống"
-            className="admin-refresh inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-sm font-medium dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-750 transition-colors shadow-2xs cursor-pointer">
+            className="admin-refresh inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-sm font-medium dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-colors shadow-sm cursor-pointer">
             <RefreshCw className="w-4 h-4" />
             <span>Làm mới</span>
           </button>
@@ -1208,25 +1232,25 @@ export const AdminDashboard: React.FC = () => {
           {overviewLoading && <p role="status" className="text-xs text-zinc-500">Đang cập nhật dữ liệu tổng quan…</p>}
           {(
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
+              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng cửa hàng</div>
                 <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalStores)}</p>
                 <p className="text-[11px] tabular-nums text-amber-600 dark:text-amber-400 font-medium mt-1">{formatMetric(stats?.pendingStores ?? pendingStoreTotal)} đang chờ duyệt</p>
               </div>
 
-              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
+              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Thiết bị đang hoạt động</div>
                 <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.activeDevices)}</p>
                 <p className="text-[11px] tabular-nums text-slate-500 dark:text-zinc-400 mt-1">/ {formatMetric(stats?.totalDevices)} thiết bị toàn mạng</p>
               </div>
 
-              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
+              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng đơn hàng</div>
                 <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalOrders)}</p>
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Tất cả đơn hàng trong hệ thống</p>
               </div>
 
-              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs">
+              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm">
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng giá trị đơn hàng</div>
                 <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalGmv, true)}</p>
                 <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">Không gồm đơn đã hủy hoặc từ chối</p>
@@ -1234,8 +1258,36 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
+          {officialOverview && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/50 rounded-xl shadow-sm">
+                <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Doanh thu thực nhận (đơn hoàn tất)</div>
+                <p className="text-xl font-bold tabular-nums text-emerald-900 dark:text-emerald-200 mt-1">
+                  {formatMetric(officialOverview.realizedRevenue ?? officialOverview.revenueSummary?.realizedRevenue, true)}
+                </p>
+                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+                  Đơn hoàn tất: {formatMetric(officialOverview.completedOrders ?? officialOverview.ordersSummary?.completed)}
+                </p>
+              </div>
+              <div className="p-4 bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200/80 dark:border-sky-900/50 rounded-xl shadow-sm">
+                <div className="text-xs font-medium text-sky-800 dark:text-sky-300">Doanh thu ròng sàn (hoa hồng)</div>
+                <p className="text-xl font-bold tabular-nums text-sky-900 dark:text-sky-200 mt-1">
+                  {formatMetric(officialOverview.platformCommission ?? officialOverview.revenueSummary?.platformCommission ?? officialOverview.netRevenue, true)}
+                </p>
+                <p className="text-[11px] text-sky-700/80 dark:text-sky-400/80 mt-0.5">Theo thống kê tài chính chính thức</p>
+              </div>
+              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm">
+                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Hợp đồng thuê nút hoạt động</div>
+                <p className="text-xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">
+                  {formatMetric(officialOverview.activeRentals ?? officialOverview.rentalsSummary?.active)}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Dữ liệu tổng hợp /admin/dashboard</p>
+              </div>
+            </div>
+          )}
+
           {/* Quick Jump Action Bar */}
-          <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-0.5">
               <span className="text-[10px] font-semibold   text-slate-500 dark:text-zinc-400">
                 Thao tác nhanh
@@ -1259,7 +1311,7 @@ export const AdminDashboard: React.FC = () => {
                   selectTab('CATALOG');
                   setShowAddProductModal(true);
                 }}
-                className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 font-medium text-xs flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 font-medium text-xs flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm sản phẩm</span>
@@ -1303,7 +1355,7 @@ export const AdminDashboard: React.FC = () => {
             ) : (
               <div tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem đầy đủ" className="overflow-x-auto border border-slate-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-zinc-850 border-b border-slate-200 dark:border-zinc-800 text-slate-500 text-[10px]  ">
+                  <thead className="bg-slate-50 dark:bg-zinc-800/60 border-b border-slate-200 dark:border-zinc-800 text-slate-500 text-[10px]  ">
                     <tr>
                       <th scope="col" className="py-2.5 px-3">Thời gian</th>
                       <th scope="col" className="py-2.5 px-3">Tài khoản</th>
@@ -1322,7 +1374,7 @@ export const AdminDashboard: React.FC = () => {
                       <motion.tr
                         variants={tableRowVariants}
                         key={log.id}
-                        className="hover:bg-slate-50 dark:hover:bg-zinc-850/60 transition-colors"
+                        className="hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors"
                       >
                         <td className="py-2.5 px-3 text-slate-500 dark:text-zinc-400 text-[11px] tabular-nums whitespace-nowrap">
                           {new Date(log.createdAt).toLocaleString('vi-VN')}
@@ -1380,12 +1432,12 @@ export const AdminDashboard: React.FC = () => {
                   return (
                     <div
                       key={sId}
-                      className="p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs"
+                      className="p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-sm"
                     >
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-zinc-900 dark:text-white">{store.name}</span>
-                          <span className=" text-[10px] bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-1.5 py-0.2 rounded border border-zinc-200 dark:border-zinc-700">
+                          <span className=" text-[10px] bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">
                             {store.code}
                           </span>
                         </div>
@@ -1405,7 +1457,7 @@ export const AdminDashboard: React.FC = () => {
                         </button>
                         <button
                           onClick={() => openStoreActionModal(sId, 'REJECT')}
-                          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 flex items-center gap-1.5 active:scale-[0.97] transition-all shadow-2xs cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 flex items-center gap-1.5 active:scale-[0.97] transition-all shadow-sm cursor-pointer"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           <span>Từ chối</span>
@@ -1469,7 +1521,7 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setStoresFilter(tab.key as any)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                       storesFilter === tab.key
-                        ? 'bg-[#0E6BA8] text-white shadow-2xs'
+                        ? 'bg-[#0E6BA8] text-white shadow-sm'
                         : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
@@ -1494,7 +1546,7 @@ export const AdminDashboard: React.FC = () => {
             ) : (
               <div tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem đầy đủ" className="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-zinc-50 dark:bg-zinc-850 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500  text-[10px]  ">
+                  <thead className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500  text-[10px]  ">
                     <tr>
                       <th scope="col" className="py-2 px-3">Tên cửa hàng</th>
                       <th scope="col" className="py-2 px-3">Mã cửa hàng</th>
@@ -1517,11 +1569,11 @@ export const AdminDashboard: React.FC = () => {
                         <motion.tr
                           variants={tableRowVariants}
                           key={sId}
-                          className="hover:bg-zinc-50 dark:hover:bg-zinc-850/60 transition-colors"
+                          className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors"
                         >
                           <td className="py-2 px-3 font-semibold text-zinc-900 dark:text-white">{s.name}</td>
                           <td className="py-2 px-3  font-medium text-xs text-zinc-700 dark:text-zinc-300">
-                            <span className="px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700">
+                            <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700">
                               {s.code}
                             </span>
                           </td>
@@ -1627,7 +1679,7 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setStoresPage(pageNum)}
                         className={`min-w-7 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                           safeStoresPage === pageNum
-                            ? 'bg-[#0E6BA8] text-white shadow-2xs'
+                            ? 'bg-[#0E6BA8] text-white shadow-sm'
                             : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
@@ -1664,39 +1716,13 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {activeTab === 'WARRANTY' && (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
-            <button
-              type="button"
-              onClick={() => setWarrantySubTab('WARRANTY')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                warrantySubTab === 'WARRANTY'
-                  ? 'bg-[#0E6BA8] text-white'
-                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
-              }`}
-            >
-              Bảo hành thiết bị
-            </button>
-            <button
-              type="button"
-              onClick={() => setWarrantySubTab('OTA')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                warrantySubTab === 'OTA'
-                  ? 'bg-[#0E6BA8] text-white'
-                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
-              }`}
-            >
-              Cập nhật Firmware OTA
-            </button>
-          </div>
-          {warrantySubTab === 'WARRANTY' ? (
-            <WarrantyPanel
-              mode="admin"
-              devices={allDevices}
-              stores={allStores}
-              onRefreshDevices={fetchAdminData}
-            />
-          ) : null}
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-4">
+          <WarrantyPanel
+            mode="admin"
+            devices={allDevices}
+            stores={allStores}
+            onRefreshDevices={fetchAdminData}
+          />
         </div>
       )}
 
@@ -1711,7 +1737,7 @@ export const AdminDashboard: React.FC = () => {
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white   ">
                 Tài khoản & phân quyền
               </h2>
-              <span className="px-1.5 py-0.2 rounded text-[10px]  font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
+              <span className="px-1.5 py-0.5 rounded text-[10px]  font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
                 {filteredUsers.length} tài khoản
               </span>
             </div>
@@ -1755,7 +1781,7 @@ export const AdminDashboard: React.FC = () => {
                 {platformMemberships.slice(0, 10).map((m: any, idx: number) => (
                   <span key={m.membershipId || m.userId || idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200">
                     <span>{m.user?.fullName || m.fullName || `User #${m.userId}`}</span>
-                    <span className="px-1.5 py-0.2 rounded bg-[#0E6BA8]/10 text-[#0E6BA8] text-[10px] font-bold">{m.roleCode || m.role}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#0E6BA8]/10 text-[#0E6BA8] text-[10px] font-bold">{m.roleCode || m.role}</span>
                   </span>
                 ))}
               </div>
@@ -1765,7 +1791,7 @@ export const AdminDashboard: React.FC = () => {
           {/* Users Table */}
           <div tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem đầy đủ" className="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900">
             <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-50 dark:bg-zinc-850 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500  text-[10px]  ">
+              <thead className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500  text-[10px]  ">
                 <tr>
                   <th scope="col" className="py-2 px-3">Họ & Tên</th>
                   <th scope="col" className="py-2 px-3">Email / SĐT</th>
@@ -1792,7 +1818,7 @@ export const AdminDashboard: React.FC = () => {
                   <motion.tr
                     variants={tableRowVariants}
                     key={u.id}
-                    className="hover:bg-zinc-50 dark:hover:bg-zinc-850/60 transition-colors"
+                    className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors"
                   >
                     <td className="py-2 px-3 font-semibold text-zinc-900 dark:text-white">
                       {u.fullName}
@@ -1876,7 +1902,7 @@ export const AdminDashboard: React.FC = () => {
               }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 plansSubTab === 'STORE_PLANS' && activeTab === 'PLANS'
-                  ? 'bg-[#0E6BA8] text-white shadow-xs'
+                  ? 'bg-[#0E6BA8] text-white shadow-sm'
                   : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               }`}
             >
@@ -1887,7 +1913,7 @@ export const AdminDashboard: React.FC = () => {
               type="button"
               onClick={() => { setPlansSubTab('STORE_SUBSCRIPTIONS'); setActiveTab('PLANS'); setSearchParams({ section: 'PLANS', subtab: 'STORE_SUBSCRIPTIONS' }); }}
               aria-pressed={plansSubTab === 'STORE_SUBSCRIPTIONS' && activeTab === 'PLANS'}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${plansSubTab === 'STORE_SUBSCRIPTIONS' && activeTab === 'PLANS' ? 'bg-[#0E6BA8] text-white shadow-xs' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${plansSubTab === 'STORE_SUBSCRIPTIONS' && activeTab === 'PLANS' ? 'bg-[#0E6BA8] text-white shadow-sm' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
             >
               <StoreIcon className="w-3.5 h-3.5" />
               <span>Cửa hàng đã mua & sử dụng gói</span>
@@ -1901,7 +1927,7 @@ export const AdminDashboard: React.FC = () => {
               }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                 plansSubTab === 'RENTAL_PACKAGES' || activeTab === 'RENTALS'
-                  ? 'bg-[#0E6BA8] text-white shadow-xs'
+                  ? 'bg-[#0E6BA8] text-white shadow-sm'
                   : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               }`}
             >
@@ -1929,7 +1955,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-                <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+                <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="admin-section-heading border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
                     <div><h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Danh sách gói</h3><p className="mt-0.5 text-xs text-zinc-500">Danh sách các gói dịch vụ hiện có.</p></div>
                     <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{subscriptionPlans.length} gói</span>
@@ -1945,7 +1971,7 @@ export const AdminDashboard: React.FC = () => {
                 {subscriptionPlans.length > 0 && !plansLoading && packagePagination(currentStorePlanPage, storePlanPages, setStorePlanPage)}
                 </section>
 
-                <form onSubmit={handleCreatePlan} className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+                <form onSubmit={handleCreatePlan} className="self-start space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                   <div><h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Tạo gói mới</h3><p className="mt-0.5 text-xs text-zinc-500">Gói mới sẽ ở trạng thái hoạt động sau khi tạo.</p></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói</label><input required value={newPlan.planCode} onChange={(e) => setNewPlan({ ...newPlan, planCode: e.target.value.toUpperCase() })} placeholder="VD: TRIAL-30" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tên gói</label><input required value={newPlan.planName} onChange={(e) => setNewPlan({ ...newPlan, planName: e.target.value })} placeholder="VD: Dùng thử 30 ngày" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
@@ -1957,7 +1983,7 @@ export const AdminDashboard: React.FC = () => {
               </div>}
               {plansSubTab === 'STORE_SUBSCRIPTIONS' && <section>
               {/* Theo dõi cửa hàng đã mua gói dịch vụ */}
-              <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+              <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="border-b border-zinc-100 p-5 dark:border-zinc-800">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -1978,7 +2004,7 @@ export const AdminDashboard: React.FC = () => {
                       type="button"
                       onClick={() => void loadStoreSubscriptions(undefined, true)}
                       disabled={storeSubsLoading}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${storeSubsLoading ? 'animate-spin' : ''}`} />
                       Cập nhật danh sách
@@ -2024,7 +2050,7 @@ export const AdminDashboard: React.FC = () => {
                           onClick={() => { setStoreSubsFilter(tab.key as any); setStoreSubsPage(1); }}
                           className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                             storeSubsFilter === tab.key
-                              ? 'bg-[#0E6BA8] text-white shadow-2xs'
+                              ? 'bg-[#0E6BA8] text-white shadow-sm'
                               : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
                           }`}
                         >
@@ -2139,7 +2165,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* List of rental packages */}
-                <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+                <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="admin-section-heading border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
                     <div>
                       <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Danh sách gói thuê nút</h3>
@@ -2209,7 +2235,7 @@ export const AdminDashboard: React.FC = () => {
                 {/* Create rental package form */}
                 <form
                   onSubmit={handleCreateRentalPackage}
-                  className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900"
+                  className="self-start space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
                 >
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Tạo gói thuê nút mới</h3>
@@ -2276,7 +2302,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {activeTab === 'CATALOG' && (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xs p-5 space-y-4">
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
@@ -2300,7 +2326,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           {/* Search & Category Filter */}
-          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between p-2.5 bg-zinc-50 dark:bg-zinc-850 rounded-lg border border-zinc-200 dark:border-zinc-800">
+          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between p-2.5 bg-zinc-50 dark:bg-zinc-800/60 rounded-lg border border-zinc-200 dark:border-zinc-800">
             <div className="relative flex-1 max-w-md">
               <Search className="w-3.5 h-3.5 text-zinc-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input aria-label="Tìm sản phẩm trong danh mục"
@@ -2319,7 +2345,7 @@ export const AdminDashboard: React.FC = () => {
                   onClick={() => setCatalogCategoryFilter(cat)}
                   className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     catalogCategoryFilter === cat
-                      ? 'bg-[#0E6BA8] text-white shadow-xs'
+                      ? 'bg-[#0E6BA8] text-white shadow-sm'
                       : 'text-slate-600 dark:text-zinc-400 hover:text-[#0E6BA8] dark:hover:text-[#38a5da] hover:bg-[#0E6BA8]/10 dark:hover:bg-zinc-800'
                   }`}
                 >
@@ -2332,7 +2358,7 @@ export const AdminDashboard: React.FC = () => {
           {/* PART 2: High-Density Admin Data Table */}
           <div tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem đầy đủ" className="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900">
             <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-50 dark:bg-zinc-850 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500  text-[10px]  ">
+              <thead className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500  text-[10px]  ">
                 <tr>
                   <th scope="col" className="py-2 px-3 w-12 text-center">Ảnh</th>
                   <th scope="col" className="py-2 px-3">Mã sản phẩm</th>
@@ -2353,7 +2379,7 @@ export const AdminDashboard: React.FC = () => {
                   <motion.tr
                     variants={tableRowVariants}
                     key={prod.id}
-                    className="hover:bg-zinc-50 dark:hover:bg-zinc-850/60 transition-colors"
+                    className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors"
                   >
                     <td className="py-2 px-3 text-center">
                       <img loading="lazy" decoding="async"
@@ -2377,7 +2403,7 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-2 px-3">
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
                         {prod.category}
                       </span>
                     </td>
@@ -2667,7 +2693,7 @@ export const AdminDashboard: React.FC = () => {
 
       {/* 2.2 Modal Phân quyền Hệ thống (Platform Role & Trước -> Sau) */}
       {platformRoleModalUser && createPortal(
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
           <form
             onSubmit={handleSubmitPlatformRole}
             className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 space-y-4"
@@ -2692,9 +2718,9 @@ export const AdminDashboard: React.FC = () => {
                   {platformRoleModalUser.role === 'SUPER_ADMIN'
                     ? 'Toàn quyền hệ thống, duyệt chi PayOS Payout & phân quyền.'
                     : platformRoleModalUser.role === 'SYSTEM_ADMIN'
-                      ? 'Quản trị vận hành, kho nút, eKYC, hoàn cọc.'
+                      ? 'Quản trị vận hành, kho nút, hoàn cọc.'
                       : platformRoleModalUser.role === 'ADMIN'
-                        ? 'Duyệt hồ sơ eKYC, đối soát hoàn cọc & hợp đồng.'
+                        ? 'Đối soát hoàn cọc & hợp đồng.'
                         : platformRoleModalUser.role === 'SYSTEM_STAFF'
                           ? 'Chỉ vào kho nút, bảo hành & nhận nút trả (không vào tài chính).'
                           : 'Khách hàng / Chủ cửa hàng thông thường.'}
@@ -2709,9 +2735,9 @@ export const AdminDashboard: React.FC = () => {
                   {platformRoleTarget === 'SUPER_ADMIN'
                     ? 'Toàn quyền hệ thống, duyệt chi PayOS Payout & phân quyền.'
                     : platformRoleTarget === 'SYSTEM_ADMIN'
-                      ? 'Quản trị vận hành, kho nút, eKYC, hoàn cọc.'
+                      ? 'Quản trị vận hành, kho nút, hoàn cọc.'
                       : platformRoleTarget === 'ADMIN'
-                        ? 'Duyệt hồ sơ eKYC, đối soát hoàn cọc & hợp đồng.'
+                        ? 'Đối soát hoàn cọc & hợp đồng.'
                         : platformRoleTarget === 'SYSTEM_STAFF'
                           ? 'Chỉ vào kho nút, bảo hành & nhận nút trả (không vào tài chính).'
                           : 'Thu hồi toàn bộ quyền vận hành sàn về vai trò Khách hàng.'}
@@ -2769,7 +2795,7 @@ export const AdminDashboard: React.FC = () => {
 
       {/* 2.3 Modal Chỉnh sửa thông tin Store (PATCH /admin/stores/:id) */}
       {editingStore && createPortal(
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
           <form
             onSubmit={handleSaveEditStore}
             className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 space-y-4"
@@ -2858,7 +2884,7 @@ export const AdminDashboard: React.FC = () => {
 
       {/* 2.4 Slide-over Drawer: Lịch sử kiểm toán theo đối tượng (Entity Audit Log Drawer) */}
       {auditDrawerEntity && createPortal(
-        <div className="fixed inset-0 z-[110] flex justify-end bg-slate-950/50 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[110] flex justify-end bg-slate-950/50 backdrop-blur-sm">
           <div className="h-full w-full max-w-md bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col">
             <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
               <div>

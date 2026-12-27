@@ -20,6 +20,7 @@ import {
   ShoppingCart,
   Smartphone,
   Store,
+  Truck,
   UserRound,
   Users,
   Wallet,
@@ -44,6 +45,8 @@ const storeLinks: NavigationItem[] = [
   { to: '/store/button-orders', label: 'Đơn nút bấm trực tiếp', icon: Cpu },
   { to: '/store/devices', label: 'Danh sách nút bấm', icon: Cpu },
   { to: '/store/products', label: 'Sản phẩm & tồn kho', icon: Package },
+  { to: '/driver/deliveries', label: 'Giao hàng cửa hàng', icon: Truck },
+  { to: '/driver/shifts', label: 'Ca giao hàng', icon: Activity },
   { to: '/store/analytics', label: 'Báo cáo doanh thu', icon: BarChart3 },
 ];
 

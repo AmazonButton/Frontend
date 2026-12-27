@@ -36,6 +36,7 @@ export interface CreateRentalOrderDto {
 }
 
 export interface CustomerRentalContract {
+  returnedAt?: string | null;
   paymentMethod?: 'PAYOS' | 'CASH_STORE';
   paymentStatus?: string;
   billingPolicy?: string;
@@ -118,7 +119,7 @@ export const rentalsService = {
           isActive: p.isActive !== false,
           features: Array.isArray(p.features) && p.features.length > 0 ? p.features : [
             `${p.buttonQuantity || 1} Nút bấm IoT thông minh chính hãng`,
-            'Đổi mới 1-1 miễn phí trọn đời hợp đồng',
+            'Kiểm định Mức A/B/C/D minh bạch khi trả nút',
             'Hỗ trợ cài đặt & tích hợp đại lý tận nơi',
             'Hoàn cọc theo kết quả kiểm tra khi trả nút',
           ],

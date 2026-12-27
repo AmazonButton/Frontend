@@ -84,8 +84,12 @@ const RETURN_GRADE_GROUPS = {
 
 type ReturnGradeGroup = keyof typeof RETURN_GRADE_GROUPS;
 
-export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void> | void }> = ({
+export const ReturnInspectionPanel: React.FC<{
+  onConfirmed?: () => Promise<void> | void;
+  refreshSignal?: number;
+}> = ({
   onConfirmed,
+  refreshSignal = 0,
 }) => {
   const [items, setItems] = useState<ReturnRequestItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<'PENDING_RECEIPT' | 'RECEIVED' | 'ALL'>(
@@ -148,6 +152,14 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
   useEffect(() => {
     void loadReturns();
   }, [loadReturns]);
+
+  const initialSignalRef = useRef(refreshSignal);
+  useEffect(() => {
+    if (refreshSignal !== initialSignalRef.current) {
+      initialSignalRef.current = refreshSignal;
+      void loadReturns();
+    }
+  }, [refreshSignal, loadReturns]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

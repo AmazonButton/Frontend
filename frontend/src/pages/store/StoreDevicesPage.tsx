@@ -421,11 +421,12 @@ const StoreDevicesWorkspace: React.FC = () => {
   // QR Code Modal
   const [qrModalDevice, setQrModalDevice] = useState<Device | null>(null);
 
-  // Telemetry & Audit Modal
+  // Telemetry, Audit & Lifecycle History Modal
   const [inspectDevice, setInspectDevice] = useState<Device | null>(null);
-  const [activeTab, setActiveTab] = useState<'telemetry' | 'audit'>('telemetry');
+  const [activeTab, setActiveTab] = useState<'telemetry' | 'audit' | 'history'>('telemetry');
   const [telemetries, setTelemetries] = useState<DeviceTelemetry[]>([]);
   const [auditLogs, setAuditLogs] = useState<DeviceAuditLog[]>([]);
+  const [deviceHistory, setDeviceHistory] = useState<any | null>(null);
   const [inspectLoading, setInspectLoading] = useState(false);
 
   // Bulk Import Modal
@@ -699,99 +700,58 @@ const StoreDevicesWorkspace: React.FC = () => {
   const dataFailures = useRef(new Set<string>());
   useEffect(() => { deviceLoader.current = createDevicePageLoader(); return () => deviceLoader.current.dispose(); }, []);
 
-  const fetchData = async (attempt = 0, targetPage = typeof devicePage === 'number' ? devicePage : 1) => {
-    const loader = deviceLoader.current;
-    const scope = apiSessionMarker();
-    const revision = deviceRevision.current;
-    const valid = () => loader.valid() && apiSessionMarker() === scope;
-    const report = (key: string, failed: boolean) => {
-      if (!valid()) return;
-      if (failed) dataFailures.current.add(key);
-      else dataFailures.current.delete(key);
-      setLoadError(
-        dataFailures.current.size
-          ? 'Một phần dữ liệu hạm đội chưa tải được. Hệ thống sẽ tự thử lại.'
-          : null,
-      );
-    };
-
+  const fetchData = async (attempt = 0, targetPage = devicePage) => {
     const devParams: any = {
       page: targetPage,
-      pageSize: typeof devicePageSize === 'number' ? devicePageSize : 20,
+      pageSize: devicePageSize,
     };
-    const activeQuery = typeof searchQuery === 'string' ? searchQuery.trim() : '';
-    const activeStatus = typeof statusFilter === 'string' ? statusFilter : 'ALL';
-    if (activeQuery) devParams.search = activeQuery;
-    if (activeStatus !== 'ALL') devParams.status = activeStatus;
+    if (searchQuery.trim()) devParams.search = searchQuery.trim();
+    if (statusFilter !== 'ALL') devParams.status = statusFilter;
 
-    const jobs: Array<() => Promise<void>> = [
-      async () => {
-        try {
-          const res = await api.get('/devices', { params: devParams });
-          if (!res.data?.success || !Array.isArray(res.data.data)) {
-            throw new Error('Invalid devices');
-          }
-          if (!valid() || revision !== deviceRevision.current) return;
-          const rows = deviceTelemetry.current.merge<Device>(
-            res.data.data.flatMap((raw: any) => {
-              try {
-                return [assertDeviceScope(raw, user)];
-              } catch {
-                return [];
-              }
-            }),
-          );
-          setDevices(rows);
-          setDevicesReady(true);
+    const results = await Promise.allSettled([
+      api.get('/devices', { params: devParams }),
+      api.get('/products', { params: { page: 1, pageSize: 20 } }),
+      api.get('/devices/fleet/stats'),
+    ]);
+    const [deviceResult, productResult, statsResult] = results;
+    const failedRequests = results.filter((result) => result.status === 'rejected');
+
+    if (deviceResult.status === 'fulfilled' && deviceResult.value.data?.success) {
+      const rawRows = Array.isArray(deviceResult.value.data.data) ? deviceResult.value.data.data : [];
+      const rows = deviceTelemetry.current.merge<Device>(
+        rawRows.flatMap((raw: any) => {
           try {
-            saveDeviceCache(sessionStorage, user, rows);
-          } catch { }
-          if (res.data.pagination) {
-            setDeviceTotalItems(res.data.pagination.totalItems || 0);
-            setDeviceTotalPages(res.data.pagination.totalPages || 1);
-            setDevicePage(res.data.pagination.page || targetPage);
+            return [assertDeviceScope(raw, user)];
+          } catch {
+            return [];
           }
-          report('devices', false);
-        } catch {
-          report('devices', true);
-        } finally {
-          if (valid()) setLoading(false);
-        }
-      },
-      async () => {
-        try {
-          const res = await api.get('/products', { params: { page: 1, pageSize: 20 } });
-          if (!res.data?.success || !Array.isArray(res.data.data)) {
-            throw new Error('Invalid products');
-          }
-          if (!valid()) return;
-          setProducts(res.data.data);
-          report('products', false);
-        } catch {
-          report('products', true);
-        }
-      },
-      async () => {
-        try {
-          const res = await api.get('/devices/fleet/stats');
-          if (!res.data?.success || !valid()) return;
-          if (typeof setFleetStats === 'function') {
-            setFleetStats(res.data.data);
-          }
-          report('stats', false);
-        } catch {
-          report('stats', true);
-        }
-      },
-    ];
+        })
+      );
+      setDevices(rows);
+      setDevicesReady(true);
+      try { saveDeviceCache(sessionStorage, user, rows); } catch { }
+      if (deviceResult.value.data.pagination) {
+        setDeviceTotalItems(deviceResult.value.data.pagination.totalItems || 0);
+        setDeviceTotalPages(deviceResult.value.data.pagination.totalPages || 1);
+        setDevicePage(deviceResult.value.data.pagination.page || targetPage);
+      }
+    }
+    if (productResult.status === 'fulfilled' && productResult.value.data?.success) {
+      setProducts(productResult.value.data.data);
+    }
+    if (statsResult.status === 'fulfilled' && statsResult.value.data?.success) {
+      setFleetStats(statsResult.value.data.data);
+    }
 
-    const done = loader.run(jobs);
-    done.then(() => {
-      if (valid() && dataFailures.current.size > 0 && attempt < 2 && typeof window !== 'undefined') {
+    if (failedRequests.length > 0) {
+      setLoadError('Một phần dữ liệu hạm đội chưa tải được. Hệ thống sẽ tự thử lại.');
+      if (attempt < 2) {
         window.setTimeout(() => void fetchData(attempt + 1, targetPage), 1000 * (attempt + 1));
       }
-    });
-    return done;
+    } else {
+      setLoadError(null);
+    }
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -1149,17 +1109,25 @@ const StoreDevicesWorkspace: React.FC = () => {
     }
   };
 
-  // Open Telemetry & Audit modal
-  const handleInspect = async (device: Device) => {
+  // Open Telemetry, Audit & Lifecycle History modal
+  const handleInspect = async (device: Device, initialTab: 'telemetry' | 'audit' | 'history' = 'telemetry') => {
     setInspectDevice(device);
+    setActiveTab(initialTab);
+    setDeviceHistory(null);
     setInspectLoading(true);
     try {
-      const [telRes, logRes] = await Promise.all([
-        api.get(`/devices/${device.deviceId}/telemetry`),
-        api.get(`/devices/${device.deviceId}/audit-logs`),
+      const [telRes, logRes, histRes] = await Promise.all([
+        api.get(`/devices/${device.deviceId}/telemetry`).catch(() => null),
+        api.get(`/devices/${device.deviceId}/audit-logs`).catch(() => null),
+        api.get(`/devices/${encodeURIComponent(device.deviceId)}/history`).catch(() => null),
       ]);
-      if (telRes.data.success) setTelemetries(telRes.data.data);
-      if (logRes.data.success) setAuditLogs(logRes.data.data);
+      if (!telRes && !logRes && !histRes) {
+        toast.error('Không tải được dữ liệu thiết bị.');
+        return;
+      }
+      if (telRes?.data?.success) setTelemetries(telRes.data.data);
+      if (logRes?.data?.success) setAuditLogs(logRes.data.data);
+      if (histRes?.data?.success) setDeviceHistory(histRes.data.data);
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Không tải được dữ liệu thiết bị.');
     } finally {
@@ -1451,7 +1419,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         {/* Search Input */}
         <div className="relative w-full sm:w-64">
           <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
-          <input
+          <input name="storedevicespage-tim-theo-device-id-ten-vi-tr-1"
             type="text"
             placeholder="Tìm theo Device ID, Tên, Vị trí..."
             value={searchQuery}
@@ -1473,7 +1441,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 text-xs text-zinc-500">
             <Filter className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
-            <select
+            <select name="storedevicespage-select-2"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="text-xs px-2 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
@@ -1486,7 +1454,7 @@ const StoreDevicesWorkspace: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <select
+            <select name="storedevicespage-select-3"
               value={productFilter}
               onChange={(e) => setProductFilter(e.target.value)}
               className="text-xs px-2 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none max-w-xs truncate cursor-pointer"
@@ -1518,8 +1486,8 @@ const StoreDevicesWorkspace: React.FC = () => {
           <div
             role="status"
             className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${hasStale
-                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200'
-                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200'
+              ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200'
+              : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200'
               }`}
           >
             <div className="flex items-center gap-2">
@@ -1549,7 +1517,7 @@ const StoreDevicesWorkspace: React.FC = () => {
         </div>
       )}
 
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-x-auto lg:overflow-visible">
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-x-auto">
         {loading ? (
           <div className="py-16 text-center">
             <div className="inline-flex items-center gap-2 text-xs font-mono text-zinc-400">
@@ -1638,13 +1606,6 @@ const StoreDevicesWorkspace: React.FC = () => {
                             {runtime.label}
                           </span>
                         </div>
-                        {(device as any).customerChildLock && (
-                          <div className="mt-1">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900" title="Khách hàng đang bật Khóa trẻ em (customerChildLock)">
-                              👶 Khách bật khóa trẻ em
-                            </span>
-                          </div>
-                        )}
                         {runtime.hint && <p className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-zinc-500">{runtime.hint}</p>}
                         {deviceErrors[device.deviceId] && <p role="alert" className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-4 text-amber-700 dark:text-amber-300">{deviceErrors[device.deviceId]}</p>}
                       </td>
@@ -1716,7 +1677,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleSimulatePress(device.deviceId)}
                             disabled={simulatingDeviceId === device.deviceId || !runtime.canOrder}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium flex items-center gap-1 shadow-2xs"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium flex items-center gap-1 shadow-sm"
                             title={runtime.canOrder ? "Mô phỏng đặt hàng trên web; không kiểm tra kết nối phần cứng" : runtime.hint}
                           >
                             {simulatingDeviceId === device.deviceId ? (
@@ -1764,6 +1725,18 @@ const StoreDevicesWorkspace: React.FC = () => {
                                     >
                                       <Edit3 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
                                       <span>Chỉnh sửa thông tin</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        void handleInspect(device, 'history');
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                    >
+                                      <Clock className="w-3.5 h-3.5 text-[#287DA8]" strokeWidth={1.5} />
+                                      <span>Lịch sử khách & Telemetry</span>
                                     </button>
 
                                   </div>
@@ -1949,7 +1922,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                 Mã số PIN 6 số hoặc Mã Thiết Bị:
                               </label>
-                              <input
+                              <input name="storedevicespage-vi-du-882910-hoac-btn-8829-w-4"
                                 type="text"
                                 value={quickCodeInput}
                                 onChange={(e) => {
@@ -2063,7 +2036,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Sản phẩm gán cho nút này *
                           </label>
-                          <select
+                          <select name="storedevicespage-select-5"
                             value={quickConfigProductId}
                             onChange={(e) => setQuickConfigProductId(e.target.value)}
                             className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
@@ -2081,7 +2054,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Tên gọi thiết bị (Hiển thị cho khách hàng & quản lý):
                           </label>
-                          <input
+                          <input name="storedevicespage-vd-nut-nuoc-lavie-bep-nut-ga-6"
                             type="text"
                             value={quickConfigCustomName}
                             onChange={(e) => setQuickConfigCustomName(e.target.value)}
@@ -2095,7 +2068,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Số lượng mỗi lần bấm:
                             </label>
-                            <input
+                            <input name="storedevicespage-number-7"
                               type="number"
                               min={1}
                               max={20}
@@ -2108,7 +2081,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Vị trí (Tuỳ chọn):
                             </label>
-                            <input
+                            <input name="storedevicespage-vd-bep-an-phong-khach-8"
                               type="text"
                               value={quickConfigLocation}
                               onChange={(e) => setQuickConfigLocation(e.target.value)}
@@ -2152,7 +2125,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Tên gợi nhớ cho nút bấm *
                           </label>
-                          <input
+                          <input name="storedevicespage-vd-nut-nuoc-lavie-bep-an-nut-9"
                             type="text"
                             required
                             placeholder="VD: Nút Nước Lavie Bếp Ăn, Nút Gas Kho B..."
@@ -2166,7 +2139,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Sản phẩm gán đặt hàng mỗi lần bấm *
                           </label>
-                          <select
+                          <select name="storedevicespage-select-10"
                             value={wizardForm.productId}
                             onChange={(e) => setWizardForm({ ...wizardForm, productId: e.target.value })}
                             className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium"
@@ -2185,7 +2158,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Số lượng mỗi lần bấm
                             </label>
-                            <input
+                            <input name="storedevicespage-number-11"
                               type="number"
                               min={1}
                               max={10}
@@ -2204,7 +2177,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               Vị trí lắp đặt (Tùy chọn)
                             </label>
-                            <input
+                            <input name="storedevicespage-vd-bep-an-phong-khach-kho-12"
                               type="text"
                               placeholder="VD: Bếp ăn, Phòng khách, Kho"
                               value={wizardForm.location}
@@ -2230,7 +2203,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                 <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                                   Mã Device ID (Để trống hệ thống tự sinh SOB-XXXXXX)
                                 </label>
-                                <input
+                                <input name="storedevicespage-tu-dong-sinh-vd-sob-000009-13"
                                   type="text"
                                   placeholder="Tự động sinh (VD: SOB-000009)"
                                   value={wizardForm.deviceId}
@@ -2246,7 +2219,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                                     Địa chỉ MAC (Tùy chọn)
                                   </label>
-                                  <input
+                                  <input name="storedevicespage-vd-24-6f-28-ab-cd-01-14"
                                     type="text"
                                     placeholder="VD: 24:6F:28:AB:CD:01"
                                     value={wizardForm.macAddress}
@@ -2260,7 +2233,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                                     Mã Claim Code (In trên tem)
                                   </label>
-                                  <input
+                                  <input name="storedevicespage-tu-sinh-vd-claim-749201-15"
                                     type="text"
                                     placeholder="Tự sinh (VD: CLAIM-749201)"
                                     value={wizardForm.claimCode}
@@ -2398,7 +2371,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       Chọn Sản Phẩm Mới Trong Kho *
                     </label>
                     <div className="relative mb-2">
-                      <input
+                      <input name="storedevicespage-tim-kiem-san-pham-theo-ten-s-16"
                         type="text"
                         placeholder="Tìm kiếm sản phẩm theo tên, SKU trên toàn kho..."
                         value={modalProductSearch}
@@ -2415,7 +2388,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <select
+                    <select name="storedevicespage-select-17"
                       required
                       value={selectedProductId}
                       onChange={(e) => setSelectedProductId(e.target.value)}
@@ -2444,7 +2417,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Tên Gợi Nhớ Nút (Tùy chọn)
                     </label>
-                    <input
+                    <input name="storedevicespage-vd-nut-gas-bep-chinh-18"
                       type="text"
                       placeholder="VD: Nút Gas Bếp Chính"
                       value={assignCustomName}
@@ -2615,7 +2588,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex border-b border-slate-200 dark:border-white/10 text-xs font-bold">
+                <div className="flex flex-wrap border-b border-slate-200 dark:border-white/10 text-xs font-bold">
                   <button
                     onClick={() => setActiveTab('telemetry')}
                     className={`pb-2.5 px-4 transition-colors cursor-pointer ${activeTab === 'telemetry'
@@ -2632,7 +2605,16 @@ const StoreDevicesWorkspace: React.FC = () => {
                       : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                       }`}
                   >
-                    Nhật Ký Đổi Cấu Hình (Audit Logs) ({auditLogs.length})
+                    Nhật Ký Đổi Cấu Hình ({auditLogs.length})
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('history')}
+                    className={`pb-2.5 px-4 transition-colors cursor-pointer ${activeTab === 'history'
+                      ? 'border-b-2 border-[#287DA8] text-[#287DA8]'
+                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                  >
+                    Lịch Sử Khách & Vòng Đời ({deviceHistory?.usageSessions?.length ?? 0})
                   </button>
                 </div>
 
@@ -2716,6 +2698,49 @@ const StoreDevicesWorkspace: React.FC = () => {
                   </div>
                 )}
 
+                {/* Tab 3: Customer Usage & Lifecycle History (Store-scoped) */}
+                {activeTab === 'history' && (
+                  <div className="max-h-80 overflow-y-auto space-y-3 text-xs">
+                    {inspectLoading && !deviceHistory ? (
+                      <p className="text-slate-400 py-6 text-center">Đang tải lịch sử khách hàng...</p>
+                    ) : !deviceHistory || (Array.isArray(deviceHistory.usageSessions) && deviceHistory.usageSessions.length === 0 && Array.isArray(deviceHistory.movements) && deviceHistory.movements.length === 0) ? (
+                      <p className="text-slate-400 py-6 text-center">Nút bấm này chưa phát sinh lượt bàn giao khách tại cửa hàng.</p>
+                    ) : (
+                      <>
+                        {Array.isArray(deviceHistory.usageSessions) && deviceHistory.usageSessions.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Lượt giao khách tại cửa hàng ({deviceHistory.usageSessions.length})
+                            </p>
+                            {deviceHistory.usageSessions.map((sess: any, idx: number) => {
+                              const mins = Math.floor(Number(sess.durationSeconds || 0) / 60);
+                              const d = Math.floor(mins / 1440);
+                              const h = Math.floor((mins % 1440) / 60);
+                              const m = mins % 60;
+                              const dur = [d > 0 ? `${d} ngày` : '', h > 0 ? `${h} giờ` : '', m > 0 || (d === 0 && h === 0) ? `${m} phút` : ''].filter(Boolean).join(' ');
+                              return (
+                                <div key={`${sess.rentalId}-${idx}`} className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/10 space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-slate-900 dark:text-white">
+                                      {sess.customerName || 'Khách hàng'} {sess.customerPhone ? `· ${sess.customerPhone}` : ''}
+                                    </span>
+                                    <span className="font-mono text-[11px] font-semibold text-[#287DA8]">#{sess.rentalCode}</span>
+                                  </div>
+                                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                                    <span>Giao: {sess.handedOverAt ? new Date(sess.handedOverAt).toLocaleString('vi-VN') : '—'}</span>
+                                    <span>Trả: {sess.returnedAt ? new Date(sess.returnedAt).toLocaleString('vi-VN') : 'Đang sử dụng'}</span>
+                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">Thời gian dùng: {dur}</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-white/5">
                   <button
                     onClick={() => setInspectDevice(null)}
@@ -2774,7 +2799,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 </p>
 
                 <div>
-                  <textarea
+                  <textarea name="storedevicespage-textarea-19"
                     rows={5}
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
@@ -2914,7 +2939,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         Mã Thiết Bị (Device ID) *
                       </label>
                       <div className="relative">
-                        <input
+                        <input name="storedevicespage-sob-000101-20"
                           type="text"
                           required
                           value={createForm.deviceId}
@@ -2942,7 +2967,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         Số Serial Phần Cứng *
                       </label>
                       <div className="relative">
-                        <input
+                        <input name="storedevicespage-esp32-xxxx-21"
                           type="text"
                           required
                           value={createForm.serialNumber}
@@ -2971,7 +2996,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Tên Nút Bấm Hiển Thị *
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-nut-lavie-bep-b1-22"
                         type="text"
                         required
                         value={createForm.customName}
@@ -2985,7 +3010,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Địa chỉ MAC (Tùy chọn)
                       </label>
-                      <input
+                      <input name="storedevicespage-24-6f-28-ab-cd-12-23"
                         type="text"
                         value={createForm.macAddress}
                         onChange={(e) => setCreateForm({ ...createForm, macAddress: e.target.value })}
@@ -3007,7 +3032,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Sản phẩm được giao
                         </label>
-                        <select
+                        <select name="storedevicespage-select-24"
                           value={createForm.productId}
                           onChange={(e) => setCreateForm({ ...createForm, productId: e.target.value })}
                           className="w-full px-3 py-2 pr-10 truncate text-xs rounded-lg bg-white dark:bg-black/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
@@ -3025,7 +3050,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Số lượng mặc định
                         </label>
-                        <input
+                        <input name="storedevicespage-number-25"
                           type="number"
                           min={1}
                           max={99}
@@ -3044,7 +3069,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Vị Trí Lắp Đặt
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-phong-bep-tang-2-26"
                         type="text"
                         value={createForm.location}
                         onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
@@ -3057,7 +3082,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Mô Tả / Ghi Chú
                       </label>
-                      <input
+                      <input name="storedevicespage-ghi-chu-them-27"
                         type="text"
                         value={createForm.description}
                         onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
@@ -3073,7 +3098,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Trạng Thái Ban Đầu
                       </label>
-                      <select
+                      <select name="storedevicespage-select-28"
                         value={createForm.status}
                         onChange={(e) => setCreateForm({ ...createForm, status: e.target.value })}
                         className="w-full px-3 py-2 pr-10 truncate text-xs font-semibold rounded-lg bg-white dark:bg-black/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#287DA8] focus:ring-2 focus:ring-[#287DA8]/20 transition-all"
@@ -3088,7 +3113,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Dung Lượng Pin (%)
                       </label>
-                      <input
+                      <input name="storedevicespage-number-29"
                         type="number"
                         min={0}
                         max={100}
@@ -3102,7 +3127,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Thời Hạn Sử Dụng
                       </label>
-                      <input
+                      <input name="storedevicespage-date-30"
                         type="date"
                         value={createForm.expiresAt}
                         onChange={(e) => setCreateForm({ ...createForm, expiresAt: e.target.value })}
@@ -3201,7 +3226,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Tên Nút Bấm Hiển Thị *
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-nut-nuoc-bep-31"
                         type="text"
                         required
                         value={editForm.customName}
@@ -3215,7 +3240,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Trạng Thái Hoạt Động
                       </label>
-                      <select
+                      <select name="storedevicespage-select-32"
                         value={editForm.status}
                         onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                         className={`w-full px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-black/40 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('status') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
@@ -3239,7 +3264,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Chọn sản phẩm gán mới
                         </label>
-                        <select
+                        <select name="storedevicespage-select-33"
                           value={editForm.productId}
                           onChange={(e) => setEditForm({ ...editForm, productId: e.target.value })}
                           className={`w-full px-3 py-2 pr-10 truncate text-xs rounded-lg bg-white dark:bg-black/50 border text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${editMissingFields.includes('productId') ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-800 focus:border-[#287DA8] focus:ring-[#287DA8]/20'}`}
@@ -3257,7 +3282,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           Số lượng mặc định
                         </label>
-                        <input
+                        <input name="storedevicespage-number-34"
                           type="number"
                           min={1}
                           max={99}
@@ -3276,7 +3301,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Vị Trí Lắp Đặt
                       </label>
-                      <input
+                      <input name="storedevicespage-vd-phong-bep-tang-2-35"
                         type="text"
                         value={editForm.location}
                         onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
@@ -3289,7 +3314,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Mô Tả / Ghi Chú
                       </label>
-                      <input
+                      <input name="storedevicespage-ghi-chu-36"
                         type="text"
                         value={editForm.description}
                         onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
@@ -3305,7 +3330,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Dung Lượng Pin Hiện Tại (%)
                       </label>
-                      <input
+                      <input name="storedevicespage-number-37"
                         type="number"
                         min={0}
                         max={100}
@@ -3319,7 +3344,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Thời Hạn Sử Dụng / Bảo Hành
                       </label>
-                      <input
+                      <input name="storedevicespage-date-38"
                         type="date"
                         value={editForm.expiresAt}
                         onChange={(e) => setEditForm({ ...editForm, expiresAt: e.target.value })}
@@ -3594,7 +3619,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                       <div
                         key={g.key}
                         className={`p-3.5 rounded-xl border transition-all ${isMenuOpen
-                          ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-xs'
+                          ? 'border-[#0E6BA8]/50 bg-slate-50/80 dark:bg-zinc-900/60 shadow-sm'
                           : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/30'
                           }`}
                       >
@@ -3671,7 +3696,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                         setOpenGestureMenu(null);
                                       }}
                                       className={`w-full flex items-center justify-between gap-2.5 p-2 rounded-lg text-left transition-all cursor-pointer ${isSelected
-                                        ? 'bg-white dark:bg-zinc-900 shadow-xs border border-slate-200/80 dark:border-zinc-700'
+                                        ? 'bg-white dark:bg-zinc-900 shadow-sm border border-slate-200/80 dark:border-zinc-700'
                                         : 'hover:bg-white/60 dark:hover:bg-zinc-800/60'
                                         }`}
                                     >
@@ -3690,7 +3715,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                               {opt.label}
                                             </span>
                                             {optKey === g.defaultOption && (
-                                              <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-slate-200/60 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 shrink-0">
+                                              <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-200/60 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 shrink-0">
                                                 Mặc định
                                               </span>
                                             )}
@@ -3731,7 +3756,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                     type="button"
                     disabled={behaviorSaving}
                     onClick={handleSaveBehavior}
-                    className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                    className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
                   >
                     {behaviorSaving ? (
                       <>
@@ -3806,7 +3831,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                     Mã hợp đồng (rentalId) *
-                    <input
+                    <input name="storedevicespage-vd-125-39"
                       required
                       value={cashRentalId}
                       onChange={(e) => setCashRentalId(e.target.value)}
@@ -3816,7 +3841,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                   </label>
                   <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                     Mã khoản thu (chargeId) *
-                    <input
+                    <input name="storedevicespage-vd-45-40"
                       required
                       value={cashChargeId}
                       onChange={(e) => setCashChargeId(e.target.value)}
@@ -3827,7 +3852,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 </div>
                 <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
                   Mã QR Token (64 ký tự hex) *
-                  <input
+                  <input name="storedevicespage-dan-chuoi-vouchertoken-tu-kh-41"
                     required
                     value={cashVoucherToken}
                     onChange={(e) => setCashVoucherToken(e.target.value)}
@@ -3888,7 +3913,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                         const checked = cashSelectedButtonIds.includes(bid);
                         return (
                           <label key={bid} className="flex items-center gap-2 p-1 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded cursor-pointer">
-                            <input
+                            <input name="storedevicespage-checkbox-42"
                               type="checkbox"
                               checked={checked}
                               onChange={() => setCashSelectedButtonIds((prev) => checked ? prev.filter((x) => x !== bid) : [...prev, bid])}

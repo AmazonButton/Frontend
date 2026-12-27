@@ -2,8 +2,12 @@ import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { ReturnInspectionPanel } from '../../components/devices/ReturnInspectionPanel';
 
-export const StaffButtonInspectionPage: React.FC<{ onConfirmed?: () => Promise<void> | void }> = ({
+export const StaffButtonInspectionPage: React.FC<{
+  onConfirmed?: () => Promise<void> | void;
+  refreshSignal?: number;
+}> = ({
   onConfirmed,
+  refreshSignal = 0,
 }) => {
   return (
     <div className="space-y-4">
@@ -18,7 +22,7 @@ export const StaffButtonInspectionPage: React.FC<{ onConfirmed?: () => Promise<v
           </p>
         </div>
       </div>
-      <ReturnInspectionPanel onConfirmed={onConfirmed} />
+      <ReturnInspectionPanel onConfirmed={onConfirmed} refreshSignal={refreshSignal} />
     </div>
   );
 };

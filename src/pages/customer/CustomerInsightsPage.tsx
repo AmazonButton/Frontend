@@ -10,6 +10,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 import {
   SmartEmptyState,
   SmartErrorState,
@@ -172,6 +173,8 @@ export const CustomerInsightsPage: React.FC = () => {
       setTxLoading(false);
     }
   }, [rangeParams, page, days, sortOrder, typeFilter, paymentMethod]);
+
+  useDashboardRefresh(() => Promise.all([loadSummary(), loadTransactions()]), 'customer-insights');
 
   useEffect(() => {
     void loadSummary();

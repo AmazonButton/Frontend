@@ -84,8 +84,12 @@ const RETURN_GRADE_GROUPS = {
 
 type ReturnGradeGroup = keyof typeof RETURN_GRADE_GROUPS;
 
-export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void> | void }> = ({
+export const ReturnInspectionPanel: React.FC<{
+  onConfirmed?: () => Promise<void> | void;
+  refreshSignal?: number;
+}> = ({
   onConfirmed,
+  refreshSignal = 0,
 }) => {
   const [items, setItems] = useState<ReturnRequestItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<'PENDING_RECEIPT' | 'RECEIVED' | 'ALL'>(
@@ -148,6 +152,14 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
   useEffect(() => {
     void loadReturns();
   }, [loadReturns]);
+
+  const initialSignalRef = useRef(refreshSignal);
+  useEffect(() => {
+    if (refreshSignal !== initialSignalRef.current) {
+      initialSignalRef.current = refreshSignal;
+      void loadReturns();
+    }
+  }, [refreshSignal, loadReturns]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -217,7 +229,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
     typeof document !== 'undefined' ? document.getElementById('modal-root') || document.body : null;
 
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
         <div className="flex items-start gap-3">
           <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-400 flex items-center justify-center shrink-0">
@@ -400,7 +412,18 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                           <div className="space-y-0.5">
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
                               <Wallet className="w-3 h-3" />
-                              <span>{item.depositRefund.status === 'REFUNDED' ? 'Đã hoàn cọc' : item.depositRefund.status}</span>
+                              <span>
+                        {({
+                          REFUNDED: 'Đã hoàn cọc',
+                          COMPLETED: 'Đã hoàn cọc',
+                          PENDING_APPROVAL: 'Chờ duyệt hoàn cọc',
+                          PENDING_PAYOUT: 'Chờ chi hoàn cọc',
+                          PROCESSING: 'Đang xử lý hoàn cọc',
+                          APPROVED: 'Đã duyệt hoàn cọc',
+                          FAILED: 'Lỗi hoàn cọc',
+                          REJECTED: 'Từ chối hoàn cọc',
+                        } as Record<string, string>)[String(item.depositRefund.status || '').toUpperCase()] || 'Đang xử lý hoàn cọc'}
+                      </span>
                             </span>
                             <div className="text-[11px] text-zinc-700 dark:text-zinc-300 font-medium tabular-nums">
                               Hoàn {item.depositRefund.refundPercent ?? (100 - (item.depositRefund.deductionPercent ?? 0))}% · {item.depositRefund.refundAmount.toLocaleString('vi-VN')} ₫
@@ -500,7 +523,15 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                     </div>
                     <p className="text-emerald-700 dark:text-emerald-400">
                       Nút <strong>{inspectingItem.deviceId}</strong> đã chuyển về trạng thái kho{' '}
-                      <code>{confirmResult.button?.inventoryState || 'ALLOCATED_TO_STORE'}</code>.
+                      <strong>
+                    {({
+                      IN_WAREHOUSE: 'Trong kho trống',
+                      ALLOCATED_TO_STORE: 'Đã cấp cho cửa hàng',
+                      ASSIGNED_TO_CUSTOMER: 'Đang gắn cho khách',
+                      MAINTENANCE: 'Đang bảo trì',
+                      FAULTY: 'Lỗi phần cứng',
+                    } as Record<string, string>)[String(confirmResult.button?.inventoryState || 'ALLOCATED_TO_STORE').toUpperCase()] || 'Đã cập nhật kho'}
+                  </strong>.
                     </p>
                   </div>
 
@@ -680,7 +711,7 @@ export const ReturnInspectionPanel: React.FC<{ onConfirmed?: () => Promise<void>
                 <div className="space-y-3 text-xs">
                   <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 space-y-1.5">
                     <div>
-                      Trạng thái trả: <strong>Đã kiểm nhận ({inspectingItem.status})</strong>
+                      Trạng thái trả: <strong>Đã kiểm nhận</strong>
                     </div>
                     <div>
                       Ghi chú kiểm tra: <span>{inspectingItem.inspectionNote || '—'}</span>

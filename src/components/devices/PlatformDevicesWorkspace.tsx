@@ -4,12 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Boxes,
   CheckSquare,
+  Clock,
   Cpu,
+  History,
   PlusCircle,
   RefreshCw,
   RotateCcw,
   Send,
   Square,
+  X,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { toast } from '../../context/ToastContext';
@@ -258,6 +261,45 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
   const [showFactoryResetModal, setShowFactoryResetModal] = useState(false);
   const [resetDeviceIdInput, setResetDeviceIdInput] = useState('');
   const [isFactoryResetting, setIsFactoryResetting] = useState(false);
+
+  const [historyDevice, setHistoryDevice] = useState<any | null>(null);
+  const [historyData, setHistoryData] = useState<any | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+
+  const formatDurationVi = (seconds?: number | null) => {
+    const s = Math.max(0, Math.floor(Number(seconds || 0)));
+    const mins = Math.floor(s / 60);
+    const d = Math.floor(mins / 1440);
+    const h = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    const parts: string[] = [];
+    if (d > 0) parts.push(`${d} ngày`);
+    if (h > 0) parts.push(`${h} giờ`);
+    if (m > 0 || parts.length === 0) parts.push(`${m} phút`);
+    return parts.join(' ');
+  };
+
+  const openDeviceHistory = async (dev: any) => {
+    const targetId = String(dev?.deviceId || dev?.buttonCode || dev?.id || '');
+    if (!targetId) return;
+    setHistoryDevice(dev);
+    setHistoryData(null);
+    setHistoryError('');
+    setHistoryLoading(true);
+    try {
+      const res = await api.get(`/devices/${encodeURIComponent(targetId)}/history`);
+      if (res.data?.success) {
+        setHistoryData(res.data.data);
+      } else {
+        setHistoryError(res.data?.message || 'Không tải được lịch sử vòng đời thiết bị.');
+      }
+    } catch (err: any) {
+      setHistoryError(err?.response?.data?.message || 'Không tải được lịch sử vòng đời thiết bị.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   const unassignedAbortRef = useRef<AbortController | null>(null);
   const unassignedGenRef = useRef(0);
@@ -735,17 +777,28 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetDeviceIdInput(dev.deviceId);
-                          setShowFactoryResetModal(true);
-                        }}
-                        className="px-2 py-1 rounded text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Khôi phục cài đặt gốc</span>
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void openDeviceHistory(dev)}
+                          className="px-2 py-1 rounded text-[11px] font-medium text-[#0E6BA8] dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 border border-sky-200/70 dark:border-sky-800/60 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          title="Xem lịch sử từng khách hàng và vòng đời nút bấm"
+                        >
+                          <History className="w-3 h-3" />
+                          <span>Lịch sử dùng</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetDeviceIdInput(dev.deviceId);
+                            setShowFactoryResetModal(true);
+                          }}
+                          className="px-2 py-1 rounded text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Khôi phục cài đặt gốc</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -952,29 +1005,40 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         </span>
                       </td>
                       <td className="py-3 px-3.5 text-right">
-                        {dev.customerId && dev.status === 'ACTIVE' ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => toast.warning('Phải hoàn tất quy trình trả nút/trả hợp đồng trước khi khôi phục về kho trống.')}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 transition-colors inline-flex items-center gap-1.5 cursor-not-allowed"
-                            title="Hoàn tất trả nút trước khi khôi phục về kho"
+                            onClick={() => void openDeviceHistory(dev)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0E6BA8] dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 border border-sky-200/70 dark:border-sky-800/60 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                            title="Xem lịch sử qua từng khách hàng và vòng đời"
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            <span>Lịch sử</span>
+                          </button>
+                          {dev.customerId && dev.status === 'ACTIVE' ? (
+                            <button
+                              type="button"
+                              onClick={() => toast.warning('Phải hoàn tất quy trình trả nút/trả hợp đồng trước khi khôi phục về kho trống.')}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 transition-colors inline-flex items-center gap-1.5 cursor-not-allowed"
+                              title="Hoàn tất trả nút trước khi khôi phục về kho"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Chờ trả nút</span>
+                            </button>
+                          ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetDeviceIdInput(dev.deviceId);
+                              setShowFactoryResetModal(true);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Chờ trả nút</span>
+                            <span>Khôi phục về kho</span>
                           </button>
-                        ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetDeviceIdInput(dev.deviceId);
-                            setShowFactoryResetModal(true);
-                          }}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Khôi phục về kho</span>
-                        </button>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1293,6 +1357,131 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     </button>
                   </div>
                 </form>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {createPortal(
+        <AnimatePresence>
+          {historyDevice && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overscroll-contain">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm cursor-pointer"
+                onClick={() => setHistoryDevice(null)}
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: 6 }}
+                className="relative z-10 w-full max-w-2xl rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl max-h-[88vh] flex flex-col gap-4"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <History className="w-4 h-4 text-[#0E6BA8]" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Vòng đời &amp; Lịch sử khách hàng: {historyDevice.deviceId}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      Theo dõi toàn bộ lượt bàn giao qua từng khách hàng, cửa hàng và thời lượng sử dụng.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryDevice(null)}
+                    className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-white cursor-pointer"
+                    aria-label="Đóng"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {historyLoading ? (
+                  <p className="py-10 text-center text-xs text-zinc-500">Đang tải lịch sử vòng đời nút bấm...</p>
+                ) : historyError ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                    {historyError}
+                  </div>
+                ) : historyData && (
+                  <div className="overflow-y-auto space-y-4 pr-1 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Số khách đã dùng</div>
+                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.uniqueCustomersCount ?? 0}</div>
+                      </div>
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Lượt thuê / giao</div>
+                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.totalUsageSessions ?? 0}</div>
+                      </div>
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Tổng thời gian dùng</div>
+                        <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">{formatDurationVi(historyData.summary?.totalUsageSeconds)}</div>
+                      </div>
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Lần thu hồi / luân chuyển</div>
+                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.totalReturns ?? 0} / {historyData.summary?.totalMovements ?? 0}</div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h4 className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                        <span>Lượt sử dụng theo khách hàng ({historyData.usageSessions?.length || 0})</span>
+                      </h4>
+                      {(!historyData.usageSessions || historyData.usageSessions.length === 0) ? (
+                        <p className="text-zinc-500 py-3">Thiết bị chưa từng được bàn giao cho khách hàng.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {historyData.usageSessions.map((sess: any, idx: number) => (
+                            <div key={`${sess.rentalId}-${idx}`} className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-1 bg-white dark:bg-zinc-950">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-slate-900 dark:text-white">
+                                  {sess.customerName || 'Khách hàng'} {sess.customerPhone ? `· ${sess.customerPhone}` : ''}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${sess.isOngoing ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}`}>
+                                  {sess.isOngoing ? 'Đang sử dụng' : 'Đã thu hồi'} · #{sess.rentalCode}
+                                </span>
+                              </div>
+                              <div className="text-zinc-600 dark:text-zinc-400 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px]">
+                                <span>Cửa hàng: <strong>{sess.storeName || '—'}</strong></span>
+                                <span>Giao: {sess.handedOverAt ? new Date(sess.handedOverAt).toLocaleString('vi-VN') : '—'}</span>
+                                <span>Trả: {sess.returnedAt ? new Date(sess.returnedAt).toLocaleString('vi-VN') : 'Chưa trả'}</span>
+                                <span className="font-semibold text-[#0E6BA8]">Thời lượng: {formatDurationVi(sess.durationSeconds)}</span>
+                              </div>
+                              {sess.inspectionNote && (
+                                <p className="text-[11px] text-zinc-500 italic">Kiểm định trả: {sess.inspectionNote}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {Array.isArray(historyData.movements) && historyData.movements.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="font-bold text-slate-800 dark:text-zinc-200">Lịch sử điều chuyển &amp; thu hồi ({historyData.movements.length})</h4>
+                        <div className="space-y-1.5">
+                          {historyData.movements.map((mv: any) => (
+                            <div key={mv.movementId} className="rounded-lg border border-zinc-100 dark:border-zinc-800 px-3 py-2 bg-zinc-50/50 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <div>
+                                <span className="font-semibold text-slate-800 dark:text-zinc-200">{mv.sourceStoreName || mv.sourceType} → {mv.destStoreName || mv.destType}</span>
+                                {mv.reason && <span className="text-zinc-500"> · {mv.reason}</span>}
+                              </div>
+                              <span className="text-zinc-400 tabular-nums">{mv.createdAt ? new Date(mv.createdAt).toLocaleString('vi-VN') : ''}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </motion.div>
             </div>
           )}

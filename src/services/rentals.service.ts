@@ -36,6 +36,7 @@ export interface CreateRentalOrderDto {
 }
 
 export interface CustomerRentalContract {
+  returnedAt?: string | null;
   paymentMethod?: 'PAYOS' | 'CASH_STORE';
   paymentStatus?: string;
   billingPolicy?: string;

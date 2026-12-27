@@ -55,7 +55,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
       const code = String(b.deviceId || b.buttonCode || b.code || `#${btnId || idx + 1}`);
       const name = String(b.buttonName || b.name || 'Nút bấm IoT');
       const handedAt = b.handedOverAt || b.assignedAt || row.startDate || row.createdAt;
-      const returnedAt = matchedReturn?.receivedAt || matchedReturn?.inspectedAt || matchedReturn?.requestedAt || b.returnedAt;
+      const returnedAt = matchedReturn?.receivedAt || matchedReturn?.inspectedAt || row.returnedAt || b.returnedAt;
       const stRaw = String(matchedReturn?.status || b.status || row.status || '').toUpperCase();
       return {
         key: `${row.rentalId}-${btnId || code}-${idx}`,
@@ -71,7 +71,53 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
         contract: row,
       };
     });
-  }).filter((item) => {
+  });
+  const mergedHistoryRows = rows.flatMap((row) => {
+    const btns = Array.isArray(row.buttons) ? row.buttons : [];
+    const returnsList = Array.isArray(row.returns) ? row.returns : [];
+    const byCode = new Map<string, any>();
+    btns.forEach((b: any, idx: number) => {
+      const btnId = String(b.buttonId || b.id || '');
+      const matchedReturn = returnsList.find((rt) => String(rt.buttonId) === btnId);
+      const code = String(b.deviceId || b.buttonCode || b.code || `#${btnId || idx + 1}`);
+      const handedAt = b.handedOverAt || b.assignedAt || row.startDate || row.createdAt;
+      const returnedAt = matchedReturn?.receivedAt || matchedReturn?.inspectedAt || row.returnedAt || b.returnedAt;
+      const stRaw = String(matchedReturn?.status || b.status || row.status || '').toUpperCase();
+      byCode.set(code, {
+        key: `${row.rentalId}-${btnId || code}-${idx}`,
+        buttonCode: code,
+        buttonName: String(b.buttonName || b.name || 'Nút bấm IoT'),
+        customerName: row.recipientName || (row as any).customer?.fullName || 'Khách hàng',
+        customerPhone: row.recipientPhone || (row as any).customer?.phoneNumber || '—',
+        rentalCode: row.rentalCode || `#${row.rentalId}`,
+        rentalId: String(row.rentalId),
+        handedAt,
+        returnedAt,
+        status: stRaw,
+        contract: row,
+      });
+    });
+    returnsList.forEach((rt: any, idx: number) => {
+      const code = String(rt.deviceId || rt.buttonCode || `#${rt.buttonId || idx + 1}`);
+      if (byCode.has(code)) return;
+      byCode.set(code, {
+        key: `${row.rentalId}-ret-${rt.buttonId || code}-${idx}`,
+        buttonCode: code,
+        buttonName: String(rt.customName || 'Nút bấm IoT'),
+        customerName: row.recipientName || (row as any).customer?.fullName || 'Khách hàng',
+        customerPhone: row.recipientPhone || (row as any).customer?.phoneNumber || '—',
+        rentalCode: row.rentalCode || `#${row.rentalId}`,
+        rentalId: String(row.rentalId),
+        handedAt: row.startDate || row.createdAt,
+        returnedAt: rt.receivedAt || rt.inspectedAt || row.returnedAt,
+        status: String(rt.status || row.status || '').toUpperCase(),
+        contract: row,
+      });
+    });
+    return Array.from(byCode.values());
+  });
+  void buttonHistoryRows;
+  const filteredButtonHistoryRows = mergedHistoryRows.filter((item) => {
     const q = historySearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -103,7 +149,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
             onClick={() => setViewTab('BUTTON_HISTORY')}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewTab === 'BUTTON_HISTORY' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 dark:text-zinc-300'}`}
           >
-            Lịch sử nút đã giao ({buttonHistoryRows.length})
+            Lịch sử nút đã giao ({filteredButtonHistoryRows.length})
           </button>
         </div>
         {paidPendingPickupCount > 0 && (
@@ -145,7 +191,22 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {buttonHistoryRows.map((item) => {
+            {filteredButtonHistoryRows.map((item) => {
+              const durationLabel = (() => {
+                if (!item.handedAt) return '—';
+                const s = Date.parse(item.handedAt);
+                const e = item.returnedAt ? Date.parse(item.returnedAt) : Date.now();
+                if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) return '—';
+                const mins = Math.floor((e - s) / 60000);
+                const d = Math.floor(mins / 1440);
+                const h = Math.floor((mins % 1440) / 60);
+                const m = mins % 60;
+                const parts: string[] = [];
+                if (d > 0) parts.push(`${d} ngày`);
+                if (h > 0) parts.push(`${h} giờ`);
+                if (m > 0 || parts.length === 0) parts.push(`${m} phút`);
+                return parts.join(' ');
+              })();
               const statusLabel = ({
                 ACTIVE: 'Đang sử dụng',
                 PENDING_RECEIPT: 'Chờ thu hồi',
@@ -173,6 +234,9 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
                   <td className="px-5 py-3.5 text-xs text-zinc-600 dark:text-zinc-400">
                     <div>Giao: {formatDateTime(item.handedAt)}</div>
                     {item.returnedAt && <div>Trả: {formatDateTime(item.returnedAt)}</div>}
+                    <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 mt-0.5">
+                      Thời lượng: {durationLabel}{!item.returnedAt ? ' (đang dùng)' : ''}
+                    </div>
                   </td>
                   <td className="px-5 py-3.5">
                     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -197,7 +261,7 @@ export const StoreRentalInbox: React.FC<{ storeId: string; refreshKey?: number; 
                 </tr>
               );
             })}
-            {buttonHistoryRows.length === 0 && (
+            {filteredButtonHistoryRows.length === 0 && (
               <tr>
                 <td colSpan={6} className="p-6 text-center text-zinc-500">
                   {loading ? 'Đang tải lịch sử nút đã giao…' : 'Chưa ghi nhận nút nào đã giao cho khách hàng trên trang này.'}

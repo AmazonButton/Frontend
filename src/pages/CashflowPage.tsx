@@ -7,9 +7,9 @@ import { useAuth } from '../context/AuthContext';
 
 type Field = [string, string];
 const number = (value: unknown): number | null => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') && Number.isFinite(Number(value)) ? Number(value) : null;
-const money = (value: unknown) => number(value) === null ? 'â€”' : `${Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} â‚«`;
+const money = (value: unknown) => number(value) === null ? '—' : `${Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ₫`;
 const at = (value: any, path: string) => path.split('.').reduce((result, key) => result?.[key], value);
-const date = (value: any) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'â€”';
+const date = (value: any) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
 const inputDate = (value: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(value);
 const storeKpis: Field[] = [
   ['sales.realizedRevenue', 'Doanh thu đã thực hiện'], ['sales.platformCommission', 'Hoa hồng nền tảng (1%)'],

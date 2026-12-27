@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RefreshCw, ShieldAlert } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Clock, History, Plus, RefreshCw, ShieldAlert, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { PlatformDevicesWorkspace } from '../../components/devices/PlatformDevicesWorkspace';
 import { ReturnInspectionPanel } from '../../components/devices/ReturnInspectionPanel';
 import { StaffRentalCreateModal } from '../../components/devices/StaffRentalCreateModal';
+import { WarrantyPanel } from '../../components/devices/WarrantyPanel';
 import { StaffDiagnosticsPage } from './StaffDiagnosticsPage';
 import { StaffButtonInspectionPage } from './StaffButtonInspectionPage';
 
@@ -36,6 +38,53 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
   const [fleetStats, setFleetStats] = useState<FleetStatsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  const [historyTargetCode, setHistoryTargetCode] = useState<string | null>(null);
+  const [historyModalData, setHistoryModalData] = useState<any | null>(null);
+  const [historyModalLoading, setHistoryModalLoading] = useState(false);
+  const [historyModalError, setHistoryModalError] = useState('');
+
+  const formatTimeVi = (raw?: string | null) =>
+    raw && Number.isFinite(Date.parse(raw))
+      ? new Date(raw).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          hour: '2-digit',
+          minute: '2-digit',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        })
+      : '—';
+
+  const formatDurationVi = (seconds?: number | null) => {
+    const s = Math.max(0, Math.floor(Number(seconds || 0)));
+    const mins = Math.floor(s / 60);
+    const d = Math.floor(mins / 1440);
+    const h = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    const parts: string[] = [];
+    if (d > 0) parts.push(`${d} ngày`);
+    if (h > 0) parts.push(`${h} giờ`);
+    if (m > 0 || parts.length === 0) parts.push(`${m} phút`);
+    return parts.join(' ');
+  };
+
+  const openButtonLifecycleModal = async (code: string) => {
+    if (!code) return;
+    setHistoryTargetCode(code);
+    setHistoryModalData(null);
+    setHistoryModalError('');
+    setHistoryModalLoading(true);
+    try {
+      const res = await api.get(`/devices/${encodeURIComponent(code)}/history`);
+      if (res.data?.success) setHistoryModalData(res.data.data);
+      else setHistoryModalError(res.data?.message || 'Không tải được vòng đời nút bấm.');
+    } catch (err: any) {
+      setHistoryModalError(err?.response?.data?.message || 'Không tải được vòng đời nút bấm.');
+    } finally {
+      setHistoryModalLoading(false);
+    }
+  };
 
   const fetchHardwareData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
@@ -156,15 +205,25 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
     const events = [
       'DEVICE_HEARTBEAT',
       'DEVICE_PROVISIONED',
+      'DEVICE_FACTORY_RESET',
       'device:online',
       'device:offline',
       'device:configured',
       'DEVICE_FAULT_ALERT',
+      'RENTAL_CREATED',
+      'RENTAL_ACTIVATED',
+      'RENTAL_CANCELLED',
+      'RENTAL_RETURN_REQUESTED',
+      'RENTAL_RETURN_CONFIRMED',
     ];
-    events.forEach((ev) => socket.on(ev, onRealtimeUpdate));
+    const onRentalOrHardwareRealtime = () => {
+      setRefreshSignal((s) => s + 1);
+      onRealtimeUpdate();
+    };
+    events.forEach((ev) => socket.on(ev, onRentalOrHardwareRealtime));
     return () => {
       if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
-      events.forEach((ev) => socket.off(ev, onRealtimeUpdate));
+      events.forEach((ev) => socket.off(ev, onRentalOrHardwareRealtime));
     };
   }, [fetchHardwareData]);
 
@@ -232,6 +291,29 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
           </div>
         </div>
       </header>
+
+      {fleetStats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-sm">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Tổng nút hệ thống</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">{fleetStats.total}</div>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-sm">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Trong kho trống</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-sky-700 dark:text-sky-400">{fleetStats.unassigned}</div>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-sm">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Đang hoạt động</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{fleetStats.online}</div>
+          </div>
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 shadow-sm">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Cảnh báo pin yếu</div>
+            <div className={`mt-1 text-xl font-bold tabular-nums ${fleetStats.lowBattery > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+              {fleetStats.lowBattery}
+            </div>
+          </div>
+        </div>
+      )}
 
       {loadError && (
         <div
@@ -373,17 +455,35 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
             const handoverRows = contracts
               .flatMap((c: any) => {
                 const btns = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
-                return btns.map((b: any, idx: number) => {
+                const returnsList = Array.isArray(c.returns) ? c.returns : [];
+                const resolvedStore = String(
+                  c.fulfillmentStore?.storeName ||
+                  c.fulfillmentStore?.name ||
+                  c.store?.storeName ||
+                  c.store?.name ||
+                  '—'
+                );
+                const customerName = String(c.customer?.fullName || c.customerName || c.recipientName || '—');
+                const customerPhone = String(c.customer?.phoneNumber || c.customer?.phone || c.recipientPhone || '—');
+                const rentalCode = String(c.rentalCode || `#${c.rentalId || c.id}`);
+                const stFallback = String(c.status || '').toUpperCase();
+                const mapByCode = new Map<string, any>();
+
+                btns.forEach((b: any, idx: number) => {
                   const code = String(b?.deviceId || b?.buttonCode || b?.code || '');
-                  if (!code) return null;
-                  const customerName = String(c.customer?.fullName || c.customerName || c.recipientName || '—');
-                  const customerPhone = String(c.customer?.phoneNumber || c.customer?.phone || c.recipientPhone || '—');
-                  const storeName = String(c.store?.storeName || c.store?.name || b?.store?.storeName || b?.store?.name || b?.custodyStore?.storeName || b?.custodyStore?.name || '—');
-                  const rentalCode = String(c.rentalCode || `#${c.rentalId || c.id}`);
+                  if (!code) return;
+                  const matchedRet = returnsList.find(
+                    (rt: any) => String(rt.buttonId) === String(b.buttonId || b.id) || String(rt.deviceId || '') === code
+                  );
+                  const storeName = String(
+                    b?.store?.storeName || b?.store?.name || b?.custodyStore?.storeName || b?.custodyStore?.name || resolvedStore
+                  );
                   const handedAt = b?.handedOverAt || b?.assignedAt || c.startDate || c.createdAt;
-                  const returnedAt = c.receivedAt || c.inspectedAt || b?.returnedAt;
-                  const st = String(c.status || '').toUpperCase();
-                  return {
+                  const returnedAt = matchedRet?.receivedAt || matchedRet?.inspectedAt || c.returnedAt || c.receivedAt || c.inspectedAt || b?.returnedAt || null;
+                  const sMs = handedAt ? Date.parse(handedAt) : NaN;
+                  const eMs = returnedAt ? Date.parse(returnedAt) : Date.now();
+                  const durSec = Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs ? Math.floor((eMs - sMs) / 1000) : null;
+                  mapByCode.set(code, {
                     key: `${c.rentalId || c.id}-${code}-${idx}`,
                     code,
                     customerName,
@@ -392,11 +492,35 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                     rentalCode,
                     handedAt,
                     returnedAt,
-                    status: st,
-                  };
+                    durationLabel: durSec !== null ? formatDurationVi(durSec) : '—',
+                    status: String(matchedRet?.status || b?.status || stFallback).toUpperCase(),
+                  });
                 });
+
+                returnsList.forEach((rt: any, idx: number) => {
+                  const code = String(rt?.deviceId || rt?.buttonCode || '');
+                  if (!code || mapByCode.has(code)) return;
+                  const handedAt = c.startDate || c.createdAt;
+                  const returnedAt = rt?.receivedAt || rt?.inspectedAt || c.returnedAt || null;
+                  const sMs = handedAt ? Date.parse(handedAt) : NaN;
+                  const eMs = returnedAt ? Date.parse(returnedAt) : Date.now();
+                  const durSec = Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs ? Math.floor((eMs - sMs) / 1000) : null;
+                  mapByCode.set(code, {
+                    key: `${c.rentalId || c.id}-ret-${code}-${idx}`,
+                    code,
+                    customerName,
+                    customerPhone,
+                    storeName: resolvedStore,
+                    rentalCode,
+                    handedAt,
+                    returnedAt,
+                    durationLabel: durSec !== null ? formatDurationVi(durSec) : '—',
+                    status: String(rt?.status || stFallback).toUpperCase(),
+                  });
+                });
+
+                return Array.from(mapByCode.values());
               })
-              .filter((r: any): r is NonNullable<typeof r> => Boolean(r))
               .filter((r) => {
                 if (!q) return true;
                 return (
@@ -455,7 +579,17 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                       <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                         {handoverRows.map((r) => (
                           <tr key={r.key}>
-                            <td className="py-2.5 px-3 font-mono font-bold text-sky-700 dark:text-sky-300">{r.code}</td>
+                            <td className="py-2.5 px-3 font-mono font-bold text-sky-700 dark:text-sky-300">
+                              <button
+                                type="button"
+                                onClick={() => void openButtonLifecycleModal(r.code)}
+                                className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                                title="Xem vòng đời và tất cả khách từng sử dụng nút này"
+                              >
+                                <History className="w-3.5 h-3.5 shrink-0" />
+                                <span>{r.code}</span>
+                              </button>
+                            </td>
                             <td className="py-2.5 px-3">
                               <div className="font-semibold text-slate-900 dark:text-white">{r.customerName}</div>
                               <div className="text-[11px] text-slate-500">{r.customerPhone}</div>
@@ -465,6 +599,9 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                             <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
                               <div>Giao: {fmtTime(r.handedAt)}</div>
                               {r.returnedAt && <div>Trả: {fmtTime(r.returnedAt)}</div>}
+                              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                Thời lượng: {r.durationLabel}{!r.returnedAt ? ' (đang dùng)' : ''}
+                              </div>
                             </td>
                             <td className="py-2.5 px-3">
                               <span
@@ -502,11 +639,99 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
         ) : section === 'DIAGNOSTICS' ? (
           <StaffDiagnosticsPage />
         ) : section === 'INSPECTION_WARRANTY' ? (
-          <StaffButtonInspectionPage onConfirmed={fetchHardwareData} />
+          <div className="space-y-6">
+            <StaffButtonInspectionPage onConfirmed={fetchHardwareData} refreshSignal={refreshSignal} />
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
+              <WarrantyPanel
+                mode="admin"
+                devices={allDevices}
+                stores={stores}
+                onRefreshDevices={fetchHardwareData}
+              />
+            </div>
+          </div>
         ) : (
-          <ReturnInspectionPanel onConfirmed={fetchHardwareData} />
+          <ReturnInspectionPanel onConfirmed={fetchHardwareData} refreshSignal={refreshSignal} />
         )}
       </div>
+
+      {historyTargetCode && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm cursor-pointer"
+            onClick={() => setHistoryTargetCode(null)}
+          />
+          <div className="relative z-10 w-full max-w-2xl rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 shadow-2xl max-h-[88vh] flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <History className="w-4 h-4 text-[#0E6BA8]" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Vòng đời từng khách hàng của nút {historyTargetCode}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryTargetCode(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {historyModalLoading ? (
+              <p className="py-10 text-center text-xs text-slate-500">Đang tải lịch sử vòng đời thiết bị...</p>
+            ) : historyModalError ? (
+              <p className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{historyModalError}</p>
+            ) : historyModalData && (
+              <div className="overflow-y-auto space-y-3 pr-1 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 p-2.5">
+                    <div className="text-[11px] text-slate-500">Khách đã dùng</div>
+                    <div className="text-base font-bold text-slate-900 dark:text-white">{historyModalData.summary?.uniqueCustomersCount ?? 0}</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 p-2.5">
+                    <div className="text-[11px] text-slate-500">Lượt giao / thuê</div>
+                    <div className="text-base font-bold text-slate-900 dark:text-white">{historyModalData.summary?.totalUsageSessions ?? 0}</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 p-2.5">
+                    <div className="text-[11px] text-slate-500">Tổng thời gian dùng</div>
+                    <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{formatDurationVi(historyModalData.summary?.totalUsageSeconds)}</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 p-2.5">
+                    <div className="text-[11px] text-slate-500">Số lần thu hồi</div>
+                    <div className="text-base font-bold text-slate-900 dark:text-white">{historyModalData.summary?.totalReturns ?? 0}</div>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                    <span>Danh sách lượt sử dụng ({historyModalData.usageSessions?.length || 0})</span>
+                  </h4>
+                  {(!historyModalData.usageSessions || historyModalData.usageSessions.length === 0) ? (
+                    <p className="text-slate-500 py-3">Chưa có lượt sử dụng nào được ghi nhận.</p>
+                  ) : historyModalData.usageSessions.map((sess: any, idx: number) => (
+                    <div key={`${sess.rentalId}-${idx}`} className="rounded-xl border border-slate-200 dark:border-zinc-800 p-3 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {sess.customerName || 'Khách hàng'} {sess.customerPhone ? `· ${sess.customerPhone}` : ''}
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold text-[#0E6BA8]">#{sess.rentalCode}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-zinc-400 flex flex-wrap gap-x-4 gap-y-0.5">
+                        <span>Cửa hàng: <strong>{sess.storeName || '—'}</strong></span>
+                        <span>Giao: {sess.handedOverAt ? formatTimeVi(sess.handedOverAt) : '—'}</span>
+                        <span>Trả: {sess.returnedAt ? formatTimeVi(sess.returnedAt) : 'Đang sử dụng'}</span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">Thời lượng: {formatDurationVi(sess.durationSeconds)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

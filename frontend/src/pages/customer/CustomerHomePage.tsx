@@ -67,14 +67,14 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
       whileHover={{ y: -1 }}
       whileTap={{ scale: 0.99 }}
       transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-      className={`device-card relative bg-white rounded-xl overflow-hidden shadow-xs border transition-all ${isPressing
-          ? 'border-amber-300 shadow-amber-100 shadow-lg ring-2 ring-amber-200'
-          : 'border-slate-200/80 hover:shadow-md hover:border-slate-300'
+      className={`device-card relative bg-white rounded-2xl overflow-hidden shadow-sm border transition-all ${isPressing
+        ? 'border-amber-300 shadow-amber-100 shadow-lg ring-2 ring-amber-200'
+        : 'border-slate-200/90 hover:shadow-md hover:border-[#0E6BA8]/40'
         }`}
       style={{ willChange: 'transform' }}
     >
       {/* Product Image on soft bg-slate-50 */}
-      <div className="device-card-media relative h-36 bg-slate-50/70 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+      <div className="device-card-media relative h-36 bg-gradient-to-b from-slate-50 to-slate-100/60 border-b border-slate-100 flex items-center justify-center overflow-hidden">
 
         <img
           src={productImg}
@@ -85,13 +85,18 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
           className="h-full w-full object-contain p-4 mix-blend-multiply transition-transform duration-300 hover:scale-105"
           onError={(e) => { (e.target as HTMLImageElement).src = '/assets/products/vinhhao.png'; }}
         />
+        {dev?.deviceId && (
+          <span className="absolute bottom-2 left-2 rounded-md bg-white/90 border border-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 shadow-sm">
+            {dev.deviceId}
+          </span>
+        )}
         <AnimatePresence>
           {isPressing && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-amber-400/20 flex items-center justify-center backdrop-blur-xs"
+              className="absolute inset-0 bg-amber-400/20 flex items-center justify-center backdrop-blur-sm"
             >
               <Radio className="w-8 h-8 text-amber-600 animate-pulse" />
             </motion.div>
@@ -106,9 +111,9 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
             setExpanded((v) => !v);
           }}
           aria-expanded={expanded}
-          className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs border transition-all z-10 cursor-pointer ${expanded
-              ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
-              : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
+          className={`device-settings absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center shadow-sm border transition-all z-10 cursor-pointer ${expanded
+            ? 'bg-sky-50 border-sky-300 text-[#0E6BA8]'
+            : 'bg-white/95 backdrop-blur-sm border-slate-200/90 text-slate-400 hover:text-slate-700 hover:border-slate-300'
             }`}
           title={expanded ? 'Đóng cài đặt' : 'Cài đặt thiết bị'}
         >
@@ -117,45 +122,64 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
       </div>
 
       {/* Info & Primary Action */}
-      <div className="device-card-info p-4 space-y-3">
+      <div className="device-card-info p-4 sm:p-5 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-slate-900 tracking-tight">{name}</h3>
-            <p className="text-xs text-slate-500 mt-0.5 truncate">
+            <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight truncate">{name}</h3>
+            <p className="text-xs font-medium text-slate-500 mt-0.5 truncate">
               {productDesc || cfg?.product?.name || 'Nút bấm thông minh 1 chạm'}
             </p>
-            {dev.customerChildLock && (
-              <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-medium text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-900">
-                👶 Đang bật khóa trẻ em
-              </span>
-            )}
           </div>
-          <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/70 px-2.5 py-1">
+          <div className="inline-flex items-center gap-2 shrink-0 rounded-full bg-slate-100/90 border border-slate-200/80 px-2.5 py-1">
             <span
-              className={`w-2 h-2 rounded-full ${dev.customerChildLock
-                  ? 'bg-amber-400'
-                  : dev.status === 'DISABLED'
-                    ? 'bg-rose-400'
-                    : runtime.running
-                      ? 'bg-emerald-500'
-                      : 'bg-slate-400'
+              className={`w-2 h-2 rounded-full ${dev.status === 'DISABLED'
+                ? 'bg-rose-400'
+                : runtime.running
+                  ? 'bg-emerald-500'
+                  : 'bg-slate-400'
                 }`}
               title={runtime.hint || runtime.label}
             />
-            <span className="device-state text-[11px] font-semibold text-slate-600">{runtime.label}</span>
-            <span className="text-[11px] font-semibold text-slate-600 tabular-nums border-l border-slate-200 pl-2"><Battery className="inline h-3.5 w-3.5 mr-0.5 text-emerald-600" />{battery == null ? '—' : `${battery}%`}</span>
+            <span className="device-state text-[11px] font-semibold text-slate-700">{runtime.label}</span>
+            <span className="text-[11px] font-semibold text-slate-700 tabular-nums border-l border-slate-200 pl-2">
+              <Battery className="inline h-3.5 w-3.5 mr-0.5 text-emerald-600" />
+              {battery == null ? '—' : `${battery}%`}
+            </span>
           </div>
         </div>
 
-        {runtime.hint && <p className="text-[11px] leading-4 text-slate-500">{runtime.hint}</p>}
+        {runtime.hint && (
+          <p className="rounded-lg bg-slate-50/90 border border-slate-200/70 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+            {runtime.hint}
+          </p>
+        )}
         {error && <p role="alert" className="text-xs leading-5 text-amber-700">{error}</p>}
 
-        {/* Price summary display (web orders are placed on /shop; button triggers physical orders) */}
-        <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/75 to-slate-50 border border-sky-200/60 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
-          <span className="text-slate-500">Ước tính mỗi lần bấm</span>
-          <span className="font-bold text-[#0E6BA8] tabular-nums">
-            {priceStr || 'Chưa gán sản phẩm'}
-          </span>
+        {/* Price summary + Quick Actions */}
+        <div className="mt-auto space-y-2.5">
+          <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-sky-50/80 to-slate-50 border border-sky-200/70 text-slate-700 text-xs font-medium flex items-center justify-between gap-2">
+            <span className="text-slate-500">Ước tính mỗi lần bấm</span>
+            <span className="font-bold text-[#0E6BA8] tabular-nums">
+              {priceStr || 'Chưa gán sản phẩm'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/customer/keymap?deviceId=${encodeURIComponent(String(dev.deviceId || dev.id))}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] transition-colors shadow-sm"
+            >
+              <span>Cấu hình 9 phím</span>
+            </Link>
+            <Link
+              to={`/customer/devices/${encodeURIComponent(String(dev.deviceId || dev.id))}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+            >
+              Chi tiết
+            </Link>
+          </div>
         </div>
 
         {/* Expandable Settings Drawer */}
@@ -189,7 +213,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onConfigOpen(dev)}
-                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                    className="px-2.5 py-2 rounded-xl border border-[#0E6BA8] bg-[#0E6BA8] hover:bg-[#0B5585] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
                   >
                     <Sliders className="w-3.5 h-3.5 shrink-0" />
                     <span>Cấu hình</span>
@@ -198,7 +222,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => onWifiOpen(dev)}
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs group"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm group"
                   >
                     <Wifi className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0E6BA8] transition-colors shrink-0" />
                     <span>Wi-Fi</span>
@@ -206,7 +230,7 @@ const DeviceCardUI: React.FC<DeviceCardUIProps> = ({
                   <Link
                     to={`/customer/devices/${dev.deviceId}`}
                     title="Xem chi tiết phần cứng & telemetry"
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                    className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-[#0E6BA8]/50 hover:text-[#0E6BA8] text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                   >
                     <Cpu className="w-3.5 h-3.5 shrink-0" />
                     <span>Chi tiết</span>
@@ -407,7 +431,6 @@ const CustomerHomeWorkspace: React.FC = () => {
   const [configProductId, setConfigProductId] = useState('');
   const [configQuantity, setConfigQuantity] = useState(1);
   const [configStatus, setConfigStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE');
-  const [configChildLock, setConfigChildLock] = useState<boolean>(false);
   const [configLoading, setConfigLoading] = useState(false);
   const [configSuccessMsg, setConfigSuccessMsg] = useState<string | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -485,6 +508,14 @@ const CustomerHomeWorkspace: React.FC = () => {
       try { const res = await api.get('/products'); if (!res.data?.success || !Array.isArray(res.data.data)) throw new Error('Invalid products'); if (!valid()) return; setAvailableProducts(res.data.data); productsLoaded.current = true; report('products', false); }
       catch { report('products', true); }
     });
+    jobs.push(async () => {
+      try {
+        const dashRes = await api.get('/customers/me/dashboard');
+        if (!valid()) return;
+        if (dashRes.data?.data) setCustomerDashboard(dashRes.data.data);
+        else if (dashRes.data && dashRes.data.ordersSummary) setCustomerDashboard(dashRes.data);
+      } catch { /* non-blocking dashboard summary */ }
+    });
     return loader.run(jobs);
   };
 
@@ -543,7 +574,8 @@ const CustomerHomeWorkspace: React.FC = () => {
       fetchData();
 
       const updatedOrder = data?.order || data;
-      if (updatedOrder && updatedOrder.status && updatedOrder.status !== 'PENDING') {
+      const nextStatus = String(updatedOrder?.orderStatus || updatedOrder?.status || '').toUpperCase();
+      if (updatedOrder && nextStatus && nextStatus !== 'PENDING') {
         setActiveCancelOrder((current) => {
           if (!current) return null;
           if (current.id === updatedOrder.id || current.orderNumber === updatedOrder.orderNumber) {
@@ -618,9 +650,11 @@ const CustomerHomeWorkspace: React.FC = () => {
 
     socket.on('connect', handleSocketReconnect);
     socket.on('ORDER_CREATED', handleOrderCreated);
+    socket.on('KEYPAD_ORDER', handleOrderCreated);
     socket.on('ORDER_STATUS_CHANGED', handleOrderUpdated);
     socket.on('ORDER_CONFIRMED', handleOrderUpdated);
     socket.on('ORDER_DELIVERED', handleOrderUpdated);
+    socket.on('ORDER_DELIVERY_FAILED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
     socket.on('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
@@ -642,23 +676,26 @@ const CustomerHomeWorkspace: React.FC = () => {
     socket.on('DEVICE_UPDATED', handleDeviceClaimed);
     socket.on('device:wifi_changed', handleDeviceClaimed);
     socket.on('DEVICE_PROVISIONED', handleDeviceClaimed);
+    socket.on('DEVICE_FACTORY_RESET', handleDeviceClaimed);
     socket.on('device:product_changed', handleDeviceClaimed);
     socket.on('device:configured', handleDeviceClaimed);
     socket.on('device:deleted', handleDeviceClaimed);
 
-    // Background polling ensures real-time parity even if WebSocket drops
+    // Background polling ensures real-time parity even if WebSocket drops (60s safety interval)
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && !getApiRetryUntil()) void fetchData(true);
-    }, 15000);
+    }, 60000);
 
     return () => {
       clearInterval(pollInterval);
       window.removeEventListener('sob_device_claimed_success', handleDeviceClaimed);
       socket.off('connect', handleSocketReconnect);
       socket.off('ORDER_CREATED', handleOrderCreated);
+      socket.off('KEYPAD_ORDER', handleOrderCreated);
       socket.off('ORDER_STATUS_CHANGED', handleOrderUpdated);
       socket.off('ORDER_CONFIRMED', handleOrderUpdated);
       socket.off('ORDER_DELIVERED', handleOrderUpdated);
+      socket.off('ORDER_DELIVERY_FAILED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_CONFIRMED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_METHOD_CHANGED', handleOrderUpdated);
       socket.off('ORDER_PAYMENT_CHANGED', handleOrderUpdated);
@@ -680,6 +717,7 @@ const CustomerHomeWorkspace: React.FC = () => {
       socket.off('DEVICE_UPDATED', handleDeviceClaimed);
       socket.off('device:wifi_changed', handleDeviceClaimed);
       socket.off('DEVICE_PROVISIONED', handleDeviceClaimed);
+      socket.off('DEVICE_FACTORY_RESET', handleDeviceClaimed);
       socket.off('device:product_changed', handleDeviceClaimed);
       socket.off('device:configured', handleDeviceClaimed);
       socket.off('device:deleted', handleDeviceClaimed);
@@ -1027,7 +1065,6 @@ const CustomerHomeWorkspace: React.FC = () => {
     setConfigProductId(dev.configuration?.productId || dev.productId || '');
     setConfigQuantity(dev.configuration?.defaultQuantity || (dev as any).products?.[0]?.quantity || 1);
     setConfigStatus(dev.status === 'ACTIVE' ? 'ACTIVE' : 'DISABLED');
-    setConfigChildLock(dev.customerChildLock === true);
     setConfigSuccessMsg(null);
     setConfigError(null);
   };
@@ -1202,7 +1239,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowAirPodsModal(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm nút mới</span>
@@ -1211,28 +1248,6 @@ const CustomerHomeWorkspace: React.FC = () => {
           </div>
 
           {homeDataError && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{homeDataError}</p>}
-          {/* Minimalist Linear/Stripe Status Bar */}
-          <div className="devices-status flex flex-wrap items-center gap-4 py-2.5 px-4 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-600">
-            <span className="inline-flex items-center gap-2 font-medium">
-              <span className={`w-2 h-2 rounded-full inline-block shrink-0 ${homeDevicesReady && customerDeviceMetrics.active > 0 ? "bg-emerald-500 motion-safe:animate-pulse" : "bg-slate-300"}`} />
-              <span className="tabular-nums font-semibold text-slate-800">
-                {!homeDevicesReady ? '—' : customerDeviceMetrics.active}/{!homeDevicesReady ? '—' : customerDeviceMetrics.total}
-              </span>{' '}
-              thiết bị đang hoạt động
-            </span>
-            <span className="text-slate-300">·</span>
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Battery className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>Pin trung bình</span>
-              <span className="tabular-nums font-semibold text-slate-800">
-                {!homeDevicesReady || customerDeviceMetrics.averageBattery === null ? '—' : customerDeviceMetrics.averageBattery + '%'}
-              </span>
-            </span>
-            <span className="text-slate-300 hidden sm:inline">·</span>
-            <span className="text-slate-400 hidden sm:inline">
-              Tự động đồng bộ qua Wi-Fi 2.4GHz & Bluetooth
-            </span>
-          </div>
 
           {/* Customer Personal KPI Strip & Detailed Analytics (Item 12.1) */}
           {customerDashboard && (
@@ -1410,7 +1425,7 @@ const CustomerHomeWorkspace: React.FC = () => {
             (orders.find((o) => o.id === activeCancelOrder.id || o.orderNumber === activeCancelOrder.orderNumber)?.status || activeCancelOrder.status) === 'PENDING' && (
               <motion.div
                 initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-                className="flex items-center justify-between px-4 py-2.5 bg-white border border-slate-200/90 rounded-xl shadow-xs text-xs"
+                className="flex items-center justify-between px-4 py-2.5 bg-white border border-slate-200/90 rounded-xl shadow-sm text-xs"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
@@ -1454,7 +1469,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/customer/rentals')}
-                className="text-xs text-[#0E6BA8] hover:text-[#0b5586] font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 transition-colors cursor-pointer"
+                className="text-xs text-[#0E6BA8] hover:text-[#0B5586] font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 transition-colors cursor-pointer"
               >
                 <Cpu className="w-3.5 h-3.5" />
                 <span>Thuê nút bấm mới</span>
@@ -1492,7 +1507,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   onClick={() => navigate('/customer/rentals')}
-                  className="px-4 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer"
                 >
                   <Cpu className="w-3.5 h-3.5" />
                   Đăng ký thuê nút mới
@@ -1500,7 +1515,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setShowAirPodsModal(true)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer"
                 >
                   <Bluetooth className="w-3.5 h-3.5 text-blue-500" />
                   Ghép nối Bluetooth
@@ -1523,8 +1538,8 @@ const CustomerHomeWorkspace: React.FC = () => {
                   <div
                     role="status"
                     className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${hasOffline
-                        ? 'border-rose-200 bg-rose-50 text-rose-800'
-                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
                       }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -1644,7 +1659,7 @@ const CustomerHomeWorkspace: React.FC = () => {
               <p className="text-xs text-slate-400 mt-0.5">Bấm nút đặt hàng thông minh để tạo đơn đầu tiên của bạn.</p>
             </div>
           ) : (
-            <div className="bg-white border border-slate-200/80 rounded-xl divide-y divide-slate-100 overflow-hidden shadow-2xs">
+            <div className="bg-white border border-slate-200/80 rounded-xl divide-y divide-slate-100 overflow-hidden shadow-sm">
               {orders.slice(0, 5).map((order, idx) => {
                 const isPending = order.status === 'PENDING';
                 const statusConfig: Record<string, { label: string; dot: string; ring: string; text: string }> = {
@@ -1702,7 +1717,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                                 setShowSuccessModal(true);
                                 setSecondsRemaining(0);
                               }}
-                              className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
+                              className="bg-[#0E6BA8] hover:bg-[#0B5586] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all shadow-sm cursor-pointer"
                             >
                               <QrCode className="w-3 h-3" />
                               <span>Thanh toán</span>
@@ -1833,7 +1848,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                             type="button"
                             onClick={handleConnectBluetooth}
                             disabled={isBleScanning}
-                            className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-sm font-medium shadow-xs transition-colors cursor-pointer"
+                            className="bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer"
                           >
                             {isBleScanning ? 'Đang quét...' : 'Quét thiết bị'}
                           </button>
@@ -1924,8 +1939,8 @@ const CustomerHomeWorkspace: React.FC = () => {
                                   type="button"
                                   onClick={() => setWifiSsidInput(ssid)}
                                   className={`w-full flex items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium text-left transition-colors cursor-pointer ${active
-                                      ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-xs'
-                                      : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
+                                    ? 'border-[#0E6BA8] bg-[#0E6BA8] text-white shadow-sm'
+                                    : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-slate-200 hover:border-[#0E6BA8]/60 hover:text-[#0E6BA8]'
                                     }`}
                                 >
                                   <span className="inline-flex items-center gap-2.5 min-w-0">
@@ -2435,56 +2450,6 @@ const CustomerHomeWorkspace: React.FC = () => {
                         )}
                       </select>
                     </div>
-
-                    {/* 4. Khóa nút trẻ em (customerChildLock) */}
-                    <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 flex items-center justify-between">
-                      <div>
-                        <h4 className="text-sm font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                          <span>Khóa nút trẻ em</span>
-                          {configChildLock && (
-                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                              Đang khóa
-                            </span>
-                          )}
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          {configChildLock
-                            ? 'Nút vật lý đang tạm ngừng nhận lệnh đặt. Bấm để mở lại cho phép đặt hàng.'
-                            : 'Nút đang mở sẵn sàng. Bật khóa để tránh trẻ nhỏ hoặc vô tình bấm nút tạo đơn.'}
-                        </p>
-                      </div>
-                      <motion.button
-                        whileTap={{ scale: 0.92 }}
-                        type="button"
-                        onClick={async () => {
-                          if (!configModalDevice) return;
-                          const nextLock = !configChildLock;
-                          setConfigChildLock(nextLock);
-                          try {
-                            await api.patch(`/devices/${configModalDevice.deviceId}`, {
-                              canOrder: !nextLock,
-                              customerChildLock: nextLock,
-                            });
-                            toast.success(nextLock ? 'Đã bật Khóa trẻ em cho nút' : 'Đã mở khóa trẻ em cho nút');
-                            await fetchData(true);
-                          } catch (err: any) {
-                            setConfigChildLock(!nextLock);
-                            toast.error(err.response?.data?.message || 'Không thể thay đổi trạng thái khóa trẻ em');
-                          }
-                        }}
-                        aria-label="Khóa nút trẻ em"
-                        title={configChildLock ? 'Bấm để mở khóa trẻ em' : 'Bấm để bật khóa trẻ em'}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${configChildLock ? 'bg-amber-500' : 'bg-slate-200 dark:bg-zinc-700'
-                          }`}
-                      >
-                        <motion.span
-                          layout
-                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 ${configChildLock ? 'translate-x-5' : 'translate-x-0'
-                            }`}
-                        />
-                      </motion.button>
-                    </div>
                   </div>
 
                   {/* Footer nút bấm */}
@@ -2581,7 +2546,7 @@ const CustomerHomeWorkspace: React.FC = () => {
                       type="button"
                       disabled={unclaimLoading}
                       onClick={handleUnclaimSubmit}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
                     >
                       {unclaimLoading ? (
                         <>

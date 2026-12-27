@@ -30,13 +30,13 @@ const StoreButtonOrdersPage = React.lazy(() => import('./pages/store/StoreButton
 const StoreDevicesPage = React.lazy(() => import('./pages/store/StoreDevicesPage').then((module) => ({ default: module.StoreDevicesPage })));
 const StoreDeviceTemplatesPage = React.lazy(() => import('./pages/store/StoreDeviceTemplatesPage').then((module) => ({ default: module.StoreDeviceTemplatesPage })));
 const StoreProductsPage = React.lazy(() => import('./pages/store/StoreProductsPage').then((module) => ({ default: module.StoreProductsPage })));
-const StoreCustomersPage = React.lazy(() => import('./pages/store/StoreCustomersPage').then((module) => ({ default: module.StoreCustomersPage })));
 const StoreWalletPage = React.lazy(() => import('./pages/store/StoreWalletPage').then(module => ({ default: module.StoreWalletPage })));
 const StoreRevenuePage = React.lazy(() => import('./pages/store/StoreRevenuePage').then((module) => ({ default: module.StoreRevenuePage })));
 const CustomerHomePage = React.lazy(() => import('./pages/customer/CustomerHomePage').then((module) => ({ default: module.CustomerHomePage })));
 const CustomerOrdersPage = React.lazy(() => import('./pages/customer/CustomerOrdersPage').then((module) => ({ default: module.CustomerOrdersPage })));
 const CustomerRentalsPage = React.lazy(() => import('./pages/customer/CustomerRentalsPage').then((module) => ({ default: module.CustomerRentalsPage })));
 const CustomerDeviceDetailPage = React.lazy(() => import('./pages/customer/CustomerDeviceDetailPage').then((module) => ({ default: module.CustomerDeviceDetailPage })));
+const HardwareDiagnosticsPage = React.lazy(() => import('./pages/customer/HardwareDiagnosticsPage').then((module) => ({ default: module.HardwareDiagnosticsPage })));
 const ShopPage = React.lazy(() => import('./pages/customer/ShopPage').then((module) => ({ default: module.ShopPage })));
 const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
 const QuickSetupPage = React.lazy(() => import('./pages/QuickSetupPage').then((module) => ({ default: module.QuickSetupPage })));
@@ -51,8 +51,8 @@ const AdminRentalActivationPage = React.lazy(() => import('./pages/admin/AdminRe
 const SystemStaffWorkspace = React.lazy(() => import('./pages/system-staff/SystemStaffWorkspace').then(module => ({ default: module.SystemStaffWorkspace })));
 const DriverDeliveryPage = React.lazy(() => import('./pages/operations/DriverDeliveryPage').then(module => ({ default: module.DriverDeliveryPage })));
 const DriverShiftManagement = React.lazy(() => import('./pages/operations/DriverShiftManagement').then(module => ({ default: module.DriverShiftPage })));
-const PhoneAuthPage = React.lazy(() => import('./pages/auth/PhoneAuthPage').then(module => ({ default: module.PhoneAuthPage })));
-const DevicePairingPage = React.lazy(() => import('./pages/customer/DevicePairingPage').then(module => ({ default: module.DevicePairingPage })));
+const CustomerKeymapPage = React.lazy(() => import('./pages/customer/CustomerKeymapPage').then(module => ({ default: module.CustomerKeymapPage })));
+const CustomerInsightsPage = React.lazy(() => import('./pages/customer/CustomerInsightsPage').then(module => ({ default: module.CustomerInsightsPage })));
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-[12rem] w-full flex items-center justify-center" role="status" aria-label="Đang tải nội dung">
@@ -117,21 +117,6 @@ const AppShellLayout: React.FC<{ children?: React.ReactNode; showBackNavigation?
   );
 };
 
-// These profile routes sit outside AppShellLayout, so supply their back control once.
-const StandaloneProfileBackNavigation: React.FC = () => {
-  const { user } = useAuth();
-  const isAdmin = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '');
-  const isSystemStaff = user?.role === 'SYSTEM_STAFF';
-  const isStoreOwner = user?.role === 'STORE_OWNER';
-  if (!isAdmin && !isSystemStaff && !isStoreOwner) return null;
-
-  return (
-    <nav aria-label="Điều hướng trang" className="mx-auto flex max-w-6xl px-4 pt-4 sm:px-6 lg:px-8">
-      <PageBackButton fallbackTo={isAdmin ? '/admin/dashboard' : isSystemStaff ? '/system-staff/devices' : '/store/dashboard'} />
-    </nav>
-  );
-};
-
 export const App: React.FC = () => {
   const location = useLocation();
   const { user } = useAuth();
@@ -173,7 +158,6 @@ export const App: React.FC = () => {
           <Route path="/quick-setup" element={<QuickSetupPage />} />
           <Route path="/login" element={<LoginPage initialMode="login" />} />
           <Route path="/register" element={<RegisterPage initialMode="register" />} />
-          <Route path="/phone-auth" element={<PhoneAuthPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -196,7 +180,6 @@ export const App: React.FC = () => {
             <Route path="/store/service-plans" element={<StoreServicePlansPage />} />
             <Route path="/store/device-templates" element={<StoreDeviceTemplatesPage />} />
             <Route path="/store/products" element={<StoreProductsPage />} />
-            <Route path="/store/customers" element={<StoreCustomersPage />} />
             <Route path="/store/profile" element={<ProfilePage />} />
             <Route path="/store/cashflow" element={<CashflowPage key={user?.id} />} />
             <Route path="/store/analytics" element={<StoreRevenuePage />} />
@@ -226,9 +209,14 @@ export const App: React.FC = () => {
           >
             <Route path="/system-staff" element={<Navigate to="/system-staff/devices" replace />} />
             <Route path="/system-staff/devices" element={<SystemStaffWorkspace section="DEVICES" />} />
-            <Route path="/system-staff/warranty" element={<SystemStaffWorkspace section="WARRANTY" />} />
+            <Route path="/system-staff/allocated" element={<SystemStaffWorkspace section="ALLOCATED" />} />
+            <Route path="/system-staff/contracts" element={<SystemStaffWorkspace section="CONTRACTS" />} />
+            <Route path="/system-staff/diagnostics" element={<SystemStaffWorkspace section="DIAGNOSTICS" />} />
+            <Route path="/system-staff/inspection-warranty" element={<SystemStaffWorkspace section="INSPECTION_WARRANTY" />} />
             <Route path="/system-staff/returns" element={<SystemStaffWorkspace section="RETURNS" />} />
-            <Route path="/system-staff/templates" element={<StoreDeviceTemplatesPage />} />
+            <Route path="/system-staff/health" element={<Navigate to="/system-staff/diagnostics" replace />} />
+            <Route path="/system-staff/warranty" element={<Navigate to="/system-staff/inspection-warranty" replace />} />
+            <Route path="/system-staff/templates" element={<Navigate to="/system-staff/devices" replace />} />
             <Route path="/system-staff/profile" element={<ProfilePage />} />
           </Route>
 
@@ -242,10 +230,13 @@ export const App: React.FC = () => {
           >
             <Route path="/customer" element={<Navigate to="/customer/home" replace />} />
             <Route path="/customer/home" element={<CustomerHomePage />} />
-            <Route path="/customer/pair-device" element={<DevicePairingPage />} />
+            <Route path="/customer/keymap" element={<CustomerKeymapPage />} />
+            <Route path="/customer/pair-device" element={<Navigate to="/customer/home" replace />} />
+            <Route path="/customer/diagnostics" element={<Navigate to="/customer/keymap?tab=diagnostics" replace />} />
             <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
             <Route path="/customer/devices/:id" element={<CustomerDeviceDetailPage />} />
             <Route path="/customer/orders" element={<CustomerOrdersPage />} />
+            <Route path="/customer/insights" element={<CustomerInsightsPage />} />
             <Route path="/customer/profile" element={<ProfilePage />} />
             <Route path="/customer/become-store-owner" element={<BecomeStoreOwnerPage />} />
           </Route>

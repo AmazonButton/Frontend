@@ -508,6 +508,14 @@ const CustomerHomeWorkspace: React.FC = () => {
       try { const res = await api.get('/products'); if (!res.data?.success || !Array.isArray(res.data.data)) throw new Error('Invalid products'); if (!valid()) return; setAvailableProducts(res.data.data); productsLoaded.current = true; report('products', false); }
       catch { report('products', true); }
     });
+    jobs.push(async () => {
+      try {
+        const dashRes = await api.get('/customers/me/dashboard');
+        if (!valid()) return;
+        if (dashRes.data?.data) setCustomerDashboard(dashRes.data.data);
+        else if (dashRes.data && dashRes.data.ordersSummary) setCustomerDashboard(dashRes.data);
+      } catch { /* non-blocking dashboard summary */ }
+    });
     return loader.run(jobs);
   };
 

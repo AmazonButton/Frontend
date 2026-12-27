@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { api } from '../../services/api';
+import { walletService } from '../../services/wallet.service';
 import { driversService } from '../../services/drivers.service';
 import { subscribeToStore, getSocket } from '../../services/socket';
 import { useAuth } from '../../context/AuthContext';
@@ -179,6 +180,22 @@ export const StoreDashboard: React.FC = () => {
     return false;
   });
   const [ordersError, setOrdersError] = useState('');
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  useEffect(() => {
+    if (!storeId || !token) return;
+    let active = true;
+    walletService.getWallet()
+      .then((res: any) => {
+        if (!active) return;
+        const w = res?.data ?? res;
+        const raw = w?.availableBalance ?? w?.balance;
+        if (raw !== undefined && raw !== null && Number.isFinite(Number(raw))) {
+          setWalletBalance(Number(raw));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [storeId, token]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<string>(() => searchParams.get('status') || 'ALL');
   const [searchQuery, setSearchQuery] = useState<string>(() => searchParams.get('q') || searchParams.get('order') || '');
@@ -1265,6 +1282,34 @@ export const StoreDashboard: React.FC = () => {
                 Đăng xuất
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cảnh báo ví cửa hàng đang âm (nợ COD / phí sàn) */}
+      {walletBalance !== null && walletBalance < 0 && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-sm text-amber-900 dark:text-amber-100">
+                  Số dư ví cửa hàng đang âm ({Math.abs(walletBalance).toLocaleString('vi-VN')} ₫)
+                </h3>
+                <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                  {walletBalance <= -100000
+                    ? 'Ví đã chạm hạn mức nợ tối đa (-100.000 ₫). Cửa hàng sẽ bị tạm hạn chế tạo hợp đồng thuê mới và duyệt hoàn tiền cho tới khi nạp bù ví.'
+                    : 'Vui lòng nạp bù ví để tránh chạm hạn mức công nợ (-100.000 ₫) gây gián đoạn nhận tiền thu hộ và bàn giao nút.'}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/store/analytics?tab=WALLET"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors"
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              <span>Nạp bù ví ngay</span>
+            </Link>
           </div>
         </div>
       )}

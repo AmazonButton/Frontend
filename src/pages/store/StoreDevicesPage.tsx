@@ -421,11 +421,12 @@ const StoreDevicesWorkspace: React.FC = () => {
   // QR Code Modal
   const [qrModalDevice, setQrModalDevice] = useState<Device | null>(null);
 
-  // Telemetry & Audit Modal
+  // Telemetry, Audit & Lifecycle History Modal
   const [inspectDevice, setInspectDevice] = useState<Device | null>(null);
-  const [activeTab, setActiveTab] = useState<'telemetry' | 'audit'>('telemetry');
+  const [activeTab, setActiveTab] = useState<'telemetry' | 'audit' | 'history'>('telemetry');
   const [telemetries, setTelemetries] = useState<DeviceTelemetry[]>([]);
   const [auditLogs, setAuditLogs] = useState<DeviceAuditLog[]>([]);
+  const [deviceHistory, setDeviceHistory] = useState<any | null>(null);
   const [inspectLoading, setInspectLoading] = useState(false);
 
   // Bulk Import Modal
@@ -1108,21 +1109,25 @@ const StoreDevicesWorkspace: React.FC = () => {
     }
   };
 
-  // Open Telemetry & Audit modal
-  const handleInspect = async (device: Device) => {
+  // Open Telemetry, Audit & Lifecycle History modal
+  const handleInspect = async (device: Device, initialTab: 'telemetry' | 'audit' | 'history' = 'telemetry') => {
     setInspectDevice(device);
+    setActiveTab(initialTab);
+    setDeviceHistory(null);
     setInspectLoading(true);
     try {
-      const [telRes, logRes] = await Promise.all([
+      const [telRes, logRes, histRes] = await Promise.all([
         api.get(`/devices/${device.deviceId}/telemetry`).catch(() => null),
         api.get(`/devices/${device.deviceId}/audit-logs`).catch(() => null),
+        api.get(`/devices/${encodeURIComponent(device.deviceId)}/history`).catch(() => null),
       ]);
-      if (!telRes && !logRes) {
+      if (!telRes && !logRes && !histRes) {
         toast.error('Không tải được dữ liệu thiết bị.');
         return;
       }
       if (telRes?.data?.success) setTelemetries(telRes.data.data);
       if (logRes?.data?.success) setAuditLogs(logRes.data.data);
+      if (histRes?.data?.success) setDeviceHistory(histRes.data.data);
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Không tải được dữ liệu thiết bị.');
     } finally {
@@ -1720,6 +1725,18 @@ const StoreDevicesWorkspace: React.FC = () => {
                                     >
                                       <Edit3 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
                                       <span>Chỉnh sửa thông tin</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        void handleInspect(device, 'history');
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                    >
+                                      <Clock className="w-3.5 h-3.5 text-[#287DA8]" strokeWidth={1.5} />
+                                      <span>Lịch sử khách & Telemetry</span>
                                     </button>
 
                                   </div>
@@ -2571,7 +2588,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex border-b border-slate-200 dark:border-white/10 text-xs font-bold">
+                <div className="flex flex-wrap border-b border-slate-200 dark:border-white/10 text-xs font-bold">
                   <button
                     onClick={() => setActiveTab('telemetry')}
                     className={`pb-2.5 px-4 transition-colors cursor-pointer ${activeTab === 'telemetry'
@@ -2588,7 +2605,16 @@ const StoreDevicesWorkspace: React.FC = () => {
                       : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                       }`}
                   >
-                    Nhật Ký Đổi Cấu Hình (Audit Logs) ({auditLogs.length})
+                    Nhật Ký Đổi Cấu Hình ({auditLogs.length})
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('history')}
+                    className={`pb-2.5 px-4 transition-colors cursor-pointer ${activeTab === 'history'
+                      ? 'border-b-2 border-[#287DA8] text-[#287DA8]'
+                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                  >
+                    Lịch Sử Khách & Vòng Đời ({deviceHistory?.usageSessions?.length ?? 0})
                   </button>
                 </div>
 
@@ -2668,6 +2694,49 @@ const StoreDevicesWorkspace: React.FC = () => {
                           </div>
                         ))}
                       </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Tab 3: Customer Usage & Lifecycle History (Store-scoped) */}
+                {activeTab === 'history' && (
+                  <div className="max-h-80 overflow-y-auto space-y-3 text-xs">
+                    {inspectLoading && !deviceHistory ? (
+                      <p className="text-slate-400 py-6 text-center">Đang tải lịch sử khách hàng...</p>
+                    ) : !deviceHistory || (Array.isArray(deviceHistory.usageSessions) && deviceHistory.usageSessions.length === 0 && Array.isArray(deviceHistory.movements) && deviceHistory.movements.length === 0) ? (
+                      <p className="text-slate-400 py-6 text-center">Nút bấm này chưa phát sinh lượt bàn giao khách tại cửa hàng.</p>
+                    ) : (
+                      <>
+                        {Array.isArray(deviceHistory.usageSessions) && deviceHistory.usageSessions.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Lượt giao khách tại cửa hàng ({deviceHistory.usageSessions.length})
+                            </p>
+                            {deviceHistory.usageSessions.map((sess: any, idx: number) => {
+                              const mins = Math.floor(Number(sess.durationSeconds || 0) / 60);
+                              const d = Math.floor(mins / 1440);
+                              const h = Math.floor((mins % 1440) / 60);
+                              const m = mins % 60;
+                              const dur = [d > 0 ? `${d} ngày` : '', h > 0 ? `${h} giờ` : '', m > 0 || (d === 0 && h === 0) ? `${m} phút` : ''].filter(Boolean).join(' ');
+                              return (
+                                <div key={`${sess.rentalId}-${idx}`} className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/10 space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-slate-900 dark:text-white">
+                                      {sess.customerName || 'Khách hàng'} {sess.customerPhone ? `· ${sess.customerPhone}` : ''}
+                                    </span>
+                                    <span className="font-mono text-[11px] font-semibold text-[#287DA8]">#{sess.rentalCode}</span>
+                                  </div>
+                                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                                    <span>Giao: {sess.handedOverAt ? new Date(sess.handedOverAt).toLocaleString('vi-VN') : '—'}</span>
+                                    <span>Trả: {sess.returnedAt ? new Date(sess.returnedAt).toLocaleString('vi-VN') : 'Đang sử dụng'}</span>
+                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">Thời gian dùng: {dur}</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

@@ -51,6 +51,7 @@ export const StoreAnalyticsPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [officialAnalytics, setOfficialAnalytics] = useState<any | null>(null);
 
   // Period filter
   const [timeRange, setTimeRange] = useState<'7D' | '30D' | 'ALL'>('7D');
@@ -78,11 +79,25 @@ export const StoreAnalyticsPage: React.FC = () => {
     try{await work;}finally{if(analyticsFlight.current===work)analyticsFlight.current=null;}
   };
 
+  const loadOfficialAnalytics = () => {
+    if (!token) return;
+    api.get('/analytics/dashboard')
+      .then((res) => {
+        if (res.data?.success && res.data?.data) setOfficialAnalytics(res.data.data);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadOfficialAnalytics();
+  }, [token, user?.id, user?.storeId]);
+
   useEffect(() => { ++analyticsGeneration.current;analyticsFlight.current=null;setOrders([]);setDevices([]);setProducts([]);setAnalyticsReady({orders:false,devices:false,products:false});if(token)void fetchData();return()=>{++analyticsGeneration.current;}; }, [token,user?.id,user?.storeId]);
-  useDashboardRefresh(fetchData,'analytics:'+user?.id+':'+user?.storeId);
+  useDashboardRefresh(() => { loadOfficialAnalytics(); return fetchData(); },'analytics:'+user?.id+':'+user?.storeId);
 
   const handleRefresh = () => {
     setRefreshing(true);
+    loadOfficialAnalytics();
     fetchData();
   };
 
@@ -332,6 +347,44 @@ export const StoreAnalyticsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {officialAnalytics && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20 shadow-sm">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Doanh thu thực nhận (đơn hoàn tất)
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-emerald-900 dark:text-emerald-200">
+              {formatMetric(officialAnalytics.realizedRevenue ?? officialAnalytics.revenueSummary?.realizedRevenue, true)}
+            </div>
+            <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+              Chỉ tính đơn Đã giao / Hoàn tất
+            </p>
+          </div>
+          <div className="p-4 rounded-xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 shadow-sm">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+              Doanh thu ròng cửa hàng
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-sky-900 dark:text-sky-200">
+              {formatMetric(officialAnalytics.netRevenue ?? officialAnalytics.revenueSummary?.netRevenue, true)}
+            </div>
+            <p className="text-[11px] text-sky-700/80 dark:text-sky-400/80 mt-0.5">
+              Sau trừ hoa hồng nền tảng
+            </p>
+          </div>
+          <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Phí hoa hồng nền tảng
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-zinc-900 dark:text-zinc-100">
+              {formatMetric(officialAnalytics.platformCommission ?? officialAnalytics.revenueSummary?.platformCommission, true)}
+            </div>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Số liệu chính thức từ máy chủ
+            </p>
+          </div>
+        </div>
+      )}
 
       {analyticsError && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">{analyticsError}</p>}
       {/* Revenue and order volume chart */}

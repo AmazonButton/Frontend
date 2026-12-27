@@ -1149,6 +1149,7 @@ export const ProfilePage: React.FC = () => {
                 {activeTab === 'ADDRESSES' && 'Địa chỉ đã lưu'}
                 {activeTab === 'NOTIFICATIONS' && 'Cấu hình chuông báo & Kênh nhận đơn'}
                 {activeTab === 'SECURITY' && 'Bảo mật & Đổi mật khẩu'}
+                {!['INFO', 'DEVICES', 'ORDERS', 'ADDRESSES', 'NOTIFICATIONS', 'SECURITY'].includes(activeTab) && 'Thông tin cá nhân'}
               </h1>
               {activeTab === 'INFO' && isStoreOwner && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shadow-sm">

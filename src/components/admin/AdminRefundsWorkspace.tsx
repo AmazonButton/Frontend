@@ -459,6 +459,10 @@ export const AdminRefundsWorkspace: React.FC = () => {
     };
     socket.on('ORDER_REFUNDED', handleOrderRefunded);
     socket.on('order:refunded', handleOrderRefunded);
+    socket.on('ORDER_REFUND_REQUIRED', handleOrderRefunded);
+    socket.on('RENTAL_REFUND_CREATED', handleOrderRefunded);
+    socket.on('RENTAL_REFUND_COMPLETED', handleOrderRefunded);
+    socket.on('WITHDRAWAL_REQUESTED', handleOrderRefunded);
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
@@ -476,6 +480,10 @@ export const AdminRefundsWorkspace: React.FC = () => {
     return () => {
       socket.off('ORDER_REFUNDED', handleOrderRefunded);
       socket.off('order:refunded', handleOrderRefunded);
+      socket.off('ORDER_REFUND_REQUIRED', handleOrderRefunded);
+      socket.off('RENTAL_REFUND_CREATED', handleOrderRefunded);
+      socket.off('RENTAL_REFUND_COMPLETED', handleOrderRefunded);
+      socket.off('WITHDRAWAL_REQUESTED', handleOrderRefunded);
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(interval);
     };

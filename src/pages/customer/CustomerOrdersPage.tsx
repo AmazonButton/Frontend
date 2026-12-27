@@ -48,7 +48,7 @@ const statusMeta: Record<string, { label: string; badge: string; icon: React.Ele
   OUT_FOR_DELIVERY: { label: 'Đang giao', badge: 'bg-blue-50 text-blue-700 border-blue-200', icon: Truck },
   READY_FOR_DELIVERY: { label: 'Sẵn sàng giao', badge: 'bg-blue-50 text-blue-700 border-blue-200', icon: PackageCheck },
   SHIPPING: { label: 'Đang giao', badge: 'bg-blue-50 text-blue-700 border-blue-200', icon: Truck },
-  DELIVERY_FAILED: { label: 'Giao hÃ ng tháº¥t báº¡i', badge: 'bg-rose-50 text-rose-700 border-rose-200', icon: CircleAlert },
+  DELIVERY_FAILED: { label: 'Giao hàng thất bại', badge: 'bg-rose-50 text-rose-700 border-rose-200', icon: CircleAlert },
   COMPLETED: { label: 'Đã giao', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: PackageCheck },
   CANCELLED: { label: 'Đã hủy', badge: 'bg-rose-50 text-rose-700 border-rose-200', icon: CircleAlert },
   REJECTED: { label: 'Không thể xử lý', badge: 'bg-rose-50 text-rose-700 border-rose-200', icon: CircleAlert },
@@ -56,7 +56,7 @@ const statusMeta: Record<string, { label: string; badge: string; icon: React.Ele
 
 const isActiveOrder = isActiveDashboardOrder;
 
-const formatPrice = (value: number) => `${(value || 0).toLocaleString('vi-VN')} â‚«`;
+const formatPrice = (value: number) => `${(value || 0).toLocaleString('vi-VN')} ₫`;
 
 const viOrderDateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
@@ -783,7 +783,7 @@ export const CustomerOrdersPage: React.FC = () => {
   }, [currentPage, totalPages]);
 
   const filters: Array<{ id: OrderFilter; label: string; count: number }> = [
-    { id: 'ALL', label: 'Táº¥t cáº£', count: summary.total },
+    { id: 'ALL', label: 'Tất cả', count: summary.total },
     { id: 'ACTIVE', label: 'Đang xử lý', count: summary.active },
     { id: 'COMPLETED', label: 'Đã giao', count: summary.completed },
     { id: 'CANCELLED', label: 'Đã hủy', count: orders.filter((order) => ['CANCELLED', 'REJECTED'].includes(getOrderStatus(order))).length },
@@ -823,7 +823,7 @@ export const CustomerOrdersPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">{item.label}</p>
-                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{isLoading || (error && !orders.length) ? 'â€”' : item.value}</p>
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{isLoading || (error && !orders.length) ? '—' : item.value}</p>
                 </div>
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${item.tone}`}><Icon className="w-4.5 h-4.5" /></div>
               </div>
@@ -956,7 +956,7 @@ export const CustomerOrdersPage: React.FC = () => {
                 const canCancel = !isCancelled && ['PENDING', 'CONFIRMED', 'DELIVERY_FAILED'].includes(currentStatus);
                 const canPayNow = canSwitchPayment && !isCod;
                 const canSwitchToPayos = canSwitchPayment && isCod;
-                const itemSummary = order.items.slice(0, 2).map((item) => `${item.quantity}Ã— ${item.productName}`).join(', ');
+                const itemSummary = order.items.slice(0, 2).map((item) => `${item.quantity}× ${item.productName}`).join(', ');
                 return (
                   <motion.article key={order.id || order.orderNumber || index} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.035, 0.22) }}>
                     <button
@@ -1040,7 +1040,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                 <div className="space-y-3">
                                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-zinc-800">
                                     <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Sản phẩm đã đặt</p>
-                                    <span className="text-[11px] font-medium text-slate-400">{order.items.length} máº·t hÃ ng</span>
+                                    <span className="text-[11px] font-medium text-slate-400">{order.items.length} mặt hàng</span>
                                   </div>
                                   <div className="space-y-2.5">
                                     {order.items.map((item, itemIdx) => (
@@ -1049,7 +1049,7 @@ export const CustomerOrdersPage: React.FC = () => {
                                         className="flex items-center justify-between gap-4 rounded-lg bg-slate-50/80 dark:bg-zinc-800/60 px-3 py-2 text-xs"
                                       >
                                         <div className="min-w-0">
-                                          <p className="text-slate-800 dark:text-zinc-100 font-semibold truncate">{item.quantity}Ã— {item.productName}</p>
+                                          <p className="text-slate-800 dark:text-zinc-100 font-semibold truncate">{item.quantity}× {item.productName}</p>
                                           <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
                                             Đơn giá: {formatPrice(item.unitPrice || (item.totalPrice / Math.max(1, item.quantity)))}
                                           </p>
@@ -1435,7 +1435,7 @@ export const CustomerOrdersPage: React.FC = () => {
                 <span>Trước</span>
               </button>
               {pageItems.map((item, index) => item === 'ellipsis' ? (
-                <span key={`ellipsis-${index}`} className="grid min-h-9 w-8 place-items-center text-xs text-slate-400">â€¦</span>
+                <span key={`ellipsis-${index}`} className="grid min-h-9 w-8 place-items-center text-xs text-slate-400">…</span>
               ) : (
                 <button
                   type="button"
@@ -1623,7 +1623,7 @@ export const CustomerOrdersPage: React.FC = () => {
                     <div key={idx} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
                       <div className="min-w-0">
                         <p className={`font-semibold truncate ${line.inStock ? 'text-slate-900 dark:text-white' : 'text-slate-400 line-through'}`}>
-                          {line.quantity}Ã— {line.productName}
+                          {line.quantity}× {line.productName}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           {line.currentPrice !== line.oldUnitPrice ? (

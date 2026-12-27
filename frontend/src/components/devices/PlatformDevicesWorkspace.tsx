@@ -2,19 +2,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  AlertCircle,
   Boxes,
-  CheckCircle2,
   CheckSquare,
+  Clock,
   Cpu,
-  FileSpreadsheet,
+  History,
   PlusCircle,
   RefreshCw,
   RotateCcw,
   Send,
   Square,
-  Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import { api } from '../../services/api';
@@ -191,6 +188,7 @@ export interface PlatformDevicesWorkspaceProps {
   allDevices?: any[];
   stores?: any[];
   onRefresh?: () => Promise<void> | void;
+  viewMode?: 'ALL' | 'WAREHOUSE' | 'ALLOCATED';
 }
 
 const PAGE_SIZE = 20;
@@ -199,15 +197,25 @@ const STORE_PAGE_SIZE = 50;
 const isCanceledRequest = (err: any, signal: AbortSignal): boolean =>
   signal.aborted || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED';
 
+const compareDeviceAsc = (a: any, b: any): number =>
+  String(a?.deviceId || a?.buttonCode || '').localeCompare(
+    String(b?.deviceId || b?.buttonCode || ''),
+    undefined,
+    { numeric: true, sensitivity: 'base' },
+  );
+
 export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> = ({
   unassignedDevices: initialUnassigned,
   allDevices: initialDevices,
   stores: initialStores = [],
   onRefresh,
+  viewMode = 'ALL',
 }) => {
-  // Server-paginated Unassigned Warehouse state
+  // Server-paginated Unassigned Warehouse state (sorted low-to-high)
   const [unassignedList, setUnassignedList] = useState<any[]>(() =>
-    Array.isArray(initialUnassigned) ? initialUnassigned.filter(isUnassignedWarehouseDevice) : []
+    Array.isArray(initialUnassigned)
+      ? initialUnassigned.filter(isUnassignedWarehouseDevice).sort(compareDeviceAsc)
+      : []
   );
   const [unassignedPage, setUnassignedPage] = useState(1);
   const [unassignedTotal, setUnassignedTotal] = useState(() =>
@@ -219,7 +227,9 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
 
   // Server-paginated Allocated Devices state (keyed on custodyStoreId & inventoryState)
   const [allocatedDevices, setAllocatedDevices] = useState<any[]>(() =>
-    Array.isArray(initialDevices) ? initialDevices.filter(isAllocatedDevice) : []
+    Array.isArray(initialDevices)
+      ? initialDevices.filter(isAllocatedDevice).sort(compareDeviceAsc)
+      : []
   );
   const [allocatedPage, setAllocatedPage] = useState(1);
   const [allocatedTotal, setAllocatedTotal] = useState(() =>
@@ -252,15 +262,44 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
   const [resetDeviceIdInput, setResetDeviceIdInput] = useState('');
   const [isFactoryResetting, setIsFactoryResetting] = useState(false);
 
-  const [showBulkCsvModal, setShowBulkCsvModal] = useState(false);
-  const [bulkCsvText, setBulkCsvText] = useState('');
-  const [bulkRows, setBulkRows] = useState<BulkCsvRowInput[]>([]);
-  const [isImportingBulk, setIsImportingBulk] = useState(false);
-  const [bulkImportError, setBulkImportError] = useState('');
-  const [bulkImportResult, setBulkImportResult] = useState<{
-    count: number;
-    message: string;
-  } | null>(null);
+  const [historyDevice, setHistoryDevice] = useState<any | null>(null);
+  const [historyData, setHistoryData] = useState<any | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+
+  const formatDurationVi = (seconds?: number | null) => {
+    const s = Math.max(0, Math.floor(Number(seconds || 0)));
+    const mins = Math.floor(s / 60);
+    const d = Math.floor(mins / 1440);
+    const h = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    const parts: string[] = [];
+    if (d > 0) parts.push(`${d} ngày`);
+    if (h > 0) parts.push(`${h} giờ`);
+    if (m > 0 || parts.length === 0) parts.push(`${m} phút`);
+    return parts.join(' ');
+  };
+
+  const openDeviceHistory = async (dev: any) => {
+    const targetId = String(dev?.deviceId || dev?.buttonCode || dev?.id || '');
+    if (!targetId) return;
+    setHistoryDevice(dev);
+    setHistoryData(null);
+    setHistoryError('');
+    setHistoryLoading(true);
+    try {
+      const res = await api.get(`/devices/${encodeURIComponent(targetId)}/history`);
+      if (res.data?.success) {
+        setHistoryData(res.data.data);
+      } else {
+        setHistoryError(res.data?.message || 'Không tải được lịch sử vòng đời thiết bị.');
+      }
+    } catch (err: any) {
+      setHistoryError(err?.response?.data?.message || 'Không tải được lịch sử vòng đời thiết bị.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   const unassignedAbortRef = useRef<AbortController | null>(null);
   const unassignedGenRef = useRef(0);
@@ -272,11 +311,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
   storeLoadedOnceRef.current = storeLoadedOnce;
   const initialStoresRef = useRef(initialStores);
   initialStoresRef.current = initialStores;
-  const storeBucketsCacheRef = useRef<{
-    allocated: any[];
-    stores: any[];
-    value: { storeId: string; storeName: string; storeCode: string; devices: any[] }[];
-  } | null>(null);
 
   const loadUnassigned = useCallback(async () => {
     unassignedAbortRef.current?.abort();
@@ -290,13 +324,14 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         params: {
           page: unassignedPage,
           pageSize: PAGE_SIZE,
+          sortOrder: 'asc',
           ...(unassignedSearch.trim() ? { search: unassignedSearch.trim() } : {}),
         },
         signal: controller.signal,
       });
       if (controller.signal.aborted || gen !== unassignedGenRef.current) return;
       if (res.data?.success && Array.isArray(res.data.data)) {
-        const items = res.data.data.filter(isUnassignedWarehouseDevice);
+        const items = res.data.data.filter(isUnassignedWarehouseDevice).sort(compareDeviceAsc);
         const p = res.data.pagination || {};
         const rawTotal = p.totalItems ?? p.total;
         const total = rawTotal !== undefined && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : items.length;
@@ -328,6 +363,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           page: allocatedPage,
           pageSize: PAGE_SIZE,
           allocatedOnly: 'true',
+          sortOrder: 'asc',
           ...(deviceStoreFilter !== 'ALL' ? { custodyStoreId: deviceStoreFilter } : {}),
           ...(deviceSearchQuery.trim() ? { search: deviceSearchQuery.trim() } : {}),
         },
@@ -335,7 +371,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       });
       if (controller.signal.aborted || gen !== allocatedGenRef.current) return;
       if (res.data?.success && Array.isArray(res.data.data)) {
-        const items = res.data.data.filter(isAllocatedDevice);
+        const items = res.data.data.filter(isAllocatedDevice).sort(compareDeviceAsc);
         const p = res.data.pagination || {};
         const rawTotal = p.totalItems ?? p.total;
         const total = rawTotal !== undefined && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : items.length;
@@ -508,7 +544,12 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
     if (e) e.preventDefault();
     const targetId = resetDeviceIdInput.trim();
     if (!targetId) {
-      toast.warning('Vui lòng nhập hoặc chọn mã thiết bị cần khôi phục xuất xưởng');
+      toast.warning('Vui lòng nhập hoặc chọn mã thiết bị cần khôi phục về kho');
+      return;
+    }
+    const targetDev = allocatedDevices.find((d) => d.deviceId === targetId);
+    if (targetDev?.customerId && targetDev?.status === 'ACTIVE') {
+      toast.warning('Thiết bị đang được khách thuê. Phải hoàn tất quy trình trả nút/trả hợp đồng trước khi khôi phục về kho trống.');
       return;
     }
 
@@ -517,10 +558,32 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       const res = await api.post(`/devices/${encodeURIComponent(targetId)}/factory-reset`);
       if (res.data?.success) {
         toast.success(
-          res.data.message || `Đã khôi phục cài đặt gốc nút [${targetId}] thành công!`
+          res.data.message || `Đã khôi phục và đưa nút [${targetId}] về kho hệ thống thành công!`
         );
+        const reclaimed = allocatedDevices.find((d) => d.deviceId === targetId);
         setShowFactoryResetModal(false);
         setResetDeviceIdInput('');
+        setSelectedDeviceIds((prev) => prev.filter((id) => id !== targetId));
+        if (reclaimed) {
+          setAllocatedDevices((prev) => prev.filter((d) => d.deviceId !== targetId));
+          setAllocatedTotal((prev) => Math.max(0, prev - 1));
+          setUnassignedList((prev) => {
+            const exists = prev.some((d) => d.deviceId === targetId);
+            if (exists) return prev;
+            const warehouseItem = {
+              ...reclaimed,
+              customerId: null,
+              customer: null,
+              custodyStoreId: null,
+              custodyStore: null,
+              inventoryState: 'IN_PLATFORM_WAREHOUSE',
+              status: 'UNASSIGNED',
+            };
+            return [...prev, warehouseItem].sort(compareDeviceAsc).slice(0, PAGE_SIZE);
+          });
+          setUnassignedTotal((prev) => prev + 1);
+        }
+        setUnassignedPage(1);
         await refreshAll();
       }
     } catch (err: any) {
@@ -529,179 +592,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
       setIsFactoryResetting(false);
     }
   };
-
-  const validatedBulkRows = validateBulkCsvRows(bulkRows);
-  const invalidBulkCount = validatedBulkRows.filter((row) => !row.isValid).length;
-  const validBulkCount = validatedBulkRows.length - invalidBulkCount;
-  const exceedsBulkLimit = validatedBulkRows.length > 500;
-
-  const openBulkCsvModal = () => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setShowBulkCsvModal(true);
-  };
-
-  const applyBulkCsvText = (rawText: string) => {
-    setBulkCsvText(rawText);
-    setBulkRows(parseBulkCsvText(rawText));
-    setBulkImportError('');
-    setBulkImportResult(null);
-  };
-
-  const handleBulkCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const content =
-        typeof file.text === 'function'
-          ? await file.text()
-          : await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result || ''));
-              reader.onerror = () => reject(new Error('Không đọc được tệp CSV'));
-              reader.readAsText(file);
-            });
-      applyBulkCsvText(content);
-    } catch (err: any) {
-      setBulkImportError(err?.message || 'Không thể đọc tệp CSV được chọn.');
-    }
-  };
-
-  const handleDownloadBulkCsvTemplate = () => {
-    if (
-      typeof document !== 'undefined' &&
-      typeof document.createElement === 'function' &&
-      typeof Blob !== 'undefined' &&
-      typeof URL !== 'undefined' &&
-      typeof URL.createObjectURL === 'function'
-    ) {
-      const blob = new Blob([SAMPLE_BULK_CSV], { type: 'text/csv;charset=utf-8;' });
-      const href = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = href;
-      anchor.download = 'iot-buttons-import-template.csv';
-      anchor.click();
-      URL.revokeObjectURL?.(href);
-      return;
-    }
-    applyBulkCsvText(SAMPLE_BULK_CSV);
-  };
-
-  const handleUpdateBulkRowField = (
-    rowId: string,
-    field: keyof Omit<BulkCsvRowInput, 'rowId'>,
-    value: string
-  ) => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) =>
-      prev.map((row) => (row.rowId === rowId ? { ...row, [field]: value } : row))
-    );
-  };
-
-  const handleRemoveBulkRow = (rowId: string) => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) => prev.filter((row) => row.rowId !== rowId));
-  };
-
-  const handleRemoveInvalidBulkRows = () => {
-    const validIds = new Set(validatedBulkRows.filter((r) => r.isValid).map((r) => r.rowId));
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) => prev.filter((row) => validIds.has(row.rowId)));
-  };
-
-  const handleAddBlankBulkRow = () => {
-    setBulkImportError('');
-    setBulkImportResult(null);
-    setBulkRows((prev) => [
-      ...prev,
-      {
-        rowId: `csv-row-manual-${Date.now()}-${prev.length + 1}`,
-        deviceId: '',
-        buttonCode: '',
-        serialNumber: '',
-        macAddress: '',
-        buttonName: '',
-      },
-    ]);
-  };
-
-  const handleSubmitBulkImport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isImportingBulk) return;
-    if (validatedBulkRows.length === 0) {
-      setBulkImportError('Vui lòng tải hoặc nhập ít nhất 1 dòng thiết bị hợp lệ.');
-      return;
-    }
-    if (exceedsBulkLimit) {
-      setBulkImportError('Tối đa 500 dòng mỗi lần nhập CSV. Vui lòng tách thành nhiều đợt.');
-      return;
-    }
-    if (invalidBulkCount > 0) {
-      setBulkImportError(
-        `Còn ${invalidBulkCount} dòng lỗi hoặc trùng lặp. Hãy sửa trực tiếp hoặc loại bỏ dòng lỗi trước khi gửi.`
-      );
-      return;
-    }
-
-    setIsImportingBulk(true);
-    setBulkImportError('');
-    setBulkImportResult(null);
-    try {
-      const payloadRows = validatedBulkRows.map((r) => {
-        const item: Record<string, string> = {};
-        if (r.deviceId.trim()) item.deviceId = r.deviceId.trim().toUpperCase();
-        if (r.buttonCode.trim()) item.buttonCode = r.buttonCode.trim().toUpperCase();
-        if (r.serialNumber.trim()) item.serialNumber = r.serialNumber.trim();
-        if (r.macAddress.trim()) item.macAddress = r.macAddress.trim().toUpperCase();
-        if (r.buttonName.trim()) item.buttonName = r.buttonName.trim();
-        return item;
-      });
-      const res = await api.post('/devices/bulk-import', { rows: payloadRows });
-      if (res.data?.success) {
-        const importedCount = Number(res.data?.count ?? payloadRows.length);
-        const message =
-          res.data?.message || `Đã nhập thành công ${importedCount} nút bấm vào kho hệ thống.`;
-        setBulkImportResult({ count: importedCount, message });
-        toast.success(message);
-        setUnassignedPage(1);
-        await refreshAll();
-      } else {
-        setBulkImportError(res.data?.message || 'Máy chủ không xác nhận nhập lô CSV.');
-      }
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message || 'Không thể nhập lô CSV. Dữ liệu đã được giữ lại để kiểm tra.';
-      setBulkImportError(msg);
-      toast.error(msg);
-    } finally {
-      setIsImportingBulk(false);
-    }
-  };
-
-  const storeBuckets = (() => {
-    const cached = storeBucketsCacheRef.current;
-    if (cached && cached.allocated === allocatedDevices && cached.stores === stores) {
-      return cached.value;
-    }
-    const map = new Map<
-      string,
-      { storeId: string; storeName: string; storeCode: string; devices: any[] }
-    >();
-    for (const d of allocatedDevices) {
-      const { storeId: sid, storeName, storeCode } = resolveCustodyStoreMeta(d, stores);
-      if (!sid) continue;
-      if (!map.has(sid)) {
-        map.set(sid, { storeId: sid, storeName, storeCode, devices: [] });
-      }
-      map.get(sid)!.devices.push(d);
-    }
-    const nextValue = Array.from(map.values());
-    storeBucketsCacheRef.current = { allocated: allocatedDevices, stores, value: nextValue };
-    return nextValue;
-  })();
 
   const visibleAllocated = allocatedDevices;
   const selectableIds = visibleAllocated
@@ -712,8 +602,10 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
     selectableIds.every((id) => selectedDeviceIds.includes(id));
 
   return (
-    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-2xs space-y-4">
-      <div className="admin-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-4">
+      {viewMode !== 'ALLOCATED' && (
+        <>
+          <div className="admin-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
         <div className="flex items-center space-x-3">
           <div className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center shrink-0">
             <Cpu className="w-4 h-4" />
@@ -742,14 +634,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           </button>
           <button
             type="button"
-            onClick={openBulkCsvModal}
-            className="px-3.5 py-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:hover:bg-sky-900/60 dark:text-sky-300 text-xs font-medium shadow-xs flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Nhập lô CSV</span>
-          </button>
-          <button
-            type="button"
             disabled={selectedDeviceIds.length === 0}
             onClick={() => setShowAllocateModal(true)}
             className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
@@ -767,10 +651,10 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
               setResetDeviceIdInput('');
               setShowFactoryResetModal(true);
             }}
-            className="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shadow-xs"
+            className="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-medium flex items-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer shadow-sm"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Khôi phục cài đặt gốc</span>
+            <span>Khôi phục về kho</span>
           </button>
         </div>
       </div>
@@ -781,7 +665,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           <strong>{unassignedTotal}</strong> thiết bị chưa phân bổ.
         </p>
         <div className="flex items-center gap-2">
-          <input
+          <input name="platformdevicesworkspace-tim-nut-trong-kho-ma-ten-1"
             type="text"
             value={unassignedSearch}
             onChange={(e) => {
@@ -842,8 +726,6 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     </button>
                   </th>
                   <th scope="col" className="py-2.5 px-3">Mã thiết bị</th>
-                  <th scope="col" className="py-2.5 px-3">Số sê-ri</th>
-                  <th scope="col" className="py-2.5 px-3">Mã ghép nối</th>
                   <th scope="col" className="py-2.5 px-3">Tên kết nối</th>
                   <th scope="col" className="py-2.5 px-3">Trạng thái</th>
                   <th scope="col" className="py-2.5 px-3 text-right">Thao tác</th>
@@ -859,7 +741,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     className={`cursor-pointer transition-colors ${
                       isSelected
                         ? 'bg-zinc-100/70 dark:bg-zinc-800/60'
-                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-850/40'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
                     }`}
                   >
                     <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
@@ -882,15 +764,11 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         {dev.deviceId}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-zinc-500 dark:text-zinc-400 text-[11px]">
-                      {dev.serialNumber}
-                    </td>
-                    <td className="py-2.5 px-3 text-zinc-800 dark:text-zinc-200 font-bold">
-                      {dev.pairingCode || '-'}
-                    </td>
                     <td className="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">
                       <span className="text-[11px] font-sans text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded">
-                        SOB-{dev.deviceId}
+                        {String(dev.deviceId || '').toUpperCase().startsWith('SOB-')
+                          ? dev.deviceId
+                          : `SOB-${dev.deviceId}`}
                       </span>
                     </td>
                     <td className="py-2.5 px-3">
@@ -899,17 +777,28 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetDeviceIdInput(dev.deviceId);
-                          setShowFactoryResetModal(true);
-                        }}
-                        className="px-2 py-1 rounded text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Khôi phục cài đặt gốc</span>
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void openDeviceHistory(dev)}
+                          className="px-2 py-1 rounded text-[11px] font-medium text-[#0E6BA8] dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 border border-sky-200/70 dark:border-sky-800/60 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          title="Xem lịch sử từng khách hàng và vòng đời nút bấm"
+                        >
+                          <History className="w-3 h-3" />
+                          <span>Lịch sử dùng</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetDeviceIdInput(dev.deviceId);
+                            setShowFactoryResetModal(true);
+                          }}
+                          className="px-2 py-1 rounded text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Khôi phục cài đặt gốc</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -944,9 +833,12 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
           )}
         </div>
       )}
+        </>
+      )}
 
-      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {viewMode !== 'WAREHOUSE' && (
+      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
               <span>Nút Bấm Đã Cấp Cho Cửa Hàng</span>
@@ -955,11 +847,11 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
               </span>
             </h3>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Theo dõi các nút đang nằm tại kho cửa hàng theo custodyStoreId và trạng thái tồn kho.
+              Theo dõi nút bấm đang bàn giao tại cửa hàng đối tác. Bấm "Khôi phục về kho" để thu hồi về Kho Nút Bấm Trống ở trên.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <input name="platformdevicesworkspace-tim-ma-nut-cua-hang-2"
               type="text"
               value={deviceSearchQuery}
               onChange={(e) => {
@@ -967,99 +859,38 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 setAllocatedPage(1);
               }}
               placeholder="Tìm mã nút, cửa hàng..."
-              className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
+              className="w-52 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
             />
-            <input
-              type="text"
-              value={storeSearchQuery}
-              onChange={(e) => {
-                setStoreSearchQuery(e.target.value);
-                setStorePage(1);
-              }}
-              placeholder="Tìm cửa hàng (tên/mã)..."
-              aria-label="Tìm cửa hàng trên máy chủ"
-              className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
-            />
-            <select
+            <select name="platformdevicesworkspace-loc-nut-theo-cua-hang-3"
               value={deviceStoreFilter}
               onChange={(e) => {
                 setDeviceStoreFilter(e.target.value);
                 setAllocatedPage(1);
               }}
               aria-label="Lọc nút theo cửa hàng"
-              className="px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8] max-w-md"
+              className="w-56 px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#0E6BA8]"
             >
               <option value="ALL">Tất cả cửa hàng ({allocatedTotal} nút)</option>
               {stores.map((store) => {
                 const sid = String(store.id || store.storeId);
-                const storeDevs = allocatedDevices.filter((d) => resolveCustodyStoreId(d) === sid);
-                const codesPreview = storeDevs.slice(0, 3).map((d) => d.deviceId).join(', ');
-                const suffix =
-                  storeDevs.length > 0
-                    ? ` — ${storeDevs.length} nút trên trang (${codesPreview}${storeDevs.length > 3 ? ', ...' : ''})`
-                    : '';
                 return (
                   <option key={sid} value={sid}>
-                    {store.name || store.storeName} ({store.code || store.storeCode || `#${sid}`}){suffix}
+                    {store.name || store.storeName} ({store.code || store.storeCode || `#${sid}`})
                   </option>
                 );
               })}
             </select>
-            {storeTotalPages > 1 && (
-              <div className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                <button
-                  type="button"
-                  disabled={loadingStores || storePage <= 1}
-                  onClick={() => setStorePage((p) => Math.max(1, p - 1))}
-                  aria-label="Trang cửa hàng trước"
-                  className="px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-40 cursor-pointer"
-                >
-                  ‹
-                </button>
-                <span>{storePage}/{storeTotalPages}</span>
-                <button
-                  type="button"
-                  disabled={loadingStores || storePage >= storeTotalPages}
-                  onClick={() => setStorePage((p) => Math.min(storeTotalPages, p + 1))}
-                  aria-label="Trang cửa hàng sau"
-                  className="px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-40 cursor-pointer"
-                >
-                  ›
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              disabled={loadingAllocated}
+              onClick={() => void loadAllocated()}
+              aria-label="Tải lại nút đã cấp"
+              className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-[#0E6BA8] cursor-pointer disabled:opacity-40"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingAllocated ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
-
-        {storeBuckets.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {storeBuckets.map((b) => {
-              const isActive = deviceStoreFilter === b.storeId;
-              const availableCount = b.devices.filter((d) => !d.customerId).length;
-              return (
-                <button
-                  key={b.storeId}
-                  type="button"
-                  onClick={() => {
-                    setDeviceStoreFilter(isActive ? 'ALL' : b.storeId);
-                    setAllocatedPage(1);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition-all cursor-pointer ${
-                    isActive
-                      ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:bg-sky-950/40 dark:text-sky-300 font-semibold'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
-                  }`}
-                >
-                  <span className="max-w-[180px] truncate font-medium">{b.storeName}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-[#0E6BA8] dark:text-sky-300">
-                    {b.devices.length} nút
-                  </span>
-                  <span className="text-[10px] text-zinc-400">({availableCount} trống)</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {visibleAllocated.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-8 text-center text-xs text-zinc-500">
@@ -1068,7 +899,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         ) : (
           <div className="space-y-2">
             <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-sm">
                 <thead className="bg-zinc-50 dark:bg-zinc-900/60 text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800">
                   <tr>
                     <th scope="col" className="py-2.5 px-3 w-10">
@@ -1114,7 +945,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                       className={`transition-colors ${
                         isSelected
                           ? 'bg-sky-50/60 dark:bg-sky-950/20'
-                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-850/40'
+                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
                       }`}
                     >
                       <td className="py-2.5 px-3">
@@ -1132,55 +963,82 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                           )}
                         </button>
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-zinc-900 dark:text-white">
-                        <span className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                      <td className="py-3 px-3.5 font-semibold text-zinc-900 dark:text-white">
+                        <span className="px-2.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm">
                           {dev.deviceId}
                         </span>
                         {dev.buttonCode && (
-                          <div className="mt-1 text-[10px] font-mono font-normal text-zinc-500 dark:text-zinc-400">
+                          <div className="mt-1 text-xs font-mono font-normal text-zinc-500 dark:text-zinc-400">
                             {dev.buttonCode}
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-zinc-800 dark:text-zinc-200">
+                      <td className="py-3 px-3.5 text-zinc-800 dark:text-zinc-200">
                         <span className="font-medium">{storeName}</span>
                         {storeCode && (
-                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+                          <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                             {storeCode}
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-zinc-600 dark:text-zinc-400">
+                      <td className="py-3 px-3.5 text-zinc-600 dark:text-zinc-400">
                         {dev.customer?.fullName ||
                           (dev.customerId ? `Khách #${dev.customerId}` : 'Chưa gắn khách')}
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-3 px-3.5">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                            dev.status === 'ACTIVE'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium border ${
+                            dev.customerId && dev.status === 'ACTIVE'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                              : dev.status === 'ACTIVE'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
                           }`}
                         >
-                          {dev.status === 'ACTIVE'
-                            ? 'Đang hoạt động'
-                            : dev.status === 'INACTIVE'
-                              ? 'Chưa kích hoạt'
-                              : dev.status || '—'}
+                          {dev.customerId && dev.status === 'ACTIVE'
+                            ? 'Đang thuê · Chờ trả nút'
+                            : dev.status === 'ACTIVE'
+                              ? 'Đang hoạt động'
+                              : dev.status === 'INACTIVE' || dev.status === 'UNASSIGNED'
+                                ? 'Chưa kích hoạt'
+                                : dev.status || '—'}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetDeviceIdInput(dev.deviceId);
-                            setShowFactoryResetModal(true);
-                          }}
-                          className="px-2 py-1 rounded text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Khôi phục về kho</span>
-                        </button>
+                      <td className="py-3 px-3.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void openDeviceHistory(dev)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0E6BA8] dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 border border-sky-200/70 dark:border-sky-800/60 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                            title="Xem lịch sử qua từng khách hàng và vòng đời"
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            <span>Lịch sử</span>
+                          </button>
+                          {dev.customerId && dev.status === 'ACTIVE' ? (
+                            <button
+                              type="button"
+                              onClick={() => toast.warning('Phải hoàn tất quy trình trả nút/trả hợp đồng trước khi khôi phục về kho trống.')}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 transition-colors inline-flex items-center gap-1.5 cursor-not-allowed"
+                              title="Hoàn tất trả nút trước khi khôi phục về kho"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Chờ trả nút</span>
+                            </button>
+                          ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetDeviceIdInput(dev.deviceId);
+                              setShowFactoryResetModal(true);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/60 dark:border-rose-900/50 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Khôi phục về kho</span>
+                          </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1216,6 +1074,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
         </div>
         )}
       </div>
+      )}
 
       {/* Batch Generate Modal */}
       {createPortal(
@@ -1253,7 +1112,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Số lượng nút bấm
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-number-4"
                       type="number"
                       min={1}
                       max={200}
@@ -1267,7 +1126,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Tiền tố mã thiết bị
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-btn-5"
                       type="text"
                       required
                       maxLength={8}
@@ -1338,7 +1197,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                       Chọn Cửa Hàng nhận bàn giao nút (Trang {storePage}/{storeTotalPages} · {stores.length}/{storeTotal} cửa hàng)
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-tim-cua-hang-theo-ten-hoac-m-6"
                       type="text"
                       value={storeSearchQuery}
                       onChange={(e) => {
@@ -1353,7 +1212,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                         {storesError}
                       </p>
                     )}
-                    <select
+                    <select name="platformdevicesworkspace-select-7"
                       required
                       value={selectedStoreId}
                       onChange={(e) => setSelectedStoreId(e.target.value)}
@@ -1459,10 +1318,10 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Khôi phục cài đặt gốc
+                      Khôi phục nút về kho hệ thống
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-zinc-400">
-                      Thu hồi thiết bị về trạng thái xuất xưởng
+                      Xóa liên kết khách hàng/cửa hàng và đưa nút trở lại Kho Nút Bấm Trống
                     </p>
                   </div>
                 </div>
@@ -1471,7 +1330,7 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
                       Mã thiết bị
                     </label>
-                    <input
+                    <input name="platformdevicesworkspace-vd-btn-1891001-8"
                       type="text"
                       required
                       placeholder="VD: BTN-1891001"
@@ -1507,292 +1366,122 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
 
       {createPortal(
         <AnimatePresence>
-          {showBulkCsvModal && (
-            <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
+          {historyDevice && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overscroll-contain">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => !isImportingBulk && setShowBulkCsvModal(false)}
-                className="fixed inset-0 bg-zinc-950/60 backdrop-blur-sm"
+                className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm cursor-pointer"
+                onClick={() => setHistoryDevice(null)}
               />
               <motion.div
                 initial={{ opacity: 0, scale: 0.96, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 10 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Nhập lô thiết bị từ CSV"
-                className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-10"
+                exit={{ opacity: 0, scale: 0.97, y: 6 }}
+                className="relative z-10 w-full max-w-2xl rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl max-h-[88vh] flex flex-col gap-4"
               >
-                <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+                <div className="flex items-start justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-3">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <FileSpreadsheet className="w-4 h-4 text-[#0E6BA8]" />
-                      <span>Nhập Lô Nút Bấm Từ CSV (Xem Trước & Sửa Lỗi)</span>
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
-                      Hỗ trợ cột <code className="font-mono">deviceId, buttonCode, serialNumber, macAddress, buttonName</code> (tối đa 500 dòng/lần). Dòng trùng hoặc sai định dạng sẽ được tô đỏ để sửa tại chỗ.
+                    <div className="flex items-center gap-2">
+                      <History className="w-4 h-4 text-[#0E6BA8]" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Vòng đời &amp; Lịch sử khách hàng: {historyDevice.deviceId}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      Theo dõi toàn bộ lượt bàn giao qua từng khách hàng, cửa hàng và thời lượng sử dụng.
                     </p>
                   </div>
                   <button
                     type="button"
-                    disabled={isImportingBulk}
-                    onClick={() => setShowBulkCsvModal(false)}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                    onClick={() => setHistoryDevice(null)}
+                    className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-white cursor-pointer"
+                    aria-label="Đóng"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                <form onSubmit={handleSubmitBulkImport} className="flex-1 overflow-y-auto p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Chọn tệp .CSV</span>
-                        <input
-                          type="file"
-                          accept=".csv,text/csv"
-                          onChange={handleBulkCsvFileUpload}
-                          className="sr-only"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleDownloadBulkCsvTemplate}
-                        className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        Tải file mẫu CSV
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyBulkCsvText(SAMPLE_BULK_CSV)}
-                        className="px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 cursor-pointer"
-                      >
-                        Điền nhanh dữ liệu mẫu
-                      </button>
+                {historyLoading ? (
+                  <p className="py-10 text-center text-xs text-zinc-500">Đang tải lịch sử vòng đời nút bấm...</p>
+                ) : historyError ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                    {historyError}
+                  </div>
+                ) : historyData && (
+                  <div className="overflow-y-auto space-y-4 pr-1 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Số khách đã dùng</div>
+                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.uniqueCustomersCount ?? 0}</div>
+                      </div>
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Lượt thuê / giao</div>
+                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.totalUsageSessions ?? 0}</div>
+                      </div>
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Tổng thời gian dùng</div>
+                        <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">{formatDurationVi(historyData.summary?.totalUsageSeconds)}</div>
+                      </div>
+                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
+                        <div className="text-[11px] text-zinc-500">Lần thu hồi / luân chuyển</div>
+                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.totalReturns ?? 0} / {historyData.summary?.totalMovements ?? 0}</div>
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                      <span className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                        Tổng: {validatedBulkRows.length}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        Hợp lệ: {validBulkCount}
-                      </span>
-                      {invalidBulkCount > 0 && (
-                        <span className="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                          Lỗi: {invalidBulkCount}
-                        </span>
+                    <div className="space-y-2">
+                      <h4 className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                        <span>Lượt sử dụng theo khách hàng ({historyData.usageSessions?.length || 0})</span>
+                      </h4>
+                      {(!historyData.usageSessions || historyData.usageSessions.length === 0) ? (
+                        <p className="text-zinc-500 py-3">Thiết bị chưa từng được bàn giao cho khách hàng.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {historyData.usageSessions.map((sess: any, idx: number) => (
+                            <div key={`${sess.rentalId}-${idx}`} className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-1 bg-white dark:bg-zinc-950">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-slate-900 dark:text-white">
+                                  {sess.customerName || 'Khách hàng'} {sess.customerPhone ? `· ${sess.customerPhone}` : ''}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${sess.isOngoing ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}`}>
+                                  {sess.isOngoing ? 'Đang sử dụng' : 'Đã thu hồi'} · #{sess.rentalCode}
+                                </span>
+                              </div>
+                              <div className="text-zinc-600 dark:text-zinc-400 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px]">
+                                <span>Cửa hàng: <strong>{sess.storeName || '—'}</strong></span>
+                                <span>Giao: {sess.handedOverAt ? new Date(sess.handedOverAt).toLocaleString('vi-VN') : '—'}</span>
+                                <span>Trả: {sess.returnedAt ? new Date(sess.returnedAt).toLocaleString('vi-VN') : 'Chưa trả'}</span>
+                                <span className="font-semibold text-[#0E6BA8]">Thời lượng: {formatDurationVi(sess.durationSeconds)}</span>
+                              </div>
+                              {sess.inspectionNote && (
+                                <p className="text-[11px] text-zinc-500 italic">Kiểm định trả: {sess.inspectionNote}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                      Dán nội dung CSV (hoặc chỉnh từ tệp đã tải lên)
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={bulkCsvText}
-                      onChange={(e) => applyBulkCsvText(e.target.value)}
-                      placeholder={'deviceId,buttonCode,serialNumber,macAddress,buttonName\nSOB-202601,BTN-2026-01,SN-9901,AA:BB:CC:DD:EE:01,Nut Bam 01'}
-                      className="w-full px-3 py-2 text-xs font-mono border border-zinc-200 dark:border-zinc-700 rounded-lg bg-zinc-50 dark:bg-zinc-950 text-slate-900 dark:text-white focus:outline-none focus:border-[#0E6BA8]"
-                    />
-                  </div>
-
-                  {bulkImportError && (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2.5 text-xs text-rose-700 dark:text-rose-300"
-                    >
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>{bulkImportError}</span>
-                    </div>
-                  )}
-
-                  {bulkImportResult && (
-                    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>
-                        {bulkImportResult.message} (Đã thêm {bulkImportResult.count} thiết bị).
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
-                        Bảng xem trước & chỉnh sửa từng dòng
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleAddBlankBulkRow}
-                          className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
-                        >
-                          + Thêm dòng
-                        </button>
-                        {invalidBulkCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={handleRemoveInvalidBulkRows}
-                            className="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
-                          >
-                            Loại bỏ dòng lỗi ({invalidBulkCount})
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {validatedBulkRows.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 py-6 text-center text-xs text-zinc-500">
-                        Chưa có dòng dữ liệu nào. Hãy chọn tệp CSV, dán nội dung CSV hoặc bấm "Điền nhanh dữ liệu mẫu".
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg max-h-64">
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-zinc-50 dark:bg-zinc-800/70 text-[11px] text-zinc-500 sticky top-0 z-10">
-                            <tr>
-                              <th className="py-2 px-2.5 w-8">#</th>
-                              <th className="py-2 px-2">deviceId</th>
-                              <th className="py-2 px-2">buttonCode</th>
-                              <th className="py-2 px-2">serialNumber</th>
-                              <th className="py-2 px-2">macAddress</th>
-                              <th className="py-2 px-2">buttonName</th>
-                              <th className="py-2 px-2">Kiểm tra</th>
-                              <th className="py-2 px-2 w-10 text-right">Xóa</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                            {validatedBulkRows.map((row, idx) => (
-                              <tr
-                                key={row.rowId}
-                                className={
-                                  row.isValid
-                                    ? 'bg-white dark:bg-zinc-900'
-                                    : 'bg-rose-50/70 dark:bg-rose-950/25'
-                                }
-                              >
-                                <td className="py-1.5 px-2.5 font-mono text-[11px] text-zinc-400">
-                                  {idx + 1}
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.deviceId}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'deviceId', e.target.value)
-                                    }
-                                    placeholder="SOB-..."
-                                    aria-label={`Dòng ${idx + 1} deviceId`}
-                                    className="w-28 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] uppercase"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.buttonCode}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'buttonCode', e.target.value)
-                                    }
-                                    placeholder="BTN-..."
-                                    aria-label={`Dòng ${idx + 1} buttonCode`}
-                                    className="w-28 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] uppercase"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.serialNumber}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'serialNumber', e.target.value)
-                                    }
-                                    placeholder="SN-..."
-                                    className="w-24 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px]"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.macAddress}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'macAddress', e.target.value)
-                                    }
-                                    placeholder="AA:BB:..."
-                                    className="w-32 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[11px] uppercase"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-1.5">
-                                  <input
-                                    type="text"
-                                    value={row.buttonName}
-                                    onChange={(e) =>
-                                      handleUpdateBulkRowField(row.rowId, 'buttonName', e.target.value)
-                                    }
-                                    placeholder="Tên gợi nhớ"
-                                    className="w-32 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[11px]"
-                                  />
-                                </td>
-                                <td className="py-1.5 px-2 min-w-[180px]">
-                                  {row.isValid ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                      <CheckCircle2 className="w-3.5 h-3.5" />
-                                      Hợp lệ
-                                    </span>
-                                  ) : (
-                                    <div className="space-y-0.5 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                                      {row.errors.map((errText, errIdx) => (
-                                        <p key={errIdx}>{errText}</p>
-                                      ))}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="py-1.5 px-2 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveBulkRow(row.rowId)}
-                                    title="Xóa dòng này"
-                                    className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                    {Array.isArray(historyData.movements) && historyData.movements.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="font-bold text-slate-800 dark:text-zinc-200">Lịch sử điều chuyển &amp; thu hồi ({historyData.movements.length})</h4>
+                        <div className="space-y-1.5">
+                          {historyData.movements.map((mv: any) => (
+                            <div key={mv.movementId} className="rounded-lg border border-zinc-100 dark:border-zinc-800 px-3 py-2 bg-zinc-50/50 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <div>
+                                <span className="font-semibold text-slate-800 dark:text-zinc-200">{mv.sourceStoreName || mv.sourceType} → {mv.destStoreName || mv.destType}</span>
+                                {mv.reason && <span className="text-zinc-500"> · {mv.reason}</span>}
+                              </div>
+                              <span className="text-zinc-400 tabular-nums">{mv.createdAt ? new Date(mv.createdAt).toLocaleString('vi-VN') : ''}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
-
-                  <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                    <button
-                      type="button"
-                      disabled={isImportingBulk}
-                      onClick={() => setShowBulkCsvModal(false)}
-                      className="px-3.5 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-50"
-                    >
-                      Đóng
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={
-                        isImportingBulk ||
-                        validBulkCount === 0 ||
-                        invalidBulkCount > 0 ||
-                        exceedsBulkLimit
-                      }
-                      className="px-4 py-2 text-xs font-semibold text-white bg-[#0E6BA8] hover:bg-[#0B5586] rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isImportingBulk
-                        ? 'Đang nhập kho...'
-                        : `Xác Nhận Nhập ${validBulkCount} Thiết Bị`}
-                    </button>
-                  </div>
-                </form>
+                )}
               </motion.div>
             </div>
           )}

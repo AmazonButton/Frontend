@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BarChart3, ChevronDown, RotateCcw } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export const ADMIN_REVENUE_LINKS = [
   { to: '/admin/cashflow', label: 'Dòng tiền & đối soát', icon: BarChart3 },
@@ -13,9 +14,14 @@ export const AdminRevenueNavigation: React.FC<{
   mobile?: boolean; collapsed?: boolean;
   onExpandSidebar?: () => void; onNavigate?: () => void;
 }> = ({ mobile = false, collapsed = false, onExpandSidebar, onNavigate }) => {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const visibleLinks = ADMIN_REVENUE_LINKS.filter(
+    (item) => isSuperAdmin || item.to !== '/admin/refunds',
+  );
   const location = useLocation();
   const section = new URLSearchParams(location.search).get('section');
-  const isRevenue = location.pathname === '/admin/cashflow' || location.pathname === '/admin/refunds' || (location.pathname === '/admin/dashboard' && section === 'ANALYTICS');
+  const isRevenue = location.pathname === '/admin/cashflow' || (isSuperAdmin && location.pathname === '/admin/refunds') || (location.pathname === '/admin/dashboard' && section === 'ANALYTICS');
   const [expanded, setExpanded] = useState(isRevenue);
   const trigger = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
@@ -34,7 +40,7 @@ export const AdminRevenueNavigation: React.FC<{
     <AnimatePresence initial={false}>
       {expanded && !collapsed && <motion.div id={submenuId} key="revenue-submenu" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }} className="overflow-hidden">
         <ul className="my-1 ml-5 space-y-1 border-l border-zinc-200 pl-2 dark:border-zinc-800">
-          {ADMIN_REVENUE_LINKS.map(({ to, label, icon: Icon }) => {
+          {visibleLinks.map(({ to, label, icon: Icon }) => {
             const active = to === '/admin/cashflow' ? location.pathname === '/admin/cashflow' : to === '/admin/refunds'
               ? location.pathname === '/admin/refunds'
               : location.pathname === '/admin/dashboard' && section === 'ANALYTICS';

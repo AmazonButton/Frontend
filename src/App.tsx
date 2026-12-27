@@ -51,7 +51,6 @@ const AdminRentalActivationPage = React.lazy(() => import('./pages/admin/AdminRe
 const SystemStaffWorkspace = React.lazy(() => import('./pages/system-staff/SystemStaffWorkspace').then(module => ({ default: module.SystemStaffWorkspace })));
 const DriverDeliveryPage = React.lazy(() => import('./pages/operations/DriverDeliveryPage').then(module => ({ default: module.DriverDeliveryPage })));
 const DriverShiftManagement = React.lazy(() => import('./pages/operations/DriverShiftManagement').then(module => ({ default: module.DriverShiftPage })));
-const DevicePairingPage = React.lazy(() => import('./pages/customer/DevicePairingPage').then(module => ({ default: module.DevicePairingPage })));
 const CustomerKeymapPage = React.lazy(() => import('./pages/customer/CustomerKeymapPage').then(module => ({ default: module.CustomerKeymapPage })));
 const CustomerInsightsPage = React.lazy(() => import('./pages/customer/CustomerInsightsPage').then(module => ({ default: module.CustomerInsightsPage })));
 

@@ -54,6 +54,7 @@ const formatVndInput = (val: string | number) => {
 };
 const parseVndInput = (val: string) => val.replace(/\D/g, '');
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 import { api } from '../../services/api';
 import { parseOverviewStats, parseOverviewAuditLogs } from '../../services/admin-overview';
 import { formatMetric, metricNumber } from '../../services/dashboard-metrics';
@@ -496,6 +497,30 @@ export const AdminDashboard: React.FC = () => {
     if (activeTab === 'PLANS' && plansSubTab === 'STORE_SUBSCRIPTIONS') void loadStoreSubscriptions();
     return () => { storeSubsRequestVersion.current++; };
   }, [activeTab, plansSubTab, loadStoreSubscriptions]);
+
+  const [officialOverview, setOfficialOverview] = useState<any | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'OVERVIEW') return;
+    let active = true;
+    api.get('/admin/dashboard')
+      .then((res) => {
+        if (active && res.data?.success && res.data?.data) {
+          setOfficialOverview(res.data.data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [activeTab]);
+
+  useDashboardRefresh(() => void fetchAdminData(), 'admin-overview:' + apiSessionMarker());
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onAdminEvent = () => { void fetchAdminData(); };
+    const adminEvents = ['RENTAL_CREATED', 'RENTAL_RETURN_REQUESTED', 'RENTAL_RETURN_CONFIRMED', 'ORDER_REFUND_REQUIRED', 'WITHDRAWAL_REQUESTED'];
+    adminEvents.forEach((ev) => socket.on(ev, onAdminEvent));
+    return () => { adminEvents.forEach((ev) => socket.off(ev, onAdminEvent)); };
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'STORES') return;
@@ -1229,6 +1254,34 @@ export const AdminDashboard: React.FC = () => {
                 <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Tổng giá trị đơn hàng</div>
                 <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">{formatMetric(stats?.totalGmv, true)}</p>
                 <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">Không gồm đơn đã hủy hoặc từ chối</p>
+              </div>
+            </div>
+          )}
+
+          {officialOverview && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/50 rounded-xl shadow-sm">
+                <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Doanh thu thực nhận (đơn hoàn tất)</div>
+                <p className="text-xl font-bold tabular-nums text-emerald-900 dark:text-emerald-200 mt-1">
+                  {formatMetric(officialOverview.realizedRevenue ?? officialOverview.revenueSummary?.realizedRevenue, true)}
+                </p>
+                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+                  Đơn hoàn tất: {formatMetric(officialOverview.completedOrders ?? officialOverview.ordersSummary?.completed)}
+                </p>
+              </div>
+              <div className="p-4 bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200/80 dark:border-sky-900/50 rounded-xl shadow-sm">
+                <div className="text-xs font-medium text-sky-800 dark:text-sky-300">Doanh thu ròng sàn (hoa hồng)</div>
+                <p className="text-xl font-bold tabular-nums text-sky-900 dark:text-sky-200 mt-1">
+                  {formatMetric(officialOverview.platformCommission ?? officialOverview.revenueSummary?.platformCommission ?? officialOverview.netRevenue, true)}
+                </p>
+                <p className="text-[11px] text-sky-700/80 dark:text-sky-400/80 mt-0.5">Theo thống kê tài chính chính thức</p>
+              </div>
+              <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-sm">
+                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">Hợp đồng thuê nút hoạt động</div>
+                <p className="text-xl font-bold tabular-nums text-slate-900 dark:text-white mt-1">
+                  {formatMetric(officialOverview.activeRentals ?? officialOverview.rentalsSummary?.active)}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Dữ liệu tổng hợp /admin/dashboard</p>
               </div>
             </div>
           )}

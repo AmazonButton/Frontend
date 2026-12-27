@@ -176,26 +176,78 @@ export const CashflowPage: React.FC = () => {
     overview: [['sales', 'Doanh thu bán hàng']], wallet: [['walletPeriod', 'Biến động ví trong kỳ'], ['walletCurrent', 'Số dư ví hiện tại']],
     channels: [['paymentChannels', 'PayOS & COD'], ['bankVerification', 'Xác minh ngân hàng'], ['serviceCosts', 'Chi phí dịch vụ']],
   };
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 sm:p-6 dark:text-slate-100">
+  return <div className="mx-auto max-w-7xl space-y-5 text-slate-900 dark:text-slate-100">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><Link to={admin ? '/admin/dashboard?section=ANALYTICS' : '/store/analytics'} className="mb-2 inline-flex items-center gap-1 text-sm text-sky-700 dark:text-sky-300"><ArrowLeft size={16} />Báo cáo doanh thu</Link><h1 className="text-2xl font-bold">Dòng tiền & đối soát</h1><p className="mt-1 text-sm text-slate-500">Tiền thực thu, doanh thu và nghĩa vụ được trình bày riêng.</p></div><button type="button" onClick={refresh} disabled={loading || invalidRange} className={control}><RefreshCw size={15} className={`mr-2 inline ${loading ? 'animate-spin' : ''}`} />Làm mới</button></header>
-    <div className={`${panel} flex flex-wrap items-end gap-3`}><label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><button type="button" onClick={() => fromInputRef.current?.showPicker?.()} aria-label="Mở lịch Từ ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input ref={fromInputRef} aria-label="Từ ngày" type="date" style={{ colorScheme: 'light' }} value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label><label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><button type="button" onClick={() => toInputRef.current?.showPicker?.()} aria-label="Mở lịch Đến ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input ref={toInputRef} aria-label="Đến ngày" type="date" style={{ colorScheme: 'light' }} value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label><label className="text-sm font-medium">Gộp theo<select value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><p className="text-xs text-slate-500">Giờ Việt Nam (UTC+7)</p></div>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2">{[7, 30, 90].map(days => <button key={days} type="button" onClick={() => { setFromDate(inputDate(new Date(Date.now() - (days - 1) * 86400000))); setToDate(inputDate(new Date())); setPage(1); }} className={`${control} text-xs`}>{days} ngày qua</button>)}</div>{!admin && <div className="flex gap-4 text-xs text-sky-700 dark:text-sky-300"><Link to="/store/finance">Gói dịch vụ & ngân hàng ↗</Link><Link to="/store/devices">Nút IoT ↗</Link></div>}</div>
+    <div className={`${panel} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium">Từ ngày<div className="relative mt-1"><button type="button" onClick={() => fromInputRef.current?.showPicker?.()} aria-label="Mở lịch Từ ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-tu-ngay-1" ref={fromInputRef} aria-label="Từ ngày" type="date" style={{ colorScheme: 'light' }} value={fromDate} max={toDate && toDate <= today ? toDate : today} onChange={event => { setFromDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
+          <label className="text-sm font-medium">Đến ngày<div className="relative mt-1"><button type="button" onClick={() => toInputRef.current?.showPicker?.()} aria-label="Mở lịch Đến ngày" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0E6BA8] cursor-pointer"><Calendar size={15} /></button><input name="cashflowpage-den-ngay-2" ref={toInputRef} aria-label="Đến ngày" type="date" style={{ colorScheme: 'light' }} value={toDate} min={fromDate || undefined} max={today} onChange={event => { setToDate(event.target.value); setPage(1); }} className={`${control} block pl-9 ${invalidRange ? '!border-rose-400 focus:!border-rose-500' : ''}`} /></div></label>
+          <label className="text-sm font-medium">Gộp theo<select name="cashflowpage-select-3" value={groupBy} onChange={event => { setGroupBy(event.target.value); setPage(1); }} className={`${control} mt-1 block`}>{[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {[7, 30, 90].map(days => {
+            const expectedFrom = inputDate(new Date(Date.now() - (days - 1) * 86400000));
+            const isActivePreset = fromDate === expectedFrom && toDate === today;
+            return (
+              <button
+                key={days}
+                type="button"
+                onClick={() => { setFromDate(expectedFrom); setToDate(today); setPage(1); }}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  isActivePreset
+                    ? 'border-[#0E6BA8] bg-sky-50 text-[#0E6BA8] dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                {days} ngÃ y qua
+              </button>
+            );
+          })}
+          <span className="text-xs text-slate-400 ml-1">UTC+7</span>
+        </div>
+      </div>
+    </div>
     {invalidRange && <p role="alert" className="text-xs font-medium text-rose-600">{dateError}</p>}
-    <nav aria-label="Báo cáo dòng tiền" className="flex gap-2 overflow-x-auto pb-2">{tabs.map(([key, text]) => <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setPage(1); }} className={`${control} shrink-0 ${tab === key ? '!border-sky-600 !bg-sky-700 text-white' : ''}`}>{text}</button>)}</nav>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Báo cáo dòng tiền" className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/70 p-1.5 overflow-x-auto">
+        {tabs.map(([key, text]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={tab === key}
+            onClick={() => { setTab(key); setPage(1); }}
+            className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              tab === key
+                ? 'bg-[#0E6BA8] text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800'
+            }`}
+          >
+            {text}
+          </button>
+        ))}
+      </nav>
+      {!admin && (
+        <div className="flex items-center gap-4 text-xs font-medium text-sky-700 dark:text-sky-300">
+          <Link to="/store/finance" className="hover:underline">Gói dịch vụ & ngân hàng ↗</Link>
+          <Link to="/store/devices" className="hover:underline">Nút IoT ↗</Link>
+        </div>
+      )}
+    </div>
     {loading && <p role="status" className={panel}>Đang tải dữ liệu hệ thống…</p>}
     {error && <div role="alert" className={`${panel} text-rose-600`}>{error}<button type="button" onClick={refresh} className="ml-3 font-semibold underline">Thử lại</button></div>}
     {!loading && !error && summary && <>
       <p className="text-xs text-slate-500">Cập nhật: {date(summary.asOf)} · Kỳ báo cáo: {date(summary.periodBoundary?.from)} → trước {date(summary.periodBoundary?.toExclusive)}</p>
       {!admin && tab === 'overview' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{storeKpis.map(([path, label]) => <div className={panel} key={path}><p className="text-xs text-slate-500">{label}</p><p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#287da8] dark:text-sky-300">{money(path === 'serviceTotal' ? serviceTotal : at(summary, path))}</p></div>)}</div>}
       {tab === 'overview' && <section className={panel}><h2 className="mb-4 font-semibold">Diễn biến trong kỳ</h2>{!admin && <div className="mb-4 flex justify-end gap-1"><button type="button" aria-pressed={chartMode === 'total'} onClick={() => setChartMode('total')} className={`rounded-lg px-3 py-1.5 text-xs ${chartMode === 'total' ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200' : 'text-slate-500'}`}>{'T\u1ed5ng doanh thu'}</button><button type="button" aria-pressed={chartMode === 'channels'} onClick={() => setChartMode('channels')} className={`rounded-lg px-3 py-1.5 text-xs ${chartMode === 'channels' ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200' : 'text-slate-500'}`}>{'Theo k\u00eanh'}</button></div>}{chartRows.length ? <div className="h-80 sm:h-96"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartRows} margin={{ top: 16, right: 12, bottom: 8, left: 8 }}><defs>{series.map((key, index) => <linearGradient key={key} id={`cashflow-${key}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={['#287da8', '#10b981', '#f59e0b'][index]} stopOpacity={0.32} /><stop offset="95%" stopColor={['#287da8', '#10b981', '#f59e0b'][index]} stopOpacity={0.02} /></linearGradient>)}</defs><CartesianGrid strokeDasharray="4 5" vertical={false} stroke="#94a3b8" strokeOpacity={0.18} /><XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={40} tick={{ fontSize: 11, fill: '#64748b' }} tickMargin={12} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={value => new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} width={60} /><Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', boxShadow: '0 8px 24px #0f172a14', color: '#0f172a' }} formatter={(value: any) => money(value)} /><Legend />{series.map((key, index) => <Area type="monotone" strokeWidth={2.5} fill={`url(#cashflow-${key})`} activeDot={{ r: 5, strokeWidth: 3, stroke: '#fff' }} key={key} dataKey={key} name={labels[key] || (key === 'realCashInflow' ? 'Tiền thực nhận' : 'Tiền thực chi')} stroke={['#287da8', '#10b981', '#f59e0b'][index]} dot={false} connectNulls={false} />)}</AreaChart></ResponsiveContainer></div> : <p className="text-sm text-slate-500">API chưa trả chuỗi dữ liệu trong kỳ.</p>}</section>}
-      <div className="grid gap-4 md:grid-cols-2">{(groups[tab] || []).map(([key, label]) => <section key={key} className={`${panel} ${!admin && tab === 'overview' ? 'md:col-span-2' : ''}`}><h2 className="mb-3 font-semibold">{label}</h2><Breakdown value={at(summary, key)} /></section>)}</div>
+      <div className="grid gap-4 md:grid-cols-2">{(groups[tab] || []).map(([key, label], index, list) => <section key={key} className={`${panel} ${list.length % 2 === 1 && index === list.length - 1 ? 'md:col-span-2' : ''}`}><h2 className="mb-3 font-semibold">{label}</h2><Breakdown value={at(summary, key)} /></section>)}</div>
       {tab === 'wallet' && summary.walletPeriod?.hasOpeningBalanceHistory === false && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Ví mới hoặc chưa có lịch sử trước kỳ báo cáo.</p>}
       {admin && tab === 'obligations' && <p className="text-sm text-slate-500">Nghĩa vụ đang chờ không chịu bộ lọc ngày. Không cộng lại tiền rút đang chờ với phần ví đã phong tỏa.</p>}
       {tab === 'products' && <div className="grid gap-4 md:grid-cols-2">{[['byProduct', 'Theo sản phẩm'], ['byCategory', 'Theo danh mục']].map(([key, title]) => <section className={panel} key={key}><h2 className="mb-3 font-semibold">{title}</h2>{Array.isArray(summary[key]) && summary[key].length ? summary[key].map((item: any, index: number) => <div key={index} className="border-b py-3 dark:border-slate-800"><p className="font-medium">{item.productName || item.categoryName || item.name || '—'}</p><Breakdown value={Object.fromEntries(Object.entries(item).filter(([field]) => !/name|id/i.test(field)))} /></div>) : <p className="text-sm text-slate-500">Chưa nhận được dữ liệu mục này.</p>}</section>)}</div>}
     </>}
     {details && <section className={panel}>
-      <div className="mb-4 flex flex-wrap gap-2"><label className="text-sm">Bảng chi tiết<select aria-label="Bảng chi tiết" value={detailType} onChange={event => { setDetailType(event.target.value); setFilter(''); setPage(1); }} className={`${control} ml-2`}>{(admin ? [['orders', 'Đơn hàng'], ['wallets', 'Ví'], ['deposits', 'Tiền cọc'], ['payouts', 'Chi trả'], ['overpayments', 'Tiền thừa'], ['bank-verifications', 'Xác minh ngân hàng'], ['store-cash', 'Thu hộ tại shop']] : [['ledger', 'Sổ giao dịch'], ['withdrawals', 'Rút tiền'], ['store-cash', 'Thu hộ tại shop']]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{!admin && detailType !== 'store-cash' && <label className="text-sm">Lọc<select aria-label="Lọc giao dịch" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }} className={`${control} ml-2`}><option value="">Tất cả</option>{(detailType === 'ledger' ? ['ORDER_REVENUE', 'SUBSCRIPTION_PAYMENT', 'WITHDRAWAL_DEBIT', 'WITHDRAWAL_REFUND', 'RENTAL_CASH_COLLECTION_OFFSET'] : ['PENDING', 'PROCESSING', 'SUCCESS', 'FAILED']).map(value => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></label>}</div>
+      <div className="mb-4 flex flex-wrap gap-2"><label className="text-sm">Bảng chi tiết<select name="cashflowpage-bang-chi-tiet-4" aria-label="Bảng chi tiết" value={detailType} onChange={event => { setDetailType(event.target.value); setFilter(''); setPage(1); }} className={`${control} ml-2`}>{(admin ? [['orders', 'Đơn hàng'], ['wallets', 'Ví'], ['deposits', 'Tiền cọc'], ['payouts', 'Chi trả'], ['overpayments', 'Tiền thừa'], ['bank-verifications', 'Xác minh ngân hàng'], ['store-cash', 'Thu hộ tại shop']] : [['ledger', 'Sổ giao dịch'], ['withdrawals', 'Rút tiền'], ['store-cash', 'Thu hộ tại shop']]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{!admin && detailType !== 'store-cash' && <label className="text-sm">Lọc<select name="cashflowpage-loc-giao-dich-5" aria-label="Lọc giao dịch" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }} className={`${control} ml-2`}><option value="">Tất cả</option>{(detailType === 'ledger' ? ['ORDER_REVENUE', 'SUBSCRIPTION_PAYMENT', 'WITHDRAWAL_DEBIT', 'WITHDRAWAL_REFUND', 'RENTAL_CASH_COLLECTION_OFFSET'] : ['PENDING', 'PROCESSING', 'SUCCESS', 'FAILED']).map(value => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></label>}</div>
       {!loading && !error && <><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{detailColumns[detailType].map(([key, label]) => <th key={key} className="whitespace-nowrap border-b p-3 dark:border-slate-700">{label}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={row.id || index}>{detailColumns[detailType].map(([key]) => <td key={key} className="border-b p-3 dark:border-slate-800">{row[key] == null ? '—' : /At$/.test(key) ? date(row[key]) : /amount|balance/i.test(key) ? money(row[key]) : typeof row[key] === 'boolean' ? row[key] ? 'Có' : 'Không' : statusLabels[row[key]] || String(row[key])}</td>)}</tr>)}</tbody></table></div>{rows.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Không có giao dịch phù hợp trong kỳ.</p>}<nav aria-label="Trang giao dịch" className="mt-4 flex items-center justify-center gap-3"><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)} className={control}>‹ Trước</button><span>Trang {page} / {Math.max(1, pagination?.totalPages || 1)}</span><button type="button" disabled={page >= (pagination?.totalPages || 1)} onClick={() => setPage(value => value + 1)} className={control}>Sau ›</button></nav></>}
     </section>}
-  </main>;
+  </div>;
 };
