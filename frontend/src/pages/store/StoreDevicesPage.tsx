@@ -427,6 +427,7 @@ const StoreDevicesWorkspace: React.FC = () => {
   const [telemetries, setTelemetries] = useState<DeviceTelemetry[]>([]);
   const [auditLogs, setAuditLogs] = useState<DeviceAuditLog[]>([]);
   const [deviceHistory, setDeviceHistory] = useState<any | null>(null);
+  const [deviceHistoryError, setDeviceHistoryError] = useState('');
   const [inspectLoading, setInspectLoading] = useState(false);
 
   // Bulk Import Modal
@@ -1114,20 +1115,34 @@ const StoreDevicesWorkspace: React.FC = () => {
     setInspectDevice(device);
     setActiveTab(initialTab);
     setDeviceHistory(null);
+    setDeviceHistoryError('');
     setInspectLoading(true);
     try {
       const [telRes, logRes, histRes] = await Promise.all([
         api.get(`/devices/${device.deviceId}/telemetry`).catch(() => null),
         api.get(`/devices/${device.deviceId}/audit-logs`).catch(() => null),
-        api.get(`/devices/${encodeURIComponent(device.deviceId)}/history`).catch(() => null),
+        api.get(`/devices/${encodeURIComponent(device.deviceId)}/history`).catch((err) => ({ error: err })),
       ]);
-      if (!telRes && !logRes && !histRes) {
+      if (!telRes && !logRes && (!histRes || 'error' in histRes)) {
         toast.error('Không tải được dữ liệu thiết bị.');
+        setDeviceHistoryError('Chưa tải được lịch sử vòng đời thiết bị.');
         return;
       }
-      if (telRes?.data?.success) setTelemetries(telRes.data.data);
-      if (logRes?.data?.success) setAuditLogs(logRes.data.data);
-      if (histRes?.data?.success) setDeviceHistory(histRes.data.data);
+      if (telRes?.data?.success) {
+        const rawTel = telRes.data.data;
+        setTelemetries(Array.isArray(rawTel) ? rawTel : rawTel ? [rawTel] : []);
+      }
+      if (logRes?.data?.success) {
+        setAuditLogs(Array.isArray(logRes.data.data) ? logRes.data.data : []);
+      }
+      if (histRes && 'error' in histRes) {
+        const errAny: any = histRes.error;
+        setDeviceHistoryError(errAny?.response?.data?.message || 'Không tải được lịch sử vòng đời thiết bị.');
+      } else if (histRes?.data?.success) {
+        setDeviceHistory(histRes.data.data);
+      } else if (histRes?.data?.message) {
+        setDeviceHistoryError(histRes.data.message);
+      }
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Không tải được dữ liệu thiết bị.');
     } finally {
@@ -2635,10 +2650,10 @@ const StoreDevicesWorkspace: React.FC = () => {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                          {telemetries.map((t) => (
-                            <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          {(Array.isArray(telemetries) ? telemetries : []).map((t: any, idx: number) => (
+                            <tr key={t.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                               <td className="py-2 text-slate-500">
-                                {new Date(t.createdAt).toLocaleTimeString('vi-VN')}
+                                {(t.createdAt || t.lastSeenAt) ? new Date(t.createdAt || t.lastSeenAt).toLocaleTimeString('vi-VN') : '—'}
                               </td>
                               {(() => {
                                 const batteryUi = getBatteryAppearance(t.batteryLevel);
@@ -2649,12 +2664,12 @@ const StoreDevicesWorkspace: React.FC = () => {
                                 );
                               })()}
                               <td className="py-2 text-slate-600 dark:text-slate-300">
-                                {t.voltageMv} mV
+                                {t.voltageMv != null ? `${t.voltageMv} mV` : '—'}
                               </td>
                               <td className="py-2 text-[#287DA8] font-semibold">
-                                {t.wifiRSSI} dBm
+                                {t.wifiRSSI != null ? `${t.wifiRSSI} dBm` : '—'}
                               </td>
-                              <td className="py-2 text-slate-500">{t.bootReason}</td>
+                              <td className="py-2 text-slate-500">{t.bootReason || t.healthStatus || '—'}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -2701,10 +2716,12 @@ const StoreDevicesWorkspace: React.FC = () => {
                 {/* Tab 3: Customer Usage & Lifecycle History (Store-scoped) */}
                 {activeTab === 'history' && (
                   <div className="max-h-80 overflow-y-auto space-y-3 text-xs">
-                    {inspectLoading && !deviceHistory ? (
+                    {inspectLoading && !deviceHistory && !deviceHistoryError ? (
                       <p className="text-slate-400 py-6 text-center">Đang tải lịch sử khách hàng...</p>
-                    ) : !deviceHistory || (Array.isArray(deviceHistory.usageSessions) && deviceHistory.usageSessions.length === 0 && Array.isArray(deviceHistory.movements) && deviceHistory.movements.length === 0) ? (
-                      <p className="text-slate-400 py-6 text-center">Nút bấm này chưa phát sinh lượt bàn giao khách tại cửa hàng.</p>
+                    ) : deviceHistoryError ? (
+                      <p className="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3 text-rose-700 dark:text-rose-300 text-center">{deviceHistoryError}</p>
+                    ) : !deviceHistory || ((deviceHistory.usageSessions?.length ?? 0) === 0 && (deviceHistory.movements?.length ?? 0) === 0) ? (
+                      <p className="text-slate-400 py-6 text-center">Nút bấm này chưa phát sinh lượt bàn giao khách hoặc luân chuyển tại cửa hàng.</p>
                     ) : (
                       <>
                         {Array.isArray(deviceHistory.usageSessions) && deviceHistory.usageSessions.length > 0 && (
@@ -2734,6 +2751,22 @@ const StoreDevicesWorkspace: React.FC = () => {
                                 </div>
                               );
                             })}
+                          </div>
+                        )}
+                        {Array.isArray(deviceHistory.movements) && deviceHistory.movements.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Lịch sử điều chuyển &amp; kho ({deviceHistory.movements.length})
+                            </p>
+                            {deviceHistory.movements.map((mv: any) => (
+                              <div key={mv.movementId} className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/60 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div>
+                                  <span className="font-semibold text-slate-800 dark:text-zinc-200">{mv.sourceStoreName || mv.sourceType} → {mv.destStoreName || mv.destType}</span>
+                                  {mv.reason && <span className="text-slate-500"> · {mv.reason}</span>}
+                                </div>
+                                <span className="text-slate-400 tabular-nums">{mv.createdAt ? new Date(mv.createdAt).toLocaleString('vi-VN') : ''}</span>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </>

@@ -53,6 +53,7 @@ const formatVndInput = (val: string | number) => {
   return digits ? Number(digits).toLocaleString('vi-VN') : '';
 };
 const parseVndInput = (val: string) => val.replace(/\D/g, '');
+import { useAuth } from '../../context/AuthContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 import { api } from '../../services/api';
@@ -263,6 +264,8 @@ const renderAuditLogDetails = (log: AuditLog) => {
 };
 
 export const AdminDashboard: React.FC = () => {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const adminRead = useRef(0);
   const [searchParams, setSearchParams] = useSearchParams();
   // Navigation tabs organized sequentially by physical IoT operational lifecycle
@@ -1447,6 +1450,7 @@ export const AdminDashboard: React.FC = () => {
                         <p className="text-zinc-600 dark:text-zinc-400 text-[11px]">Kho: {store.address}</p>
                       </div>
 
+                      {isSuperAdmin ? (
                       <div className="admin-actions flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => handleApprove(sId)}
@@ -1463,6 +1467,11 @@ export const AdminDashboard: React.FC = () => {
                           <span>Từ chối</span>
                         </button>
                       </div>
+                      ) : (
+                        <span className="shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                          Chỉ xem (SUPER_ADMIN duyệt)
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -1964,13 +1973,16 @@ export const AdminDashboard: React.FC = () => {
                     const planId = String(plan.planId || plan.id || '');
                     return <div key={planId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{plan.planName}</p><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${plan.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'}`}>{plan.isActive ? 'ĐANG HOẠT ĐỘNG' : 'TẠM DỪNG'}</span></div><p className="mt-1 text-xs text-zinc-500">{plan.planCode} · {Number(plan.price || 0).toLocaleString('vi-VN')} ₫ · {plan.durationDays} ngày</p>{plan.description && <p className="mt-1 text-xs text-zinc-500">{plan.description}</p>}</div>
+                      {isSuperAdmin && (
                       <div className="flex shrink-0 flex-wrap items-center gap-2"><button type="button" onClick={() => setEditingPlan(plan)} className="min-h-9 rounded-lg border border-sky-200 px-3 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300">Chỉnh sửa</button>
                       <button type="button" onClick={() => handlePlanActiveChange(plan)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${plan.isActive ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>{plan.isActive ? 'Tạm dừng' : 'Kích hoạt'}</button></div>
+                      )}
                     </div>;
                   })}</div>}
                 {subscriptionPlans.length > 0 && !plansLoading && packagePagination(currentStorePlanPage, storePlanPages, setStorePlanPage)}
                 </section>
 
+                {isSuperAdmin && (
                 <form onSubmit={handleCreatePlan} className="self-start space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                   <div><h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Tạo gói mới</h3><p className="mt-0.5 text-xs text-zinc-500">Gói mới sẽ ở trạng thái hoạt động sau khi tạo.</p></div>
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mã gói</label><input required value={newPlan.planCode} onChange={(e) => setNewPlan({ ...newPlan, planCode: e.target.value.toUpperCase() })} placeholder="VD: TRIAL-30" className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs  outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
@@ -1979,6 +1991,7 @@ export const AdminDashboard: React.FC = () => {
                   <div><label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">Mô tả</label><textarea rows={2} value={newPlan.description} onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })} className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs outline-none focus:border-[#0E6BA8] dark:border-zinc-700 dark:bg-zinc-950" /></div>
                   <button disabled={planSaving} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0E6BA8] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"><Plus className="h-3.5 w-3.5" /> {planSaving ? 'Đang tạo…' : 'Tạo gói đang hoạt động'}</button>
                 </form>
+                )}
               </div>
               </div>}
               {plansSubTab === 'STORE_SUBSCRIPTIONS' && <section>
@@ -2210,6 +2223,7 @@ export const AdminDashboard: React.FC = () => {
                               </p>
                               {pkg.description && <p className="mt-1 text-xs text-zinc-500 break-words">{pkg.description}</p>}
                             </div>
+                            {isSuperAdmin && (
                             <div className="flex shrink-0 items-center gap-2">
                               <button type="button" onClick={() => openRentalPackageEdit(pkg)} className="min-h-9 rounded-lg border border-sky-200 px-3 py-1.5 text-xs font-semibold text-[#287DA8] hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300 dark:hover:bg-sky-950/30">Chỉnh sửa</button>
                               <button
@@ -2224,6 +2238,7 @@ export const AdminDashboard: React.FC = () => {
                               {pkg.isActive ? 'Tạm dừng' : 'Kích hoạt'}
                             </button>
                             </div>
+                            )}
                           </div>
                         );
                       })}
@@ -2233,6 +2248,7 @@ export const AdminDashboard: React.FC = () => {
                 </section>
 
                 {/* Create rental package form */}
+                {isSuperAdmin && (
                 <form
                   onSubmit={handleCreateRentalPackage}
                   className="self-start space-y-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
@@ -2295,6 +2311,7 @@ export const AdminDashboard: React.FC = () => {
                     {rentalPackageSaving ? 'Đang tạo…' : 'Tạo gói thuê hoạt động ngay'}
                   </button>
                 </form>
+                )}
               </div>
             </div>
           )}

@@ -105,7 +105,10 @@ export const Sidebar: React.FC = () => {
       ? adminLinks.filter(
         (link) =>
           isSuperAdmin ||
-          (link.to !== '/admin/refunds' && link.to !== '/admin/dashboard?section=RBAC'),
+          (link.to !== '/admin/refunds' &&
+            link.to !== '/admin/payouts' &&
+            link.to !== '/admin/rental-activation' &&
+            link.to !== '/admin/dashboard?section=RBAC'),
       )
       : isSystemStaff
         ? systemStaffLinks

@@ -319,7 +319,7 @@ export const CustomerRentalsPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-    api.get('/stores').then((res) => {
+    api.get('/stores', { params: { pageSize: 100 } }).then((res) => {
       const list = Array.isArray(res.data?.data) ? res.data.data : [];
       const active = list.filter((s: any) => s.status === 'ACTIVE');
       setStoresList(active);

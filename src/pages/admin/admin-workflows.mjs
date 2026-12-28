@@ -106,7 +106,7 @@ export async function deleteIdentitySession(client, id) {
   return checkedData(await client.delete(`/identity-verifications/sessions/${encodeURIComponent(id)}`));
 }
 export function canActivateRental(user) {
-  const allowed = ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'];
+  const allowed = ['SUPER_ADMIN'];
   const role = user?.role || user?.roleCode;
   const isSuperEmail = typeof user?.email === 'string' && ['admin@smartorder.local', 'admin@gmail.com'].includes(user.email.toLowerCase());
   return allowed.includes(role) || isSuperEmail || (Array.isArray(user?.roles) && user.roles.some(r => allowed.includes(r)));

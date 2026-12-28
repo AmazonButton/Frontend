@@ -47,13 +47,13 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
   const formatTimeVi = (raw?: string | null) =>
     raw && Number.isFinite(Date.parse(raw))
       ? new Date(raw).toLocaleString('vi-VN', {
-          timeZone: 'Asia/Ho_Chi_Minh',
-          hour: '2-digit',
-          minute: '2-digit',
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        })
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
       : '—';
 
   const formatDurationVi = (seconds?: number | null) => {
@@ -230,33 +230,33 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
   const sectionMeta =
     section === 'DEVICES'
       ? {
-          title: 'Kho nút bấm trống',
-          desc: 'Quản lý kho trung tâm, tạo lô mới, nhập CSV và cấp phát nút bấm trống về đại lý.',
-        }
+        title: 'Kho nút bấm trống',
+        desc: 'Quản lý kho trung tâm, tạo lô mới, nhập CSV và cấp phát nút bấm trống về đại lý.',
+      }
       : section === 'ALLOCATED'
         ? {
-            title: 'Nút đã cấp & Khôi phục về kho',
-            desc: 'Theo dõi nút đã bàn giao cho cửa hàng/khách thuê. Bắt buộc hoàn tất trả nút trước khi khôi phục về kho trống.',
-          }
+          title: 'Nút đã cấp & Khôi phục về kho',
+          desc: 'Theo dõi nút đã bàn giao cho cửa hàng/khách thuê. Bắt buộc hoàn tất trả nút trước khi khôi phục về kho trống.',
+        }
         : section === 'CONTRACTS'
           ? {
-              title: 'Hợp đồng nút bấm',
-              desc: 'Theo dõi trạng thái các hợp đồng thuê nút bấm đang kích hoạt, chờ bàn giao hoặc chờ thu hồi.',
-            }
+            title: 'Hợp đồng nút bấm',
+            desc: 'Theo dõi trạng thái các hợp đồng thuê nút bấm đang kích hoạt, chờ bàn giao hoặc chờ thu hồi.',
+          }
           : section === 'DIAGNOSTICS'
             ? {
-                title: 'Báo lỗi mạch & Kiểm tra BLE',
-                desc: 'Theo dõi thiết bị pin yếu, mất kết nối và kiểm tra nhanh phần cứng ESP32-S3 qua BLE (FFF0–FFF6).',
-              }
+              title: 'Báo lỗi mạch & Kiểm tra BLE',
+              desc: 'Theo dõi thiết bị pin yếu, mất kết nối và kiểm tra nhanh phần cứng ESP32-S3 qua BLE (FFF0–FFF6).',
+            }
             : section === 'INSPECTION_WARRANTY'
               ? {
-                  title: 'Kiểm tra & Bảo hành trả thiết bị',
-                  desc: 'Kiểm tra ngoại quan/phần cứng thiết bị khi thu hồi về máy, xác nhận lỗi và ghi phiếu bảo hành trả hàng.',
-                }
+                title: 'Kiểm tra & Bảo hành trả thiết bị',
+                desc: 'Kiểm tra ngoại quan/phần cứng thiết bị khi thu hồi về máy, xác nhận lỗi và ghi phiếu bảo hành trả hàng.',
+              }
               : {
-                  title: 'Nhận nút trả & Kiểm tra thu hồi',
-                  desc: 'Kiểm tra ngoại quan theo chuẩn Nhóm A/B/C/D khi thu hồi nút và chốt hoàn cọc trực tiếp.',
-                };
+                title: 'Nhận nút trả & Kiểm tra thu hồi',
+                desc: 'Kiểm tra ngoại quan theo chuẩn Nhóm A/B/C/D khi thu hồi nút và chốt hoàn cọc trực tiếp.',
+              };
 
   return (
     <div className="max-w-7xl mx-auto space-y-5">
@@ -344,106 +344,100 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
           />
         ) : section === 'CONTRACTS' ? (
           <div className="space-y-5">
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Danh sách hợp đồng nút bấm ({contracts.length})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCreateRentalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-sky-500 hover:bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-sky-500/25 transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Tạo hồ sơ thuê nút</span>
-              </button>
-            </div>
-            {contracts.length === 0 ? (
-              <p className="text-xs text-slate-500">Chưa có hợp đồng thuê nút nào.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 uppercase text-[10px]">
-                    <tr>
-                      <th className="py-2.5 px-3">Mã hợp đồng</th>
-                      <th className="py-2.5 px-3">Nút đã giao</th>
-                      <th className="py-2.5 px-3">Khách hàng</th>
-                      <th className="py-2.5 px-3">Gói thuê</th>
-                      <th className="py-2.5 px-3">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                    {contracts.map((c: any) => {
-                      const st = String(c.status || '').toUpperCase();
-                      const statusMap: Record<string, string> = {
-                        ACTIVE: 'Đang kích hoạt',
-                        PENDING_HANDOVER: 'Chờ bàn giao',
-                        PENDING_PAYMENT: 'Chờ thanh toán',
-                        PAID: 'Đã thanh toán cọc',
-                        RETURN_REQUESTED: 'Chờ trả nút',
-                        RETURNED: 'Đã trả nút',
-                        EXPIRED: 'Hết hạn',
-                        CANCELLED: 'Đã hủy',
-                        TERMINATED: 'Đã kết thúc',
-                        ALLOCATED_TO_STORE: 'Đã cấp cho cửa hàng',
-                        IN_WAREHOUSE: 'Trong kho trống',
-                        MAINTENANCE: 'Đang bảo trì',
-                        DISABLED: 'Tạm khóa',
-                      };
-                      const label = statusMap[st] || 'Đang xử lý';
-                      const btnList = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
-                      const btnLabel = btnList
-                        .map((b: any) => b?.deviceId || b?.buttonCode || b?.code)
-                        .filter(Boolean)
-                        .join(', ') || 'Chưa gắn nút';
-                      return (
-                        <tr key={c.rentalId || c.id}>
-                          <td className="py-2.5 px-3 font-mono font-semibold text-slate-900 dark:text-white">
-                            {c.rentalCode || `#${c.rentalId || c.id}`}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-sky-700 dark:text-sky-300 font-semibold">
-                            {btnLabel}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-700 dark:text-zinc-300">
-                            {c.customer?.fullName || c.customerName || c.recipientName || '—'}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
-                            {c.package?.name || c.packageName || `${c.buttonQuantity || 1} nút`}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                st === 'ACTIVE'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-                              }`}
-                            >
-                              {label}
-                            </span>
-                            {['PAID', 'PENDING_HANDOVER', 'PAID_PENDING_HANDOVER'].includes(st) && (
-                              <button
-                                type="button"
-                                onClick={() => setActivatingContract(c)}
-                                className="ml-2 rounded-full bg-emerald-500 hover:bg-emerald-600 px-2.5 py-0.5 text-[10px] font-semibold text-white transition cursor-pointer"
-                              >
-                                Gắn nút &amp; Kích hoạt
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Danh sách hợp đồng nút bấm ({contracts.length})
+                </h2>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Chế độ xem &amp; đối chiếu vòng đời (hợp đồng thu tiền mặt tại quầy do Chủ cửa hàng thao tác)
+                </span>
               </div>
-            )}
-          </div>
+              {contracts.length === 0 ? (
+                <p className="text-xs text-slate-500">Chưa có hợp đồng thuê nút nào.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 uppercase text-[10px]">
+                      <tr>
+                        <th className="py-2.5 px-3">Mã hợp đồng</th>
+                        <th className="py-2.5 px-3">Nút đã giao</th>
+                        <th className="py-2.5 px-3">Khách hàng</th>
+                        <th className="py-2.5 px-3">Gói thuê</th>
+                        <th className="py-2.5 px-3">Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                      {contracts.map((c: any) => {
+                        const st = String(c.status || '').toUpperCase();
+                        const statusMap: Record<string, string> = {
+                          ACTIVE: 'Đang kích hoạt',
+                          PENDING_HANDOVER: 'Chờ bàn giao',
+                          PENDING_PAYMENT: 'Chờ thanh toán',
+                          PAID: 'Đã thanh toán cọc',
+                          RETURN_REQUESTED: 'Chờ trả nút',
+                          RETURNED: 'Đã trả nút',
+                          EXPIRED: 'Hết hạn',
+                          CANCELLED: 'Đã hủy',
+                          TERMINATED: 'Đã kết thúc',
+                          ALLOCATED_TO_STORE: 'Đã cấp cho cửa hàng',
+                          IN_WAREHOUSE: 'Trong kho trống',
+                          MAINTENANCE: 'Đang bảo trì',
+                          DISABLED: 'Tạm khóa',
+                        };
+                        const label = statusMap[st] || 'Đang xử lý';
+                        const btnList = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
+                        const btnLabel = btnList
+                          .map((b: any) => b?.deviceId || b?.buttonCode || b?.code)
+                          .filter(Boolean)
+                          .join(', ') || 'Chưa gắn nút';
+                        return (
+                          <tr key={c.rentalId || c.id}>
+                            <td className="py-2.5 px-3 font-mono font-semibold text-slate-900 dark:text-white">
+                              {c.rentalCode || `#${c.rentalId || c.id}`}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-sky-700 dark:text-sky-300 font-semibold">
+                              {btnLabel}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700 dark:text-zinc-300">
+                              {c.customer?.fullName || c.customerName || c.recipientName || '—'}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
+                              {c.package?.name || c.packageName || `${c.buttonQuantity || 1} nút`}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${st === 'ACTIVE'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                  }`}
+                              >
+                                {label}
+                              </span>
+                              {['PAID', 'PENDING_HANDOVER', 'PAID_PENDING_HANDOVER'].includes(st) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setActivatingContract(c)}
+                                  className="ml-2 rounded-full bg-emerald-500 hover:bg-emerald-600 px-2.5 py-0.5 text-[10px] font-semibold text-white transition cursor-pointer"
+                                >
+                                  Gắn nút &amp; Kích hoạt
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
 
-          {(() => {
-            const q = historySearch.trim().toLowerCase();
-            const fmtTime = (val?: string | null) =>
-              val && Number.isFinite(Date.parse(val))
-                ? new Date(val).toLocaleString('vi-VN', {
+            {(() => {
+              const q = historySearch.trim().toLowerCase();
+              const fmtTime = (val?: string | null) =>
+                val && Number.isFinite(Date.parse(val))
+                  ? new Date(val).toLocaleString('vi-VN', {
                     timeZone: 'Asia/Ho_Chi_Minh',
                     hour: '2-digit',
                     minute: '2-digit',
@@ -451,190 +445,189 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
                     month: '2-digit',
                     year: 'numeric',
                   })
-                : '—';
-            const handoverRows = contracts
-              .flatMap((c: any) => {
-                const btns = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
-                const returnsList = Array.isArray(c.returns) ? c.returns : [];
-                const resolvedStore = String(
-                  c.fulfillmentStore?.storeName ||
-                  c.fulfillmentStore?.name ||
-                  c.store?.storeName ||
-                  c.store?.name ||
-                  '—'
-                );
-                const customerName = String(c.customer?.fullName || c.customerName || c.recipientName || '—');
-                const customerPhone = String(c.customer?.phoneNumber || c.customer?.phone || c.recipientPhone || '—');
-                const rentalCode = String(c.rentalCode || `#${c.rentalId || c.id}`);
-                const stFallback = String(c.status || '').toUpperCase();
-                const mapByCode = new Map<string, any>();
-
-                btns.forEach((b: any, idx: number) => {
-                  const code = String(b?.deviceId || b?.buttonCode || b?.code || '');
-                  if (!code) return;
-                  const matchedRet = returnsList.find(
-                    (rt: any) => String(rt.buttonId) === String(b.buttonId || b.id) || String(rt.deviceId || '') === code
+                  : '—';
+              const handoverRows = contracts
+                .flatMap((c: any) => {
+                  const btns = Array.isArray(c.buttons) ? c.buttons : c.button ? [c.button] : [];
+                  const returnsList = Array.isArray(c.returns) ? c.returns : [];
+                  const resolvedStore = String(
+                    c.fulfillmentStore?.storeName ||
+                    c.fulfillmentStore?.name ||
+                    c.store?.storeName ||
+                    c.store?.name ||
+                    '—'
                   );
-                  const storeName = String(
-                    b?.store?.storeName || b?.store?.name || b?.custodyStore?.storeName || b?.custodyStore?.name || resolvedStore
+                  const customerName = String(c.customer?.fullName || c.customerName || c.recipientName || '—');
+                  const customerPhone = String(c.customer?.phoneNumber || c.customer?.phone || c.recipientPhone || '—');
+                  const rentalCode = String(c.rentalCode || `#${c.rentalId || c.id}`);
+                  const stFallback = String(c.status || '').toUpperCase();
+                  const mapByCode = new Map<string, any>();
+
+                  btns.forEach((b: any, idx: number) => {
+                    const code = String(b?.deviceId || b?.buttonCode || b?.code || '');
+                    if (!code) return;
+                    const matchedRet = returnsList.find(
+                      (rt: any) => String(rt.buttonId) === String(b.buttonId || b.id) || String(rt.deviceId || '') === code
+                    );
+                    const storeName = String(
+                      b?.store?.storeName || b?.store?.name || b?.custodyStore?.storeName || b?.custodyStore?.name || resolvedStore
+                    );
+                    const handedAt = b?.handedOverAt || b?.assignedAt || c.startDate || c.createdAt;
+                    const returnedAt = matchedRet?.receivedAt || matchedRet?.inspectedAt || c.returnedAt || c.receivedAt || c.inspectedAt || b?.returnedAt || null;
+                    const sMs = handedAt ? Date.parse(handedAt) : NaN;
+                    const eMs = returnedAt ? Date.parse(returnedAt) : Date.now();
+                    const durSec = Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs ? Math.floor((eMs - sMs) / 1000) : null;
+                    mapByCode.set(code, {
+                      key: `${c.rentalId || c.id}-${code}-${idx}`,
+                      code,
+                      customerName,
+                      customerPhone,
+                      storeName,
+                      rentalCode,
+                      handedAt,
+                      returnedAt,
+                      durationLabel: durSec !== null ? formatDurationVi(durSec) : '—',
+                      status: String(matchedRet?.status || b?.status || stFallback).toUpperCase(),
+                    });
+                  });
+
+                  returnsList.forEach((rt: any, idx: number) => {
+                    const code = String(rt?.deviceId || rt?.buttonCode || '');
+                    if (!code || mapByCode.has(code)) return;
+                    const handedAt = c.startDate || c.createdAt;
+                    const returnedAt = rt?.receivedAt || rt?.inspectedAt || c.returnedAt || null;
+                    const sMs = handedAt ? Date.parse(handedAt) : NaN;
+                    const eMs = returnedAt ? Date.parse(returnedAt) : Date.now();
+                    const durSec = Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs ? Math.floor((eMs - sMs) / 1000) : null;
+                    mapByCode.set(code, {
+                      key: `${c.rentalId || c.id}-ret-${code}-${idx}`,
+                      code,
+                      customerName,
+                      customerPhone,
+                      storeName: resolvedStore,
+                      rentalCode,
+                      handedAt,
+                      returnedAt,
+                      durationLabel: durSec !== null ? formatDurationVi(durSec) : '—',
+                      status: String(rt?.status || stFallback).toUpperCase(),
+                    });
+                  });
+
+                  return Array.from(mapByCode.values());
+                })
+                .filter((r) => {
+                  if (!q) return true;
+                  return (
+                    r.code.toLowerCase().includes(q) ||
+                    r.customerName.toLowerCase().includes(q) ||
+                    r.customerPhone.toLowerCase().includes(q) ||
+                    r.storeName.toLowerCase().includes(q) ||
+                    r.rentalCode.toLowerCase().includes(q)
                   );
-                  const handedAt = b?.handedOverAt || b?.assignedAt || c.startDate || c.createdAt;
-                  const returnedAt = matchedRet?.receivedAt || matchedRet?.inspectedAt || c.returnedAt || c.receivedAt || c.inspectedAt || b?.returnedAt || null;
-                  const sMs = handedAt ? Date.parse(handedAt) : NaN;
-                  const eMs = returnedAt ? Date.parse(returnedAt) : Date.now();
-                  const durSec = Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs ? Math.floor((eMs - sMs) / 1000) : null;
-                  mapByCode.set(code, {
-                    key: `${c.rentalId || c.id}-${code}-${idx}`,
-                    code,
-                    customerName,
-                    customerPhone,
-                    storeName,
-                    rentalCode,
-                    handedAt,
-                    returnedAt,
-                    durationLabel: durSec !== null ? formatDurationVi(durSec) : '—',
-                    status: String(matchedRet?.status || b?.status || stFallback).toUpperCase(),
-                  });
                 });
-
-                returnsList.forEach((rt: any, idx: number) => {
-                  const code = String(rt?.deviceId || rt?.buttonCode || '');
-                  if (!code || mapByCode.has(code)) return;
-                  const handedAt = c.startDate || c.createdAt;
-                  const returnedAt = rt?.receivedAt || rt?.inspectedAt || c.returnedAt || null;
-                  const sMs = handedAt ? Date.parse(handedAt) : NaN;
-                  const eMs = returnedAt ? Date.parse(returnedAt) : Date.now();
-                  const durSec = Number.isFinite(sMs) && Number.isFinite(eMs) && eMs >= sMs ? Math.floor((eMs - sMs) / 1000) : null;
-                  mapByCode.set(code, {
-                    key: `${c.rentalId || c.id}-ret-${code}-${idx}`,
-                    code,
-                    customerName,
-                    customerPhone,
-                    storeName: resolvedStore,
-                    rentalCode,
-                    handedAt,
-                    returnedAt,
-                    durationLabel: durSec !== null ? formatDurationVi(durSec) : '—',
-                    status: String(rt?.status || stFallback).toUpperCase(),
-                  });
-                });
-
-                return Array.from(mapByCode.values());
-              })
-              .filter((r) => {
-                if (!q) return true;
-                return (
-                  r.code.toLowerCase().includes(q) ||
-                  r.customerName.toLowerCase().includes(q) ||
-                  r.customerPhone.toLowerCase().includes(q) ||
-                  r.storeName.toLowerCase().includes(q) ||
-                  r.rentalCode.toLowerCase().includes(q)
-                );
-              });
-            const statusLabels: Record<string, string> = {
-              ACTIVE: 'Đang sử dụng',
-              RETURN_REQUESTED: 'Chờ thu hồi',
-              PENDING_RECEIPT: 'Chờ thu hồi',
-              RECEIVED: 'Đã thu hồi nút',
-              RETURNED: 'Đã trả nút',
-              REFUNDED: 'Đã hoàn cọc',
-              TERMINATED: 'Đã kết thúc',
-              EXPIRED: 'Hết hạn',
-              CANCELLED: 'Đã hủy',
-            };
-            return (
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Lịch sử từng giao nút cho khách hàng ({handoverRows.length})
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                      Tra cứu từng mã nút đã bàn giao cho khách hàng, cửa hàng phụ trách và trạng thái thu hồi.
-                    </p>
+              const statusLabels: Record<string, string> = {
+                ACTIVE: 'Đang sử dụng',
+                RETURN_REQUESTED: 'Chờ thu hồi',
+                PENDING_RECEIPT: 'Chờ thu hồi',
+                RECEIVED: 'Đã thu hồi nút',
+                RETURNED: 'Đã trả nút',
+                REFUNDED: 'Đã hoàn cọc',
+                TERMINATED: 'Đã kết thúc',
+                EXPIRED: 'Hết hạn',
+                CANCELLED: 'Đã hủy',
+              };
+              return (
+                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Lịch sử từng giao nút cho khách hàng ({handoverRows.length})
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                        Tra cứu từng mã nút đã bàn giao cho khách hàng, cửa hàng phụ trách và trạng thái thu hồi.
+                      </p>
+                    </div>
+                    <input
+                      type="text"
+                      value={historySearch}
+                      onChange={(e) => setHistorySearch(e.target.value)}
+                      placeholder="Tìm mã nút, khách, SĐT, cửa hàng..."
+                      className="min-h-9 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs text-slate-800 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-[#0E6BA8]"
+                    />
                   </div>
-                  <input
-                    type="text"
-                    value={historySearch}
-                    onChange={(e) => setHistorySearch(e.target.value)}
-                    placeholder="Tìm mã nút, khách, SĐT, cửa hàng..."
-                    className="min-h-9 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs text-slate-800 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-[#0E6BA8]"
-                  />
-                </div>
-                {handoverRows.length === 0 ? (
-                  <p className="text-xs text-slate-500">Chưa có lịch sử bàn giao nút cho khách hàng.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 uppercase text-[10px]">
-                        <tr>
-                          <th className="py-2.5 px-3">Mã nút</th>
-                          <th className="py-2.5 px-3">Khách hàng</th>
-                          <th className="py-2.5 px-3">Cửa hàng</th>
-                          <th className="py-2.5 px-3">Hợp đồng</th>
-                          <th className="py-2.5 px-3">Thời gian giao / trả</th>
-                          <th className="py-2.5 px-3">Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                        {handoverRows.map((r) => (
-                          <tr key={r.key}>
-                            <td className="py-2.5 px-3 font-mono font-bold text-sky-700 dark:text-sky-300">
-                              <button
-                                type="button"
-                                onClick={() => void openButtonLifecycleModal(r.code)}
-                                className="inline-flex items-center gap-1 hover:underline cursor-pointer"
-                                title="Xem vòng đời và tất cả khách từng sử dụng nút này"
-                              >
-                                <History className="w-3.5 h-3.5 shrink-0" />
-                                <span>{r.code}</span>
-                              </button>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="font-semibold text-slate-900 dark:text-white">{r.customerName}</div>
-                              <div className="text-[11px] text-slate-500">{r.customerPhone}</div>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-700 dark:text-zinc-300">{r.storeName}</td>
-                            <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-zinc-400">{r.rentalCode}</td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
-                              <div>Giao: {fmtTime(r.handedAt)}</div>
-                              {r.returnedAt && <div>Trả: {fmtTime(r.returnedAt)}</div>}
-                              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                Thời lượng: {r.durationLabel}{!r.returnedAt ? ' (đang dùng)' : ''}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span
-                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                                  r.status === 'ACTIVE'
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : ['RECEIVED', 'RETURNED', 'REFUNDED'].includes(r.status)
-                                      ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                                      : 'bg-amber-50 text-amber-700 border border-amber-200'
-                                }`}
-                              >
-                                {statusLabels[r.status] || 'Đang sử dụng'}
-                              </span>
-                            </td>
+                  {handoverRows.length === 0 ? (
+                    <p className="text-xs text-slate-500">Chưa có lịch sử bàn giao nút cho khách hàng.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 uppercase text-[10px]">
+                          <tr>
+                            <th className="py-2.5 px-3">Mã nút</th>
+                            <th className="py-2.5 px-3">Khách hàng</th>
+                            <th className="py-2.5 px-3">Cửa hàng</th>
+                            <th className="py-2.5 px-3">Hợp đồng</th>
+                            <th className="py-2.5 px-3">Thời gian giao / trả</th>
+                            <th className="py-2.5 px-3">Trạng thái</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-          <StaffRentalCreateModal
-            open={createRentalOpen}
-            stores={stores}
-            initialContractToActivate={activatingContract}
-            onClose={() => {
-              setCreateRentalOpen(false);
-              setActivatingContract(null);
-            }}
-            onSuccess={() => fetchHardwareData(true)}
-          />
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                          {handoverRows.map((r) => (
+                            <tr key={r.key}>
+                              <td className="py-2.5 px-3 font-mono font-bold text-sky-700 dark:text-sky-300">
+                                <button
+                                  type="button"
+                                  onClick={() => void openButtonLifecycleModal(r.code)}
+                                  className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                                  title="Xem vòng đời và tất cả khách từng sử dụng nút này"
+                                >
+                                  <History className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{r.code}</span>
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className="font-semibold text-slate-900 dark:text-white">{r.customerName}</div>
+                                <div className="text-[11px] text-slate-500">{r.customerPhone}</div>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-700 dark:text-zinc-300">{r.storeName}</td>
+                              <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-zinc-400">{r.rentalCode}</td>
+                              <td className="py-2.5 px-3 text-slate-600 dark:text-zinc-400">
+                                <div>Giao: {fmtTime(r.handedAt)}</div>
+                                {r.returnedAt && <div>Trả: {fmtTime(r.returnedAt)}</div>}
+                                <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                  Thời lượng: {r.durationLabel}{!r.returnedAt ? ' (đang dùng)' : ''}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span
+                                  className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${r.status === 'ACTIVE'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : ['RECEIVED', 'RETURNED', 'REFUNDED'].includes(r.status)
+                                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    }`}
+                                >
+                                  {statusLabels[r.status] || 'Đang sử dụng'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            <StaffRentalCreateModal
+              open={createRentalOpen}
+              stores={stores}
+              initialContractToActivate={activatingContract}
+              onClose={() => {
+                setCreateRentalOpen(false);
+                setActivatingContract(null);
+              }}
+              onSuccess={() => fetchHardwareData(true)}
+            />
           </div>
         ) : section === 'DIAGNOSTICS' ? (
           <StaffDiagnosticsPage />

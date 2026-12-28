@@ -64,7 +64,7 @@ export const AdminRentalActivationPanel: React.FC = () => {
       setStoreDevices([]);
       return;
     }
-    api.get(`/devices?storeId=${encodeURIComponent(fulfillmentStoreId)}&pageSize=100`)
+    api.get(`/devices?custodyStoreId=${encodeURIComponent(fulfillmentStoreId)}&pageSize=100`)
       .then((res) => {
         const list = Array.isArray(res.data?.data) ? res.data.data : [];
         setStoreDevices(list.filter((d: any) => !d.customerId && (!d.rentalId || String(d.rentalId) === String(assignModalRental.rentalId))));
@@ -343,12 +343,12 @@ export const AdminRentalActivationPanel: React.FC = () => {
           )}
 
           <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
-            Hoặc nhập danh sách ID/mã nút thủ công (cách nhau dấu phẩy):
+            Hoặc nhập danh sách ID nút (dạng số, cách nhau dấu phẩy):
             <input name="adminrentalactivationpanel-vd-101-102-hoac-sob-000001-5"
               type="text"
               value={manualButtonIds}
               onChange={(e) => setManualButtonIds(e.target.value)}
-              placeholder="VD: 101, 102 hoặc SOB-000001"
+              placeholder="VD: 101, 102"
               className={`${adminField} mt-1 !text-xs`}
             />
           </label>
