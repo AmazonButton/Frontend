@@ -60,6 +60,42 @@ const RouteLoadingFallback: React.FC = () => (
   </div>
 );
 
+const PayosReturnRedirect: React.FC<{ outcome: 'success' | 'cancel' }> = ({ outcome }) => {
+  const location = useLocation();
+  const { user, isAuthenticated } = useAuth();
+  const [targetPath, setTargetPath] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams(location.search);
+    const linkOrOrder = params.get('id') || params.get('orderCode') || '';
+    const roleDest =
+      user?.role === 'CUSTOMER'
+        ? '/customer/rentals'
+        : user?.role === 'STORE_OWNER'
+          ? '/store/button-orders'
+          : '/';
+    const finish = () => {
+      if (active) setTargetPath(roleDest);
+    };
+    if (outcome === 'success' && isAuthenticated && linkOrOrder) {
+      import('./services/api')
+        .then(({ api }) =>
+          api.get(`/payments/payos/payment-requests/${encodeURIComponent(linkOrOrder)}`).catch(() => null),
+        )
+        .finally(finish);
+    } else {
+      finish();
+    }
+    return () => {
+      active = false;
+    };
+  }, [location.search, outcome, isAuthenticated, user?.role]);
+
+  if (!targetPath) return <RouteLoadingFallback />;
+  return <Navigate to={targetPath} replace />;
+};
+
 // Protected Route Wrapper with 403 Forbidden Redirection
 const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?: string[] }> = ({
   children,
@@ -141,158 +177,162 @@ export const App: React.FC = () => {
 
   return (
     <MotionConfig reducedMotion="user" transition={{ ease: [0.23, 1, 0.32, 1], duration: 0.2 }}>
-    <div className={`min-h-screen bg-surface-bg dark:bg-cyber-bg text-navy-900 dark:text-slate-100 flex flex-col transition-colors duration-200 relative overflow-x-hidden ${location.pathname === '/' ? 'landing-route' : ''}`}>
-      {/* 36. Animated Background — Premium 3D Atmosphere */}
-      <Atmosphere3DBackground variant={getAtmosphereVariant()} />
-      {!isAuth && <Navbar />}
-      <div className={`app-content flex-1 min-w-0 relative ${location.pathname === "/" || isAuth ? "" : "pt-16"}`}>
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/help/:slug" element={<PublicInfoPage />} />
-          <Route path="/policies/:slug" element={<PublicInfoPage />} />
-          <Route
-            path="/shop"
-            element={<ProtectedRoute>{user?.role === 'STORE_OWNER' ? <Navigate to="/store/dashboard" replace /> : user?.role === 'CUSTOMER' ? <AppShellLayout showBackNavigation={false} edgeToEdge><ShopPage /></AppShellLayout> : <ShopPage />}</ProtectedRoute>}
-          />
-          <Route path="/quick-setup" element={<QuickSetupPage />} />
-          <Route path="/login" element={<LoginPage initialMode="login" />} />
-          <Route path="/register" element={<RegisterPage initialMode="register" />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/403" element={<ForbiddenPage />} />
+      <div className={`min-h-screen bg-surface-bg dark:bg-cyber-bg text-navy-900 dark:text-slate-100 flex flex-col transition-colors duration-200 relative overflow-x-hidden ${location.pathname === '/' ? 'landing-route' : ''}`}>
+        {/* 36. Animated Background — Premium 3D Atmosphere */}
+        <Atmosphere3DBackground variant={getAtmosphereVariant()} />
+        {!isAuth && <Navbar />}
+        <div className={`app-content flex-1 min-w-0 relative ${location.pathname === "/" || isAuth ? "" : "pt-16"}`}>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/help/:slug" element={<PublicInfoPage />} />
+              <Route path="/policies/:slug" element={<PublicInfoPage />} />
+              <Route
+                path="/shop"
+                element={<ProtectedRoute>{user?.role === 'STORE_OWNER' ? <Navigate to="/store/dashboard" replace /> : user?.role === 'CUSTOMER' ? <AppShellLayout showBackNavigation={false} edgeToEdge><ShopPage /></AppShellLayout> : <ShopPage />}</ProtectedRoute>}
+              />
+              <Route path="/quick-setup" element={<QuickSetupPage />} />
+              <Route path="/login" element={<LoginPage initialMode="login" />} />
+              <Route path="/register" element={<RegisterPage initialMode="register" />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
+              <Route path="/403" element={<ForbiddenPage />} />
 
-          <Route path="/store/wallet" element={<ProtectedRoute allowedRoles={['STORE_OWNER', 'STORE_MANAGER']}><AppShellLayout><>{user?.role === 'STORE_OWNER' ? <Navigate to={storeWalletRedirect(location.search)} replace /> : <StoreWalletPage />}</></AppShellLayout></ProtectedRoute>} />
-          {/* Store Routes (Strictly STORE_OWNER after staff/driver deprecation) */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={['STORE_OWNER']}>
-                <AppShellLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/store" element={<Navigate to="/store/dashboard" replace />} />
-            <Route path="/store/dashboard" element={<StoreDashboard />} />
-            <Route path="/store/devices" element={<StoreDevicesPage />} />
-            <Route path="/store/button-orders" element={<StoreButtonOrdersPage />} />
-            <Route path="/store/rentals" element={<Navigate to="/store/service-plans" replace />} />
-            <Route path="/store/service-plans" element={<StoreServicePlansPage />} />
-            <Route path="/store/device-templates" element={<StoreDeviceTemplatesPage />} />
-            <Route path="/store/products" element={<StoreProductsPage />} />
-            <Route path="/store/profile" element={<ProfilePage />} />
-            <Route path="/store/cashflow" element={<CashflowPage key={user?.id} />} />
-            <Route path="/store/analytics" element={<StoreRevenuePage />} />
-            <Route path="/store/refunds" element={<StoreRefundsPage />} />
-            <Route path="/store/finance" element={<StoreFinancePage />} />
-          </Route>
+              <Route path="/store/wallet" element={<ProtectedRoute allowedRoles={['STORE_OWNER', 'STORE_MANAGER']}><AppShellLayout><>{user?.role === 'STORE_OWNER' ? <Navigate to={storeWalletRedirect(location.search)} replace /> : <StoreWalletPage />}</></AppShellLayout></ProtectedRoute>} />
+              {/* Store Routes (Strictly STORE_OWNER after staff/driver deprecation) */}
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={['STORE_OWNER']}>
+                    <AppShellLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/store" element={<Navigate to="/store/dashboard" replace />} />
+                <Route path="/store/dashboard" element={<StoreDashboard />} />
+                <Route path="/store/devices" element={<StoreDevicesPage />} />
+                <Route path="/store/button-orders" element={<StoreButtonOrdersPage />} />
+                <Route path="/store/rentals" element={<Navigate to="/store/service-plans" replace />} />
+                <Route path="/store/service-plans" element={<StoreServicePlansPage />} />
+                <Route path="/store/device-templates" element={<StoreDeviceTemplatesPage />} />
+                <Route path="/store/products" element={<StoreProductsPage />} />
+                <Route path="/store/profile" element={<ProfilePage />} />
+                <Route path="/store/cashflow" element={<CashflowPage key={user?.id} />} />
+                <Route path="/store/analytics" element={<StoreRevenuePage />} />
+                <Route path="/store/refunds" element={<StoreRefundsPage />} />
+                <Route path="/store/finance" element={<StoreFinancePage />} />
+              </Route>
 
-          {/* Store Owner Self-Delivery, POD & Shift/COD Handover Routes */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={['STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-                <AppShellLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/driver/shifts" element={<DriverShiftManagement />} />
-            <Route path="/driver/deliveries" element={<DriverDeliveryPage />} />
-          </Route>
+              {/* Store Owner Self-Delivery, POD & Shift/COD Handover Routes */}
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={['STORE_OWNER', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
+                    <AppShellLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/driver/shifts" element={<DriverShiftManagement />} />
+                <Route path="/driver/deliveries" element={<DriverDeliveryPage />} />
+              </Route>
 
-          {/* Dedicated SYSTEM_STAFF Hardware & Warranty Workspace (Zero Finance/Admin Governance) */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={['SYSTEM_STAFF']}>
-                <AppShellLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/system-staff" element={<Navigate to="/system-staff/devices" replace />} />
-            <Route path="/system-staff/devices" element={<SystemStaffWorkspace section="DEVICES" />} />
-            <Route path="/system-staff/allocated" element={<SystemStaffWorkspace section="ALLOCATED" />} />
-            <Route path="/system-staff/contracts" element={<SystemStaffWorkspace section="CONTRACTS" />} />
-            <Route path="/system-staff/diagnostics" element={<SystemStaffWorkspace section="DIAGNOSTICS" />} />
-            <Route path="/system-staff/inspection-warranty" element={<SystemStaffWorkspace section="INSPECTION_WARRANTY" />} />
-            <Route path="/system-staff/returns" element={<SystemStaffWorkspace section="RETURNS" />} />
-            <Route path="/system-staff/health" element={<Navigate to="/system-staff/diagnostics" replace />} />
-            <Route path="/system-staff/warranty" element={<Navigate to="/system-staff/inspection-warranty" replace />} />
-            <Route path="/system-staff/templates" element={<Navigate to="/system-staff/devices" replace />} />
-            <Route path="/system-staff/profile" element={<ProfilePage />} />
-          </Route>
+              {/* Dedicated SYSTEM_STAFF Hardware & Warranty Workspace (Zero Finance/Admin Governance) */}
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={['SYSTEM_STAFF']}>
+                    <AppShellLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/system-staff" element={<Navigate to="/system-staff/devices" replace />} />
+                <Route path="/system-staff/devices" element={<SystemStaffWorkspace section="DEVICES" />} />
+                <Route path="/system-staff/allocated" element={<SystemStaffWorkspace section="ALLOCATED" />} />
+                <Route path="/system-staff/contracts" element={<SystemStaffWorkspace section="CONTRACTS" />} />
+                <Route path="/system-staff/diagnostics" element={<SystemStaffWorkspace section="DIAGNOSTICS" />} />
+                <Route path="/system-staff/inspection-warranty" element={<SystemStaffWorkspace section="INSPECTION_WARRANTY" />} />
+                <Route path="/system-staff/returns" element={<SystemStaffWorkspace section="RETURNS" />} />
+                <Route path="/system-staff/health" element={<Navigate to="/system-staff/diagnostics" replace />} />
+                <Route path="/system-staff/warranty" element={<Navigate to="/system-staff/inspection-warranty" replace />} />
+                <Route path="/system-staff/templates" element={<Navigate to="/system-staff/devices" replace />} />
+                <Route path="/system-staff/profile" element={<ProfilePage />} />
+              </Route>
 
-          {/* Customer routes share the collapsible desktop sidebar. */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={['CUSTOMER']}>
-                <AppShellLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/customer" element={<Navigate to="/customer/home" replace />} />
-            <Route path="/customer/home" element={<CustomerHomePage />} />
-            <Route path="/customer/keymap" element={<CustomerKeymapPage />} />
-            <Route path="/customer/pair-device" element={<Navigate to="/customer/home" replace />} />
-            <Route path="/customer/diagnostics" element={<Navigate to="/customer/keymap?tab=diagnostics" replace />} />
-            <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
-            <Route path="/customer/devices/:id" element={<CustomerDeviceDetailPage />} />
-            <Route path="/customer/orders" element={<CustomerOrdersPage />} />
-            <Route path="/customer/insights" element={<CustomerInsightsPage />} />
-            <Route path="/customer/profile" element={<ProfilePage />} />
-            <Route path="/customer/become-store-owner" element={<BecomeStoreOwnerPage />} />
-          </Route>
+              {/* Customer routes share the collapsible desktop sidebar. */}
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                    <AppShellLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/customer" element={<Navigate to="/customer/home" replace />} />
+                <Route path="/customer/home" element={<CustomerHomePage />} />
+                <Route path="/customer/keymap" element={<CustomerKeymapPage />} />
+                <Route path="/customer/pair-device" element={<Navigate to="/customer/home" replace />} />
+                <Route path="/customer/diagnostics" element={<Navigate to="/customer/keymap?tab=diagnostics" replace />} />
+                <Route path="/customer/rentals" element={<CustomerRentalsPage />} />
+                <Route path="/customer/devices/:id" element={<CustomerDeviceDetailPage />} />
+                <Route path="/customer/orders" element={<CustomerOrdersPage />} />
+                <Route path="/customer/insights" element={<CustomerInsightsPage />} />
+                <Route path="/customer/profile" element={<ProfilePage />} />
+                <Route path="/customer/become-store-owner" element={<BecomeStoreOwnerPage />} />
+              </Route>
 
-          {/* Admin routes share the same collapsible desktop sidebar. */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN']}>
-                <AppShellLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
-            <Route path="/admin/cashflow" element={<CashflowPage key={user?.id} />} />
-            <Route
-              path="/admin/refunds"
-              element={
-                <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-                  <AdminRefundsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/admin/rental-activation" element={<AdminRentalActivationPage />} />
-            <Route path="/admin/profile" element={<ProfilePage />} />
-          </Route>
+              {/* Admin routes share the same collapsible desktop sidebar. */}
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN']}>
+                    <AppShellLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
+                <Route path="/admin/cashflow" element={<CashflowPage key={user?.id} />} />
+                <Route
+                  path="/admin/refunds"
+                  element={
+                    <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+                      <AdminRefundsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/admin/rental-activation" element={<AdminRentalActivationPage />} />
+                <Route path="/admin/profile" element={<ProfilePage />} />
+              </Route>
 
-          {/* Universal Authenticated Profile Route */}
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                {user?.role === 'CUSTOMER' ? (
-                  <Navigate to="/customer/profile" replace />
-                ) : user?.role === 'STORE_OWNER' ? (
-                  <Navigate to="/store/profile" replace />
-                ) : user?.role === 'SYSTEM_STAFF' ? (
-                  <Navigate to="/system-staff/profile" replace />
-                ) : ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '') ? (
-                  <Navigate to="/admin/profile" replace />
-                ) : (
-                  <AppShellLayout><ProfilePage /></AppShellLayout>
-                )}
-              </ProtectedRoute>
-            }
-          />
+              {/* Universal Authenticated Profile Route */}
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute>
+                    {user?.role === 'CUSTOMER' ? (
+                      <Navigate to="/customer/profile" replace />
+                    ) : user?.role === 'STORE_OWNER' ? (
+                      <Navigate to="/store/profile" replace />
+                    ) : user?.role === 'SYSTEM_STAFF' ? (
+                      <Navigate to="/system-staff/profile" replace />
+                    ) : ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '') ? (
+                      <Navigate to="/admin/profile" replace />
+                    ) : (
+                      <AppShellLayout><ProfilePage /></AppShellLayout>
+                    )}
+                  </ProtectedRoute>
+                }
+              />
 
-          {/* Catch-all */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+              {/* PayOS Web Checkout Return/Cancel Routes */}
+              <Route path="/payment/success" element={<PayosReturnRedirect outcome="success" />} />
+              <Route path="/payment/cancel" element={<PayosReturnRedirect outcome="cancel" />} />
+
+              {/* Catch-all */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </div>
+        {showFooter && <Footer />}
+        <DeliveryPolicyNotice />
       </div>
-      {showFooter && <Footer />}
-      <DeliveryPolicyNotice />
-    </div>
     </MotionConfig>
   );
 };

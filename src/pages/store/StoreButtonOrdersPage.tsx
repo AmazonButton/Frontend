@@ -5,6 +5,7 @@ import { CheckCircle2, Cpu, Plus, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
 import { financeStoreId } from '../../services/store-finance-flow';
+import { getSocket, subscribeToStore } from '../../services/socket';
 import { rentalsService, type CustomerRentalContract, type RentalPackageItem } from '../../services/rentals.service';
 import { StoreRentalInbox } from '../../components/store/StoreRentalInbox';
 import { RentalCustomerPicker } from '../../components/store/RentalCustomerPicker';
@@ -15,6 +16,28 @@ export const StoreButtonOrdersPage: React.FC = () => {
   const initialRentalId = searchParams.get('id') || '';
   const storeId = financeStoreId(user);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (!storeId) return;
+    subscribeToStore(storeId);
+    const socket = getSocket();
+    const onRentalEvent = () => setRefreshKey((v) => v + 1);
+    const events = [
+      'RENTAL_CREATED',
+      'RENTAL_PAID',
+      'RENTAL_PAYMENT_CONFIRMED',
+      'RENTAL_CASH_VISIT_CREATED',
+      'RENTAL_ACTIVATED',
+      'RENTAL_HANDOVER_COMPLETED',
+      'RENTAL_CANCELLED',
+      'RENTAL_RETURN_REQUESTED',
+      'RENTAL_RETURN_CONFIRMED',
+    ];
+    events.forEach((ev) => socket.on(ev, onRentalEvent));
+    return () => {
+      events.forEach((ev) => socket.off(ev, onRentalEvent));
+    };
+  }, [storeId]);
   const [createOpen, setCreateOpen] = useState(false);
   const [packages, setPackages] = useState<RentalPackageItem[]>([]);
   const [packagesLoading, setPackagesLoading] = useState(false);

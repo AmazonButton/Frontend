@@ -44,6 +44,7 @@ import {
   CustomerRentalContract,
 } from '../../services/rentals.service';
 import { subscribeRentalChannelEvents } from '../../services/rental-notifications';
+import { getSocket, subscribeToCustomer } from '../../services/socket';
 import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 
 /** Renders button return inspection status, damage %, and deposit refund breakdown for a rental contract. */
@@ -120,11 +121,10 @@ const ReturnInspectionSummaryList: React.FC<{
                 Phiếu trả #{ret.returnCode}
               </span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  isInspected
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
-                }`}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isInspected
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+                  }`}
               >
                 {refundStatusLabel}
               </span>
@@ -246,7 +246,7 @@ export const CustomerRentalsPage: React.FC = () => {
 
   // Payment confirmation modal for pending contracts
   const [payingContract, setPayingContract] = useState<CustomerRentalContract | null>(null);
-  const [payosSession, setPayosSession] = useState<{ qrCode?: string; checkoutUrl?: string; amount?: number } | null>(null);
+  const [payosSession, setPayosSession] = useState<{ qrCode?: string; checkoutUrl?: string; amount?: number; paymentLinkId?: string; orderCode?: string | number } | null>(null);
   const [payosLoading, setPayosLoading] = useState(false);
   const [payosError, setPayosError] = useState('');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -293,8 +293,10 @@ export const CustomerRentalsPage: React.FC = () => {
     await Promise.all([
       rentalsService.listPackages().then(pkgs => {
         if (isCurrent()) {
-          const allowed = pkgs.filter((p: any) => [1, 3, 5].includes(Number(p.buttonQuantity || 1)));
-          const list = (allowed.length > 0 ? allowed : pkgs).slice().sort(
+          const paidDepositOnly = pkgs.filter((p: any) => Number(p.depositFee ?? 0) >= 1000);
+          const pool = paidDepositOnly.length > 0 ? paidDepositOnly : pkgs;
+          const allowed = pool.filter((p: any) => [1, 3, 5].includes(Number(p.buttonQuantity || 1)));
+          const list = (allowed.length > 0 ? allowed : pool).slice().sort(
             (a: any, b: any) => Number(a.buttonQuantity || 1) - Number(b.buttonQuantity || 1),
           );
           setPackages(list);
@@ -350,6 +352,42 @@ export const CustomerRentalsPage: React.FC = () => {
     };
   }, [fetchData]);
 
+  // Realtime WebSocket updates for PayOS rental deposit settlement, handover, cancel & return
+  useEffect(() => {
+    const cid = user?.customerProfileId || (user as any)?.customerProfile?.id;
+    if (!cid) return;
+    subscribeToCustomer(String(cid));
+    const socket = getSocket();
+    const onRentalPaymentConfirmed = (payload: any) => {
+      void fetchData(true);
+      const pid = String(payload?.rentalId || '');
+      if (pid) {
+        setPayingContract((current) => {
+          if (!current || String(current.rentalId || current.id) !== pid) return current;
+          toast.success('Thanh toán chuyển khoản thành công! Đã xác nhận cọc thuê nút.');
+          return { ...current, status: payload?.status || 'PENDING_HANDOVER', paymentStatus: 'PAID' };
+        });
+      }
+    };
+    const onRentalStateChanged = () => {
+      void fetchData(true);
+    };
+    socket.on('RENTAL_PAYMENT_CONFIRMED', onRentalPaymentConfirmed);
+    socket.on('RENTAL_ACTIVATED', onRentalStateChanged);
+    socket.on('RENTAL_HANDOVER_COMPLETED', onRentalStateChanged);
+    socket.on('RENTAL_CANCELLED', onRentalStateChanged);
+    socket.on('RENTAL_RETURN_CONFIRMED', onRentalStateChanged);
+    socket.on('RENTAL_REFUNDED', onRentalStateChanged);
+    return () => {
+      socket.off('RENTAL_PAYMENT_CONFIRMED', onRentalPaymentConfirmed);
+      socket.off('RENTAL_ACTIVATED', onRentalStateChanged);
+      socket.off('RENTAL_HANDOVER_COMPLETED', onRentalStateChanged);
+      socket.off('RENTAL_CANCELLED', onRentalStateChanged);
+      socket.off('RENTAL_RETURN_CONFIRMED', onRentalStateChanged);
+      socket.off('RENTAL_REFUNDED', onRentalStateChanged);
+    };
+  }, [user?.customerProfileId, fetchData]);
+
   // Refresh the catalog quietly across browsers; keep the existing contracts and form intact.
   useEffect(() => {
     let active = true;
@@ -360,11 +398,13 @@ export const CustomerRentalsPage: React.FC = () => {
       try {
         const latest = await rentalsService.listPackages();
         if (!active) return;
-        setPackages(latest);
+        const paidOnly = latest.filter((p: any) => Number(p.depositFee ?? 0) >= 1000);
+        const filteredLatest = paidOnly.length > 0 ? paidOnly : latest;
+        setPackages(filteredLatest);
         setPackagesError('');
         setSelectedPackage(current => {
           if (!current) return current;
-          return latest.find(pkg => String(pkg.packageId || pkg.id) === String(current.packageId || current.id)) || null;
+          return filteredLatest.find(pkg => String(pkg.packageId || pkg.id) === String(current.packageId || current.id)) || null;
         });
       } catch { /* Keep the last confirmed catalog during a temporary outage. */ }
       finally { pending = false; }
@@ -434,14 +474,56 @@ export const CustomerRentalsPage: React.FC = () => {
     );
     return Array.isArray(contract.buttons)
       ? contract.buttons.filter((b: any) => {
-          const state = String(b?.inventoryState || b?.custodyStatus || '').toUpperCase();
-          const btnId = String(b?.buttonId || b?.id || '');
-          return state === 'IN_CUSTOMER_CUSTODY' && btnId && !pendingReturnButtonIds.has(btnId);
-        })
+        const state = String(b?.inventoryState || b?.custodyStatus || '').toUpperCase();
+        const btnId = String(b?.buttonId || b?.id || '');
+        return state === 'IN_CUSTOMER_CUSTODY' && btnId && !pendingReturnButtonIds.has(btnId);
+      })
       : [];
   };
 
+  const MIN_USAGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+  const getMinReturnLockInfo = (contract: CustomerRentalContract) => {
+    const rawStart =
+      contract.startDate ||
+      (contract as any).activatedAt ||
+      (contract as any).handedOverAt ||
+      contract.createdAt;
+    if (!rawStart || !Number.isFinite(Date.parse(rawStart))) {
+      return { locked: false, remainingText: '', unlockDateText: '' };
+    }
+    const startMs = Date.parse(rawStart);
+    const unlockMs = startMs + MIN_USAGE_MS;
+    const diffMs = unlockMs - Date.now();
+    if (diffMs <= 0) {
+      return { locked: false, remainingText: '', unlockDateText: '' };
+    }
+    const totalHours = Math.ceil(diffMs / (60 * 60 * 1000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    const remainingText =
+      days > 0
+        ? `${days} ngày${hours > 0 ? ` ${hours} giờ` : ''}`
+        : `${Math.max(1, hours)} giờ`;
+    const unlockDateText = new Date(unlockMs).toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return { locked: true, remainingText, unlockDateText };
+  };
+
   const openReturnModal = (contract: CustomerRentalContract, preferredButtonId?: string) => {
+    const lockInfo = getMinReturnLockInfo(contract);
+    if (lockInfo.locked) {
+      toast.warning(
+        `Chính sách yêu cầu sử dụng tối thiểu 3 ngày kể từ khi bàn giao kích hoạt (mở trả nút sau ${lockInfo.remainingText} nữa, từ ${lockInfo.unlockDateText}).`
+      );
+      return;
+    }
     const custodyButtons = getReturnableButtons(contract);
     if (!custodyButtons.length) {
       toast.error('Thiết bị chưa được bàn giao cho bạn hoặc đang chờ thu hồi nên chưa thể gửi yêu cầu trả nút.');
@@ -615,6 +697,8 @@ export const CustomerRentalsPage: React.FC = () => {
         qrCode,
         checkoutUrl,
         amount,
+        paymentLinkId: payData?.paymentLinkId || payData?.payment?.paymentLinkId,
+        orderCode: payData?.orderCode ?? payData?.payment?.orderCode,
       });
       if (!qrCode && !checkoutUrl) {
         setPayosError('Backend chưa trả về mã QR hoặc liên kết thanh toán PayOS cho hợp đồng thuê.');
@@ -627,13 +711,17 @@ export const CustomerRentalsPage: React.FC = () => {
     }
   }, []);
 
-  // Poll contract payment status while PayOS QR modal is open
+  // Poll contract payment status while PayOS QR modal is open (with active PayOS server reconcile fallback)
   useEffect(() => {
     if (!payingContract || ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(payingContract.status || '').toUpperCase())) return;
     const rid = String(payingContract.rentalId || payingContract.id || '');
     if (!rid) return;
+    const syncId = payosSession?.paymentLinkId || payosSession?.orderCode;
     const check = async () => {
       try {
+        if (syncId) {
+          await api.get(`/payments/payos/payment-requests/${encodeURIComponent(String(syncId))}`).catch(() => null);
+        }
         const list = await rentalsService.getMyRentals();
         const found = list.find(item => String(item.rentalId || item.id) === rid);
         if (found && ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(found.status || '').toUpperCase())) {
@@ -645,7 +733,7 @@ export const CustomerRentalsPage: React.FC = () => {
     };
     const timer = window.setInterval(check, 5000);
     return () => window.clearInterval(timer);
-  }, [payingContract, fetchData]);
+  }, [payingContract, payosSession?.paymentLinkId, payosSession?.orderCode, fetchData]);
 
   // Submit rental contract (Click & Collect PayOS)
   const handleSubmitOrder = async (e: React.FormEvent) => {
@@ -726,10 +814,18 @@ export const CustomerRentalsPage: React.FC = () => {
     }
   };
 
-  // Confirm payment for pending contract
+  // Confirm payment for pending contract (actively syncs PayOS before reloading rental list)
   const handleConfirmPayment = async (contract: CustomerRentalContract) => {
     setIsProcessingPayment(true);
     try {
+      const syncId =
+        payosSession?.paymentLinkId ||
+        payosSession?.orderCode ||
+        (contract as any)?.payments?.[0]?.paymentLinkId ||
+        (contract as any)?.payments?.[0]?.transactionCode;
+      if (syncId) {
+        await api.get(`/payments/payos/payment-requests/${encodeURIComponent(String(syncId))}`).catch(() => null);
+      }
       const canonicalRentals = await rentalsService.getMyRentals();
       const current = canonicalRentals.find(item => String(item.rentalId || item.id) === String(contract.rentalId || contract.id));
       const statusUpper = String(current?.status || '').toUpperCase();
@@ -857,7 +953,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/customer/home')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white transition-colors cursor-pointer shadow-sm"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Nút của tôi</span>
@@ -866,7 +962,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/store/devices')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white transition-colors cursor-pointer shadow-sm"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Kho thiết bị</span>
@@ -876,7 +972,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/admin/dashboard?section=RENTALS')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Quản lý / Thêm gói thuê</span>
@@ -892,13 +988,13 @@ export const CustomerRentalsPage: React.FC = () => {
               onClick={() => setActiveTab('PACKAGES')}
               aria-pressed={activeTab === 'PACKAGES'}
               className={`relative px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'PACKAGES'
-                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                ? 'bg-[#0E6BA8] text-white shadow-sm'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
             >
               <Layers className="w-4 h-4" />
               <span>Gói Thuê Nút Bấm</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 text-white font-mono font-bold">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 text-white font-mono font-bold">
                 {packages.length}
               </span>
             </button>
@@ -908,14 +1004,14 @@ export const CustomerRentalsPage: React.FC = () => {
               onClick={() => setActiveTab('MY_RENTALS')}
               aria-pressed={activeTab === 'MY_RENTALS'}
               className={`relative px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'MY_RENTALS'
-                ? 'bg-[#0E6BA8] text-white shadow-xs'
+                ? 'bg-[#0E6BA8] text-white shadow-sm'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                 }`}
             >
               <Clock3 className="w-4 h-4" />
               <span>Hợp Đồng Của Tôi</span>
               {visibleRentals.length > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${activeTab === 'MY_RENTALS' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${activeTab === 'MY_RENTALS' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                   }`}>
                   {visibleRentals.length}
                 </span>
@@ -940,19 +1036,19 @@ export const CustomerRentalsPage: React.FC = () => {
           >
             {/* Feature Perks Highlights */}
             <div className="rental-benefits grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Bảo Hành Đổi Mới 1-1</h4>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc Minh Bạch</h4>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Hỏng là đổi ngay nút mới không mất phí trong suốt thời gian duy trì hợp đồng thuê.
+                    Kiểm định 4 mức A/B/C/D (0% - 30% - 70% - 100%) và hoàn tiền mặt trực tiếp khi trả nút.
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                   <Truck className="w-5 h-5" />
                 </div>
@@ -964,14 +1060,14 @@ export const CustomerRentalsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-2xs">
+              <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 flex items-start gap-3.5 shadow-sm">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white">Hoàn Cọc 100%</h4>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                    Khi không còn nhu cầu sử dụng, bạn chỉ cần gửi trả nút để nhận lại 100% tiền cọc ban đầu (chuyển hoàn trong 12–24h làm việc sau khi kiểm tra thiết bị).
+                    Dùng tối thiểu <strong>3 ngày</strong> kể từ khi kích hoạt mới được gửi yêu cầu trả nút và hoàn cọc tới 100% khi thiết bị nguyên vẹn.
                   </p>
                 </div>
               </div>
@@ -998,7 +1094,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleRefresh}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0c598c] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0E6BA8] text-white text-xs font-semibold hover:bg-[#0B5586] transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Kiểm tra lại dữ liệu</span>
@@ -1026,7 +1122,7 @@ export const CustomerRentalsPage: React.FC = () => {
                     >
                       {/* Highlight Badge */}
                       {isHighlight && (
-                        <div className="rental-recommendation absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0E6BA8] to-sky-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-xs flex items-center gap-1">
+                        <div className="rental-recommendation absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0E6BA8] to-sky-600 text-white text-[10px] font-bold tracking-wider uppercase shadow-sm flex items-center gap-1">
                           <Sparkles className="w-3 h-3" />
                           <span>Khuyên Dùng Cho Gia Đình</span>
                         </div>
@@ -1073,7 +1169,7 @@ export const CustomerRentalsPage: React.FC = () => {
                           </p>
                           {(pkg.features || [
                             `${pkg.buttonQuantity} nút bấm thông minh Pearl White`,
-                            'Đổi mới 1-1 miễn phí trọn đời hợp đồng',
+                            'Kiểm định Mức A/B/C/D minh bạch khi trả nút',
                             'Giao hàng & hướng dẫn cài đặt tận nhà',
                             'Tự động tích hợp đại lý nước/gas gần nhất',
                           ]).map((f, fIdx) => (
@@ -1154,7 +1250,7 @@ export const CustomerRentalsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('PACKAGES')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold cursor-pointer shadow-sm"
                 >
                   <Layers className="w-4 h-4" />
                   <span>Khám phá các gói nút bấm</span>
@@ -1215,7 +1311,7 @@ export const CustomerRentalsPage: React.FC = () => {
                   return (
                     <div
                       key={contract.rentalId || contract.rentalCode}
-                      className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 space-y-4 shadow-2xs hover:shadow-xs transition-shadow"
+                      className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 space-y-4 shadow-sm hover:shadow-sm transition-shadow"
                     >
                       {/* Contract Header */}
                       <div className="flex items-start justify-between gap-3">
@@ -1307,7 +1403,7 @@ export const CustomerRentalsPage: React.FC = () => {
                       )}
 
                       {/* Action buttons */}
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
                         <button
                           type="button"
                           onClick={() => void handleOpenRentalDetail(contract)}
@@ -1328,7 +1424,6 @@ export const CustomerRentalsPage: React.FC = () => {
                             <span>Thanh toán PayOS / QR</span>
                           </button>
                         )}
-
                         {canCancelBeforeHandover && (
                           <button
                             type="button"
@@ -1348,27 +1443,48 @@ export const CustomerRentalsPage: React.FC = () => {
                         )}
 
                         {isActive && (
-                          <button
-                            type="button"
-                            onClick={() => navigate('/customer/home')}
-                            className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0c598c] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                          >
-                            <Smartphone className="w-3.5 h-3.5" />
-                            <span>Xem Nút Tại Trang Chủ</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const firstBtn = contract.buttons?.[0];
+                                const did = firstBtn?.deviceId || firstBtn?.code;
+                                navigate(did ? `/customer/keymap?deviceId=${encodeURIComponent(String(did))}` : '/customer/keymap');
+                              }}
+                              className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#0E6BA8] hover:bg-[#0B5586] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                            >
+                              <Cpu className="w-3.5 h-3.5" />
+                              <span>Cấu hình 9 phím</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate('/customer/home')}
+                              className="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Smartphone className="w-3.5 h-3.5" />
+                              <span>Trang chủ nút</span>
+                            </button>
+                          </>
                         )}
 
-                        {hasCustodyButtons && (
-                          <button
-                            type="button"
-                            disabled={returningId === String(contract.rentalId || contract.id)}
-                            onClick={() => openReturnModal(contract)}
-                            className="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${returningId === String(contract.rentalId || contract.id) ? 'animate-spin' : ''}`} />
-                            <span>Yêu cầu trả nút</span>
-                          </button>
-                        )}
+                        {hasCustodyButtons && (() => {
+                          const lockInfo = getMinReturnLockInfo(contract);
+                          return (
+                            <button
+                              type="button"
+                              disabled={returningId === String(contract.rentalId || contract.id) || lockInfo.locked}
+                              title={lockInfo.locked ? `Cần dùng đủ 3 ngày (mở khóa từ ${lockInfo.unlockDateText})` : 'Gửi yêu cầu trả nút'}
+                              onClick={() => openReturnModal(contract)}
+                              className="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${returningId === String(contract.rentalId || contract.id) ? 'animate-spin' : ''}`} />
+                              <span>{lockInfo.locked ? `Trả nút sau ${lockInfo.remainingText}` : 'Yêu cầu trả nút'}</span>
+                            </button>
+                          );
+                        })()}
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-[11px] font-medium text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/50">
+                          Dùng tối thiểu 3 ngày
+                        </span>
                       </div>
                     </div>
                   );
@@ -1889,7 +2005,7 @@ export const CustomerRentalsPage: React.FC = () => {
 
       {returnModal && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
+          <div role="dialog" aria-modal="true" aria-label="Xác nhận gửi yêu cầu trả nút" className="my-auto max-h-[90dvh] overflow-y-auto w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Yêu cầu trả nút — Hợp đồng #{returnModal.contract.rentalCode || returnModal.contract.rentalId}
@@ -1950,8 +2066,8 @@ export const CustomerRentalsPage: React.FC = () => {
       {/* 8.4 MODAL: GIA HẠN HỢP ĐỒNG THUÊ NÚT (POST /rentals/:id/extensions)       */}
       {/* ========================================================================= */}
       {extendingContract && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
+          <div className="my-auto max-h-[90dvh] overflow-y-auto w-full max-w-md rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-[#0E6BA8]" />

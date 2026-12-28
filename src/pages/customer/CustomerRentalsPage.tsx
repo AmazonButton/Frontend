@@ -44,6 +44,7 @@ import {
   CustomerRentalContract,
 } from '../../services/rentals.service';
 import { subscribeRentalChannelEvents } from '../../services/rental-notifications';
+import { getSocket, subscribeToCustomer } from '../../services/socket';
 import { useDashboardRefresh } from '../../hooks/useDashboardRefresh';
 
 /** Renders button return inspection status, damage %, and deposit refund breakdown for a rental contract. */
@@ -245,7 +246,7 @@ export const CustomerRentalsPage: React.FC = () => {
 
   // Payment confirmation modal for pending contracts
   const [payingContract, setPayingContract] = useState<CustomerRentalContract | null>(null);
-  const [payosSession, setPayosSession] = useState<{ qrCode?: string; checkoutUrl?: string; amount?: number } | null>(null);
+  const [payosSession, setPayosSession] = useState<{ qrCode?: string; checkoutUrl?: string; amount?: number; paymentLinkId?: string; orderCode?: string | number } | null>(null);
   const [payosLoading, setPayosLoading] = useState(false);
   const [payosError, setPayosError] = useState('');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -292,8 +293,10 @@ export const CustomerRentalsPage: React.FC = () => {
     await Promise.all([
       rentalsService.listPackages().then(pkgs => {
         if (isCurrent()) {
-          const allowed = pkgs.filter((p: any) => [1, 3, 5].includes(Number(p.buttonQuantity || 1)));
-          const list = (allowed.length > 0 ? allowed : pkgs).slice().sort(
+          const paidDepositOnly = pkgs.filter((p: any) => Number(p.depositFee ?? 0) >= 1000);
+          const pool = paidDepositOnly.length > 0 ? paidDepositOnly : pkgs;
+          const allowed = pool.filter((p: any) => [1, 3, 5].includes(Number(p.buttonQuantity || 1)));
+          const list = (allowed.length > 0 ? allowed : pool).slice().sort(
             (a: any, b: any) => Number(a.buttonQuantity || 1) - Number(b.buttonQuantity || 1),
           );
           setPackages(list);
@@ -349,6 +352,42 @@ export const CustomerRentalsPage: React.FC = () => {
     };
   }, [fetchData]);
 
+  // Realtime WebSocket updates for PayOS rental deposit settlement, handover, cancel & return
+  useEffect(() => {
+    const cid = user?.customerProfileId || (user as any)?.customerProfile?.id;
+    if (!cid) return;
+    subscribeToCustomer(String(cid));
+    const socket = getSocket();
+    const onRentalPaymentConfirmed = (payload: any) => {
+      void fetchData(true);
+      const pid = String(payload?.rentalId || '');
+      if (pid) {
+        setPayingContract((current) => {
+          if (!current || String(current.rentalId || current.id) !== pid) return current;
+          toast.success('Thanh toán chuyển khoản thành công! Đã xác nhận cọc thuê nút.');
+          return { ...current, status: payload?.status || 'PENDING_HANDOVER', paymentStatus: 'PAID' };
+        });
+      }
+    };
+    const onRentalStateChanged = () => {
+      void fetchData(true);
+    };
+    socket.on('RENTAL_PAYMENT_CONFIRMED', onRentalPaymentConfirmed);
+    socket.on('RENTAL_ACTIVATED', onRentalStateChanged);
+    socket.on('RENTAL_HANDOVER_COMPLETED', onRentalStateChanged);
+    socket.on('RENTAL_CANCELLED', onRentalStateChanged);
+    socket.on('RENTAL_RETURN_CONFIRMED', onRentalStateChanged);
+    socket.on('RENTAL_REFUNDED', onRentalStateChanged);
+    return () => {
+      socket.off('RENTAL_PAYMENT_CONFIRMED', onRentalPaymentConfirmed);
+      socket.off('RENTAL_ACTIVATED', onRentalStateChanged);
+      socket.off('RENTAL_HANDOVER_COMPLETED', onRentalStateChanged);
+      socket.off('RENTAL_CANCELLED', onRentalStateChanged);
+      socket.off('RENTAL_RETURN_CONFIRMED', onRentalStateChanged);
+      socket.off('RENTAL_REFUNDED', onRentalStateChanged);
+    };
+  }, [user?.customerProfileId, fetchData]);
+
   // Refresh the catalog quietly across browsers; keep the existing contracts and form intact.
   useEffect(() => {
     let active = true;
@@ -359,11 +398,13 @@ export const CustomerRentalsPage: React.FC = () => {
       try {
         const latest = await rentalsService.listPackages();
         if (!active) return;
-        setPackages(latest);
+        const paidOnly = latest.filter((p: any) => Number(p.depositFee ?? 0) >= 1000);
+        const filteredLatest = paidOnly.length > 0 ? paidOnly : latest;
+        setPackages(filteredLatest);
         setPackagesError('');
         setSelectedPackage(current => {
           if (!current) return current;
-          return latest.find(pkg => String(pkg.packageId || pkg.id) === String(current.packageId || current.id)) || null;
+          return filteredLatest.find(pkg => String(pkg.packageId || pkg.id) === String(current.packageId || current.id)) || null;
         });
       } catch { /* Keep the last confirmed catalog during a temporary outage. */ }
       finally { pending = false; }
@@ -656,6 +697,8 @@ export const CustomerRentalsPage: React.FC = () => {
         qrCode,
         checkoutUrl,
         amount,
+        paymentLinkId: payData?.paymentLinkId || payData?.payment?.paymentLinkId,
+        orderCode: payData?.orderCode ?? payData?.payment?.orderCode,
       });
       if (!qrCode && !checkoutUrl) {
         setPayosError('Backend chưa trả về mã QR hoặc liên kết thanh toán PayOS cho hợp đồng thuê.');
@@ -668,13 +711,17 @@ export const CustomerRentalsPage: React.FC = () => {
     }
   }, []);
 
-  // Poll contract payment status while PayOS QR modal is open
+  // Poll contract payment status while PayOS QR modal is open (with active PayOS server reconcile fallback)
   useEffect(() => {
     if (!payingContract || ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(payingContract.status || '').toUpperCase())) return;
     const rid = String(payingContract.rentalId || payingContract.id || '');
     if (!rid) return;
+    const syncId = payosSession?.paymentLinkId || payosSession?.orderCode;
     const check = async () => {
       try {
+        if (syncId) {
+          await api.get(`/payments/payos/payment-requests/${encodeURIComponent(String(syncId))}`).catch(() => null);
+        }
         const list = await rentalsService.getMyRentals();
         const found = list.find(item => String(item.rentalId || item.id) === rid);
         if (found && ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(found.status || '').toUpperCase())) {
@@ -686,7 +733,7 @@ export const CustomerRentalsPage: React.FC = () => {
     };
     const timer = window.setInterval(check, 5000);
     return () => window.clearInterval(timer);
-  }, [payingContract, fetchData]);
+  }, [payingContract, payosSession?.paymentLinkId, payosSession?.orderCode, fetchData]);
 
   // Submit rental contract (Click & Collect PayOS)
   const handleSubmitOrder = async (e: React.FormEvent) => {
@@ -767,10 +814,18 @@ export const CustomerRentalsPage: React.FC = () => {
     }
   };
 
-  // Confirm payment for pending contract
+  // Confirm payment for pending contract (actively syncs PayOS before reloading rental list)
   const handleConfirmPayment = async (contract: CustomerRentalContract) => {
     setIsProcessingPayment(true);
     try {
+      const syncId =
+        payosSession?.paymentLinkId ||
+        payosSession?.orderCode ||
+        (contract as any)?.payments?.[0]?.paymentLinkId ||
+        (contract as any)?.payments?.[0]?.transactionCode;
+      if (syncId) {
+        await api.get(`/payments/payos/payment-requests/${encodeURIComponent(String(syncId))}`).catch(() => null);
+      }
       const canonicalRentals = await rentalsService.getMyRentals();
       const current = canonicalRentals.find(item => String(item.rentalId || item.id) === String(contract.rentalId || contract.id));
       const statusUpper = String(current?.status || '').toUpperCase();

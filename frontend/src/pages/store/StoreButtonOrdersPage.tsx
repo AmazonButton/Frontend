@@ -5,6 +5,7 @@ import { CheckCircle2, Cpu, Plus, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../context/ToastContext';
 import { financeStoreId } from '../../services/store-finance-flow';
+import { getSocket, subscribeToStore } from '../../services/socket';
 import { rentalsService, type CustomerRentalContract, type RentalPackageItem } from '../../services/rentals.service';
 import { StoreRentalInbox } from '../../components/store/StoreRentalInbox';
 import { RentalCustomerPicker } from '../../components/store/RentalCustomerPicker';
@@ -15,6 +16,28 @@ export const StoreButtonOrdersPage: React.FC = () => {
   const initialRentalId = searchParams.get('id') || '';
   const storeId = financeStoreId(user);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (!storeId) return;
+    subscribeToStore(storeId);
+    const socket = getSocket();
+    const onRentalEvent = () => setRefreshKey((v) => v + 1);
+    const events = [
+      'RENTAL_CREATED',
+      'RENTAL_PAID',
+      'RENTAL_PAYMENT_CONFIRMED',
+      'RENTAL_CASH_VISIT_CREATED',
+      'RENTAL_ACTIVATED',
+      'RENTAL_HANDOVER_COMPLETED',
+      'RENTAL_CANCELLED',
+      'RENTAL_RETURN_REQUESTED',
+      'RENTAL_RETURN_CONFIRMED',
+    ];
+    events.forEach((ev) => socket.on(ev, onRentalEvent));
+    return () => {
+      events.forEach((ev) => socket.off(ev, onRentalEvent));
+    };
+  }, [storeId]);
   const [createOpen, setCreateOpen] = useState(false);
   const [packages, setPackages] = useState<RentalPackageItem[]>([]);
   const [packagesLoading, setPackagesLoading] = useState(false);
@@ -251,7 +274,7 @@ export const StoreButtonOrdersPage: React.FC = () => {
   if (user?.role !== 'STORE_OWNER') return null;
 
   return (
-    <main className="mx-auto max-w-[1400px] space-y-5 p-4 text-zinc-900 dark:text-zinc-100 sm:p-6">
+    <div className="mx-auto max-w-[1400px] space-y-5 text-zinc-900 dark:text-zinc-100">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -487,8 +510,20 @@ export const StoreButtonOrdersPage: React.FC = () => {
                     Đã tạo hợp đồng #{createdSession.rentalCode || createdSession.rentalId} thành công!
                   </p>
                   <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                    Đã ghi nhận thu tiền cọc tại cửa hàng &amp; cấn trừ ví. Đóng cửa sổ này và bấm <strong>Gắn nút &amp; Kích hoạt</strong> ở danh sách hợp đồng.
+                    Đã ghi nhận thu tiền cọc tại cửa hàng &amp; cấn trừ ví. Bấm nút bên dưới để gắn mã nút vật lý và kích hoạt ngay cho khách.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const created = createdSession;
+                      setCreateOpen(false);
+                      void openHandoverModal(created);
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5586] cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Gắn nút &amp; Kích hoạt ngay</span>
+                  </button>
                 </div>
               )}
             </form>
@@ -623,6 +658,6 @@ export const StoreButtonOrdersPage: React.FC = () => {
         </div>,
         document.body,
       )}
-    </main>
+    </div>
   );
 };
