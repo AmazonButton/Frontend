@@ -38,6 +38,7 @@ interface KeymapConfiguratorPanelProps {
     slots: KeySlotDraft[];
     stores: Array<{ id: string; name: string }>;
     selectedStoreId: string;
+    selectedKey: number;
     isDirty: boolean;
   }) => void;
   reloading?: boolean;
@@ -331,8 +332,8 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   );
 
   useEffect(() => {
-    onDraftChange?.({ slots, stores, selectedStoreId, isDirty });
-  }, [slots, stores, selectedStoreId, isDirty, onDraftChange]);
+    onDraftChange?.({ slots, stores, selectedStoreId, selectedKey, isDirty });
+  }, [slots, stores, selectedStoreId, selectedKey, isDirty, onDraftChange]);
 
   const isReloadBusy = reloading || localReloading;
 

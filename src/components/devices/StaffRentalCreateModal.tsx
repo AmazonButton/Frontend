@@ -246,7 +246,13 @@ export const StaffRentalCreateModal: React.FC<StaffRentalCreateModalProps> = ({
   };
 
   const selectedPackage = packages.find((p) => String(p.packageId || (p as any).id) === packageId);
-  const totalDepositPreview = selectedPackage ? Number(selectedPackage.depositFee || 0) * buttonQuantity : 0;
+  const totalDepositPreview = selectedPackage
+    ? Math.round(
+        (Number(selectedPackage.depositFee || 0) /
+          Math.max(1, Number(selectedPackage.buttonQuantity || 1))) *
+          buttonQuantity,
+      )
+    : 0;
 
   return (
     <>

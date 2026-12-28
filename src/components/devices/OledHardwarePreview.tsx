@@ -1,14 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Battery,
   Bluetooth,
   CheckCircle2,
-  Clock,
   Cpu,
   Hand,
   Lock,
   Moon,
-  RefreshCw,
   RotateCcw,
   Wifi,
 } from 'lucide-react';
@@ -31,6 +29,7 @@ interface OledHardwarePreviewProps {
   slots: PreviewKeySlot[];
   stores: Array<{ id: string; name: string }>;
   activeStoreId: string;
+  selectedKey?: number;
   isDirty: boolean;
   lastSavedAt: Date | null;
   lastBleSyncedAt: Date | null;
@@ -65,6 +64,7 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
   slots,
   stores,
   activeStoreId,
+  selectedKey,
   isDirty,
   lastSavedAt,
   lastBleSyncedAt,
@@ -87,6 +87,15 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
     }
     return base;
   }, [slots, overrideStoreId]);
+
+  useEffect(() => {
+    if (!selectedKey) return;
+    const idx = activeSlots.findIndex((s) => s.keyNum === selectedKey);
+    if (idx >= 0) {
+      setHomePage(Math.floor(idx / 4));
+      setSimMode('HOME');
+    }
+  }, [selectedKey, activeSlots]);
 
   const lockedCount = useMemo(
     () => slots.filter((s) => Boolean(s.productId && !s.enabled)).length,
@@ -221,35 +230,66 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Banner trạng thái đồng bộ & 2 bước tiếp theo */}
-      <div className="rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/90 via-white to-white p-5 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
+    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+      {/* Header tinh gọn: Trạng thái đồng bộ + Nút BLE nhanh */}
+      <div className="border-b border-slate-200/80 bg-gradient-to-r from-[#0E6BA8]/[0.06] via-sky-50/50 to-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-slate-900 text-sky-300 flex items-center justify-center shrink-0 shadow-2xs">
+            <Cpu className="w-4 h-4" />
+          </div>
+          <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0E6BA8] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                <Cpu className="w-3.5 h-3.5" />
-                <span>Xem trước màn hình nút cứng &amp; Đồng bộ</span>
-              </span>
+              <h3 className="text-sm font-bold text-slate-900 leading-tight">
+                Xem trước màn hình nút bấm (OLED 128×64)
+              </h3>
               {isDirty ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                  Đang xem bản nháp chưa lưu
+                <span className="inline-flex items-center rounded-full bg-amber-100 border border-amber-200 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                  Bản nháp chưa lưu
                 </span>
               ) : lastSavedAt ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
                   <CheckCircle2 className="w-3 h-3" />
-                  Đã lưu Cloud lúc {lastSavedAt.toLocaleTimeString('vi-VN')}
+                  Đã lưu {lastSavedAt.toLocaleTimeString('vi-VN')}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  Đang hiển thị cấu hình đã lưu trên Cloud
+                <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                  Cấu hình trên Cloud
                 </span>
               )}
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
+                  isOnline
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-slate-50 border-slate-200 text-slate-500'
+                }`}
+              >
+                <Wifi className="w-3 h-3" />
+                {isOnline ? 'Online' : 'Chờ'}
+                {battery != null ? ` · ${battery}%` : ''}
+              </span>
             </div>
-            <p className="text-xs text-slate-600">
-              Kiểm tra cách tên món hiển thị trên màn hình OLED 128×64 và chọn 1 trong 2 cách đồng bộ xuống nút bấm thật:
+            <p className="text-[11.5px] text-slate-500 mt-0.5">
+              Nút có Wi-Fi tự tải cấu hình mỗi <strong>30 giây</strong> (hoặc bấm <strong>C → 0</strong>), hay giữ <strong>A 5s</strong> để đồng bộ Bluetooth ngay.
             </p>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {lastBleSyncedAt && (
+            <span className="text-[11px] font-semibold text-[#0E6BA8]">
+              BLE đã gửi {lastBleSyncedAt.toLocaleTimeString('vi-VN')}
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={bleBusy || !device}
+            onClick={() => void onSyncBle()}
+            title="Giữ phím A 5 giây trên nút rồi bấm để đồng bộ ngay qua Bluetooth"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6BA8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shadow-xs shadow-[#0E6BA8]/20"
+          >
+            <Bluetooth className="w-3.5 h-3.5" />
+            <span>{bleBusy ? 'Đang đồng bộ...' : 'Đồng bộ Bluetooth'}</span>
+          </button>
           {onBackToEditor && (
             <button
               type="button"
@@ -257,84 +297,20 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Quay lại chỉnh 9 phím</span>
+              <span>Quay lại</span>
             </button>
           )}
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <Wifi className="w-4 h-4 text-emerald-600" />
-                Cách 1: Tự động qua Wi-Fi (~60 giây)
-              </span>
-              <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
-                Khuyên dùng
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Chỉ cần bật nút (nếu màn hình tắt, bấm phím <strong>D</strong> để mở nguồn). Khi có Wi-Fi, nút tự tải cấu hình mới mỗi <strong>60 giây</strong> — hoặc bấm <strong>C → 0</strong> để tải ngay.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-sky-200 bg-white p-4 flex flex-col justify-between gap-2.5">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <Bluetooth className="w-4 h-4 text-[#0E6BA8]" />
-                  Cách 2: Đồng bộ ngay qua Bluetooth
-                </span>
-                {lastBleSyncedAt && (
-                  <span className="text-[10.5px] font-semibold text-[#0E6BA8]">
-                    Đã gửi {lastBleSyncedAt.toLocaleTimeString('vi-VN')}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Trên nút cứng, giữ phím <strong>A trong 5 giây</strong> (màn hình hiện BLE) rồi bấm nút bên dưới.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={bleBusy || !device}
-              onClick={() => void onSyncBle()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0E6BA8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer shadow-sm"
-            >
-              <Bluetooth className="w-3.5 h-3.5" />
-              <span>{bleBusy ? 'Đang đồng bộ...' : 'Đồng bộ xuống nút ngay'}</span>
-            </button>
-          </div>
-        </div>
       </div>
 
-      {/* Khu vực mô phỏng OLED 128x64 + Bàn phím cứng 4x4 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Cột trái: Màn hình OLED giả lập */}
-        <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Màn hình OLED 128×64 trên nút</h3>
-              <p className="text-[11px] text-slate-500">
-                Chữ được bỏ dấu tự động và hiển thị tối đa 4 món mỗi trang (bấm # để lật trang).
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
-              <span className={`inline-flex items-center gap-1 ${isOnline ? 'text-emerald-600' : 'text-slate-400'}`}>
-                <Wifi className="w-3.5 h-3.5" />
-                {isOnline ? 'Online' : 'Chờ'}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Battery className="w-3.5 h-3.5 text-emerald-600" />
-                {battery == null ? '—' : `${battery}%`}
-              </span>
-            </div>
-          </div>
-
-          {/* OLED Bezel */}
-          <div className="rounded-2xl bg-slate-950 border-4 border-slate-800 p-4 font-mono text-sky-300 shadow-inner min-h-[210px] flex flex-col justify-between select-none">
+      {/* Thân 2 cột cân đối: OLED mô phỏng + Bàn phím cứng 4x4 */}
+      <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Cột trái (7/12): Màn hình OLED + Phản hồi + Chú thích phím gọn */}
+        <div className="lg:col-span-7 flex flex-col justify-between gap-3.5">
+          {/* OLED Hardware Bezel */}
+          <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-[5px] border-slate-800 p-4 font-mono text-sky-300 shadow-inner ring-1 ring-slate-700/60 min-h-[196px] flex flex-col justify-between select-none">
             {simMode === 'SLEEP' ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 text-slate-500 py-8">
+              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 text-slate-500 py-6">
                 <Moon className="w-6 h-6" />
                 <p className="text-xs font-bold tracking-wider">DANG TAT NGUON (SLEEP)</p>
                 <p className="text-[10.5px]">Bấm phím D để mở nguồn lại</p>
@@ -388,8 +364,12 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
                     {headerStoreLabel}
                     {overrideStoreId ? '*' : ''}
                   </span>
-                  <span className="text-[11px] text-sky-300">
-                    WiFi {battery == null ? '--%' : `${battery}%`}
+                  <span className="text-[11px] text-sky-300 flex items-center gap-1.5">
+                    <span>WiFi</span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <Battery className="w-3 h-3" />
+                      {battery == null ? '--%' : `${battery}%`}
+                    </span>
                   </span>
                 </div>
 
@@ -402,8 +382,12 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
                     visibleHomeSlots.map((slot) => (
                       <p
                         key={slot.keyNum}
-                        className={`text-xs tracking-tight truncate ${
-                          slot.outOfStock ? 'text-rose-400' : 'text-sky-200'
+                        className={`text-xs tracking-tight truncate px-1 -mx-1 rounded ${
+                          slot.outOfStock
+                            ? 'text-rose-400'
+                            : slot.keyNum === selectedKey
+                              ? 'bg-sky-500/20 text-white font-semibold'
+                              : 'text-sky-200'
                         }`}
                       >
                         {formatOledLine(slot)}
@@ -424,24 +408,40 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <p className="text-slate-600 font-medium">{lastFeedback}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs">
+            <p className="text-slate-700 font-medium">{lastFeedback}</p>
             {lockedCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-200 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800">
                 <Lock className="w-3 h-3" />
-                {lockedCount} phím đang khóa (ẩn khỏi danh sách)
+                {lockedCount} phím khóa
               </span>
             )}
           </div>
+
+          {/* Chú thích 4 phím chức năng gọn gàng dạng 2x2 */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            {KEYPAD_GUIDE_ITEMS.map((item) => (
+              <div
+                key={item.keyLabel}
+                title={item.description}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 space-y-0.5"
+              >
+                <span className="inline-block rounded bg-white border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0E6BA8]">
+                  {item.keyLabel}
+                </span>
+                <p className="font-semibold text-slate-800 truncate">{item.title}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Cột phải: Bàn phím cứng 4x4 bấm thử + Chú thích phím */}
-        <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
+        {/* Cột phải (5/12): Bàn phím cứng 4x4 bấm thử */}
+        <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-slate-100/80 p-4 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Hand className="w-4 h-4 text-[#0E6BA8]" />
-              <span>Bấm thử bàn phím 4×4 &amp; Chức năng từng phím</span>
-            </h3>
+            <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Hand className="w-3.5 h-3.5 text-[#0E6BA8]" />
+              <span>Bấm thử bàn phím cứng 4×4</span>
+            </h4>
             {overrideStoreId && (
               <button
                 type="button"
@@ -457,19 +457,22 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-4 gap-2 max-w-xs mx-auto">
+          <div className="grid grid-cols-4 gap-2.5 max-w-[270px] w-full mx-auto my-auto">
             {['1', '2', '3', 'A', '4', '5', '6', 'B', '7', '8', '9', 'C', '*', '0', '#', 'D'].map(
               (k) => {
-                const isFn = ['A', 'B', 'C', 'D', '*', '#'].includes(k);
+                const isLetter = ['A', 'B', 'C', 'D'].includes(k);
+                const isSymbol = ['*', '#'].includes(k);
                 return (
                   <button
                     key={k}
                     type="button"
                     onClick={() => handleVirtualKey(k)}
-                    className={`h-11 rounded-xl border font-mono text-sm font-extrabold transition-all active:scale-95 cursor-pointer ${
-                      isFn
-                        ? 'border-sky-200 bg-sky-50 text-[#0E6BA8] hover:bg-sky-100'
-                        : 'border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100'
+                    className={`h-11 rounded-xl border border-b-2 font-mono text-sm font-extrabold shadow-2xs transition-all active:translate-y-0.5 active:border-b cursor-pointer ${
+                      isLetter
+                        ? 'border-sky-200 border-b-sky-300 bg-sky-50 text-[#0E6BA8] hover:bg-sky-100'
+                        : isSymbol
+                          ? 'border-slate-300 border-b-slate-400 bg-slate-200/75 text-slate-700 hover:bg-slate-200'
+                          : 'border-slate-200 border-b-slate-300 bg-white text-slate-900 hover:bg-slate-50'
                     }`}
                   >
                     {k}
@@ -479,22 +482,9 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-1">
-            {KEYPAD_GUIDE_ITEMS.map((item) => (
-              <div
-                key={item.keyLabel}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 space-y-0.5"
-              >
-                <p className="font-bold text-slate-900">
-                  <span className="inline-block rounded bg-white border border-slate-200 px-1.5 py-0.5 font-mono text-[10.5px] text-[#0E6BA8] mr-1.5">
-                    {item.keyLabel}
-                  </span>
-                  {item.title}
-                </p>
-                <p className="text-[11px] text-slate-500 leading-snug">{item.description}</p>
-              </div>
-            ))}
-          </div>
+          <p className="text-[11px] text-slate-500 text-center">
+            Bấm <strong>1–9</strong> thử đặt món · <strong>B</strong> đổi SL · <strong>C</strong> đổi shop · <strong>#</strong> lật trang
+          </p>
         </div>
       </div>
     </div>

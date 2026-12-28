@@ -27,8 +27,9 @@ export const CustomerKeymapPage: React.FC = () => {
     slots: PreviewKeySlot[];
     stores: Array<{ id: string; name: string }>;
     selectedStoreId: string;
+    selectedKey?: number;
     isDirty: boolean;
-  }>({ slots: [], stores: [], selectedStoreId: '', isDirty: false });
+  }>({ slots: [], stores: [], selectedStoreId: '', selectedKey: 1, isDirty: false });
 
   const loadDevices = useCallback(async () => {
     setLoading(true);
@@ -304,6 +305,7 @@ export const CustomerKeymapPage: React.FC = () => {
                 }
                 stores={draftState.stores}
                 activeStoreId={draftState.selectedStoreId || String(selectedDevice?.activeStoreId || '')}
+                selectedKey={draftState.selectedKey}
                 isDirty={draftState.isDirty}
                 lastSavedAt={lastSavedAt}
                 lastBleSyncedAt={lastBleSyncedAt}
