@@ -684,15 +684,6 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  disabled={isReloadBusy}
-                  onClick={() => void handleReloadConfig()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 cursor-pointer"
-                >
-                  <RotateCcw className={`w-3.5 h-3.5 ${isReloadBusy ? 'animate-spin' : ''}`} />
-                  <span>{isReloadBusy ? 'Đang nạp...' : 'Nạp lại cấu hình'}</span>
-                </button>
-                <button
-                  type="button"
                   disabled={saving || products.length === 0}
                   onClick={() => void handleSaveDefault()}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#0E6BA8] px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-[#0E6BA8]/25 hover:bg-[#0B5586] disabled:opacity-50 cursor-pointer"
@@ -708,10 +699,10 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
             </div>
           </div>
         ) : (
-          /* MODE 2: CÁ NHÂN HÓA RIÊNG (2 CỘT CÂN ĐỐI, CỐ ĐỊNH CHIỀU CAO ỔN ĐỊNH) */
+          /* MODE 2: CÁ NHÂN HÓA RIÊNG (2 CỘT CÂN ĐỐI 50/50, CHIỀU CAO ĐỒNG BỘ) */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Cột trái (5/12): Bàn phím 3x3 */}
-            <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-slate-100/75 p-4 flex flex-col gap-3">
+            {/* Cột trái (6/12): Bàn phím 3x3 */}
+            <div className="lg:col-span-6 rounded-2xl border border-slate-200/90 bg-slate-100/75 p-4 flex flex-col gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-900">
@@ -788,7 +779,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                         }
                       }}
                       onClick={() => setSelectedKey(slot.keyNum)}
-                      className={`relative overflow-hidden text-left rounded-xl border p-2.5 h-[104px] flex flex-col justify-between transition-all cursor-pointer select-none ${isDropTarget
+                      className={`relative overflow-hidden text-left rounded-xl border p-3 h-[112px] flex flex-col justify-between transition-all cursor-pointer select-none ${isDropTarget
                         ? 'border-[#0E6BA8] bg-sky-50 ring-2 ring-[#0E6BA8]/40 scale-[1.02]'
                         : isSel
                           ? has
@@ -850,8 +841,8 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
               </div>
             </div>
 
-            {/* Cột phải (7/12): Chi tiết phím + Chọn shop + Danh sách món thoáng 1 cột */}
-            <div className="lg:col-span-7 flex flex-col gap-3.5">
+            {/* Cột phải (6/12): Chi tiết phím + Chọn shop + Danh sách món */}
+            <div className="lg:col-span-6 flex flex-col gap-3">
               {/* Thanh chỉnh phím đang chọn — min-h cố định tránh nhảy bố cục */}
               <div className="min-h-[68px] rounded-xl border border-sky-200/80 bg-gradient-to-r from-sky-50/85 via-white to-white px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -994,7 +985,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
               </div>
 
               {/* Danh sách món 1 cột rộng rãi, chiều cao ổn định khi đổi cửa hàng */}
-              <div className="flex-1 min-h-[210px] max-h-[270px] overflow-y-auto rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white shadow-2xs">
+              <div className="flex-1 min-h-[245px] max-h-[300px] overflow-y-auto rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white shadow-2xs">
                 {loadingProducts ? (
                   <p className="text-xs text-slate-500 text-center py-6">
                     Đang tải sản phẩm...
@@ -1064,16 +1055,10 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                 )}
               </div>
 
-              <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  disabled={isReloadBusy}
-                  onClick={() => void handleReloadConfig()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 cursor-pointer"
-                >
-                  <RotateCcw className={`w-3.5 h-3.5 ${isReloadBusy ? 'animate-spin' : ''}`} />
-                  <span>{isReloadBusy ? 'Đang nạp...' : 'Nạp lại cấu hình'}</span>
-                </button>
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+                <p className="text-[11.5px] text-slate-500">
+                  Bấm chọn món hoặc kéo thả trực tiếp vào ô phím bên trái.
+                </p>
                 <button
                   type="button"
                   disabled={saving || assignedCount === 0}
