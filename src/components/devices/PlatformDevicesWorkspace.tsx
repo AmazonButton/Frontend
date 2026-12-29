@@ -1379,24 +1379,31 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 initial={{ opacity: 0, scale: 0.96, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.97, y: 6 }}
-                className="relative z-10 w-full max-w-2xl rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl max-h-[88vh] flex flex-col gap-4"
+                className="relative z-10 w-full max-w-3xl rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl max-h-[88vh] flex flex-col gap-5"
               >
-                <div className="flex items-start justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <History className="w-4 h-4 text-[#0E6BA8]" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Vòng đời &amp; Lịch sử khách hàng: {historyDevice.deviceId}
-                      </h3>
+                <div className="flex items-start justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#0E6BA8]/10 text-[#0E6BA8] flex items-center justify-center shrink-0">
+                      <History className="w-5 h-5" />
                     </div>
-                    <p className="text-xs text-zinc-500 mt-0.5">
-                      Theo dõi toàn bộ lượt bàn giao qua từng khách hàng, cửa hàng và thời lượng sử dụng.
-                    </p>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                          Vòng đời &amp; Lịch sử khách hàng
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 font-mono text-xs font-bold text-[#0E6BA8]">
+                          {historyDevice.deviceId}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        Theo dõi toàn bộ lượt bàn giao qua từng khách hàng, cửa hàng và thời lượng sử dụng.
+                      </p>
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setHistoryDevice(null)}
-                    className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-white cursor-pointer"
+                    className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
                     aria-label="Đóng"
                   >
                     <X className="w-4 h-4" />
@@ -1404,59 +1411,92 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                 </div>
 
                 {historyLoading ? (
-                  <p className="py-10 text-center text-xs text-zinc-500">Đang tải lịch sử vòng đời nút bấm...</p>
+                  <p className="py-12 text-center text-sm text-zinc-500">Đang tải lịch sử vòng đời nút bấm...</p>
                 ) : historyError ? (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
                     {historyError}
                   </div>
                 ) : historyData && (
-                  <div className="overflow-y-auto space-y-4 pr-1 text-xs">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
-                        <div className="text-[11px] text-zinc-500">Số khách đã dùng</div>
-                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.uniqueCustomersCount ?? 0}</div>
+                  <div className="overflow-y-auto space-y-5 pr-1 text-sm">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 p-3.5 bg-slate-50/70 dark:bg-zinc-950">
+                        <div className="text-xs font-medium text-zinc-500">Số khách đã dùng</div>
+                        <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">{historyData.summary?.uniqueCustomersCount ?? 0}</div>
                       </div>
-                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
-                        <div className="text-[11px] text-zinc-500">Lượt thuê / giao</div>
-                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.totalUsageSessions ?? 0}</div>
+                      <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 p-3.5 bg-slate-50/70 dark:bg-zinc-950">
+                        <div className="text-xs font-medium text-zinc-500">Lượt thuê / giao</div>
+                        <div className="text-2xl font-extrabold text-[#0E6BA8] mt-1 tabular-nums">{historyData.summary?.totalUsageSessions ?? 0}</div>
                       </div>
-                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
-                        <div className="text-[11px] text-zinc-500">Tổng thời gian dùng</div>
-                        <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">{formatDurationVi(historyData.summary?.totalUsageSeconds)}</div>
+                      <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 p-3.5 bg-emerald-50/50 dark:bg-emerald-950/20">
+                        <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Tổng thời gian dùng</div>
+                        <div className="text-sm font-extrabold text-emerald-800 dark:text-emerald-300 mt-1.5 leading-snug">{formatDurationVi(historyData.summary?.totalUsageSeconds)}</div>
                       </div>
-                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 bg-zinc-50/70 dark:bg-zinc-950">
-                        <div className="text-[11px] text-zinc-500">Lần thu hồi / luân chuyển</div>
-                        <div className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{historyData.summary?.totalReturns ?? 0} / {historyData.summary?.totalMovements ?? 0}</div>
+                      <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 p-3.5 bg-slate-50/70 dark:bg-zinc-950">
+                        <div className="text-xs font-medium text-zinc-500">Thu hồi / Luân chuyển</div>
+                        <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">{historyData.summary?.totalReturns ?? 0} <span className="text-sm font-semibold text-zinc-400">/ {historyData.summary?.totalMovements ?? 0}</span></div>
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <h4 className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-[#0E6BA8]" />
                         <span>Lượt sử dụng theo khách hàng ({historyData.usageSessions?.length || 0})</span>
                       </h4>
                       {(!historyData.usageSessions || historyData.usageSessions.length === 0) ? (
-                        <p className="text-zinc-500 py-3">Thiết bị chưa từng được bàn giao cho khách hàng.</p>
+                        <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 py-8 text-center text-xs text-zinc-500">
+                          Thiết bị chưa từng được bàn giao cho khách hàng.
+                        </div>
                       ) : (
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                           {historyData.usageSessions.map((sess: any, idx: number) => (
-                            <div key={`${sess.rentalId}-${idx}`} className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-1 bg-white dark:bg-zinc-950">
+                            <div key={`${sess.rentalId}-${idx}`} className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 p-4 space-y-3 bg-white dark:bg-zinc-950 shadow-2xs">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-bold text-slate-900 dark:text-white">
-                                  {sess.customerName || 'Khách hàng'} {sess.customerPhone ? `· ${sess.customerPhone}` : ''}
-                                </span>
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${sess.isOngoing ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}`}>
-                                  {sess.isOngoing ? 'Đang sử dụng' : 'Đã thu hồi'} · #{sess.rentalCode}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-xs font-bold inline-flex items-center justify-center">
+                                    {idx + 1}
+                                  </span>
+                                  <span className="text-sm font-bold text-slate-900 dark:text-white">
+                                    {sess.customerName || 'Khách hàng'}
+                                  </span>
+                                  {sess.customerPhone && (
+                                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 font-mono text-xs text-slate-600 dark:text-zinc-300">
+                                      {sess.customerPhone}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${sess.isOngoing ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}`}>
+                                    {sess.isOngoing ? 'Đang sử dụng' : 'Đã thu hồi'}
+                                  </span>
+                                  <span className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 font-mono text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                                    #{sess.rentalCode}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="text-zinc-600 dark:text-zinc-400 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px]">
-                                <span>Cửa hàng: <strong>{sess.storeName || '—'}</strong></span>
-                                <span>Giao: {sess.handedOverAt ? new Date(sess.handedOverAt).toLocaleString('vi-VN') : '—'}</span>
-                                <span>Trả: {sess.returnedAt ? new Date(sess.returnedAt).toLocaleString('vi-VN') : 'Chưa trả'}</span>
-                                <span className="font-semibold text-[#0E6BA8]">Thời lượng: {formatDurationVi(sess.durationSeconds)}</span>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl bg-slate-50/90 dark:bg-zinc-900/70 border border-slate-100 dark:border-zinc-800 p-3 text-xs">
+                                <div>
+                                  <div className="text-[11px] text-zinc-500">Cửa hàng</div>
+                                  <div className="font-semibold text-slate-800 dark:text-zinc-200 mt-0.5 truncate">{sess.storeName || '—'}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[11px] text-zinc-500">Giao → Trả</div>
+                                  <div className="font-medium text-slate-700 dark:text-zinc-300 mt-0.5 tabular-nums">
+                                    {sess.handedOverAt ? new Date(sess.handedOverAt).toLocaleString('vi-VN') : '—'}
+                                    <span className="mx-1 text-zinc-400">→</span>
+                                    {sess.returnedAt ? new Date(sess.returnedAt).toLocaleString('vi-VN') : 'Chưa trả'}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-[11px] text-zinc-500">Thời lượng sử dụng</div>
+                                  <div className="font-bold text-[#0E6BA8] mt-0.5">{formatDurationVi(sess.durationSeconds)}</div>
+                                </div>
                               </div>
+
                               {sess.inspectionNote && (
-                                <p className="text-[11px] text-zinc-500 italic">Kiểm định trả: {sess.inspectionNote}</p>
+                                <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                                  <span className="font-semibold">Kiểm định trả:</span> {sess.inspectionNote}
+                                </div>
                               )}
                             </div>
                           ))}
@@ -1465,16 +1505,16 @@ export const PlatformDevicesWorkspace: React.FC<PlatformDevicesWorkspaceProps> =
                     </div>
 
                     {Array.isArray(historyData.movements) && historyData.movements.length > 0 && (
-                      <div className="space-y-2">
-                        <h4 className="font-bold text-slate-800 dark:text-zinc-200">Lịch sử điều chuyển &amp; thu hồi ({historyData.movements.length})</h4>
-                        <div className="space-y-1.5">
+                      <div className="space-y-2.5">
+                        <h4 className="text-sm font-bold text-slate-800 dark:text-zinc-200">Lịch sử điều chuyển &amp; thu hồi ({historyData.movements.length})</h4>
+                        <div className="space-y-2">
                           {historyData.movements.map((mv: any) => (
-                            <div key={mv.movementId} className="rounded-lg border border-zinc-100 dark:border-zinc-800 px-3 py-2 bg-zinc-50/50 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <div key={mv.movementId} className="rounded-xl border border-slate-200/80 dark:border-zinc-800 px-3.5 py-2.5 bg-slate-50/60 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div>
                                 <span className="font-semibold text-slate-800 dark:text-zinc-200">{mv.sourceStoreName || mv.sourceType} → {mv.destStoreName || mv.destType}</span>
                                 {mv.reason && <span className="text-zinc-500"> · {mv.reason}</span>}
                               </div>
-                              <span className="text-zinc-400 tabular-nums">{mv.createdAt ? new Date(mv.createdAt).toLocaleString('vi-VN') : ''}</span>
+                              <span className="text-zinc-500 tabular-nums">{mv.createdAt ? new Date(mv.createdAt).toLocaleString('vi-VN') : ''}</span>
                             </div>
                           ))}
                         </div>
