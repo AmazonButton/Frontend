@@ -227,10 +227,37 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   const [slots, setSlots] = useState<KeySlotDraft[]>(buildEmptySlots);
   const savedSnapshotRef = useRef<string>(serializeSlots(buildEmptySlots()));
 
+  const productsCacheRef = useRef<Map<string, any[]>>(new Map());
+
   useEffect(() => {
     let active = true;
     const init = async () => {
-      setLoadingInit(true);
+      const { slots: nextSlots, distinctCount, loadedCount } = buildSlotsFromDevice(device);
+      savedSnapshotRef.current = serializeSlots(nextSlots);
+
+      let cachedStores: Array<{ id: string; name: string }> = [];
+      try {
+        const rawCached = sessionStorage.getItem('sob_keymap_stores_v1');
+        if (rawCached) {
+          const parsed = JSON.parse(rawCached);
+          if (Array.isArray(parsed) && parsed.length > 0) cachedStores = parsed;
+        }
+      } catch {}
+
+      const initialSid = String(
+        device?.activeStoreId || device?.storeId || cachedStores[0]?.id || '',
+      );
+
+      if (cachedStores.length > 0) {
+        setStores(cachedStores);
+        setSlots(nextSlots);
+        if (initialSid) setSelectedStoreId(initialSid);
+        setIsCustomMode(distinctCount > 1 || loadedCount > 0);
+        setLoadingInit(false);
+      } else {
+        setLoadingInit(true);
+      }
+
       try {
         const res = await api.get('/stores', { params: { limit: 50 } });
         const rawStores = Array.isArray(res.data?.data)
@@ -245,8 +272,9 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
           }))
           .filter((s: { id: string }) => s.id.length > 0);
 
-        const { slots: nextSlots, distinctCount, loadedCount } = buildSlotsFromDevice(device);
-        savedSnapshotRef.current = serializeSlots(nextSlots);
+        try {
+          sessionStorage.setItem('sob_keymap_stores_v1', JSON.stringify(parsedStores));
+        } catch {}
 
         const defaultSid = String(
           device?.activeStoreId || device?.storeId || parsedStores[0]?.id || '',
@@ -255,10 +283,12 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
         if (!active) return;
         setStores(parsedStores);
         setSlots(nextSlots);
-        setSelectedStoreId(defaultSid);
+        setSelectedStoreId((prev) => prev || defaultSid);
         setIsCustomMode(distinctCount > 1 || loadedCount > 0);
       } catch {
-        toast.error('Không thể tải danh sách cửa hàng.');
+        if (cachedStores.length === 0) {
+          toast.error('Không thể tải danh sách cửa hàng.');
+        }
       } finally {
         if (active) setLoadingInit(false);
       }
@@ -273,7 +303,27 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
     if (!selectedStoreId) return;
     let active = true;
     const loadProducts = async () => {
-      setLoadingProducts(true);
+      let cachedList = productsCacheRef.current.get(selectedStoreId);
+      if (!cachedList) {
+        try {
+          const raw = sessionStorage.getItem(`sob_keymap_products_v1:${selectedStoreId}`);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              cachedList = parsed;
+              productsCacheRef.current.set(selectedStoreId, parsed);
+            }
+          }
+        } catch {}
+      }
+
+      if (cachedList) {
+        setProducts(cachedList);
+        setLoadingProducts(false);
+      } else {
+        setLoadingProducts(true);
+      }
+
       try {
         const res = await api.get('/products', {
           params: { storeId: selectedStoreId, limit: 100 },
@@ -283,9 +333,13 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
           : Array.isArray(res.data?.data?.items)
             ? res.data.data.items
             : [];
+        productsCacheRef.current.set(selectedStoreId, list);
+        try {
+          sessionStorage.setItem(`sob_keymap_products_v1:${selectedStoreId}`, JSON.stringify(list));
+        } catch {}
         if (active) setProducts(list);
       } catch {
-        if (active) setProducts([]);
+        if (active && !cachedList) setProducts([]);
       } finally {
         if (active) setLoadingProducts(false);
       }

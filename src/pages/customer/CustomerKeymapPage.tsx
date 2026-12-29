@@ -32,7 +32,28 @@ export const CustomerKeymapPage: React.FC = () => {
   }>({ slots: [], stores: [], selectedStoreId: '', selectedKey: 1, isDirty: false });
 
   const loadDevices = useCallback(async () => {
-    setLoading(true);
+    let hasCached = false;
+    try {
+      const rawCache = sessionStorage.getItem('sob_customer_devices_v1');
+      if (rawCache) {
+        const parsed = JSON.parse(rawCache);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          hasCached = true;
+          setDevices(parsed);
+          const paramId = searchParams.get('deviceId') || '';
+          const target =
+            parsed.find((d: any) => String(d.deviceId || d.id) === paramId) || parsed[0] || null;
+          if (target) {
+            const tid = String(target.deviceId || target.id);
+            setSelectedId((prev) => prev || tid);
+            setSelectedDevice((prev: any) => prev || target);
+          }
+          setLoading(false);
+        }
+      }
+    } catch {}
+
+    if (!hasCached) setLoading(true);
     try {
       const res = await api.get('/devices', { params: { limit: 50 } });
       const raw = Array.isArray(res.data?.data)
@@ -42,6 +63,9 @@ export const CustomerKeymapPage: React.FC = () => {
           : [];
       const list = raw.map(normalizeDevice);
       setDevices(list);
+      try {
+        sessionStorage.setItem('sob_customer_devices_v1', JSON.stringify(list));
+      } catch {}
 
       const paramId = searchParams.get('deviceId') || '';
       const target =
@@ -54,7 +78,7 @@ export const CustomerKeymapPage: React.FC = () => {
         setSelectedDevice(null);
       }
     } catch {
-      toast.error('Không thể tải danh sách nút bấm.');
+      if (!hasCached) toast.error('Không thể tải danh sách nút bấm.');
     } finally {
       setLoading(false);
     }
@@ -66,9 +90,20 @@ export const CustomerKeymapPage: React.FC = () => {
       return;
     }
     try {
+      const cachedDetail = sessionStorage.getItem(`sob_customer_device_v1:${id}`);
+      if (cachedDetail) {
+        const parsed = JSON.parse(cachedDetail);
+        if (parsed && typeof parsed === 'object') setSelectedDevice(parsed);
+      }
+    } catch {}
+    try {
       const res = await api.get(`/devices/${encodeURIComponent(id)}`);
       const raw = res.data?.data ?? res.data;
-      setSelectedDevice(normalizeDevice(raw));
+      const normalized = normalizeDevice(raw);
+      setSelectedDevice(normalized);
+      try {
+        sessionStorage.setItem(`sob_customer_device_v1:${id}`, JSON.stringify(normalized));
+      } catch {}
     } catch {
       // fallback to list item if detail fetch fails
     }
