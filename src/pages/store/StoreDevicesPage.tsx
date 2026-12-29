@@ -3375,7 +3375,7 @@ const StoreDevicesWorkspace: React.FC = () => {
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Thời Hạn Sử Dụng / Bảo Hành
+                        Thời Hạn Sử Dụng
                       </label>
                       <input name="storedevicespage-date-38"
                         type="date"
