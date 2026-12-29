@@ -577,7 +577,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
   return (
     <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
       {/* Header gọn với gradient nhẹ đồng bộ màu thương hiệu */}
-      <div className="border-b border-slate-200/80 bg-gradient-to-r from-[#0E6BA8]/[0.07] via-sky-50/60 to-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-slate-200/80 bg-gradient-to-r from-[#0E6BA8]/[0.07] via-sky-50/60 to-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-[#0E6BA8] text-white flex items-center justify-center shrink-0 shadow-xs shadow-[#0E6BA8]/25">
             <Grid3x3 className="w-4 h-4" />
@@ -637,7 +637,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
         </div>
       </div>
 
-      <div className="p-5">
+      <div className="p-3.5 sm:p-4">
         {loadingInit ? (
           <div className="py-10 text-center text-xs text-slate-500">
             Đang tải cấu hình...
@@ -754,10 +754,10 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
             </div>
           </div>
         ) : (
-          /* MODE 2: CÁ NHÂN HÓA RIÊNG (2 CỘT CÂN ĐỐI 50/50, CHIỀU CAO ĐỒNG BỘ) */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          /* MODE 2: CÁ NHÂN HÓA RIÊNG (2 CỘT CÂN ĐỐI 50/50, CHIỀU CAO GỌN VỪA MÀN HÌNH) */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Cột trái (6/12): Bàn phím 3x3 */}
-            <div className="lg:col-span-6 rounded-2xl border border-slate-200/90 bg-slate-100/75 p-4 flex flex-col gap-3">
+            <div className="lg:col-span-6 rounded-2xl border border-slate-200/90 bg-slate-100/75 p-3 flex flex-col gap-2.5">
               <div className="space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-900">
@@ -796,7 +796,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 {slots.map((slot) => {
                   const isSel = slot.keyNum === selectedKey;
                   const has = Boolean(slot.productId && slot.storeId);
@@ -834,7 +834,7 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                         }
                       }}
                       onClick={() => setSelectedKey(slot.keyNum)}
-                      className={`relative overflow-hidden text-left rounded-xl border p-3 h-[112px] flex flex-col justify-between transition-all cursor-pointer select-none ${isDropTarget
+                      className={`relative overflow-hidden text-left rounded-xl border p-2.5 h-[84px] flex flex-col justify-between transition-all cursor-pointer select-none ${isDropTarget
                         ? 'border-[#0E6BA8] bg-sky-50 ring-2 ring-[#0E6BA8]/40 scale-[1.02]'
                         : isSel
                           ? has
@@ -897,9 +897,9 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
             </div>
 
             {/* Cột phải (6/12): Chi tiết phím + Chọn shop + Danh sách món */}
-            <div className="lg:col-span-6 flex flex-col gap-3">
+            <div className="lg:col-span-6 flex flex-col gap-2.5">
               {/* Thanh chỉnh phím đang chọn — min-h cố định tránh nhảy bố cục */}
-              <div className="min-h-[68px] rounded-xl border border-sky-200/80 bg-gradient-to-r from-sky-50/85 via-white to-white px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-h-[54px] rounded-xl border border-sky-200/80 bg-gradient-to-r from-sky-50/85 via-white to-white px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span
@@ -1039,8 +1039,8 @@ export const KeymapConfiguratorPanel: React.FC<KeymapConfiguratorPanelProps> = (
                 </div>
               </div>
 
-              {/* Danh sách món 1 cột rộng rãi, chiều cao ổn định khi đổi cửa hàng */}
-              <div className="flex-1 min-h-[245px] max-h-[300px] overflow-y-auto rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white shadow-2xs">
+              {/* Danh sách món 1 cột rộng rãi, chiều cao gọn vừa màn hình */}
+              <div className="flex-1 min-h-[168px] max-h-[205px] overflow-y-auto rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white shadow-2xs">
                 {loadingProducts ? (
                   <p className="text-xs text-slate-500 text-center py-6">
                     Đang tải sản phẩm...

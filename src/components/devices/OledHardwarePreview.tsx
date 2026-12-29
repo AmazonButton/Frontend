@@ -232,7 +232,7 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
   return (
     <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
       {/* Header tinh gọn: Trạng thái đồng bộ + Nút BLE nhanh */}
-      <div className="border-b border-slate-200/80 bg-gradient-to-r from-[#0E6BA8]/[0.06] via-sky-50/50 to-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-slate-200/80 bg-gradient-to-r from-[#0E6BA8]/[0.06] via-sky-50/50 to-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-slate-900 text-sky-300 flex items-center justify-center shrink-0 shadow-2xs">
             <Cpu className="w-4 h-4" />
@@ -304,11 +304,11 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
       </div>
 
       {/* Thân 2 cột cân đối: OLED mô phỏng + Bàn phím cứng 4x4 */}
-      <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="p-3.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Cột trái (7/12): Màn hình OLED + Phản hồi + Chú thích phím gọn */}
-        <div className="lg:col-span-7 flex flex-col justify-between gap-3.5">
+        <div className="lg:col-span-7 flex flex-col justify-between gap-2.5">
           {/* OLED Hardware Bezel */}
-          <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-[5px] border-slate-800 p-4 font-mono text-sky-300 shadow-inner ring-1 ring-slate-700/60 min-h-[196px] flex flex-col justify-between select-none">
+          <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-[5px] border-slate-800 p-3 font-mono text-sky-300 shadow-inner ring-1 ring-slate-700/60 min-h-[156px] flex flex-col justify-between select-none">
             {simMode === 'SLEEP' ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 text-slate-500 py-6">
                 <Moon className="w-6 h-6" />
@@ -436,7 +436,7 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
         </div>
 
         {/* Cột phải (5/12): Bàn phím cứng 4x4 bấm thử */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-slate-100/80 p-4 flex flex-col justify-between gap-3">
+        <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-slate-100/80 p-3.5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Hand className="w-3.5 h-3.5 text-[#0E6BA8]" />
@@ -457,7 +457,7 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-4 gap-2.5 max-w-[270px] w-full mx-auto my-auto">
+          <div className="grid grid-cols-4 gap-2 max-w-[250px] w-full mx-auto my-auto">
             {['1', '2', '3', 'A', '4', '5', '6', 'B', '7', '8', '9', 'C', '*', '0', '#', 'D'].map(
               (k) => {
                 const isLetter = ['A', 'B', 'C', 'D'].includes(k);
@@ -467,7 +467,7 @@ export const OledHardwarePreview: React.FC<OledHardwarePreviewProps> = ({
                     key={k}
                     type="button"
                     onClick={() => handleVirtualKey(k)}
-                    className={`h-11 rounded-xl border border-b-2 font-mono text-sm font-extrabold shadow-2xs transition-all active:translate-y-0.5 active:border-b cursor-pointer ${
+                    className={`h-9 rounded-xl border border-b-2 font-mono text-sm font-extrabold shadow-2xs transition-all active:translate-y-0.5 active:border-b cursor-pointer ${
                       isLetter
                         ? 'border-sky-200 border-b-sky-300 bg-sky-50 text-[#0E6BA8] hover:bg-sky-100'
                         : isSymbol
