@@ -302,11 +302,13 @@ const StoreDevicesWorkspace: React.FC = () => {
   const { user } = useAuth();
   const [showAirPodsModal, setShowAirPodsModal] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ top: number; left: number; openUp: boolean } | null>(null);
   const [showToolsDropdown, setShowToolsDropdown] = useState(false);
 
   useEffect(() => {
     const handleClosePopups = () => {
       setOpenMenuId(null);
+      setMenuAnchor(null);
       setShowToolsDropdown(false);
     };
     window.addEventListener('click', handleClosePopups);
@@ -1571,8 +1573,6 @@ const StoreDevicesWorkspace: React.FC = () => {
                   const assignedProduct =
                     device.product || device.configuration?.product;
 
-                  const isNearBottom = index >= filteredDevices.length - 2 && filteredDevices.length > 2;
-
                   return (
                     <motion.tr
                       key={device.deviceId || device.id}
@@ -1709,84 +1709,97 @@ const StoreDevicesWorkspace: React.FC = () => {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setOpenMenuId(openMenuId === device.id ? null : device.id);
+                                if (openMenuId === device.id) {
+                                  setOpenMenuId(null);
+                                  setMenuAnchor(null);
+                                  return;
+                                }
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const openUp = window.innerHeight - rect.bottom < 190;
+                                setMenuAnchor({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  left: Math.max(12, Math.min(window.innerWidth - 204, rect.right - 192)),
+                                  openUp,
+                                });
+                                setOpenMenuId(device.id);
                               }}
-                              className="p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-300 dark:text-zinc-600 group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors"
+                              className="p-1.5 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
                               title="Thao tác"
                             >
                               <MoreHorizontal className="w-4 h-4" strokeWidth={1.5} />
                             </button>
 
-                            <AnimatePresence>
-                              {openMenuId === device.id && (
-                                <motion.div
-                                  initial={{ opacity: 0, scale: 0.95, y: isNearBottom ? 4 : -4 }}
-                                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                                  exit={{ opacity: 0, scale: 0.95, y: isNearBottom ? 4 : -4 }}
-                                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                                  style={{ transformOrigin: isNearBottom ? 'bottom right' : 'top right' }}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className={`absolute right-0 ${isNearBottom ? 'bottom-full mb-1' : 'top-full mt-1'
-                                    } w-48 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl py-1 z-30 text-xs text-zinc-700 dark:text-zinc-300 text-left divide-y divide-zinc-100 dark:divide-zinc-800`}
-                                >
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleOpenEditModal(device);
-                                        setOpenMenuId(null);
-                                      }}
-                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
-                                      <span>Chỉnh sửa thông tin</span>
-                                    </button>
+                            {openMenuId === device.id && menuAnchor && createPortal(
+                              <div
+                                style={{
+                                  position: 'fixed',
+                                  top: menuAnchor.top,
+                                  left: menuAnchor.left,
+                                  transform: menuAnchor.openUp ? 'translateY(-100%)' : undefined,
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                                className="w-48 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl py-1.5 z-[120] text-xs text-zinc-700 dark:text-zinc-300 text-left divide-y divide-zinc-100 dark:divide-zinc-800"
+                              >
+                                <div className="py-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleOpenEditModal(device);
+                                      setOpenMenuId(null);
+                                      setMenuAnchor(null);
+                                    }}
+                                    className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                                    <span>Chỉnh sửa thông tin</span>
+                                  </button>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        void handleInspect(device, 'history');
-                                        setOpenMenuId(null);
-                                      }}
-                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-                                    >
-                                      <Clock className="w-3.5 h-3.5 text-[#287DA8]" strokeWidth={1.5} />
-                                      <span>Lịch sử khách & Telemetry</span>
-                                    </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void handleInspect(device, 'history');
+                                      setOpenMenuId(null);
+                                      setMenuAnchor(null);
+                                    }}
+                                    className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                  >
+                                    <Clock className="w-3.5 h-3.5 text-[#287DA8]" strokeWidth={1.5} />
+                                    <span>Lịch sử khách & Telemetry</span>
+                                  </button>
+                                </div>
 
-                                  </div>
+                                <div className="py-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleToggleStatus(device);
+                                      setOpenMenuId(null);
+                                      setMenuAnchor(null);
+                                    }}
+                                    className="w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                  >
+                                    <Power className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                                    <span>{device.status === 'ACTIVE' ? 'Tạm dừng nút' : 'Kích hoạt lại'}</span>
+                                  </button>
+                                </div>
 
-                                  <div className="py-0.5">
-
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleToggleStatus(device);
-                                        setOpenMenuId(null);
-                                      }}
-                                      className="w-full px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-                                    >
-                                      <Power className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
-                                      <span>{device.status === 'ACTIVE' ? 'Tạm dừng nút' : 'Kích hoạt lại'}</span>
-                                    </button>
-                                  </div>
-
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setDeletingDevice(device);
-                                        setOpenMenuId(null);
-                                      }}
-                                      className="w-full px-3 py-1.5 text-left hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                                      <span>Xóa thiết bị</span>
-                                    </button>
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
+                                <div className="py-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDeletingDevice(device);
+                                      setOpenMenuId(null);
+                                      setMenuAnchor(null);
+                                    }}
+                                    className="w-full px-3 py-2 text-left hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                    <span>Xóa thiết bị</span>
+                                  </button>
+                                </div>
+                              </div>,
+                              document.body
+                            )}
                           </div>
                         </div>
                       </td>
