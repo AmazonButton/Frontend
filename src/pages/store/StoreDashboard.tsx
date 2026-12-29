@@ -198,6 +198,7 @@ export const StoreDashboard: React.FC = () => {
   }, [storeId, token]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<string>(() => searchParams.get('status') || 'ALL');
+  const [recentMovedOrderId, setRecentMovedOrderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>(() => searchParams.get('q') || searchParams.get('order') || '');
   const [inspectedOrderId, setInspectedOrderId] = useState<string | null>(() => searchParams.get('id'));
   const [openedStatusSnapshot, setOpenedStatusSnapshot] = useState<string | null>(null);
@@ -821,6 +822,16 @@ export const StoreDashboard: React.FC = () => {
         const updatedOrder = existingOrder ? mergeOrderUpdate(existingOrder, returnedOrder) : normalizeOrder(returnedOrder);
         setOrders((current) => current.map((order) => order.id === orderId ? mergeOrderUpdate(order, returnedOrder) : order));
         publishOrderEvent(['CANCELLED', 'REJECTED'].includes(nextStatus) ? 'ORDER_CANCELLED' : 'ORDER_STATUS_CHANGED', { order: updatedOrder });
+        setRecentMovedOrderId(orderId);
+        if (['CONFIRMED', 'PREPARING', 'READY_FOR_DELIVERY'].includes(nextStatus)) {
+          setStatusFilter('PREPARING');
+        } else if (['SHIPPING', 'OUT_FOR_DELIVERY'].includes(nextStatus)) {
+          setStatusFilter('OUT_FOR_DELIVERY');
+        } else if (['COMPLETED', 'DELIVERED'].includes(nextStatus)) {
+          setStatusFilter('COMPLETED');
+        } else if (['CANCELLED', 'REJECTED'].includes(nextStatus)) {
+          setStatusFilter('CANCELLED');
+        }
         if (nextStatus === 'CONFIRMED') {
           toast.success('Đơn hàng đã được tiếp nhận.', { title: 'Đã nhận đơn', duration: 4000 });
         } else if (nextStatus === 'PREPARING') {
@@ -1013,6 +1024,10 @@ export const StoreDashboard: React.FC = () => {
       timestamps.set(o, Date.parse(o.createdAt) || 0);
     }
     return matched.sort((a, b) => {
+      if (recentMovedOrderId) {
+        if (a.id === recentMovedOrderId && b.id !== recentMovedOrderId) return -1;
+        if (b.id === recentMovedOrderId && a.id !== recentMovedOrderId) return 1;
+      }
       if (sortBy === 'PRIORITY') {
         const pA = ORDER_PRIORITY_MAP[a.status] || 99;
         const pB = ORDER_PRIORITY_MAP[b.status] || 99;
@@ -1024,7 +1039,7 @@ export const StoreDashboard: React.FC = () => {
       }
       return (timestamps.get(a) || 0) - (timestamps.get(b) || 0);
     });
-  }, [orders, statusFilter, searchQuery, sortBy]);
+  }, [orders, statusFilter, searchQuery, sortBy, recentMovedOrderId]);
 
   // Reset pagination to page 1 on filter or search changes (preserving ?page= on initial mount)
   const prevStoreFilterRef = useRef({ statusFilter, searchQuery, sortBy });
@@ -1552,6 +1567,8 @@ export const StoreDashboard: React.FC = () => {
                       const showHistoryDivider = sortBy === 'PRIORITY' && !isPriorityActive && (rowIdx === 0 || isActivePriorityOrder(prevStatus));
                       const paymentStatus = String(order.paymentStatus || (order as any).payment_status || '').toUpperCase();
                       const paymentMethod = String(order.paymentMethod || (order as any).payment_method || '').toUpperCase();
+                      const isRecentMoved = recentMovedOrderId === order.id;
+                      const showRecentDivider = isRecentMoved && rowIdx < paginatedOrders.length - 1;
                       return (
                         <React.Fragment key={order.id}>
                           {showPriorityHeader && (
@@ -1574,15 +1591,17 @@ export const StoreDashboard: React.FC = () => {
                         <motion.tr
                           variants={tableRowVariants}
                           className={`transition-colors group ${
-                            orderStatus === 'PENDING'
-                              ? 'bg-amber-50/40 hover:bg-amber-50/70 dark:bg-amber-950/15 dark:hover:bg-amber-950/25'
-                              : 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30'
+                            isRecentMoved
+                              ? 'bg-sky-50/85 hover:bg-sky-100/75 dark:bg-sky-950/35 dark:hover:bg-sky-950/50'
+                              : orderStatus === 'PENDING'
+                                ? 'bg-amber-50/40 hover:bg-amber-50/70 dark:bg-amber-950/15 dark:hover:bg-amber-950/25'
+                                : 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30'
                           }`}
                         >
                           {/* Mã đơn / Giờ */}
                           <td className="store-orders-code-cell">
                             <div
-                              className="flex items-center gap-1.5"
+                              className="flex flex-wrap items-center gap-1.5"
                               title={`Mã đầy đủ: #${order.orderNumber}`}
                             >
                               <span className="font-bold text-slate-900 dark:text-zinc-100">
@@ -1591,6 +1610,11 @@ export const StoreDashboard: React.FC = () => {
                               {order.orderNumber.includes('-') && (
                                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
                                   {order.orderNumber.split('-')[0]}
+                                </span>
+                              )}
+                              {isRecentMoved && (
+                                <span className="rounded-full bg-sky-100 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-900/60 dark:border-sky-700 dark:text-sky-200">
+                                  Mới chuyển
                                 </span>
                               )}
                             </div>
@@ -1775,6 +1799,13 @@ export const StoreDashboard: React.FC = () => {
                             {pendingStatusUpdates[order.id] && <span role="status" className="mt-1 block text-xs text-zinc-600 dark:text-zinc-400">Đang xác nhận…</span>}
                           </td>
                         </motion.tr>
+                        {showRecentDivider && (
+                          <tr aria-hidden="true">
+                            <td colSpan={6} className="p-0">
+                              <div className="h-[2px] bg-gradient-to-r from-sky-400 via-cyan-300 to-slate-200 dark:from-sky-500/70 dark:via-cyan-500/40 dark:to-zinc-800" />
+                            </td>
+                          </tr>
+                        )}
                         </React.Fragment>
                       );
                     })}
