@@ -250,8 +250,8 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
             }
             : section === 'INSPECTION_WARRANTY'
               ? {
-                title: 'Kiểm tra & Bảo hành trả thiết bị',
-                desc: 'Kiểm tra ngoại quan/phần cứng thiết bị khi thu hồi về máy, xác nhận lỗi và ghi phiếu bảo hành trả hàng.',
+                title: 'Kiểm định nút thu hồi',
+                desc: 'Đánh giá ngoại quan, kiểm tra phần cứng thiết bị thu hồi về kho và lập biên bản phân loại tình trạng A/B/C/D.',
               }
               : {
                 title: 'Nhận nút trả & Kiểm tra thu hồi',

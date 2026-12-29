@@ -78,7 +78,7 @@ const systemStaffLinks: NavigationItem[] = [
   { to: '/system-staff/allocated', label: 'Nút đã cấp & Khôi phục', icon: Boxes },
   { to: '/system-staff/contracts', label: 'Hợp đồng nút bấm', icon: FileText },
   { to: '/system-staff/diagnostics', label: 'Báo lỗi mạch & BLE', icon: Activity },
-  { to: '/system-staff/inspection-warranty', label: 'Kiểm tra & Bảo hành trả', icon: ShieldCheck },
+  { to: '/system-staff/inspection-warranty', label: 'Kiểm định nút thu hồi', icon: ShieldCheck },
   { to: '/system-staff/returns', label: 'Nhận nút trả', icon: RotateCcw },
   { to: '/system-staff/profile', label: 'Tài khoản', icon: UserRound },
 ];
