@@ -246,7 +246,7 @@ export const Navbar: React.FC = () => {
               <div role="group" aria-label="Thông báo và giao diện" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
                 {isCustomer && location.pathname === '/shop' && <motion.button type="button" onClick={() => window.dispatchEvent(new Event('sob_open_cart'))} aria-label={`M? gi? h?ng, ${cartCount} s?n ph?m`} title="Gi? h?ng" animate={cartBump ? { scale: [1, 1.2, 0.94, 1.05, 1] } : {}} transition={{ duration: 0.4 }} data-cart-target="true" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287DA8] dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white"><ShoppingCart aria-hidden="true" className="h-5 w-5" />{cartCount > 0 && <motion.span key={cartCount} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{cartCount}</motion.span>}</motion.button>}
                 <NotificationBellPopover />
-                {isStoreUser && (
+                {(isStoreUser || isCustomer) && (
                   <button
                     type="button"
                     onClick={toggleSound}
