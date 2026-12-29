@@ -1241,8 +1241,8 @@ const CustomerHomeWorkspace: React.FC = () => {
                 onClick={() => setShowAirPodsModal(true)}
                 className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0E6BA8] hover:bg-[#0B5586] text-white text-xs font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-sm cursor-pointer whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" />
-                <span>Thêm nút mới</span>
+                <Bluetooth className="w-4 h-4" />
+                <span>Ghép nối nút bấm</span>
               </motion.button>
             </div>
           </div>
@@ -1473,14 +1473,6 @@ const CustomerHomeWorkspace: React.FC = () => {
               >
                 <Cpu className="w-3.5 h-3.5" />
                 <span>Thuê nút bấm mới</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAirPodsModal(true)}
-                className="text-xs text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white font-medium flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
-              >
-                <Bluetooth className="w-3.5 h-3.5 text-blue-500" />
-                <span>Ghép nối Bluetooth</span>
               </button>
             </div>
           </div>
