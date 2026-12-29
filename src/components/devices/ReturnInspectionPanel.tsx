@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Activity,
   AlertCircle,
+  Bluetooth,
   CheckCircle2,
   ClipboardCheck,
   Cpu,
@@ -9,10 +11,12 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  Sparkles,
   Wallet,
   X,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { connectBleForKeymap, pingBleHealth } from '../../services/device-keymap';
 import { toast } from '../../context/ToastContext';
 
 export interface ReturnRequestItem {
@@ -110,6 +114,13 @@ export const ReturnInspectionPanel: React.FC<{
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [confirmResult, setConfirmResult] = useState<any | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [autoDiagnosis, setAutoDiagnosis] = useState<{
+    source: 'BLE' | 'CLOUD' | 'DEAD';
+    suggestedGrade: ReturnGradeGroup;
+    summary: string;
+    details: Array<{ label: string; value: string; ok: boolean }>;
+  } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const genRef = useRef(0);
@@ -173,6 +184,145 @@ export const ReturnInspectionPanel: React.FC<{
     setDeductionPercent(0);
     setSubmitError('');
     setConfirmResult(null);
+    setAutoDiagnosis(null);
+  };
+
+  const applySuggestedGrade = (grade: ReturnGradeGroup, note: string) => {
+    const cfg = RETURN_GRADE_GROUPS[grade];
+    setGradeGroup(grade);
+    setCondition(cfg.condition);
+    setDeductionPercent(cfg.deductionPercent);
+    setInspectionNote(note);
+  };
+
+  const handleAutoDiagnoseBle = async () => {
+    if (!inspectingItem || diagBusy) return;
+    setDiagBusy(true);
+    let server: any = null;
+    try {
+      const conn = await connectBleForKeymap(navigator);
+      server = conn.server;
+      const raw = await pingBleHealth(server, 5500);
+      const parsed: Record<string, string> = {};
+      if (raw.startsWith('HEALTH:')) {
+        raw.split('|').forEach((part) => {
+          if (part.startsWith('HEALTH:')) parsed.STATUS = part.replace('HEALTH:', '');
+          else {
+            const [k, v] = part.split('=');
+            if (k && v !== undefined) parsed[k] = v;
+          }
+        });
+      }
+      const statusOk = parsed.STATUS ? parsed.STATUS === 'OK' : raw.includes('OK');
+      const bat = parsed.BAT || '—';
+      const wifiOk = parsed.WIFI === '1';
+      const stuck = parsed.STUCK || 'NONE';
+      const hasStuckKey = stuck !== 'NONE' && stuck !== '';
+      const hardwareHealthy = statusOk && !hasStuckKey;
+
+      const suggestedGrade: ReturnGradeGroup = hardwareHealthy ? 'LEVEL_A' : 'LEVEL_C';
+      const summary = hardwareHealthy
+        ? 'Mạch khỏe mạnh (BLE, phím ma trận & nguồn ổn định) → Gợi ý Mức A (nếu vỏ không trầy/nứt).'
+        : `Phát hiện lỗi phần cứng (${hasStuckKey ? `Kẹt phím ${stuck}` : 'Mạch báo lỗi'}) → Gợi ý Mức C.`;
+      const autoNote = hardwareHealthy
+        ? `[AUTO-BLE OK] Mạch phản hồi tốt · Pin ${bat} · Wi-Fi ${wifiOk ? 'OK' : 'Chưa kết nối'} · Phím kẹt: Không. Thiết bị hoạt động bình thường.`
+        : `[AUTO-BLE LỖI] ${hasStuckKey ? `Phát hiện kẹt phím ${stuck}` : 'Mạch báo lỗi phần cứng'} · Pin ${bat} · Wi-Fi ${wifiOk ? 'OK' : 'Chưa kết nối'}.`;
+
+      setAutoDiagnosis({
+        source: 'BLE',
+        suggestedGrade,
+        summary,
+        details: [
+          { label: 'BLE / Nguồn', value: statusOk ? 'Hoạt động' : 'Lỗi mạch', ok: statusOk },
+          { label: 'Pin', value: bat, ok: true },
+          { label: 'Wi-Fi', value: wifiOk ? 'Đã kết nối' : 'Chưa kết nối', ok: wifiOk },
+          { label: 'Phím 4×4', value: hasStuckKey ? `Kẹt ${stuck}` : 'Bình thường', ok: !hasStuckKey },
+        ],
+      });
+      applySuggestedGrade(suggestedGrade, autoNote);
+      if (hardwareHealthy) {
+        toast.success('Chẩn đoán BLE xong: Mạch hoạt động tốt — Đã gợi ý Mức A.');
+      } else {
+        toast.warning('Chẩn đoán BLE phát hiện lỗi phần cứng — Đã gợi ý Mức C.');
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      const userCanceled = msg.toLowerCase().includes('hủy') || msg.toLowerCase().includes('cancel');
+      if (userCanceled) {
+        toast.info('Đã hủy chọn thiết bị Bluetooth.');
+      } else {
+        toast.error(msg || 'Không kết nối được Bluetooth để kiểm tra mạch.');
+      }
+    } finally {
+      try {
+        server?.disconnect?.();
+      } catch {}
+      setDiagBusy(false);
+    }
+  };
+
+  const handleAutoDiagnoseCloud = async () => {
+    if (!inspectingItem || diagBusy) return;
+    const targetId = String(inspectingItem.deviceId || inspectingItem.buttonId || '');
+    if (!targetId) return;
+    setDiagBusy(true);
+    try {
+      const res = await api.get(`/devices/${encodeURIComponent(targetId)}`);
+      const dev = res.data?.data || res.data || {};
+      const online = dev.isOnline !== false && String(dev.connectionStatus || '').toUpperCase() !== 'OFFLINE';
+      const batVal = dev.batteryLevel ?? dev.telemetry?.batteryLevel;
+      const batNum = batVal != null ? Number(batVal) : null;
+      const fault =
+        String(dev.healthStatus || '').toUpperCase() === 'FAULT' ||
+        ['FAULT', 'FAULTY', 'ERROR', 'MAINTENANCE'].includes(String(dev.status || '').toUpperCase());
+
+      const suggestedGrade: ReturnGradeGroup = fault ? 'LEVEL_C' : 'LEVEL_A';
+      const summary = fault
+        ? 'Cloud ghi nhận thiết bị đang báo lỗi phần cứng → Gợi ý Mức C (khuyên test thêm BLE).'
+        : online
+          ? 'Thiết bị đang Online & không ghi nhận lỗi trên Cloud → Gợi ý Mức A (kiểm tra thêm ngoại quan).'
+          : 'Thiết bị đang Offline trên Cloud — khuyên giữ phím A 5s để test BLE trực tiếp trên tay.';
+      const autoNote = fault
+        ? `[AUTO-CLOUD CẢNH BÁO] Thiết bị ${targetId} đang có cờ lỗi phần cứng (${dev.healthStatus || dev.status}) · Pin ${batNum != null ? `${batNum}%` : '—'}.`
+        : `[AUTO-CLOUD] Thiết bị ${targetId}: ${online ? 'Đang Online' : 'Offline'} · Pin ${batNum != null ? `${batNum}%` : '—'} · Không ghi nhận lỗi hệ thống.`;
+
+      setAutoDiagnosis({
+        source: 'CLOUD',
+        suggestedGrade,
+        summary,
+        details: [
+          { label: 'Kết nối Cloud', value: online ? 'Online' : 'Offline', ok: online },
+          { label: 'Pin gần nhất', value: batNum != null ? `${batNum}%` : '—', ok: batNum == null || batNum > 20 },
+          { label: 'Cảnh báo mạch', value: fault ? 'Có lỗi' : 'Bình thường', ok: !fault },
+        ],
+      });
+      if (fault || online) {
+        applySuggestedGrade(suggestedGrade, autoNote);
+      } else {
+        setInspectionNote(autoNote);
+      }
+      toast.success('Đã đối chiếu dữ liệu chẩn đoán từ Cloud!');
+    } catch {
+      toast.error('Không lấy được dữ liệu chẩn đoán Cloud của thiết bị này.');
+    } finally {
+      setDiagBusy(false);
+    }
+  };
+
+  const handleMarkDeadDevice = () => {
+    setAutoDiagnosis({
+      source: 'DEAD',
+      suggestedGrade: 'LEVEL_D',
+      summary: 'Thiết bị không lên nguồn / không phản hồi BLE → Gợi ý Mức D (Hư hỏng hoàn toàn).',
+      details: [
+        { label: 'Nguồn & BLE', value: 'Không phản hồi', ok: false },
+        { label: 'Khuyến nghị', value: 'Mức D (Khấu trừ 100%)', ok: false },
+      ],
+    });
+    applySuggestedGrade(
+      'LEVEL_D',
+      '[KIỂM ĐỊNH LỖI] Thiết bị không lên nguồn, không bật được Bluetooth BLE để chẩn đoán — hư hỏng hoàn toàn.',
+    );
   };
 
   const handleConfirmReceipt = async (e: React.FormEvent) => {
@@ -586,6 +736,85 @@ export const ReturnInspectionPanel: React.FC<{
                     </div>
                   </div>
 
+                  {/* Công cụ tự động chẩn đoán mạch & gợi ý Mức A/B/C/D */}
+                  <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/50 dark:bg-sky-950/20 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                        <Sparkles className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                        <span>Tự động chẩn đoán lỗi &amp; Gợi ý mức độ</span>
+                      </div>
+                      <span className="text-[10.5px] text-slate-500 dark:text-zinc-400">
+                        Giữ phím A 5s trên nút để test BLE
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={diagBusy || submitting}
+                        onClick={() => void handleAutoDiagnoseBle()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer shadow-2xs"
+                      >
+                        <Bluetooth className={`w-3.5 h-3.5 ${diagBusy ? 'animate-pulse' : ''}`} />
+                        <span>{diagBusy ? 'Đang kiểm tra...' : 'Test mạch qua BLE'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={diagBusy || submitting}
+                        onClick={() => void handleAutoDiagnoseCloud()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
+                      >
+                        <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Check tín hiệu Cloud</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={diagBusy || submitting}
+                        onClick={handleMarkDeadDevice}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/80 dark:bg-rose-950/30 hover:bg-rose-100 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>Không lên nguồn</span>
+                      </button>
+                    </div>
+
+                    {autoDiagnosis && (
+                      <div
+                        className={`rounded-lg border p-2.5 text-xs space-y-2 ${
+                          autoDiagnosis.suggestedGrade === 'LEVEL_A'
+                            ? 'border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200'
+                            : autoDiagnosis.suggestedGrade === 'LEVEL_C'
+                              ? 'border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200'
+                              : 'border-rose-200 bg-rose-50/80 text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold">
+                            Gợi ý: {RETURN_GRADE_GROUPS[autoDiagnosis.suggestedGrade].label}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-white/80 dark:bg-zinc-900/60 border border-current/20">
+                            {autoDiagnosis.source}
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-snug">{autoDiagnosis.summary}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {autoDiagnosis.details.map((d) => (
+                            <span
+                              key={d.label}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold border ${
+                                d.ok
+                                  ? 'bg-white/90 dark:bg-zinc-900/60 border-emerald-200 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-white/90 dark:bg-zinc-900/60 border-rose-200 text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {d.label}: {d.value}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="space-y-1.5">
                     <label
                       htmlFor="return-condition"
@@ -614,6 +843,85 @@ export const ReturnInspectionPanel: React.FC<{
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                       {RETURN_GRADE_GROUPS[gradeGroup].desc}
                     </p>
+                  </div>
+
+                  {/* Công cụ tự động chẩn đoán mạch & gợi ý Mức A/B/C/D */}
+                  <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/50 dark:bg-sky-950/20 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                        <Sparkles className="w-3.5 h-3.5 text-[#0E6BA8]" />
+                        <span>Tự động chẩn đoán lỗi &amp; Gợi ý mức độ</span>
+                      </div>
+                      <span className="text-[10.5px] text-slate-500 dark:text-zinc-400">
+                        Giữ phím A 5s trên nút để test BLE
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={diagBusy || submitting}
+                        onClick={() => void handleAutoDiagnoseBle()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BA8] hover:bg-[#0B5586] disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer shadow-2xs"
+                      >
+                        <Bluetooth className={`w-3.5 h-3.5 ${diagBusy ? 'animate-pulse' : ''}`} />
+                        <span>{diagBusy ? 'Đang kiểm tra...' : 'Test mạch qua BLE'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={diagBusy || submitting}
+                        onClick={() => void handleAutoDiagnoseCloud()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
+                      >
+                        <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Check tín hiệu Cloud</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={diagBusy || submitting}
+                        onClick={handleMarkDeadDevice}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/80 dark:bg-rose-950/30 hover:bg-rose-100 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>Không lên nguồn</span>
+                      </button>
+                    </div>
+
+                    {autoDiagnosis && (
+                      <div
+                        className={`rounded-lg border p-2.5 text-xs space-y-2 ${
+                          autoDiagnosis.suggestedGrade === 'LEVEL_A'
+                            ? 'border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200'
+                            : autoDiagnosis.suggestedGrade === 'LEVEL_C'
+                              ? 'border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200'
+                              : 'border-rose-200 bg-rose-50/80 text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold">
+                            Gợi ý: {RETURN_GRADE_GROUPS[autoDiagnosis.suggestedGrade].label}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-white/80 dark:bg-zinc-900/60 border border-current/20">
+                            {autoDiagnosis.source}
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-snug">{autoDiagnosis.summary}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {autoDiagnosis.details.map((d) => (
+                            <span
+                              key={d.label}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold border ${
+                                d.ok
+                                  ? 'bg-white/90 dark:bg-zinc-900/60 border-emerald-200 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-white/90 dark:bg-zinc-900/60 border-rose-200 text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {d.label}: {d.value}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
