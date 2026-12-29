@@ -147,7 +147,7 @@
 .customer-verification .verification-status .grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 
 /* Account content uses the customer sidebar; store/admin presentation is unchanged. */
-.customer-profile { --account-surface: #fff; --account-muted-surface: #f8fafc; max-width: 1200px; margin-inline: 0; padding: 4px 0 24px; }
+.customer-profile { --account-surface: #fff; --account-muted-surface: #f8fafc; max-width: 1200px; margin-inline: auto; padding: 4px 0 24px; }
 .customer-profile .profile-layout { gap: 18px; }
 .customer-profile .profile-navigation { position: sticky; top: 88px; }
 .customer-profile .profile-panel { width: 100%; max-width: none; min-width: 0; }

@@ -1001,7 +1001,7 @@ export const ProfilePage: React.FC = () => {
       initial={user?.role === 'CUSTOMER' ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
-      className={`${['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '') ? 'admin-ui admin-profile ' : ''}${user?.role === 'CUSTOMER' ? `max-w-6xl px-4 sm:px-5 py-4 customer-ui customer-profile ${activeTab === 'SECURITY' ? 'customer-security' : ''}` : 'max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}`}
+      className={`${['SUPER_ADMIN', 'SYSTEM_ADMIN', 'ADMIN'].includes(user?.role || '') ? 'admin-ui admin-profile ' : ''}${user?.role === 'CUSTOMER' ? `max-w-6xl mx-auto px-4 sm:px-5 py-4 customer-ui customer-profile ${activeTab === 'SECURITY' ? 'customer-security' : ''}` : 'max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}`}
     >
       {/* Toast Notifications - Positioned at bottom right to avoid overlapping header */}
       <AnimatePresence>
