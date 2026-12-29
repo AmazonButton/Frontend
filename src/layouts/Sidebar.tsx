@@ -130,9 +130,9 @@ export const Sidebar: React.FC = () => {
     : isAdmin
       ? 'Trung tâm điều hành'
       : isSystemStaff
-        ? 'Kho nút & bảo hành'
+        ? 'Kho nút & Kiểm định'
         : isStoreOwner
-          ? 'Edge Broker Connected'
+          ? 'Đang kết nối hệ thống'
           : 'Không gian làm việc';
   const icon = isCustomer ? UserRound : isSystemStaff ? Wrench : isAdmin ? ShieldCheck : isStoreOwner ? Store : LayoutDashboard;
   const HeaderIcon = icon;
