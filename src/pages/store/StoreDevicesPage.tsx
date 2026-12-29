@@ -1561,22 +1561,16 @@ const StoreDevicesWorkspace: React.FC = () => {
                   <th className="py-2 px-3.5 font-semibold text-right">Thao Tác</th>
                 </tr>
               </thead>
-              <motion.tbody
-                variants={tableContainerVariants}
-                initial="hidden"
-                animate="show"
-                className="divide-y divide-zinc-100 dark:divide-zinc-800/60 text-xs"
-              >
-                {filteredDevices.map((device, index) => {
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/60 text-xs">
+                {filteredDevices.map((device) => {
                   const runtime = deviceRuntime(device, deviceNow);
 
                   const assignedProduct =
                     device.product || device.configuration?.product;
 
                   return (
-                    <motion.tr
+                    <tr
                       key={device.deviceId || device.id}
-                      variants={tableRowVariants}
                       className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/30 transition-colors group"
                     >
                       {/* Device ID & Name */}
@@ -1715,7 +1709,7 @@ const StoreDevicesWorkspace: React.FC = () => {
                                   return;
                                 }
                                 const rect = e.currentTarget.getBoundingClientRect();
-                                const openUp = window.innerHeight - rect.bottom < 190;
+                                const openUp = window.innerHeight - rect.bottom < 190 && rect.top > 240;
                                 setMenuAnchor({
                                   top: openUp ? rect.top - 6 : rect.bottom + 6,
                                   left: Math.max(12, Math.min(window.innerWidth - 204, rect.right - 192)),
@@ -1803,10 +1797,10 @@ const StoreDevicesWorkspace: React.FC = () => {
                           </div>
                         </div>
                       </td>
-                    </motion.tr>
+                    </tr>
                   );
                 })}
-              </motion.tbody>
+              </tbody>
             </table>
             {deviceTotalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
