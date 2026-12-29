@@ -364,8 +364,13 @@ export const CustomerRentalsPage: React.FC = () => {
       if (pid) {
         setPayingContract((current) => {
           if (!current || String(current.rentalId || current.id) !== pid) return current;
+          playSuccessChime();
+          try {
+            confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+          } catch (_) { }
           toast.success('Thanh toán chuyển khoản thành công! Đã xác nhận cọc thuê nút.');
-          return { ...current, status: payload?.status || 'PENDING_HANDOVER', paymentStatus: 'PAID' };
+          setActiveTab('MY_RENTALS');
+          return null;
         });
       }
     };
@@ -725,9 +730,17 @@ export const CustomerRentalsPage: React.FC = () => {
         const list = await rentalsService.getMyRentals();
         const found = list.find(item => String(item.rentalId || item.id) === rid);
         if (found && ['PAID', 'PENDING_HANDOVER', 'ACTIVE'].includes(String(found.status || '').toUpperCase())) {
-          setPayingContract(found);
-          void fetchData();
-          toast.success('Thanh toán thành công! Hệ thống đã xác nhận khoản thanh toán cọc thuê nút.');
+          setPayingContract((current) => {
+            if (!current || String(current.rentalId || current.id) !== rid) return current;
+            playSuccessChime();
+            try {
+              confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+            } catch (_) { }
+            toast.success('Thanh toán thành công! Hệ thống đã xác nhận khoản thanh toán cọc thuê nút.');
+            setActiveTab('MY_RENTALS');
+            return null;
+          });
+          void fetchData(true);
         }
       } catch { }
     };
