@@ -312,7 +312,13 @@ const StoreDevicesWorkspace: React.FC = () => {
       setShowToolsDropdown(false);
     };
     window.addEventListener('click', handleClosePopups);
-    return () => window.removeEventListener('click', handleClosePopups);
+    window.addEventListener('scroll', handleClosePopups, true);
+    window.addEventListener('resize', handleClosePopups);
+    return () => {
+      window.removeEventListener('click', handleClosePopups);
+      window.removeEventListener('scroll', handleClosePopups, true);
+      window.removeEventListener('resize', handleClosePopups);
+    };
   }, []);
   const [devices, setDevices] = useState<Device[]>(() => { try { return readDeviceCache(sessionStorage, user); } catch { return []; } });
   const [products, setProducts] = useState<Product[]>([]);

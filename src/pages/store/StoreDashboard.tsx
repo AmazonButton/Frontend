@@ -1443,7 +1443,10 @@ export const StoreDashboard: React.FC = () => {
                   key={tab.key}
                   type="button"
                   whileTap={{ scale: 0.97 }}
-                  onClick={() => setStatusFilter(tab.key)}
+                  onClick={() => {
+                    setRecentMovedOrderId(null);
+                    setStatusFilter(tab.key);
+                  }}
                   className={`store-orders-tab relative rounded-xl font-medium whitespace-nowrap transition-[color,transform] duration-150 flex items-center gap-2 z-10 cursor-pointer px-3.5 py-2 ${isActive
                       ? 'text-white font-semibold'
                       : 'text-slate-600 dark:text-zinc-300 hover:text-sky-600 dark:hover:text-white'
