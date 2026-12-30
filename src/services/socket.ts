@@ -82,7 +82,7 @@ function scheduleConnection() {
 function connectionFailed() {
   connecting = false;
   failures += 1;
-  retryAt = Date.now() + Math.min(60000, 5000 * 2 ** Math.min(failures - 1, 4)) + Math.floor(Math.random() * 1000);
+  retryAt = Date.now() + Math.min(30000, 800 * 2 ** Math.min(failures - 1, 5)) + Math.floor(Math.random() * 250);
   scheduleConnection();
 }
 
@@ -132,13 +132,16 @@ export function getSocket(): Socket {
       auth: cb => cb({ token: getStoredToken() ? `Bearer ${getStoredToken()}` : undefined }),
       transports: ['websocket'], upgrade: false,
       // One scheduler owns retries, including retries after an opaque WS 429.
-      reconnection: false, timeout: 15000,
+      reconnection: false, timeout: 8000,
     });
     socket.on('connect', () => {
       connecting = false; failures = 0; retryAt = 0; clearRetry();
       const token = getStoredToken();
       if (!token) socket?.disconnect();
       else resubscribe();
+    });
+    socket.on('authenticated', () => {
+      resubscribe();
     });
     socket.on('disconnect', reason => { connecting = false; if (reason !== 'io client disconnect') connectionFailed(); });
     socket.on('connect_error', (error: any) => {
@@ -201,16 +204,41 @@ export function clearSocketSubscriptions() {
 }
 
 const onPageHide = () => { pagePaused = true; clearRetry(); socket?.disconnect(); connecting = false; };
-const onPageShow = () => { pagePaused = false; scheduleConnection(); };
+const onPageShow = () => { pagePaused = false; failures = 0; retryAt = 0; scheduleConnection(); };
+const onVisibilityChange = () => {
+  if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+    pagePaused = false;
+    failures = 0;
+    retryAt = 0;
+    scheduleConnection();
+  }
+};
+const onNetworkOnline = () => {
+  pagePaused = false;
+  failures = 0;
+  retryAt = 0;
+  clearRetry();
+  scheduleConnection();
+};
 const onApiBackoff = () => { clearRetry(); scheduleConnection(); };
 let tokenTimer: ReturnType<typeof setInterval> | null = null;
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', onPageHide); window.addEventListener('pageshow', onPageShow); window.addEventListener(API_BACKOFF_EVENT, onApiBackoff);
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
+  window.addEventListener('online', onNetworkOnline);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener(API_BACKOFF_EVENT, onApiBackoff);
   tokenTimer = setInterval(() => {
     if (!pagePaused && hasSession() && !getStoredToken() && !getApiRetryUntil()) void reconnectSocketWithFreshToken(false);
   }, 30000);
 }
 if (import.meta.hot) import.meta.hot.dispose(() => {
   disposed = true; clearRetry(); if (tokenTimer) clearInterval(tokenTimer); socket?.disconnect();
-  if (typeof window !== 'undefined') { window.removeEventListener('pagehide', onPageHide); window.removeEventListener('pageshow', onPageShow); window.removeEventListener(API_BACKOFF_EVENT, onApiBackoff); }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
+    window.removeEventListener('online', onNetworkOnline);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener(API_BACKOFF_EVENT, onApiBackoff);
+  }
 });
