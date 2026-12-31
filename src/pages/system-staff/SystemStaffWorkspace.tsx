@@ -179,6 +179,23 @@ export const SystemStaffWorkspace: React.FC<{ section: SystemStaffSection }> = (
           }
           setContracts(Array.from(byRentalId.values()));
         }
+      } else if (section === 'INSPECTION_WARRANTY') {
+        const [devicesRes, storesRes] = await Promise.all([
+          api.get('/devices', { ...reqConfig, params: { limit: 100 } }).catch(() => ({ data: { data: [] } })),
+          api.get('/stores', { ...reqConfig, params: { limit: 100 } }).catch(() => ({ data: { data: [] } })),
+        ]);
+        const deviceRows = Array.isArray(devicesRes.data?.data)
+          ? devicesRes.data.data
+          : Array.isArray(devicesRes.data?.data?.items)
+            ? devicesRes.data.data.items
+            : [];
+        const rawStores = Array.isArray(storesRes.data?.data)
+          ? storesRes.data.data
+          : Array.isArray(storesRes.data?.data?.items)
+            ? storesRes.data.data.items
+            : [];
+        setAllDevices(deviceRows);
+        setStores(rawStores);
       }
     } catch (err: any) {
       setLoadError(
