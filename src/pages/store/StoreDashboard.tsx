@@ -445,6 +445,8 @@ export const StoreDashboard: React.FC = () => {
         handleCloseDetail();
       }
 
+      setRecentMovedOrderId(orderId);
+      setStatusFilter('CANCELLED');
       toast.success(`Đã từ chối tiếp nhận đơn hàng #${orderNum}`);
       setRejectingOrder(null);
       void fetchOrders();
@@ -1208,7 +1210,7 @@ export const StoreDashboard: React.FC = () => {
         <DeliveryResultDialog key={deliveryResult.id} order={deliveryResult} mode="delivered"
           userId={String((user as any)?.userId || user?.id || '')} role={user?.role || ''}
           onClose={() => setDeliveryResult(null)}
-          onDone={async message => { setDeliveryResult(null); toast.success(message, { title: 'Đã ghi nhận giao hàng' }); await fetchOrders(); }} />
+          onDone={async message => { const doneId = deliveryResult.id; setDeliveryResult(null); setRecentMovedOrderId(doneId); setStatusFilter('COMPLETED'); toast.success(message, { title: 'Đã ghi nhận giao hàng' }); await fetchOrders(); }} />
       </React.Suspense>}
 
       {/* ── Page Header ── */}
